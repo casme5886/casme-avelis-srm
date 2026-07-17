@@ -32,9 +32,11 @@ const LOCALE_MAP = { uz: 'uz-UZ', ru: 'ru-RU', en: 'en-US' } as const;
  */
 export function ProductQuickViewDrawer({
   product,
+  stockQuantity,
   onClose,
 }: {
   product: QuickViewProduct | null;
+  stockQuantity?: number;
   onClose: () => void;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -104,6 +106,9 @@ export function ProductQuickViewDrawer({
           <Row label={t('category')} value={product.categories?.name ?? '—'} />
           <Row label={t('brand')} value={product.brands?.name ?? '—'} />
           <Row label={t('sale_price')} value={`${formatNumber(Number(product.sale_price))} so'm`} mono />
+          {stockQuantity !== undefined && (
+            <Row label={t('stock_col')} value={formatNumber(stockQuantity)} mono />
+          )}
         </dl>
 
         <div className="mt-6 border-t border-ink/10 pt-4">
