@@ -1,0 +1,162 @@
+name: CI
+
+# ✅ Production deploymentdan OLDIN avtomatik ishga tushadi:
+# - Har bir push (main branch)
+# - Har bir Pull Request (main'ga)
+# Vercel'da "Ignored Build Step" yoki required status check sifatida
+# sozlansa, bu workflow FAIL bo'lganda deploy BLOKLANADI.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch: {} # qo'lda ham ishga tushirish mumkin
+
+env:
+  NODE_VERSION: '20'
+
+jobs:
+  # =====================================================================
+  # 1) SIFAT TEKSHIRUVI — typecheck, lint, unit+integration testlar,
+  #    coverage report. Eng tez, HAR DOIM ishlaydi, boshqa barcha
+  #    job'lar shunga bog'liq (agar bu FAIL bo'lsa, qolganlari ham
+  #    ishga tushmaydi).
+  # =====================================================================
+  quality:
+    name: Typecheck / Lint / Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit + Integration testlar (coverage bilan)
+        run: npm run test:coverage
+
+      - name: Coverage hisobotini artifact sifatida saqlash
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/
+          retention-days: 14
+
+      - name: Coverage xulosasini PR'ga izoh sifatida qoldirish
+        if: github.event_name == 'pull_request'
+        uses: davelosert/vitest-coverage-report-action@v2
+        continue-on-error: true # coverage-action muvaffaqiyatsiz bo'lsa ham CI to'xtamasin
+
+  # =====================================================================
+  # 2) PRODUCTION BUILD — `next build`ning o'zi muvaffaqiyatli
+  #    yakunlanishini tasdiqlaydi (placeholder env qiymatlari bilan —
+  #    haqiqiy Supabase ulanishi shart emas, faqat build vaqtidagi
+  #    xatolarni ushlash uchun).
+  # =====================================================================
+  build:
+    name: Production Build
+    runs-on: ubuntu-latest
+    needs: quality
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key
+          SUPABASE_SERVICE_ROLE_KEY: placeholder-service-role-key
+          CASME_WEBHOOK_SECRET: placeholder
+          AVELIS_WEBHOOK_SECRET: placeholder
+          CRON_SECRET: placeholder
+          TELEGRAM_BOT_TOKEN: placeholder-token
+          TELEGRAM_WEBHOOK_SECRET: placeholder-secret
+
+  # =====================================================================
+  # 3) E2E (Playwright) — HAQIQIY test/staging Supabase loyihasiga
+  #    ulanadi. Agar tegishli Secrets sozlanmagan bo'lsa, bu job
+  #    O'TKAZIB YUBORILADI (aniq log xabari bilan) — boshqa job'larni
+  #    bloklamaydi. Sozlash: tests/e2e/README.md.
+  # =====================================================================
+  e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-latest
+    needs: quality
+    # Faqat kerakli Secret mavjud bo'lganda ishga tushadi
+    if: ${{ vars.E2E_ENABLED == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Playwright brauzerlarini o'rnatish
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E testlarni ishga tushirish
+        run: npm run test:e2e
+        env:
+          E2E_BASE_URL: http://localhost:3000
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.E2E_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.E2E_SUPABASE_SERVICE_ROLE_KEY }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_MENEJER_PASSWORD: ${{ secrets.E2E_MENEJER_PASSWORD }}
+          E2E_KASSIR_PASSWORD: ${{ secrets.E2E_KASSIR_PASSWORD }}
+          CASME_WEBHOOK_SECRET: placeholder
+          AVELIS_WEBHOOK_SECRET: placeholder
+          CRON_SECRET: placeholder
+          TELEGRAM_BOT_TOKEN: placeholder-token
+          TELEGRAM_WEBHOOK_SECRET: placeholder-secret
+
+      - name: Playwright hisobotini saqlash
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+
+  # =====================================================================
+  # 4) DEPLOY-READY — barcha oldingi job'lar muvaffaqiyatli bo'lsa,
+  #    shu "gate" muvaffaqiyatli hisoblanadi. Vercel/boshqa deploy
+  #    tizimida "required check" sifatida MANA SHU job nomini
+  #    ko'rsatish tavsiya etiladi.
+  # =====================================================================
+  deploy-ready:
+    name: Deploy Ready ✅
+    runs-on: ubuntu-latest
+    needs: [quality, build]
+    if: always()
+    steps:
+      - name: Natijani tekshirish
+        run: |
+          if [ "${{ needs.quality.result }}" != "success" ] || [ "${{ needs.build.result }}" != "success" ]; then
+            echo "❌ Sifat tekshiruvi yoki build muvaffaqiyatsiz — deploy BLOKLANADI"
+            exit 1
+          fi
+          echo "✅ Barcha tekshiruvlar o'tdi — production deployment uchun tayyor"

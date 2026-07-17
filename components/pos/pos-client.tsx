@@ -1,0 +1,1194 @@
+'use client';
+
+import { useEffect, useMemo, useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { Search, Plus, Minus, X, ShoppingCart, ImageOff, Wallet, Trash2, Layers, LogOut, Percent, PauseCircle, Gift, CreditCard } from 'lucide-react';
+import { openShiftAction, createPosSaleAction, closeShiftAction } from '@/lib/actions/pos';
+import { useToast } from '@/lib/hooks/use-toast';
+import { useTranslation } from '@/lib/i18n/language-context';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { EmptyState } from '@/components/ui/empty-state';
+import { CustomerPicker } from '@/components/pos/customer-picker';
+import { PosReceipt } from '@/components/pos/pos-receipt';
+import { formatNumber } from '@/lib/utils/format';
+
+type Product = {
+  id: string;
+  sku: string;
+  name_i18n: { uz: string };
+  sale_price: number;
+  wholesale_price?: number;
+  barcode: string | null;
+  brand_id?: string | null;
+  category_id?: string | null;
+  coverImageUrl?: string | null;
+};
+
+type Shift = {
+  id: string;
+  till_id: string;
+  opening_cash: number;
+  started_at: string;
+} | null;
+
+type CartLine = {
+  productId: string;
+  name: string;
+  price: number;
+  originalPrice: number;
+  quantity: number;
+  note?: string;
+  imageUrl?: string | null;
+  isWholesale?: boolean;
+  salePrice: number;
+  wholesalePrice: number;
+};
+
+type PaymentMethod = { id: string; code: string; display_name: string };
+type SelectedCustomer = { id: string; fullName: string; phone: string; bonusBalance: number };
+type FilterOption = { id: string; name: string };
+
+type CompanyInfo = {
+  name: string | null;
+  address: string | null;
+  phone: string | null;
+  taxId: string | null;
+  legalEntityInfo: string | null;
+  qrContent: string | null;
+  footerText: string | null;
+};
+
+export function PosClient({
+  tillId,
+  initialShift,
+  products,
+  paymentMethods,
+  cashierName,
+  company,
+  brands,
+  categories,
+  frequentProductIds,
+}: {
+  tillId: string;
+  initialShift: Shift;
+  products: Product[];
+  paymentMethods: PaymentMethod[];
+  cashierName: string;
+  company: CompanyInfo;
+  brands: FilterOption[];
+  categories: FilterOption[];
+  frequentProductIds: string[];
+}) {
+  const router = useRouter();
+  const { showToast } = useToast();
+  const { t } = useTranslation();
+  const [isPending, startTransition] = useTransition();
+
+  const [shift, setShift] = useState<Shift>(initialShift);
+  const [openingCash, setOpeningCash] = useState('');
+
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [search, setSearch] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<{
+    orderNumber: string;
+    createdAt: string;
+    customerName?: string | null;
+    items: { name: string; quantity: number; price: number; subtotal: number }[];
+    subtotal: number;
+    discount: number;
+    total: number;
+    payments: { label: string; code: string; amount: number }[];
+  } | null>(null);
+  const [customer, setCustomer] = useState<SelectedCustomer | null>(null);
+  const [paymentType, setPaymentType] = useState(paymentMethods[0]?.code ?? 'naqd');
+
+  // ✅ Chegirma — foiz yoki summada, Billz uslubidagi tayyor foizlar bilan.
+  const [discountMode, setDiscountMode] = useState<'percent' | 'amount'>('percent');
+  const [discountValue, setDiscountValue] = useState('');
+  const [bonusToUse, setBonusToUse] = useState('');
+
+  const [splitMode, setSplitMode] = useState(false);
+  const [splits, setSplits] = useState<{ type: string; amount: string }[]>([]);
+  const [splitType, setSplitType] = useState(paymentMethods[0]?.code ?? 'naqd');
+  const [splitAmount, setSplitAmount] = useState('');
+
+  const [isCloseShiftOpen, setIsCloseShiftOpen] = useState(false);
+  const [closingCash, setClosingCash] = useState('');
+  const [closeShiftResult, setCloseShiftResult] = useState<{ expectedCash: number; difference: number } | null>(
+    null
+  );
+  const [closeShiftError, setCloseShiftError] = useState<string | null>(null);
+  const [isClosingShift, setIsClosingShift] = useState(false);
+
+  // ✅ Brend/kategoriya bo'yicha tez filtr
+  const [brandFilter, setBrandFilter] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [isWholesaleMode, setIsWholesaleMode] = useState(false);
+
+  // ✅ Kutish ro'yxati (Hold) — savatni vaqtincha yon qo'yish
+  const [heldSales, setHeldSales] = useState<
+    { id: string; cart: CartLine[]; customer: SelectedCustomer | null; discountValue: string }[]
+  >([]);
+
+  // ✅ Naqd to'lovda qaytim kalkulyatori
+  const [tenderedAmount, setTenderedAmount] = useState('');
+  const [allowDebt, setAllowDebt] = useState(false);
+  const [paidAmount, setPaidAmount] = useState('');
+  const [noteEditingId, setNoteEditingId] = useState<string | null>(null);
+
+  // ✅ Shtrix-kod skaner — USB skaner klaviatura sifatida ishlaydi:
+  // juda tez ketma-ket belgi kiritadi, oxirida Enter bosadi. Inson
+  // qo'lda yozishi ancha sekinroq bo'lgani uchun, belgilar orasidagi
+  // vaqtga qarab ajratamiz.
+  const [scanBuffer, setScanBuffer] = useState('');
+
+  const filteredProducts = useMemo(() => {
+    let result = products;
+    if (brandFilter) result = result.filter((p) => p.brand_id === brandFilter);
+    if (categoryFilter) result = result.filter((p) => p.category_id === categoryFilter);
+    if (search) {
+      const q = search.toLowerCase();
+      result = result.filter((p) => p.sku.toLowerCase().includes(q) || p.name_i18n.uz?.toLowerCase().includes(q));
+    }
+    return result.slice(0, 24);
+  }, [products, search, brandFilter, categoryFilter]);
+
+  // ✅ "Tez-tez sotiladi" — faqat qidiruv/filtr FAOL BO'LMAGANDA
+  // ko'rsatiladi (aks holda foydalanuvchi natijasini chalkashtirib
+  // yuboradi).
+  const frequentProducts = useMemo(() => {
+    if (search || brandFilter || categoryFilter) return [];
+    return frequentProductIds
+      .map((id) => products.find((p) => p.id === id))
+      .filter((p): p is Product => Boolean(p));
+  }, [products, frequentProductIds, search, brandFilter, categoryFilter]);
+
+  const subtotal = cart.reduce((sum, line) => sum + line.price * line.quantity, 0);
+  const discountPercent = discountMode === 'percent' ? Math.min(Math.max(Number(discountValue) || 0, 0), 100) : 0;
+  const discountAmountFixed = discountMode === 'amount' ? Math.max(Number(discountValue) || 0, 0) : 0;
+  const discountAmount =
+    discountMode === 'percent'
+      ? Math.round(subtotal * (discountPercent / 100) * 100) / 100
+      : Math.min(discountAmountFixed, subtotal);
+  const afterDiscount = Math.round((subtotal - discountAmount) * 100) / 100;
+
+  // ✅ Bonus ishlatish — mijoz balansidan OSHIB KETMAYDI va SUMMADAN
+  // (chegirmadan keyingi) ham OSHIB KETMAYDI (backend ham qayta
+  // tekshiradi, bu yerda — foydalanuvchiga darhol ko'rsatish uchun).
+  const maxBonusUsable = Math.min(customer?.bonusBalance ?? 0, afterDiscount);
+  const bonusUsed = Math.min(Math.max(Number(bonusToUse) || 0, 0), maxBonusUsable);
+  const total = Math.round((afterDiscount - bonusUsed) * 100) / 100;
+  const splitsTotal = splits.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+  const remaining = Math.round((total - splitsTotal) * 100) / 100;
+
+  // ✅ Qarzga qoldirish — yakka to'lov rejimida, agar "Qarzga
+  // qoldirish" yoqilgan bo'lsa, to'langan summa umumiy summadan
+  // OZ bo'lishi mumkin (qolgani mijoz qarziga yoziladi).
+  const singlePayAmount =
+    allowDebt && paidAmount !== ''
+      ? Math.min(Math.max(Number(paidAmount) || 0, 0), total)
+      : total;
+  const singleModeDebt = Math.round((total - singlePayAmount) * 100) / 100;
+
+  // ✅ Qaytim kalkulyatori — faqat yagona naqd to'lovda ma'noga ega
+  const changeDue =
+    !splitMode && !allowDebt && paymentType === 'naqd' && tenderedAmount
+      ? Math.round((Number(tenderedAmount) - total) * 100) / 100
+      : null;
+
+  useEffect(() => {
+    if (splitMode) {
+      setSplitAmount(remaining > 0 ? String(remaining) : '');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [remaining, splitMode]);
+
+  function addSplitLine() {
+    if (remaining <= 0) return;
+    const amt = Math.min(Number(splitAmount), remaining);
+    if (!Number.isFinite(amt) || amt <= 0) return;
+    setSplits((prev) => [...prev, { type: splitType, amount: String(amt) }]);
+    setSplitAmount('');
+  }
+
+  function removeSplitLine(index: number) {
+    setSplits((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  // ✅ Ulgurji rejimni almashtirish — SAVATDAGI barcha qatorlarni ham
+  // qayta hisoblaydi (faqat keyingi qo'shiladigan mahsulotlar emas).
+  // Qo'lda narxi o'zgartirilgan qatorlarga tegilmaydi — chunki kassir
+  // ataylab boshqa narx qo'ygan bo'lishi mumkin.
+  function toggleWholesaleMode() {
+    const next = !isWholesaleMode;
+    setIsWholesaleMode(next);
+    setCart((prev) =>
+      prev.map((l) => {
+        // Qo'lda tahrirlangan qatorga tegilmaydi — hozirgi narx
+        // savdo/ulgurji narxning HECH biriga teng bo'lmasa, demak
+        // kassir o'zi ataylab boshqacha narx qo'ygan.
+        const wasManuallyEdited = l.price !== l.salePrice && l.price !== l.wholesalePrice;
+        if (wasManuallyEdited) return l;
+        const useWholesale = next && l.wholesalePrice > 0;
+        const newPrice = useWholesale ? l.wholesalePrice : l.salePrice;
+        return { ...l, price: newPrice, originalPrice: newPrice, isWholesale: useWholesale };
+      })
+    );
+  }
+
+  function addToCart(p: Product) {
+    const salePrice = Number(p.sale_price);
+    const wholesalePrice = Number(p.wholesale_price ?? 0);
+    const useWholesale = isWholesaleMode && wholesalePrice > 0;
+    const price = useWholesale ? wholesalePrice : salePrice;
+    setCart((prev) => {
+      const existing = prev.find((l) => l.productId === p.id);
+      if (existing) {
+        return prev.map((l) => (l.productId === p.id ? { ...l, quantity: l.quantity + 1 } : l));
+      }
+      return [
+        ...prev,
+        {
+          productId: p.id,
+          name: p.name_i18n.uz,
+          price,
+          originalPrice: price,
+          quantity: 1,
+          imageUrl: p.coverImageUrl,
+          isWholesale: useWholesale,
+          salePrice,
+          wholesalePrice,
+        },
+      ];
+    });
+  }
+
+  function updateQuantity(productId: string, quantity: number) {
+    if (quantity <= 0) {
+      setCart((prev) => prev.filter((l) => l.productId !== productId));
+      return;
+    }
+    setCart((prev) => prev.map((l) => (l.productId === productId ? { ...l, quantity } : l)));
+  }
+
+  function updatePrice(productId: string, value: string) {
+    const price = Number(value);
+    setCart((prev) =>
+      prev.map((l) => (l.productId === productId ? { ...l, price: Number.isFinite(price) ? price : 0 } : l))
+    );
+  }
+
+  function updateNote(productId: string, note: string) {
+    setCart((prev) => prev.map((l) => (l.productId === productId ? { ...l, note } : l)));
+  }
+
+  // ✅ Shtrix-kod skanerlanganda qisqa "bip" ovozi — Web Audio API
+  // orqali, tashqi audio fayl kerak emas.
+  function playScanBeep() {
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.12);
+    } catch {
+      // Audio qo'llab-quvvatlanmasa — jim o'tkazamiz, savatga qo'shish
+      // baribir ishlayveradi.
+    }
+  }
+
+  // ✅ Shtrix-kod skaner: belgilar 60ms dan tezroq ketma-ket kelsa —
+  // skaner deb hisoblanadi (inson bunchalik tez yoza olmaydi). Enter
+  // kelganda bufferni mahsulot shtrix-kodi bilan solishtiramiz.
+  useEffect(() => {
+    let buffer = '';
+    let lastTime = 0;
+
+    function handleKeyDown(e: KeyboardEvent) {
+      const target = e.target as HTMLElement;
+      const isTypingField = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
+      const now = Date.now();
+
+      if (e.key === 'Enter' && buffer.length >= 4) {
+        const code = buffer;
+        buffer = '';
+        const found = products.find((p) => p.barcode === code);
+        if (found) {
+          addToCart(found);
+          playScanBeep();
+          showToast(found.name_i18n.uz, 'success');
+        } else if (!isTypingField) {
+          showToast(t('barcode_scanned_not_found'), 'error');
+        }
+        return;
+      }
+
+      if (isTypingField) return; // qidiruv/boshqa maydonlarda qo'lda yozishga xalaqit bermaslik
+
+      if (now - lastTime > 60) buffer = '';
+      lastTime = now;
+      if (/^[a-zA-Z0-9]$/.test(e.key)) buffer += e.key;
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- faqat mount'da ulanadi, `products` ro'yxati ushbu sessiya davomida barqaror
+  }, []);
+
+  function handleHoldSale() {
+    if (cart.length === 0) return;
+    setHeldSales((prev) => [...prev, { id: crypto.randomUUID(), cart, customer, discountValue }]);
+    setCart([]);
+    setCustomer(null);
+    setDiscountValue('');
+    setBonusToUse('');
+    setAllowDebt(false);
+    setPaidAmount('');
+    showToast(t('hold_sale'), 'success');
+  }
+
+  function handleRestoreHeldSale(id: string) {
+    const held = heldSales.find((h) => h.id === id);
+    if (!held) return;
+    setCart(held.cart);
+    setCustomer(held.customer);
+    setDiscountValue(held.discountValue);
+    setHeldSales((prev) => prev.filter((h) => h.id !== id));
+  }
+
+  function handleOpenShift() {
+    setError(null);
+    const cash = Number(openingCash);
+    if (!Number.isFinite(cash) || cash < 0) {
+      setError(t('pos_invalid_cash'));
+      return;
+    }
+
+    startTransition(async () => {
+      try {
+        const shiftId = await openShiftAction({ tillId, openingCash: cash });
+        setShift({ id: shiftId as unknown as string, till_id: tillId, opening_cash: cash, started_at: new Date().toISOString() });
+        router.refresh();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : t('pos_shift_open_error'));
+      }
+    });
+  }
+
+  function handleCheckout() {
+    if (!shift || cart.length === 0) return;
+    // ✅ Qarzga qoldirish yoqilgan bo'lsa, qoldiq summaga (split
+    // rejimida) checkout bloklanmaydi — lekin mijoz TANLANGAN
+    // bo'lishi SHART (backend ham buni qayta tekshiradi).
+    if (splitMode && Math.abs(remaining) > 0.01 && !allowDebt) return;
+    if ((splitMode ? remaining > 0.01 : singleModeDebt > 0.01) && allowDebt && !customer) {
+      setError(t('debt_requires_customer'));
+      return;
+    }
+    setError(null);
+
+    const payments = splitMode
+      ? splits.map((s) => ({ payment_type: s.type as any, amount: Number(s.amount) }))
+      : [{ payment_type: paymentType as any, amount: singlePayAmount }];
+
+    startTransition(async () => {
+      try {
+        const result = await createPosSaleAction({
+          tillId,
+          shiftId: shift.id,
+          items: cart.map((l) => ({
+            product_id: l.productId,
+            quantity: l.quantity,
+            price: l.price !== l.originalPrice || l.isWholesale ? l.price : undefined,
+            note: l.note || undefined,
+          })),
+          payments,
+          customerId: customer?.id,
+          discountPercent: discountMode === 'percent' && discountPercent > 0 ? discountPercent : undefined,
+          discountAmount: discountMode === 'amount' && discountAmountFixed > 0 ? discountAmountFixed : undefined,
+          bonusRedeemAmount: bonusUsed > 0 ? bonusUsed : undefined,
+        });
+        setReceipt({
+          orderNumber: result.out_order_number,
+          createdAt: new Date().toISOString(),
+          customerName: customer?.fullName,
+          items: cart.map((l) => ({
+            name: l.name,
+            quantity: l.quantity,
+            price: l.price,
+            subtotal: l.price * l.quantity,
+          })),
+          subtotal,
+          discount: discountAmount + bonusUsed,
+          total: result.out_total_amount,
+          payments: payments.map((p) => ({
+            label: paymentMethods.find((pm) => pm.code === p.payment_type)?.display_name ?? p.payment_type,
+            code: p.payment_type,
+            amount: p.amount,
+          })),
+        });
+        setCart([]);
+        setCustomer(null);
+        setSplits([]);
+        setSplitMode(false);
+        setDiscountValue('');
+        setTenderedAmount('');
+        setBonusToUse('');
+        setAllowDebt(false);
+        setPaidAmount('');
+        showToast(`${t('pos_receipt_label')} №${result.out_order_number} ${t('pos_receipt_created')}`, 'success');
+        router.refresh();
+      } catch (e) {
+        const message = e instanceof Error ? e.message : t('pos_sale_error');
+        setError(message);
+        showToast(message, 'error');
+      }
+    });
+  }
+
+  function handleCloseShift() {
+    if (!shift) return;
+    setCloseShiftError(null);
+    const cash = Number(closingCash);
+    if (!Number.isFinite(cash) || cash < 0) {
+      setCloseShiftError(t('pos_invalid_cash'));
+      return;
+    }
+    if (!confirm(t('confirm_close_shift'))) return;
+
+    setIsClosingShift(true);
+    startTransition(async () => {
+      try {
+        const result: any = await closeShiftAction({ shiftId: shift.id, closingCash: cash });
+        setCloseShiftResult({
+          expectedCash: Number(result.out_expected_cash),
+          difference: Number(result.out_difference),
+        });
+        showToast(t('shift_closed_success'), 'success');
+        setShift(null);
+        setCart([]);
+        setIsCloseShiftOpen(false);
+        setClosingCash('');
+        router.refresh();
+      } catch (e) {
+        setCloseShiftError(e instanceof Error ? e.message : t('error_occurred'));
+      } finally {
+        setIsClosingShift(false);
+      }
+    });
+  }
+
+  if (!shift) {
+    return (
+      <div className="mx-auto max-w-sm animate-fade-in space-y-4">
+        {closeShiftResult && (
+          <Card className="border-sage/30 bg-sage-soft/40 p-4">
+            <p className="mb-2 text-sm font-medium text-sage">{t('shift_closed_success')}</p>
+            <div className="space-y-1 text-sm">
+              <div className="flex justify-between">
+                <span className="text-warm-gray">{t('expected_col')}</span>
+                <span className="font-data">{formatNumber(closeShiftResult.expectedCash)} so'm</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-warm-gray">{t('difference_label')}</span>
+                <span className={`font-data font-medium ${closeShiftResult.difference === 0 ? 'text-sage' : 'text-amber'}`}>
+                  {formatNumber(closeShiftResult.difference)} so'm
+                </span>
+              </div>
+            </div>
+          </Card>
+        )}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Wallet size={18} className="text-rose" />
+              {t('pos_open_shift_title')}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-warm-gray">{t('pos_open_shift_desc')}</p>
+            <input
+              type="number"
+              min={0}
+              value={openingCash}
+              onChange={(e) => setOpeningCash(e.target.value)}
+              placeholder={t('pos_opening_cash_placeholder')}
+              className="w-full rounded-lg border border-ink/10 bg-surface px-3 py-2.5 text-sm font-data outline-none transition-colors focus:border-rose"
+            />
+            {error && <p className="text-sm text-danger">{error}</p>}
+            <Button onClick={handleOpenShift} disabled={isPending} className="w-full">
+              {isPending ? t('pos_opening') : t('pos_open_shift_button')}
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 animate-fade-in">
+      <div className="space-y-4 lg:col-span-2">
+        <div className="relative">
+          <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-warm-gray" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t('pos_search_placeholder')}
+            className="w-full rounded-2xl border border-ink/10 bg-surface py-3.5 pl-11 pr-4 text-[15px] outline-none transition-colors focus:border-rose focus:ring-4 focus:ring-rose-soft/50"
+            autoFocus
+          />
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {brands.length > 0 && (
+            <select
+              value={brandFilter}
+              onChange={(e) => setBrandFilter(e.target.value)}
+              className="rounded-full border border-ink/10 bg-surface px-3 py-1.5 text-xs font-medium outline-none focus:border-rose"
+            >
+              <option value="">{t('all_brands_filter')}</option>
+              {brands.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          )}
+          {categories.length > 0 && (
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="rounded-full border border-ink/10 bg-surface px-3 py-1.5 text-xs font-medium outline-none focus:border-rose"
+            >
+              <option value="">{t('all_categories_filter')}</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        {heldSales.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {heldSales.map((h) => (
+              <button
+                key={h.id}
+                onClick={() => handleRestoreHeldSale(h.id)}
+                className="flex items-center gap-1.5 rounded-full border border-amber/30 bg-amber-soft px-3 py-1.5 text-xs font-medium text-amber hover:bg-amber-soft/70"
+              >
+                {h.customer?.fullName ?? t('pos_cart')} · {h.cart.length}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {frequentProducts.length > 0 && (
+          <div>
+            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-warm-gray">
+              {t('frequently_sold_title')}
+            </p>
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {frequentProducts.map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => addToCart(p)}
+                  className="flex w-24 shrink-0 flex-col items-center gap-1.5 rounded-xl border border-ink/10 bg-surface p-2 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:border-rose hover:shadow-md active:scale-[0.98]"
+                >
+                  <div className="h-16 w-16 overflow-hidden rounded-lg bg-ink/5">
+                    {p.coverImageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={p.coverImageUrl} alt={p.name_i18n.uz} className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-warm-gray">
+                        <ImageOff size={14} />
+                      </div>
+                    )}
+                  </div>
+                  <p className="line-clamp-2 text-[11px] leading-tight text-ink">{p.name_i18n.uz}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {filteredProducts.length === 0 ? (
+          <EmptyState title={t('pos_no_products_found')} description={t('pos_no_products_desc')} />
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+            {filteredProducts.map((p) => (
+              <button
+                key={p.id}
+                onClick={() => addToCart(p)}
+                className="group overflow-hidden rounded-2xl border border-ink/10 bg-surface text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-rose hover:shadow-lg active:scale-[0.98]"
+              >
+                <div className="aspect-square w-full bg-ink/5">
+                  {p.coverImageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={p.coverImageUrl}
+                      alt={p.name_i18n.uz}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-warm-gray">
+                      <ImageOff size={20} />
+                    </div>
+                  )}
+                </div>
+                <div className="p-3">
+                  <p className="line-clamp-2 text-sm font-medium text-ink">{p.name_i18n.uz}</p>
+                  <p className="mt-1 font-data text-xs text-warm-gray">{p.sku}</p>
+                  <p
+                    className={`mt-2 font-data text-sm font-medium ${
+                      isWholesaleMode && Number(p.wholesale_price) > 0 ? 'text-sage' : 'text-rose'
+                    }`}
+                  >
+                    {formatNumber(
+                      isWholesaleMode && Number(p.wholesale_price) > 0
+                        ? Number(p.wholesale_price)
+                        : Number(p.sale_price)
+                    )}{' '}
+                    so'm
+                  </p>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div>
+        <Card className="sticky top-6">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <ShoppingCart size={17} className="text-rose" />
+              {t('pos_cart')}
+            </CardTitle>
+            <div className="flex items-center gap-2">
+              <Badge tone="positive">{t('pos_shift_open_badge')}</Badge>
+              <button
+                onClick={() => setIsCloseShiftOpen((v) => !v)}
+                title={t('close_shift_button')}
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-warm-gray hover:bg-ink/5 hover:text-danger"
+              >
+                <LogOut size={15} />
+              </button>
+            </div>
+          </CardHeader>
+
+          {isCloseShiftOpen && (
+            <div className="border-b border-ink/10 bg-porcelain px-5 py-4">
+              <p className="mb-1 text-sm font-semibold">{t('close_shift_title')}</p>
+              <p className="mb-3 text-xs text-warm-gray">{t('close_shift_desc')}</p>
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  min={0}
+                  value={closingCash}
+                  onChange={(e) => setClosingCash(e.target.value)}
+                  placeholder={t('actual_cash_placeholder')}
+                  className="w-full min-w-0 flex-1 rounded-lg border border-ink/10 bg-surface px-3 py-2 text-sm font-data outline-none focus:border-rose"
+                />
+                <Button size="sm" variant="danger" onClick={handleCloseShift} disabled={isClosingShift}>
+                  {isClosingShift ? t('closing_shift') : t('close_shift_button')}
+                </Button>
+              </div>
+              {closeShiftError && <p className="mt-2 text-sm text-danger">{closeShiftError}</p>}
+            </div>
+          )}
+          <CardContent className="space-y-3">
+            {cart.length > 0 && (
+              <button
+                onClick={toggleWholesaleMode}
+                className={`flex w-full items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-2.5 text-sm font-semibold transition-all active:scale-[0.98] ${
+                  isWholesaleMode
+                    ? 'border-sage bg-sage text-white shadow-sm'
+                    : 'border-ink/10 bg-surface text-ink hover:border-sage/40 hover:bg-sage-soft/30'
+                }`}
+              >
+                <Percent size={14} />
+                {t('wholesale_mode_toggle')}
+              </button>
+            )}
+            {cart.length === 0 && <p className="py-4 text-center text-sm text-warm-gray">{t('pos_cart_empty')}</p>}
+
+            {cart.map((line) => (
+              <div key={line.productId} className="flex gap-3 rounded-xl border border-ink/5 p-2.5 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.03)] animate-fade-in">
+                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-ink/10 bg-ink/5">
+                  {line.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={line.imageUrl} alt={line.name} className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-warm-gray">
+                      <ImageOff size={16} />
+                    </div>
+                  )}
+                </div>
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-medium leading-snug text-ink">
+                      {line.name}
+                      {line.isWholesale && (
+                        <span className="ml-1.5 rounded-full bg-sage-soft px-1.5 py-0.5 text-[10px] font-medium text-sage">
+                          {t('wholesale_badge')}
+                        </span>
+                      )}
+                    </p>
+                    <button
+                      onClick={() => updateQuantity(line.productId, 0)}
+                      aria-label={t('pos_remove')}
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-danger transition-colors hover:bg-danger-soft active:scale-90"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1 rounded-lg border border-ink/10 p-0.5">
+                      <button
+                        onClick={() => updateQuantity(line.productId, line.quantity - 1)}
+                        aria-label={t('pos_decrease')}
+                        className="flex h-6 w-6 items-center justify-center rounded-md text-ink transition-colors hover:bg-rose-soft hover:text-rose active:scale-90"
+                      >
+                        <Minus size={13} />
+                      </button>
+                      <span className="w-6 text-center font-data font-medium">{line.quantity}</span>
+                      <button
+                        onClick={() => updateQuantity(line.productId, line.quantity + 1)}
+                        aria-label={t('pos_increase')}
+                        className="flex h-6 w-6 items-center justify-center rounded-md text-ink transition-colors hover:bg-rose-soft hover:text-rose active:scale-90"
+                      >
+                        <Plus size={13} />
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="number"
+                        min={0}
+                        value={line.price}
+                        onChange={(e) => updatePrice(line.productId, e.target.value)}
+                        className={`w-20 appearance-none rounded-lg border bg-surface px-2 py-1 text-right font-data text-sm outline-none transition-colors focus:border-rose [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
+                          line.price !== line.originalPrice ? 'border-amber text-amber' : 'border-ink/10 text-ink'
+                        }`}
+                        style={{ MozAppearance: 'textfield' }}
+                      />
+                      <span className="text-xs text-warm-gray">so'm</span>
+                    </div>
+                  </div>
+
+                  {noteEditingId === line.productId ? (
+                    <input
+                      type="text"
+                      autoFocus
+                      value={line.note ?? ''}
+                      onChange={(e) => updateNote(line.productId, e.target.value)}
+                      onBlur={() => setNoteEditingId(null)}
+                      placeholder={t('note_placeholder')}
+                      className="w-full rounded-lg border border-ink/10 bg-surface px-2 py-1 text-xs outline-none focus:border-rose"
+                    />
+                  ) : line.note ? (
+                    <button
+                      onClick={() => setNoteEditingId(line.productId)}
+                      className="w-full truncate rounded-lg bg-amber-soft/50 px-2 py-1 text-left text-xs text-amber transition-colors hover:bg-amber-soft"
+                    >
+                      {line.note}
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => setNoteEditingId(line.productId)}
+                      className="text-xs text-warm-gray transition-colors hover:text-rose"
+                    >
+                      + {t('add_note_label')}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+
+            {cart.length > 0 && (
+              <div className="sticky bottom-0 -mx-5 -mb-4 space-y-3 border-t border-ink/10 bg-surface px-5 py-3 sm:static sm:mx-0 sm:mb-0 sm:border-t-0 sm:bg-transparent sm:p-0">
+                <CustomerPicker
+                  selected={customer}
+                  onSelect={(c) => {
+                    setCustomer(c);
+                    setBonusToUse('');
+                    setAllowDebt(false);
+                    setPaidAmount('');
+                  }}
+                  onClear={() => {
+                    setCustomer(null);
+                    setBonusToUse('');
+                    setAllowDebt(false);
+                    setPaidAmount('');
+                  }}
+                />
+
+                {customer && customer.bonusBalance > 0 && (
+                  <div className="flex items-center gap-2 rounded-xl border border-sage/30 bg-sage-soft/30 p-3">
+                    <Gift size={15} className="shrink-0 text-sage" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs text-warm-gray">
+                        {t('bonus_balance_label')}: {formatNumber(customer.bonusBalance)}
+                      </p>
+                      <input
+                        type="number"
+                        min={0}
+                        max={maxBonusUsable}
+                        value={bonusToUse}
+                        onChange={(e) => setBonusToUse(e.target.value)}
+                        placeholder={t('use_bonus_placeholder')}
+                        className="mt-1 w-full appearance-none rounded-lg border border-ink/10 bg-surface px-2.5 py-1.5 text-sm font-data outline-none focus:border-sage [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                        style={{ MozAppearance: 'textfield' }}
+                      />
+                    </div>
+                    {bonusToUse && (
+                      <button
+                        onClick={() => setBonusToUse('')}
+                        aria-label={t('pos_remove')}
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-danger transition-colors hover:bg-danger-soft active:scale-90"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <div className="space-y-2 rounded-xl border border-ink/10 p-3">
+                  <div className="flex items-center justify-between">
+                    <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-warm-gray">
+                      <Percent size={12} />
+                      {t('discount_label')}
+                    </p>
+                  </div>
+
+                  <div className="flex gap-1.5">
+                    <input
+                      type="number"
+                      min={0}
+                      value={discountValue}
+                      onChange={(e) => setDiscountValue(e.target.value)}
+                      placeholder={t('enter_discount')}
+                      className="min-w-0 flex-1 appearance-none rounded-lg border border-ink/10 bg-surface px-3 py-2 text-sm font-data outline-none focus:border-rose [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      style={{ MozAppearance: 'textfield' }}
+                    />
+                    <div className="flex shrink-0 overflow-hidden rounded-xl border-2 border-ink/10">
+                      <button
+                        onClick={() => setDiscountMode('percent')}
+                        className={`px-3 py-2 text-sm font-semibold transition-all ${
+                          discountMode === 'percent' ? 'bg-rose text-white shadow-sm' : 'bg-surface text-ink hover:bg-rose-soft/40'
+                        }`}
+                      >
+                        %
+                      </button>
+                      <button
+                        onClick={() => setDiscountMode('amount')}
+                        className={`px-3 py-2 text-sm font-semibold transition-all ${
+                          discountMode === 'amount' ? 'bg-rose text-white shadow-sm' : 'bg-surface text-ink hover:bg-rose-soft/40'
+                        }`}
+                      >
+                        so'm
+                      </button>
+                    </div>
+                  </div>
+
+                  {discountMode === 'percent' && (
+                    <div className="flex gap-1.5">
+                      {[3, 5, 10, 15].map((preset) => (
+                        <button
+                          key={preset}
+                          onClick={() => setDiscountValue(String(preset))}
+                          className={`flex-1 rounded-lg border-2 px-2 py-1.5 text-xs font-semibold transition-all active:scale-[0.97] ${
+                            discountValue === String(preset)
+                              ? 'border-rose bg-rose text-white shadow-sm'
+                              : 'border-ink/10 bg-surface text-warm-gray hover:border-rose/30 hover:bg-rose-soft/30'
+                          }`}
+                        >
+                          {preset}%
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {paymentMethods.length > 0 && (
+                  <div>
+                    <div className="mb-2 flex items-center justify-between">
+                      <p className="text-xs font-medium uppercase tracking-wide text-warm-gray">
+                        {t('payment_methods_title')}
+                      </p>
+                      <button
+                        onClick={() => {
+                          setSplitMode((v) => !v);
+                          setSplits([]);
+                        }}
+                        className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
+                          splitMode
+                            ? 'bg-rose text-white shadow-sm'
+                            : 'bg-rose-soft text-rose hover:bg-rose-soft/70'
+                        }`}
+                      >
+                        <Layers size={12} />
+                        {splitMode ? t('single_payment_mode') : t('mixed_payment_mode')}
+                      </button>
+                    </div>
+
+                    {customer && (
+                      <button
+                        onClick={() => {
+                          setAllowDebt((v) => {
+                            if (v) setPaidAmount('');
+                            return !v;
+                          });
+                        }}
+                        className={`mb-2.5 flex w-full items-center justify-center gap-2 rounded-xl border-2 px-4 py-2.5 text-sm font-semibold transition-all active:scale-[0.98] ${
+                          allowDebt
+                            ? 'border-amber bg-amber text-white shadow-sm'
+                            : 'border-ink/10 bg-surface text-ink hover:border-amber/40 hover:bg-amber-soft/30'
+                        }`}
+                      >
+                        <CreditCard size={15} />
+                        {t('allow_debt_toggle')}
+                      </button>
+                    )}
+
+                    {!splitMode ? (
+                      <div className="space-y-2.5">
+                        <div className="flex flex-wrap gap-2">
+                          {paymentMethods.map((pm) => (
+                            <button
+                              key={pm.id}
+                              onClick={() => setPaymentType(pm.code)}
+                              className={`rounded-xl border-2 px-4 py-2.5 text-sm font-semibold transition-all active:scale-[0.98] ${
+                                paymentType === pm.code
+                                  ? 'border-rose bg-rose text-white shadow-sm'
+                                  : 'border-ink/10 bg-surface text-ink hover:border-rose/40 hover:bg-rose-soft/30'
+                              }`}
+                            >
+                              {pm.display_name}
+                            </button>
+                          ))}
+                        </div>
+
+                        {allowDebt && (
+                          <div className="space-y-1 rounded-xl border border-sage/30 bg-sage-soft/20 p-3">
+                            <label className="text-xs text-warm-gray">{t('paid_now_label')}</label>
+                            <input
+                              type="number"
+                              min={0}
+                              max={total}
+                              value={paidAmount}
+                              onChange={(e) => setPaidAmount(e.target.value)}
+                              placeholder={formatNumber(total)}
+                              className="w-full appearance-none rounded-lg border border-ink/10 bg-surface px-2.5 py-1.5 text-sm font-data outline-none focus:border-sage [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                              style={{ MozAppearance: 'textfield' }}
+                            />
+                            {singleModeDebt > 0.01 && (
+                              <p className="text-xs text-sage">
+                                {t('remaining_becomes_debt')}: {formatNumber(singleModeDebt)}
+                              </p>
+                            )}
+                          </div>
+                        )}
+
+                        {paymentType === 'naqd' && (
+                          <div className="space-y-1.5 rounded-xl border border-ink/10 bg-porcelain p-3">
+                            <div className="flex items-center gap-2">
+                              <span className="shrink-0 text-xs text-warm-gray">{t('tendered_amount_label')}</span>
+                              <input
+                                type="number"
+                                min={0}
+                                value={tenderedAmount}
+                                onChange={(e) => setTenderedAmount(e.target.value)}
+                                className="min-w-0 flex-1 appearance-none rounded-lg border border-ink/10 bg-surface px-2.5 py-1.5 text-right text-sm font-data outline-none focus:border-rose [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                style={{ MozAppearance: 'textfield' }}
+                              />
+                            </div>
+                            {changeDue !== null && (
+                              <div className="flex items-center justify-between text-sm">
+                                <span className="text-warm-gray">{t('change_due_label')}</span>
+                                <span
+                                  className={`font-data font-semibold ${changeDue >= 0 ? 'text-sage' : 'text-danger'}`}
+                                >
+                                  {formatNumber(Math.abs(changeDue))}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5 rounded-xl border border-rose/25 bg-gradient-to-b from-rose-soft/40 to-transparent p-3">
+                        {splits.length > 0 && (
+                          <div className="space-y-1.5">
+                            {splits.map((s, i) => {
+                              const pm = paymentMethods.find((m) => m.code === s.type);
+                              return (
+                                <div
+                                  key={i}
+                                  className="flex items-center justify-between rounded-lg border border-ink/10 bg-surface px-3 py-2 text-sm shadow-sm"
+                                >
+                                  <span className="font-medium">{pm?.display_name ?? s.type}</span>
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-data font-medium">{formatNumber(Number(s.amount))}</span>
+                                    <button
+                                      onClick={() => removeSplitLine(i)}
+                                      aria-label={t('pos_remove')}
+                                      className="flex h-6 w-6 items-center justify-center rounded-full text-danger transition-colors hover:bg-danger-soft active:scale-90"
+                                    >
+                                      <Trash2 size={13} />
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        <div className="space-y-1.5">
+                          <select
+                            value={splitType}
+                            onChange={(e) => setSplitType(e.target.value)}
+                            disabled={remaining <= 0}
+                            className="w-full rounded-lg border border-ink/10 bg-surface px-2 py-2 text-sm outline-none focus:border-rose disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {paymentMethods.map((pm) => (
+                              <option key={pm.code} value={pm.code}>
+                                {pm.display_name}
+                              </option>
+                            ))}
+                          </select>
+                          <div className="flex gap-1.5">
+                            <input
+                              type="number"
+                              min={0}
+                              max={remaining > 0 ? remaining : 0}
+                              value={splitAmount}
+                              onChange={(e) => {
+                                const v = e.target.value;
+                                if (v === '' || (Number(v) <= remaining && Number(v) >= 0)) {
+                                  setSplitAmount(v);
+                                }
+                              }}
+                              disabled={remaining <= 0}
+                              placeholder={t('split_amount_placeholder')}
+                              className="min-w-0 flex-1 appearance-none rounded-lg border border-ink/10 bg-surface px-2.5 py-2 text-sm font-data outline-none focus:border-rose disabled:cursor-not-allowed disabled:opacity-50 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                              style={{ MozAppearance: 'textfield' }}
+                            />
+                            <Button
+                              size="sm"
+                              onClick={addSplitLine}
+                              disabled={remaining <= 0 || !splitAmount}
+                              className="shrink-0 active:scale-95"
+                            >
+                              {t('add_payment_line')}
+                            </Button>
+                          </div>
+                        </div>
+
+                        <div
+                          className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm transition-colors ${
+                            remaining > 0.01 ? 'bg-surface' : 'bg-sage-soft/60'
+                          }`}
+                        >
+                          <span className="text-warm-gray">{t('remaining_to_pay')}</span>
+                          <span className={`font-data font-semibold ${remaining > 0.01 ? 'text-amber' : 'text-sage'}`}>
+                            {remaining > 0.01 ? formatNumber(remaining) : t('fully_paid_label')}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="space-y-1 pt-1">
+                  {(discountAmount > 0 || bonusUsed > 0) && (
+                    <>
+                      <div className="flex items-center justify-between text-sm text-warm-gray">
+                        <span>{t('subtotal_label')}</span>
+                        <span className="font-data">{formatNumber(subtotal)} so'm</span>
+                      </div>
+                      {discountAmount > 0 && (
+                        <div className="flex items-center justify-between text-sm text-amber">
+                          <span>{t('discount_label')}</span>
+                          <span className="font-data">-{formatNumber(discountAmount)} so'm</span>
+                        </div>
+                      )}
+                      {bonusUsed > 0 && (
+                        <div className="flex items-center justify-between text-sm text-sage">
+                          <span>{t('bonus_used_label')}</span>
+                          <span className="font-data">-{formatNumber(bonusUsed)} so'm</span>
+                        </div>
+                      )}
+                    </>
+                  )}
+                  <div className="flex items-center justify-between font-medium">
+                    <span>{t('pos_total')}</span>
+                    <span className="font-data text-lg">{formatNumber(total)} so'm</span>
+                  </div>
+                </div>
+
+                {error && <p className="mt-1 text-sm text-danger">{error}</p>}
+
+                <div className="mt-2 flex gap-2">
+                  <Button
+                    variant="secondary"
+                    onClick={handleHoldSale}
+                    className="min-h-[46px] rounded-xl transition-all active:scale-95"
+                    title={t('hold_sale')}
+                  >
+                    <PauseCircle size={16} />
+                  </Button>
+                  <Button
+                    onClick={handleCheckout}
+                    disabled={isPending || (splitMode && Math.abs(remaining) > 0.01 && !allowDebt)}
+                    className="min-h-[46px] flex-1 rounded-xl text-base font-semibold shadow-sm transition-all active:scale-[0.98]"
+                  >
+                    {isPending ? t('pos_processing') : t('pos_pay_cash')}
+                  </Button>
+                </div>
+                {splitMode && Math.abs(remaining) > 0.01 && !allowDebt && (
+                  <p className="text-center text-xs text-amber">{t('payments_must_match_total')}</p>
+                )}
+                {splitMode && Math.abs(remaining) > 0.01 && allowDebt && (
+                  <p className="text-center text-xs text-sage">
+                    {t('remaining_becomes_debt')}: {formatNumber(remaining)}
+                  </p>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {receipt && (
+        <PosReceipt
+          company={company}
+          orderNumber={receipt.orderNumber}
+          createdAt={receipt.createdAt}
+          cashierName={cashierName}
+          customerName={receipt.customerName}
+          items={receipt.items}
+          subtotal={receipt.subtotal}
+          discount={receipt.discount}
+          total={receipt.total}
+          payments={receipt.payments}
+          onClose={() => setReceipt(null)}
+        />
+      )}
+    </div>
+  );
+}

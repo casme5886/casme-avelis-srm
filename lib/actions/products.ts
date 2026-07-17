@@ -1,0 +1,503 @@
+'use server';
+
+import { createClient } from '@/lib/supabase/server';
+import { requireRole, requireAuth } from '@/lib/auth/require-role';
+import { revalidatePath } from 'next/cache';
+import { sanitizeSearchTerm } from '@/lib/utils';
+
+type NameI18n = { uz: string; ru?: string; en?: string };
+
+type CreateProductInput = {
+  /** Ixtiyoriy — berilmasa avtomatik generatsiya qilinadi (generateSku()). */
+  sku?: string;
+  barcode?: string;
+  nameI18n: NameI18n;
+  descriptionI18n?: NameI18n;
+  categoryId?: string;
+  brandId?: string;
+  unit?: string;
+  costPrice: number;
+  salePrice: number; // FAQAT dastlabki yaratishda to'g'ridan-to'g'ri kiritiladi
+  imageUrl?: string;
+  hasSerialTracking?: boolean;
+  isBundle?: boolean;
+  /** ✅ YANGI: og'irlik bo'yicha sotiladigan mahsulotmi. */
+  isWeighted?: boolean;
+  /** ✅ YANGI: ulgurji savdo narxi — sale_price'dan mustaqil, hozircha faqat ma'lumot uchun. */
+  wholesalePrice?: number;
+  /** ✅ YANGI: asosiy yetkazib beruvchi — ixtiyoriy, faqat ma'lumot uchun. */
+  primarySupplierId?: string;
+  /** Ixtiyoriy: markaziy ombor uchun boshlang'ich minimal qoldiq chegarasi
+   * (kam qoldiq ogohlantirishi shu qiymatga nisbatan ishlaydi). Bu
+   * `products` emas, `warehouse_stock.min_quantity`ga yoziladi —
+   * shuning uchun mahsulot yaratilgandan KEYIN alohida upsert qilinadi. */
+  minQuantity?: number;
+};
+
+/** SKU kiritilmagan holatda avtomatik, taxminan noyob kod generatsiya
+ * qiladi — sana-vaqt asosli prefiks + 4 ta tasodifiy belgi. `products.sku`
+ * UNIQUE bo'lgani uchun, juda kam ehtimolli to'qnashuvda insert xato
+ * beradi (foydalanuvchi qo'lda SKU kiritib qayta urinishi mumkin). */
+function generateSku(): string {
+  const datePart = new Date().toISOString().slice(2, 10).replace(/-/g, '');
+  const randomPart = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `SKU-${datePart}-${randomPart}`;
+}
+
+/**
+ * Yangi mahsulot yaratadi. DIQQAT: bu yerda `salePrice` to'g'ridan-to'g'ri
+ * kiritiladi (guard trigger faqat UPDATE'ni bloklaydi, INSERT'ni emas —
+ * chunki yangi mahsulotda "eski narx" tushunchasi yo'q, tasdiqlash
+ * oqimi shart emas).
+ */
+export async function createProductAction(input: CreateProductInput) {
+  await requireRole(['admin', 'menejer']);
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from('products')
+    .insert({
+      sku: input.sku?.trim() || generateSku(),
+      barcode: input.barcode ?? null,
+      name_i18n: input.nameI18n,
+      description_i18n: input.descriptionI18n ?? {},
+      category_id: input.categoryId ?? null,
+      brand_id: input.brandId ?? null,
+      unit: input.unit ?? 'dona',
+      cost_price: input.costPrice,
+      sale_price: input.salePrice,
+      image_url: input.imageUrl ?? null,
+      has_serial_tracking: input.hasSerialTracking ?? false,
+      is_bundle: input.isBundle ?? false,
+      is_weighted: input.isWeighted ?? false,
+      wholesale_price: input.wholesalePrice ?? 0,
+      primary_supplier_id: input.primarySupplierId ?? null,
+    })
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+
+  // Ixtiyoriy: min_quantity berilgan bo'lsa, markaziy (birinchi faol)
+  // ombor uchun warehouse_stock qatorini oldindan yaratamiz. Bu qator
+  // odatda birinchi kirim (receive_stock_batch) paytida avtomatik
+  // yaratiladi, lekin min_quantity'ni ERTAROQ belgilash uchun bu yerda
+  // ham (0 qoldiq bilan) tayyorlab qo'yamiz — shunda kam qoldiq
+  // ogohlantirishi mahsulot birinchi marta kirim qilinmasdan oldin ham
+  // to'g'ri ishlaydi.
+  if (input.minQuantity !== undefined) {
+    const { data: warehouse } = await supabase
+      .from('warehouses')
+      .select('id')
+      .eq('is_active', true)
+      .limit(1)
+      .single();
+
+    if (warehouse) {
+      await supabase
+        .from('warehouse_stock')
+        .upsert(
+          { product_id: data.id, warehouse_id: warehouse.id, min_quantity: input.minQuantity },
+          { onConflict: 'product_id,warehouse_id' }
+        );
+    }
+  }
+
+  revalidatePath('/products');
+  return data;
+}
+
+type UpdateProductBasicInfoInput = {
+  productId: string;
+  nameI18n?: NameI18n;
+  descriptionI18n?: NameI18n;
+  categoryId?: string | null;
+  brandId?: string | null;
+  costPrice?: number; // eslatma: sale_price BU YERDA YO'Q — ataylab
+  imageUrl?: string | null;
+  isActive?: boolean;
+  /** warehouse_stock.min_quantity — hozircha barcha omborlar uchun bir
+   * xil qiymatga o'rnatiladi (loyihada hozircha 1 ta markaziy ombor). */
+  minQuantity?: number;
+  // ✅ YANGI: Yaratish formasida bor edi, Tahrirlashda yo'q edi —
+  // endi ikkalasida ham bir xil maydonlar tahrirlanadi.
+  unit?: string;
+  isWeighted?: boolean;
+  hasSerialTracking?: boolean;
+  wholesalePrice?: number;
+  primarySupplierId?: string | null;
+};
+
+/**
+ * Mahsulotning ASOSIY (narxdan tashqari) maydonlarini yangilaydi.
+ *
+ * ⚠️ `sale_price` BU FUNKSIYADA ATAYLAB YO'Q. DB darajasidagi
+ * `guard_direct_price_change` trigger buni baribir bloklardi, lekin
+ * ilova darajasida ham foydalanuvchiga noto'g'ri signal bermaslik
+ * uchun (masalan "nega saqlanmadi" degan chalkashlik) — narx
+ * o'zgartirish uchun requestPriceChangeAction/adminSetPriceAction
+ * ishlatilishi kerakligini aniq ko'rsatamiz.
+ */
+export async function updateProductBasicInfoAction(input: UpdateProductBasicInfoInput) {
+  await requireRole(['admin', 'menejer']);
+  const supabase = await createClient();
+
+  const { productId, ...rest } = input;
+  const updatePayload: Record<string, unknown> = {};
+
+  if (rest.nameI18n !== undefined) updatePayload.name_i18n = rest.nameI18n;
+  if (rest.descriptionI18n !== undefined) updatePayload.description_i18n = rest.descriptionI18n;
+  if (rest.categoryId !== undefined) updatePayload.category_id = rest.categoryId;
+  if (rest.brandId !== undefined) updatePayload.brand_id = rest.brandId;
+  if (rest.costPrice !== undefined) updatePayload.cost_price = rest.costPrice;
+  if (rest.imageUrl !== undefined) updatePayload.image_url = rest.imageUrl;
+  if (rest.isActive !== undefined) updatePayload.is_active = rest.isActive;
+  if (rest.unit !== undefined) updatePayload.unit = rest.unit;
+  if (rest.isWeighted !== undefined) updatePayload.is_weighted = rest.isWeighted;
+  if (rest.hasSerialTracking !== undefined) updatePayload.has_serial_tracking = rest.hasSerialTracking;
+  if (rest.wholesalePrice !== undefined) updatePayload.wholesale_price = rest.wholesalePrice;
+  if (rest.primarySupplierId !== undefined) updatePayload.primary_supplier_id = rest.primarySupplierId;
+
+  const { data, error } = await supabase
+    .from('products')
+    .update(updatePayload)
+    .eq('id', productId)
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+
+  if (rest.minQuantity !== undefined) {
+    // Hozircha loyihada 1 ta markaziy ombor — barcha mavjud
+    // warehouse_stock qatorlariga bir xil min_quantity qo'llaniladi.
+    await supabase
+      .from('warehouse_stock')
+      .update({ min_quantity: rest.minQuantity })
+      .eq('product_id', productId);
+  }
+
+  revalidatePath('/products');
+  revalidatePath(`/products/${productId}`);
+  return data;
+}
+
+/**
+ * Mahsulotni ARXIVLAYDI (soft delete — deleted_at o'rnatiladi).
+ *
+ * ⚠️ MUHIM CHEKLOV: 007_rls.sql'dagi "products_delete" policy hozircha
+ * admin uchun HAQIQIY SQL DELETE'ga ham ruxsat beradi. Ushbu action
+ * ATAYLAB faqat UPDATE (soft delete) ishlatadi va hech qachon
+ * `.delete()` chaqirmaydi — lekin agar kimdir to'g'ridan-to'g'ri
+ * Supabase client orqali DELETE yuborsa, DB buni hozircha bloklamaydi.
+ * TAVSIYA: keyingi SQL patch'da "products_delete" policyni olib
+ * tashlab, faqat shu soft-delete yo'lini qoldirish kerak.
+ */
+export async function archiveProductAction(productId: string) {
+  await requireRole(['admin']);
+  const supabase = await createClient();
+
+  const { error } = await supabase
+    .from('products')
+    .update({ deleted_at: new Date().toISOString(), is_active: false })
+    .eq('id', productId);
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath('/products');
+}
+
+export async function restoreProductAction(productId: string) {
+  await requireRole(['admin']);
+  const supabase = await createClient();
+
+  const { error } = await supabase
+    .from('products')
+    .update({ deleted_at: null, is_active: true })
+    .eq('id', productId);
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath('/products');
+}
+
+/**
+ * Kanal bo'yicha narx belgilash (Casme/Avelis/Offline uchun alohida
+ * narx). Bu jadval (`product_channel_prices`) guard trigger bilan
+ * himoyalanmagan — bevosita admin/menejer UPDATE qila oladi (chunki
+ * "asosiy narx" emas, kanal-maxsus override).
+ */
+export async function setChannelPriceAction(input: {
+  productId: string;
+  channel: 'casme' | 'avelis' | 'offline';
+  price: number;
+}) {
+  await requireRole(['admin', 'menejer']);
+  const supabase = await createClient();
+
+  const { error } = await supabase
+    .from('product_channel_prices')
+    .upsert(
+      { product_id: input.productId, channel: input.channel, price: input.price },
+      { onConflict: 'product_id,channel' }
+    );
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath('/products');
+  revalidatePath(`/products/${input.productId}`);
+}
+
+// =====================================================================
+// NARX TASDIQLASH OQIMI (Price Change Approval)
+// RISK MATRIX: barchasi 🟢 Past — DB darajasida require_admin() bilan
+// qo'shimcha himoyalangan. Shunga qaramay, ilova darajasida ham aniq
+// requireRole qo'yilgan (ikki qatlamli himoya tamoyili).
+// =====================================================================
+
+/**
+ * Menejer (yoki admin) narx o'zgartirish so'rovini yuboradi.
+ * DIQQAT: `request_price_change()` RPC SECURITY INVOKER — ya'ni bu
+ * chaqiruv chaqiruvchining O'Z RLS huquqidan foydalanadi
+ * (price_change_requests uchun INSERT policy 007-da mavjud).
+ */
+export async function requestPriceChangeAction(input: {
+  productId: string;
+  newPrice: number;
+  reason: string;
+}) {
+  const user = await requireRole(['admin', 'menejer']);
+  const supabase = await createClient();
+
+  const { data, error } = await supabase.rpc('request_price_change', {
+    p_product_id: input.productId,
+    p_new_price: input.newPrice,
+    p_reason: input.reason,
+    p_requested_by: user.id,
+  });
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath('/products');
+  return data;
+}
+
+export async function approvePriceChangeAction(requestId: string) {
+  const user = await requireRole(['admin']);
+  const supabase = await createClient();
+
+  const { error } = await supabase.rpc('approve_price_change', {
+    p_request_id: requestId,
+    p_approved_by: user.id,
+  });
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath('/products');
+}
+
+export async function rejectPriceChangeAction(requestId: string, reason?: string) {
+  const user = await requireRole(['admin']);
+  const supabase = await createClient();
+
+  const { error } = await supabase.rpc('reject_price_change', {
+    p_request_id: requestId,
+    p_rejected_by: user.id,
+    p_reason: reason ?? null,
+  });
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath('/products');
+}
+
+/**
+ * Admin uchun tezkor narx o'zgartirish — tasdiqlash oqimisiz.
+ */
+export async function adminSetPriceAction(input: {
+  productId: string;
+  newPrice: number;
+  reason?: string;
+}) {
+  const user = await requireRole(['admin']);
+  const supabase = await createClient();
+
+  const { error } = await supabase.rpc('admin_set_price', {
+    p_product_id: input.productId,
+    p_new_price: input.newPrice,
+    p_admin_id: user.id,
+    p_reason: input.reason ?? null,
+  });
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath('/products');
+}
+
+export async function listPendingPriceRequestsAction() {
+  await requireRole(['admin', 'menejer']);
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from('price_change_requests')
+    .select('*, products(sku, name_i18n)')
+    .eq('status', 'pending')
+    .order('created_at', { ascending: false });
+
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+// =====================================================================
+// KATEGORIYA / BREND (o'qish — hammaga; yozish — admin/menejer)
+// =====================================================================
+
+export async function createCategoryAction(input: { name: string; parentId?: string }) {
+  await requireRole(['admin', 'menejer']);
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from('categories')
+    .insert({ name: input.name, parent_id: input.parentId ?? null })
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath('/products/categories');
+  return data;
+}
+
+export async function createBrandAction(name: string) {
+  await requireRole(['admin', 'menejer']);
+  const supabase = await createClient();
+
+  const { data, error } = await supabase.from('brands').insert({ name }).select().single();
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath('/products/brands');
+  return data;
+}
+
+/**
+ * Ro'yxat/qidiruv — barcha rollarga ochiq (RLS "products_select"
+ * `auth.role() = 'authenticated'` — shuning uchun bu yerda faqat
+ * requireAuth() yetarli, requireRole() shart emas).
+ */
+export async function listProductsAction(searchTerm?: string) {
+  await requireAuth();
+  const supabase = await createClient();
+
+  let query = supabase
+    .from('products')
+    .select('*, categories(name), brands(name)')
+    .is('deleted_at', null)
+    .order('created_at', { ascending: false });
+
+  if (searchTerm) {
+    const safe = sanitizeSearchTerm(searchTerm);
+    query = query.or(`sku.ilike.%${safe}%,barcode.ilike.%${safe}%`);
+  }
+
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function getProductByIdAction(productId: string) {
+  await requireAuth();
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from('products')
+    .select('*, categories(id, name), brands(id, name)')
+    .eq('id', productId)
+    .single();
+
+  if (error) throw new Error('Mahsulot topilmadi');
+  return data;
+}
+
+export async function listCategoriesAction() {
+  await requireAuth();
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from('categories')
+    .select('id, name')
+    .is('deleted_at', null)
+    .order('name');
+
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function listBrandsAction() {
+  await requireAuth();
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from('brands')
+    .select('id, name')
+    .is('deleted_at', null)
+    .order('name');
+
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/** SKU bo'yicha aniq mahsulot qidirish — defect/return kabi formalarda
+ * "mahsulotni topish" oqimi uchun. */
+export async function findProductBySkuAction(sku: string) {
+  await requireAuth();
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from('products')
+    .select('id, sku, name_i18n, cost_price')
+    .eq('sku', sku)
+    .is('deleted_at', null)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/**
+ * ⚠️ UI-REDIZAYN UCHUN QO'SHILGAN YAGONA YANGI FUNKSIYA (Products KPI
+ * karta — "Arxivlangan" ko'rsatkichi uchun). Mavjud funksiyalarning
+ * HECH BIRI o'zgartirilmadi — bu FAQAT-O'QISH, mavjud
+ * `archiveProductAction()`/`restoreProductAction()` bilan bir xil
+ * "deleted_at" maydonini hisoblaydi, hech qanday yangi biznes qoida
+ * kiritmaydi.
+ */
+export async function getArchivedProductsCountAction(): Promise<number> {
+  await requireAuth();
+  const supabase = await createClient();
+
+  const { count, error } = await supabase
+    .from('products')
+    .select('*', { count: 'exact', head: true })
+    .not('deleted_at', 'is', null);
+
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
+/** ✅ YANGI: arxivlangan mahsulotlarning TO'LIQ ro'yxati — avvalgi
+ * funksiya faqat SONINI qaytarardi. "Tiklash" tugmasi ishlashi uchun
+ * ro'yxatning o'zi kerak — u hozirgacha hech qayerda ko'rsatilmagan
+ * edi, shuning uchun arxivlangan mahsulotni QAYTARIB BO'LMAS edi. */
+export async function listArchivedProductsAction() {
+  await requireAuth();
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from('products')
+    .select('*, categories(name), brands(name)')
+    .not('deleted_at', 'is', null)
+    .order('deleted_at', { ascending: false });
+
+  if (error) throw new Error(error.message);
+  return data;
+}

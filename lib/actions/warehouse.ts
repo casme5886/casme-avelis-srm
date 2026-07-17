@@ -1,0 +1,471 @@
+'use server';
+
+import { createClient } from '@/lib/supabase/server';
+import { requireRole, requireAuth } from '@/lib/auth/require-role';
+import { revalidatePath } from 'next/cache';
+import { formatZodError } from '@/lib/utils/zod-error';
+import { z } from 'zod';
+
+// =====================================================================
+// KIRIM / PURCHASE ORDER
+// RISK MATRIX: receive_stock_batch, receive_purchase_order — 🔴 YUQORI
+// (soxta tannarx/miqdor bilan stock in'ektsiya qilish mumkin).
+// Shuning uchun BU YERDA faqat admin/omborchi — operator/kassir/menejer
+// HATTO O'QISH huquqiga ega bo'lsa ham (menejer RLS orqali stock_batches
+// select qila oladi), YOZISHGA ruxsat yo'q.
+// =====================================================================
+
+type ReceiveStockBatchInput = {
+  productId: string;
+  warehouseId: string;
+  quantity: number;
+  costPrice: number;
+  lotNumber?: string;
+  batchNumber?: string;
+  manufactureDate?: string;
+  expirationDate?: string;
+  supplierId?: string;
+};
+
+/** Qo'lda (Purchase Order'siz) ombor kirimi — masalan qoldiqni tuzatish uchun. */
+export async function receiveStockBatchAction(input: ReceiveStockBatchInput) {
+  const user = await requireRole(['admin', 'omborchi']);
+  const supabase = await createClient();
+
+  const { data, error } = await supabase.rpc('receive_stock_batch', {
+    p_product_id: input.productId,
+    p_warehouse_id: input.warehouseId,
+    p_quantity: input.quantity,
+    p_cost_price: input.costPrice,
+    p_lot_number: input.lotNumber ?? null,
+    p_batch_number: input.batchNumber ?? null,
+    p_manufacture_date: input.manufactureDate ?? null,
+    p_expiration_date: input.expirationDate ?? null,
+    p_supplier_id: input.supplierId ?? null,
+    p_created_by: user.id,
+  });
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath('/warehouse/stock');
+  revalidatePath('/warehouse/movements');
+  return data;
+}
+
+type CreatePurchaseOrderInput = {
+  supplierId: string;
+  warehouseId: string;
+  expectedDate?: string;
+  items: Array<{
+    productId: string;
+    quantity: number;
+    unitCost: number;
+    lotNumber?: string;
+    batchNumber?: string;
+    manufactureDate?: string;
+    expirationDate?: string;
+  }>;
+};
+
+/**
+ * Yangi Purchase Order yaratadi (draft/pending holatida).
+ *
+ * RISK MATRIX: create_purchase_order — 🟢 Past (008-patch orqali RPC
+ * ICHIDA require role tekshiruvi bor: admin/omborchi).
+ *
+ * ✅ REFAKTOR (talab #4): endi bu action FAQAT RPC chaqiradi — avvalgi
+ * ikki-bosqichli INSERT + compensating DELETE (TOCTOU'ga qisman ochiq
+ * va to'liq atomik bo'lmagan) yechim olib tashlandi. Butun jarayon
+ * (`purchase_orders` + barcha `purchase_order_items`) endi BITTA
+ * PostgreSQL funksiya chaqiruvi ichida — agar biror item xato bersa,
+ * PostgreSQL BUTUN operatsiyani (shu jumladan `purchase_orders`
+ * qatorini ham) avtomatik ROLLBACK qiladi. Server Action'da endi
+ * hech qanday compensating logika, hech qanday qo'lda ikkinchi so'rov
+ * yo'q — faqat RPC chaqiruvi.
+ */
+export async function createPurchaseOrderAction(input: CreatePurchaseOrderInput) {
+  const user = await requireRole(['admin', 'omborchi']);
+  const supabase = await createClient();
+
+  const { data: purchaseOrderId, error } = await supabase.rpc('create_purchase_order', {
+    p_supplier_id: input.supplierId,
+    p_warehouse_id: input.warehouseId,
+    p_items: input.items.map((item) => ({
+      product_id: item.productId,
+      quantity: item.quantity,
+      unit_cost: item.unitCost,
+      lot_number: item.lotNumber ?? null,
+      batch_number: item.batchNumber ?? null,
+      manufacture_date: item.manufactureDate ?? null,
+      expiration_date: item.expirationDate ?? null,
+    })),
+    p_expected_date: input.expectedDate ?? null,
+    p_created_by: user.id,
+  });
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath('/suppliers/purchase-orders');
+  return { id: purchaseOrderId };
+}
+
+/** RISK MATRIX: receive_purchase_order — 🔴 YUQORI. Faqat admin/omborchi. */
+export async function receivePurchaseOrderAction(purchaseOrderId: string) {
+  const user = await requireRole(['admin', 'omborchi']);
+  const supabase = await createClient();
+
+  const { error } = await supabase.rpc('receive_purchase_order', {
+    p_purchase_order_id: purchaseOrderId,
+    p_received_by: user.id,
+  });
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath('/suppliers/purchase-orders');
+  revalidatePath('/warehouse/stock');
+}
+
+export async function cancelPurchaseOrderAction(purchaseOrderId: string) {
+  const user = await requireRole(['admin', 'omborchi']);
+  const supabase = await createClient();
+
+  const { error } = await supabase.rpc('cancel_purchase_order', {
+    p_po_id: purchaseOrderId,
+    p_cancelled_by: user.id,
+  });
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath('/suppliers/purchase-orders');
+}
+
+// =====================================================================
+// BRAK / QAYTARISH
+// =====================================================================
+
+/** RISK MATRIX: process_defect — 🔴 YUQORI (stock+moliyaviy ta'sir). */
+export async function processDefectAction(input: {
+  productId: string;
+  warehouseId: string;
+  quantity: number;
+  reason: string;
+  serialNumber?: string;
+}) {
+  const user = await requireRole(['admin', 'omborchi']);
+  const supabase = await createClient();
+
+  const { data, error } = await supabase.rpc('process_defect', {
+    p_product_id: input.productId,
+    p_warehouse_id: input.warehouseId,
+    p_quantity: input.quantity,
+    p_reason: input.reason,
+    p_found_by: user.id,
+    p_serial_number: input.serialNumber ?? null,
+  });
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath('/warehouse/stock');
+  revalidatePath('/defects');
+  return data;
+}
+
+/**
+ * RISK MATRIX: process_return — 🔴 YUQORI. Kassir ham chaqira oladi
+ * (masalan POS'da mijoz mahsulotni qaytarganda), shuning uchun ro'yxat
+ * kengroq — lekin operator/omborchi'dan tashqari (omborchi qaytarishni
+ * emas, faqat brakni ko'radi/boshqaradi — biznes ajratmasi shunday).
+ */
+export async function processReturnAction(input: {
+  orderItemId: string;
+  quantity: number;
+  reason: string;
+  isResellable: boolean;
+  refundAmount?: number;
+  refundPaymentType?: string;
+  serialNumber?: string;
+}) {
+  const user = await requireRole(['admin', 'menejer', 'kassir']);
+  const supabase = await createClient();
+
+  const { data, error } = await supabase.rpc('process_return', {
+    p_order_item_id: input.orderItemId,
+    p_quantity: input.quantity,
+    p_reason: input.reason,
+    p_is_resellable: input.isResellable,
+    p_refund_amount: input.refundAmount ?? 0,
+    p_refund_payment_type: input.refundPaymentType ?? 'naqd',
+    p_processed_by: user.id,
+    p_serial_number: input.serialNumber ?? null,
+  });
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath('/warehouse/stock');
+  revalidatePath('/returns');
+  return data;
+}
+
+// =====================================================================
+// INVENTARIZATSIYA
+// RISK MATRIX: close_inventory_count — 🔴 YUQORI (stockni sokin
+// tuzatadi). Faqat admin/omborchi.
+// =====================================================================
+
+export async function openInventoryCountAction(warehouseId: string) {
+  const user = await requireRole(['admin', 'omborchi']);
+  const supabase = await createClient();
+
+  const { data, error } = await supabase.rpc('open_inventory_count', {
+    p_warehouse_id: warehouseId,
+    p_started_by: user.id,
+  });
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath('/warehouse/inventory');
+  return data;
+}
+
+export async function recordInventoryCountItemAction(input: {
+  countId: string;
+  productId: string;
+  countedQuantity: number;
+}) {
+  const user = await requireRole(['admin', 'omborchi']);
+  const supabase = await createClient();
+
+  const { error } = await supabase.rpc('record_inventory_count_item', {
+    p_count_id: input.countId,
+    p_product_id: input.productId,
+    p_counted_quantity: input.countedQuantity,
+    p_counted_by: user.id,
+  });
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath('/warehouse/inventory');
+}
+
+export async function closeInventoryCountAction(countId: string) {
+  const user = await requireRole(['admin', 'omborchi']);
+  const supabase = await createClient();
+
+  const { error } = await supabase.rpc('close_inventory_count', {
+    p_count_id: countId,
+    p_closed_by: user.id,
+  });
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath('/warehouse/inventory');
+  revalidatePath('/warehouse/stock');
+}
+
+// =====================================================================
+// O'QISH (barcha rollarga ochiq — RLS "wh_stock_select" hamma uchun)
+// =====================================================================
+
+export async function getWarehouseStockAction(warehouseId?: string) {
+  await requireAuth();
+  const supabase = await createClient();
+
+  let query = supabase
+    .from('warehouse_stock')
+    .select('*, products(sku, name_i18n, cost_price, category_id, brand_id, categories(name), brands(name))')
+    .order('updated_at', { ascending: false });
+
+  if (warehouseId) {
+    query = query.eq('warehouse_id', warehouseId);
+  }
+
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/** v_low_stock view'i — 007 RLS'da alohida policy yo'q, lekin view
+ * underlying warehouse_stock/products RLS'iga bo'ysunadi (barcha
+ * authenticated foydalanuvchi o'qiy oladi). */
+export async function getLowStockAction() {
+  await requireAuth();
+  const supabase = await createClient();
+
+  const { data, error } = await supabase.from('v_low_stock').select('*');
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/** Faqat admin/omborchi/menejer — stock_batches sezgir (tannarx bor). */
+export async function getExpiringBatchesAction(daysThreshold = 30) {
+  await requireRole(['admin', 'omborchi', 'menejer']);
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from('stock_batches')
+    .select('*, products(sku, name_i18n), warehouses(name)')
+    .not('expiration_date', 'is', null)
+    .lte('expiration_date', new Date(Date.now() + daysThreshold * 86400000).toISOString())
+    .gt('remaining_quantity', 0)
+    .order('expiration_date', { ascending: true });
+
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+// =====================================================================
+// ✅ YANGI QO'SHILDI (faqat o'qish) — har bir mahsulot uchun OXIRGI
+// KIRIM sanasini olish, Ombor qoldig'i sahifasida ko'rsatish uchun.
+// =====================================================================
+export async function getLastReceivedDatesAction() {
+  await requireAuth();
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from('stock_batches')
+    .select('product_id, received_at')
+    .order('received_at', { ascending: false });
+
+  if (error) throw new Error(error.message);
+
+  // Har bir mahsulot uchun ENG OXIRGI sanani olamiz (ro'yxat allaqachon
+  // received_at bo'yicha kamayish tartibida, shuning uchun BIRINCHI
+  // uchragan qiymat — eng so'nggisi).
+  const lastReceivedByProduct: Record<string, string> = {};
+  (data ?? []).forEach((row) => {
+    if (!lastReceivedByProduct[row.product_id]) {
+      lastReceivedByProduct[row.product_id] = row.received_at;
+    }
+  });
+
+  return lastReceivedByProduct;
+}
+
+/** Faol omborlar ro'yxati — forma select'lari uchun (odatda 1 ta
+ * markaziy ombor bo'ladi, lekin kelajakda ko'payishi mumkin). */
+export async function listWarehousesAction() {
+  await requireAuth();
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from('warehouses')
+    .select('id, name')
+    .eq('is_active', true)
+    .order('name');
+
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+// =====================================================================
+// ✅ YANGI QO'SHILDI — Omborlarni boshqarish (yaratish/tahrirlash/
+// to'liq ro'yxat, faol bo'lmaganlari ham). Faqat admin. Mavjud
+// `listWarehousesAction()`ga TEGILMADI (u boshqa joylarda dropdown
+// uchun ishlatiladi, faqat faol omborlarni qaytaradi).
+// =====================================================================
+
+export async function listAllWarehousesAction() {
+  await requireRole(['admin']);
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from('warehouses')
+    .select('id, name, is_active, branch_id, branches(name)')
+    .order('name');
+
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+const createWarehouseSchema = z.object({
+  name: z.string().min(2, 'nomi kamida 2 belgi bo\'lishi kerak'),
+  branchId: z.string().uuid().optional(),
+});
+
+export async function createWarehouseAction(input: z.input<typeof createWarehouseSchema>) {
+  await requireRole(['admin']);
+
+  const parsed = createWarehouseSchema.safeParse(input);
+  if (!parsed.success) throw formatZodError(parsed.error);
+  const d = parsed.data;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('warehouses')
+    .insert({ name: d.name, branch_id: d.branchId ?? null, is_active: true })
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+const updateWarehouseSchema = z.object({
+  warehouseId: z.string().uuid(),
+  name: z.string().min(2).optional(),
+  isActive: z.boolean().optional(),
+});
+
+export async function updateWarehouseAction(input: z.input<typeof updateWarehouseSchema>) {
+  await requireRole(['admin']);
+
+  const parsed = updateWarehouseSchema.safeParse(input);
+  if (!parsed.success) throw formatZodError(parsed.error);
+  const { warehouseId, ...rest } = parsed.data;
+
+  const updatePayload: Record<string, unknown> = {};
+  if (rest.name !== undefined) updatePayload.name = rest.name;
+  if (rest.isActive !== undefined) updatePayload.is_active = rest.isActive;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('warehouses')
+    .update(updatePayload)
+    .eq('id', warehouseId)
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+// =====================================================================
+// ✅ YANGI QO'SHILDI (faqat o'qish, mavjud yozish funksiyalariga
+// tegilmagan) — /warehouse/inventory UI sahifasi uchun.
+// =====================================================================
+
+/** Barcha inventarizatsiyalar tarixi (ochiq va yopiq) — admin/omborchi/menejer. */
+export async function listInventoryCountsAction() {
+  await requireRole(['admin', 'omborchi', 'menejer']);
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from('inventory_counts')
+    .select('*, warehouses(name), started_profile:profiles!inventory_counts_started_by_fkey(full_name), closed_profile:profiles!inventory_counts_closed_by_fkey(full_name)')
+    .order('started_at', { ascending: false });
+
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/** Bitta inventarizatsiyaning barcha item'lari (mahsulot, kutilgan/sanalgan/farq). */
+export async function getInventoryCountDetailAction(countId: string) {
+  await requireRole(['admin', 'omborchi', 'menejer']);
+  const supabase = await createClient();
+
+  const { data: count, error: countError } = await supabase
+    .from('inventory_counts')
+    .select('*, warehouses(name), started_profile:profiles!inventory_counts_started_by_fkey(full_name)')
+    .eq('id', countId)
+    .single();
+  if (countError) throw new Error(countError.message);
+
+  const { data: items, error: itemsError } = await supabase
+    .from('inventory_count_items')
+    .select('*, products(sku, name_i18n)')
+    .eq('inventory_count_id', countId)
+    .order('id');
+  if (itemsError) throw new Error(itemsError.message);
+
+  return { count, items };
+}

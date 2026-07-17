@@ -1,0 +1,8 @@
+-- =====================================================================
+-- 024_cleanup_additional_orphaned_wrappers_rollback.sql
+-- ⚠️ ESLATMA: eski (promo/gift-card'siz) wrapper versiyalari ATAYLAB
+-- qayta tiklanmaydi — ular eskirgan va ilova ularni chaqirmaydi. Agar
+-- biror sababdan zarur bo'lsa, bu ONGLI, alohida qaror bo'lishi kerak.
+-- =====================================================================
+-- (Bu migratsiya faqat DROP FUNCTION edi — qaytariladigan DDL o'zgarish
+-- yo'q, shuning uchun rollback amalda bo'sh.)

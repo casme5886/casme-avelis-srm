@@ -1,0 +1,618 @@
+'use server';
+
+import { formatZodError } from '@/lib/utils/zod-error';
+import { z } from 'zod';
+import { createClient } from '@/lib/supabase/server';
+import { requireRole } from '@/lib/auth/require-role';
+
+const dateRangeSchema = z.object({
+  fromDate: z.string().date(),
+  toDate: z.string().date(),
+  page: z.number().int().positive().default(1),
+  pageSize: z.number().int().positive().max(200).default(50),
+});
+
+/** ✅ BUG FIX: `toDate` ("2026-07-13") TIMESTAMP ustunlarga (created_at,
+ * started_at, paid_at) solishtirilganda, sana-string avtomatik shu
+ * kunning 00:00:00'siga aylanadi — natijada O'SHA KUNNING o'zidagi
+ * yozuvlar (masalan "bugungi sotuvlar") filtrdan chetda qolib ketardi.
+ * Bu funksiya kunning OXIRIGA (23:59:59.999) kengaytiradi. FAQAT
+ * TIMESTAMP ustunlar uchun ishlatiladi — DATE ustunlar (masalan
+ * `expenses.expense_date`) uchun kerak emas. */
+function endOfDay(dateStr: string): string {
+  return `${dateStr}T23:59:59.999`;
+}
+
+// =====================================================================
+// DASHBOARD — bugungi/oylik savdo, foyda, xarajat, cash flow, top
+// mahsulot/mijoz, kam qoldiq, supplier performance
+// RISK: 🟢 Past — barchasi FAQAT O'QISH, mavjud view'lardan.
+// =====================================================================
+export async function getDashboardSummaryAction() {
+  await requireRole(['admin', 'menejer']);
+
+  const supabase = await createClient();
+
+  const today = new Date().toISOString().slice(0, 10);
+  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+    .toISOString()
+    .slice(0, 10);
+
+  const [todaySales, monthSales, lowStock, topProducts, topCustomers, supplierPerf] =
+    await Promise.all([
+      supabase.from('v_order_profit').select('revenue, profit').gte('created_at', today),
+      supabase.from('v_order_profit').select('revenue, profit, channel').gte('created_at', monthStart),
+      supabase.from('v_low_stock').select('*').limit(5),
+      supabase
+        .from('order_items')
+        .select('product_id, quantity, products(name_i18n, sku)')
+        .order('quantity', { ascending: false })
+        .limit(5),
+      supabase
+        .from('orders')
+        .select('customer_id, total_amount, customers(full_name)')
+        .eq('status', 'completed')
+        .gte('created_at', monthStart)
+        .order('total_amount', { ascending: false })
+        .limit(5),
+      supabase.from('v_supplier_performance').select('*').order('on_time_percent', { ascending: false }).limit(5),
+    ]);
+
+  // ✅ YANGI: 5 ta qo'shimcha ma'lumot — mavjud so'rovlarga tegilmagan,
+  // faqat qo'shimcha parallel so'rovlar.
+  const [customerDebtRes, openShiftsRes, discrepancyShiftsRes, pendingOrdersRes, monthPaymentsRes, empPerfRes] =
+    await Promise.all([
+      supabase.from('debts').select('amount, paid_amount').eq('direction', 'bizga_qarz').eq('status', 'open'),
+      supabase.from('shifts').select('id', { count: 'exact', head: true }).eq('status', 'open'),
+      supabase
+        .from('shifts')
+        .select('id, cash_difference, ended_at, profiles(full_name), tills(name)')
+        .eq('status', 'closed')
+        .not('cash_difference', 'eq', 0)
+        .order('ended_at', { ascending: false })
+        .limit(5),
+      supabase.from('orders').select('id', { count: 'exact', head: true }).in('status', ['new', 'processing']),
+      supabase.from('payments').select('payment_type, amount').gte('paid_at', monthStart),
+      supabase.rpc('get_employee_performance_report', {
+        p_from_date: monthStart,
+        p_to_date: today,
+        p_limit: 5,
+        p_offset: 0,
+      }),
+    ]);
+
+  const totalCustomerDebt = (customerDebtRes.data ?? []).reduce(
+    (s, d) => s + (Number(d.amount) - Number(d.paid_amount)),
+    0
+  );
+
+  const paymentBreakdown: Record<string, number> = {};
+  (monthPaymentsRes.data ?? []).forEach((p: any) => {
+    paymentBreakdown[p.payment_type] = (paymentBreakdown[p.payment_type] ?? 0) + Number(p.amount);
+  });
+
+  const employeeKpi = (empPerfRes.data ?? [])
+    .map((row: any) => {
+      const commissionPercent = Number(row.commission_percent ?? 0);
+      const totalSales = Number(row.total_sales);
+      return {
+        name: row.full_name,
+        totalSales,
+        bonus: Math.round(totalSales * (commissionPercent / 100) * 100) / 100,
+      };
+    })
+    .sort((a: any, b: any) => b.bonus - a.bonus)
+    .slice(0, 3);
+
+  const todayRevenue = (todaySales.data ?? []).reduce((s, r) => s + Number(r.revenue), 0);
+  const todayProfit = (todaySales.data ?? []).reduce((s, r) => s + Number(r.profit), 0);
+  const monthRevenue = (monthSales.data ?? []).reduce((s, r) => s + Number(r.revenue), 0);
+  const monthProfit = (monthSales.data ?? []).reduce((s, r) => s + Number(r.profit), 0);
+
+  const monthByChannel: Record<string, number> = {};
+  (monthSales.data ?? []).forEach((r) => {
+    monthByChannel[r.channel] = (monthByChannel[r.channel] ?? 0) + Number(r.revenue);
+  });
+
+  return {
+    todayRevenue,
+    todayProfit,
+    monthRevenue,
+    monthProfit,
+    monthByChannel,
+    lowStock: lowStock.data ?? [],
+    topProducts: topProducts.data ?? [],
+    topCustomers: topCustomers.data ?? [],
+    supplierPerformance: supplierPerf.data ?? [],
+    totalCustomerDebt,
+    openShiftsCount: openShiftsRes.count ?? 0,
+    discrepancyShifts: discrepancyShiftsRes.data ?? [],
+    pendingOrdersCount: pendingOrdersRes.count ?? 0,
+    paymentBreakdown,
+    employeeKpi,
+  };
+}
+
+// =====================================================================
+// 1. SALES REPORT
+// =====================================================================
+const salesReportSchema = dateRangeSchema.extend({
+  channel: z.enum(['casme', 'avelis', 'offline']).optional(),
+  // ✅ YANGI: to'lov turi bo'yicha filtrlash uchun.
+  paymentType: z.string().optional(),
+});
+
+export async function getSalesReportAction(input: z.input<typeof salesReportSchema>) {
+  await requireRole(['admin', 'menejer']);
+
+  const parsed = salesReportSchema.safeParse(input);
+  if (!parsed.success) throw formatZodError(parsed.error);
+  const d = parsed.data;
+
+  const supabase = await createClient();
+
+  // ✅ YANGI: agar to'lov turi bo'yicha filtr berilgan bo'lsa, `payments`
+  // jadvaliga ICHKI (inner) qo'shiladi — faqat shu turdagi to'lovi bor
+  // orderlar qaytariladi. PostgREST'ning "embedded resource filter"
+  // sintaksisi ishlatilgan (`.eq('payments.payment_type', ...)`).
+  // Har doim: mijoz nomi, to'lov turi(lari), va mahsulotlar ro'yxati
+  // (hover uchun) ham qo'shildi.
+  const baseFields =
+    'id, order_number, channel, status, total_amount, payment_status, created_at, ' +
+    'cashier:profiles!orders_cashier_id_fkey(full_name), customers(full_name), ' +
+    'order_items(quantity, products(name_i18n))';
+  const selectCols = d.paymentType
+    ? `${baseFields}, payments!inner(payment_type)`
+    : `${baseFields}, payments(payment_type)`;
+
+  let query = supabase
+    .from('orders')
+    .select(selectCols, { count: 'exact' })
+    .eq('status', 'completed')
+    .gte('created_at', d.fromDate)
+    .lte('created_at', endOfDay(d.toDate))
+    .order('created_at', { ascending: false });
+
+  if (d.channel) query = query.eq('channel', d.channel);
+  if (d.paymentType) query = query.eq('payments.payment_type', d.paymentType);
+
+  const from = (d.page - 1) * d.pageSize;
+  query = query.range(from, from + d.pageSize - 1);
+
+  const { data, error, count } = await query;
+  if (error) throw new Error(error.message);
+
+  // Kunlik trend (chart uchun) — sahifalashdan mustaqil, butun davr bo'yicha
+  const { data: dailyTrend } = await supabase
+    .from('v_order_profit')
+    .select('created_at, revenue')
+    .gte('created_at', d.fromDate)
+    .lte('created_at', endOfDay(d.toDate))
+    .order('created_at', { ascending: true });
+
+  const trendByDay: Record<string, number> = {};
+  (dailyTrend ?? []).forEach((r) => {
+    const day = new Date(r.created_at).toISOString().slice(0, 10);
+    trendByDay[day] = (trendByDay[day] ?? 0) + Number(r.revenue);
+  });
+
+  // ✅ BUG FIX: `Object.entries()` JS obyektlarida SANA KO'RINISHIDAGI
+  // ("2026-07-13") kalitlar uchun tartibni kafolatlamaydi — natijada
+  // grafikda kunlar aralash-quralash (masalan 13 → 12) ko'rinardi.
+  // Endi kalitlar (sanalar) aniq o'sish tartibida saralanadi.
+  const chartEntries = Object.entries(trendByDay).sort(([a], [b]) => a.localeCompare(b));
+
+  return {
+    data,
+    chart: chartEntries.map(([day, revenue]) => ({ day, revenue })),
+    pagination: {
+      page: d.page,
+      pageSize: d.pageSize,
+      total: count ?? 0,
+      totalPages: Math.ceil((count ?? 0) / d.pageSize),
+    },
+  };
+}
+
+// =====================================================================
+// 2. INVENTORY REPORT
+// =====================================================================
+export async function getInventoryReportAction(input: {
+  page?: number;
+  pageSize?: number;
+  lowStockOnly?: boolean;
+  categoryId?: string;
+  brandId?: string;
+  sortBy?: 'name' | 'quantity' | 'value';
+  sortDir?: 'asc' | 'desc';
+}) {
+  await requireRole(['admin', 'menejer', 'omborchi']);
+
+  const page = input.page ?? 1;
+  const pageSize = input.pageSize ?? 50;
+
+  const supabase = await createClient();
+
+  // ✅ YANGI: kategoriya/brend nomlari ham qo'shildi (filtr uchun),
+  // saralash "nomi" bo'yicha ham qo'llab-quvvatlanadi. "Miqdor"/
+  // "qiymat" bo'yicha saralash mavjudligicha (total_quantity) qoladi
+  // — chunki "qiymat" DB darajasida hisoblanmaydi (JS'da olinadi).
+  // ✅ PostgREST'da ICHKI jadval ustuni bo'yicha filtrlash uchun
+  // "!inner" birlashtirish maslahati SHART — aks holda filtr jim
+  // e'tiborsiz qoldiriladi (bu FMB — Sales Report'dagi
+  // `payments!inner` bilan bir xil naqsh).
+  const needsInnerJoin = Boolean(input.categoryId || input.brandId);
+  let query = supabase
+    .from('warehouse_stock')
+    .select(
+      needsInnerJoin
+        ? '*, products!inner(sku, name_i18n, cost_price, category_id, brand_id, categories(name), brands(name))'
+        : '*, products(sku, name_i18n, cost_price, category_id, brand_id, categories(name), brands(name))',
+      { count: 'exact' }
+    );
+
+  if (input.sortBy === 'name') {
+    query = query.order('products(name_i18n)', { ascending: input.sortDir !== 'desc' });
+  } else {
+    query = query.order('total_quantity', { ascending: input.sortDir === 'asc' });
+  }
+
+  if (input.lowStockOnly) {
+    query = query.filter('total_quantity', 'lte', 'min_quantity');
+  }
+  if (input.categoryId) query = query.eq('products.category_id', input.categoryId);
+  if (input.brandId) query = query.eq('products.brand_id', input.brandId);
+
+  const from = (page - 1) * pageSize;
+  query = query.range(from, from + pageSize - 1);
+
+  const { data, error, count } = await query;
+  if (error) throw new Error(error.message);
+
+  const totalValuation = (data ?? []).reduce(
+    (s, row: any) => s + Number(row.total_quantity) * Number(row.products?.cost_price ?? 0),
+    0
+  );
+
+  return {
+    data,
+    totalValuation,
+    pagination: {
+      page,
+      pageSize,
+      total: count ?? 0,
+      totalPages: Math.ceil((count ?? 0) / pageSize),
+    },
+  };
+}
+
+// =====================================================================
+// 3. PROFIT REPORT (kanal bo'yicha)
+// ✅ SENIOR REVIEW FIX: endi `get_profit_report_summary()` RPC orqali
+// — SQL GROUP BY bilan agregatsiya, JS'da reduce/forEach YO'Q, butun
+// order_items to'plami serverga tortilmaydi (019-patch).
+// =====================================================================
+export async function getProfitReportAction(input: z.input<typeof dateRangeSchema>) {
+  await requireRole(['admin', 'menejer']);
+
+  const parsed = dateRangeSchema.safeParse(input);
+  if (!parsed.success) throw formatZodError(parsed.error);
+  const d = parsed.data;
+
+  const supabase = await createClient();
+
+  const [profitResult, expensesResult] = await Promise.all([
+    supabase.rpc('get_profit_report_summary', {
+      p_from_date: d.fromDate,
+      p_to_date: d.toDate,
+    }),
+    // ✅ YANGI: operatsion xarajatlar (ijara, oylik va h.k.) ham
+    // qo'shildi — avval "sof foyda" faqat yalpi foyda (savdo −
+    // tannarx) edi, xarajatlar hisobga olinmasdi.
+    supabase.from('expenses').select('amount').gte('expense_date', d.fromDate).lte('expense_date', d.toDate),
+  ]);
+
+  if (profitResult.error) throw new Error(profitResult.error.message);
+  if (expensesResult.error) throw new Error(expensesResult.error.message);
+
+  const byChannel: Record<string, { revenue: number; cost: number; profit: number }> = {};
+  const totals = { revenue: 0, cost: 0, profit: 0 };
+
+  for (const row of profitResult.data ?? []) {
+    byChannel[row.channel] = {
+      revenue: Number(row.revenue),
+      cost: Number(row.cost),
+      profit: Number(row.profit),
+    };
+    totals.revenue += Number(row.revenue);
+    totals.cost += Number(row.cost);
+    totals.profit += Number(row.profit);
+  }
+
+  const totalExpenses = (expensesResult.data ?? []).reduce((s, e) => s + Number(e.amount), 0);
+  const netProfit = totals.profit - totalExpenses;
+
+  return { byChannel, totals, totalExpenses, netProfit };
+}
+
+// =====================================================================
+// 4. EXPENSE REPORT
+// =====================================================================
+export async function getExpenseReportAction(
+  input: z.input<typeof dateRangeSchema> & { categoryId?: string }
+) {
+  await requireRole(['admin', 'menejer']);
+
+  const parsed = dateRangeSchema.safeParse(input);
+  if (!parsed.success) throw formatZodError(parsed.error);
+  const d = parsed.data;
+
+  const supabase = await createClient();
+
+  let query = supabase
+    .from('expenses')
+    .select('*, expense_categories(name)', { count: 'exact' })
+    .gte('expense_date', d.fromDate)
+    .lte('expense_date', d.toDate)
+    .order('expense_date', { ascending: false });
+
+  if (input.categoryId) query = query.eq('category_id', input.categoryId);
+
+  const from = (d.page - 1) * d.pageSize;
+  query = query.range(from, from + d.pageSize - 1);
+
+  const { data, error, count } = await query;
+  if (error) throw new Error(error.message);
+
+  const byCategory: Record<string, number> = {};
+  (data ?? []).forEach((e: any) => {
+    const name = e.expense_categories?.name ?? 'Boshqa';
+    byCategory[name] = (byCategory[name] ?? 0) + Number(e.amount);
+  });
+
+  return {
+    data,
+    byCategory,
+    pagination: {
+      page: d.page,
+      pageSize: d.pageSize,
+      total: count ?? 0,
+      totalPages: Math.ceil((count ?? 0) / d.pageSize),
+    },
+  };
+}
+
+// =====================================================================
+// 5. CUSTOMER DEBT REPORT
+// =====================================================================
+export async function getCustomerDebtReportAction(input: {
+  page?: number;
+  pageSize?: number;
+  sortDir?: 'asc' | 'desc';
+}) {
+  await requireRole(['admin', 'menejer']);
+
+  const page = input.page ?? 1;
+  const pageSize = input.pageSize ?? 50;
+
+  const supabase = await createClient();
+
+  const { data, error, count } = await supabase
+    .from('customers')
+    .select('id, full_name, phone, total_debt', { count: 'exact' })
+    .gt('total_debt', 0)
+    .order('total_debt', { ascending: input.sortDir === 'asc' })
+    .range((page - 1) * pageSize, page * pageSize - 1);
+
+  if (error) throw new Error(error.message);
+
+  const totalDebt = (data ?? []).reduce((s, c) => s + Number(c.total_debt), 0);
+
+  return {
+    data,
+    totalDebt,
+    pagination: { page, pageSize, total: count ?? 0, totalPages: Math.ceil((count ?? 0) / pageSize) },
+  };
+}
+
+/** ✅ YANGI QO'SHILDI — har bir mijoz uchun ENG ESKI ochiq qarz sanasi. */
+export async function getOldestDebtDatesAction(customerIds: string[]) {
+  await requireRole(['admin', 'menejer']);
+  if (customerIds.length === 0) return {};
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('debts')
+    .select('customer_id, created_at')
+    .in('customer_id', customerIds)
+    .eq('direction', 'bizga_qarz')
+    .eq('status', 'open')
+    .order('created_at', { ascending: true });
+
+  if (error) throw new Error(error.message);
+
+  const map: Record<string, string> = {};
+  (data ?? []).forEach((row) => {
+    if (row.customer_id && !map[row.customer_id]) map[row.customer_id] = row.created_at;
+  });
+  return map;
+}
+
+// =====================================================================
+// 6. EMPLOYEE PERFORMANCE (kassir/operator sotuvlari)
+// ✅ SENIOR REVIEW FIX: `get_employee_performance_report()` RPC —
+// SQL GROUP BY + LIMIT/OFFSET, JS'da forEach agregatsiya YO'Q,
+// sahifalash endi DB darajasida (019-patch).
+// =====================================================================
+export async function getEmployeePerformanceAction(input: z.input<typeof dateRangeSchema>) {
+  await requireRole(['admin', 'menejer']);
+
+  const parsed = dateRangeSchema.safeParse(input);
+  if (!parsed.success) throw formatZodError(parsed.error);
+  const d = parsed.data;
+
+  const supabase = await createClient();
+
+  const [reportResult, countResult] = await Promise.all([
+    supabase.rpc('get_employee_performance_report', {
+      p_from_date: d.fromDate,
+      p_to_date: d.toDate,
+      p_limit: d.pageSize,
+      p_offset: (d.page - 1) * d.pageSize,
+    }),
+    supabase.rpc('get_employee_performance_count', {
+      p_from_date: d.fromDate,
+      p_to_date: d.toDate,
+    }),
+  ]);
+
+  if (reportResult.error) throw new Error(reportResult.error.message);
+  if (countResult.error) throw new Error(countResult.error.message);
+
+  const total = Number(countResult.data ?? 0);
+
+  return {
+    data: (reportResult.data ?? []).map((row: any) => ({
+      employeeId: row.employee_id,
+      name: row.full_name,
+      orderCount: Number(row.order_count),
+      totalSales: Number(row.total_sales),
+      commissionPercent: Number(row.commission_percent ?? 0),
+      monthlySalary: Number(row.monthly_salary ?? 0),
+    })),
+    pagination: {
+      page: d.page,
+      pageSize: d.pageSize,
+      total,
+      totalPages: Math.ceil(total / d.pageSize),
+    },
+  };
+}
+
+// =====================================================================
+// 7. CASHIER REPORT (smena bo'yicha naqd solishtiruv)
+// =====================================================================
+export async function getCashierReportAction(input: z.input<typeof dateRangeSchema>) {
+  await requireRole(['admin', 'menejer']);
+
+  const parsed = dateRangeSchema.safeParse(input);
+  if (!parsed.success) throw formatZodError(parsed.error);
+  const d = parsed.data;
+
+  const supabase = await createClient();
+
+  const { data, error, count } = await supabase
+    .from('shifts')
+    .select('*, profiles(full_name), tills(name)', { count: 'exact' })
+    .eq('status', 'closed')
+    .gte('started_at', d.fromDate)
+    .lte('started_at', endOfDay(d.toDate))
+    .order('started_at', { ascending: false })
+    .range((d.page - 1) * d.pageSize, d.page * d.pageSize - 1);
+
+  if (error) throw new Error(error.message);
+
+  return {
+    data,
+    pagination: {
+      page: d.page,
+      pageSize: d.pageSize,
+      total: count ?? 0,
+      totalPages: Math.ceil((count ?? 0) / d.pageSize),
+    },
+  };
+}
+
+// =====================================================================
+// 8. WAREHOUSE REPORT (kirim/chiqim harakatlari xulosasi)
+// =====================================================================
+export async function getWarehouseReportAction(
+  input: z.input<typeof dateRangeSchema> & {
+    movementType?: 'kirim' | 'chiqim';
+    warehouseId?: string;
+    searchTerm?: string;
+  }
+) {
+  await requireRole(['admin', 'omborchi', 'menejer']);
+
+  const parsed = dateRangeSchema.safeParse(input);
+  if (!parsed.success) throw formatZodError(parsed.error);
+  const d = parsed.data;
+
+  const supabase = await createClient();
+
+  // ✅ YANGI: warehouse nomi, kim bajargani (profiles) va tannarx
+  // (stock_batches orqali) ham qo'shildi — mavjud maydonlarga
+  // tegilmadi, faqat select kengaytirildi.
+  let query = supabase
+    .from('stock_movements')
+    .select(
+      '*, products(sku, name_i18n, cost_price), warehouses(name), profiles!stock_movements_created_by_fkey(full_name), stock_batches(cost_price)',
+      { count: 'exact' }
+    )
+    .gte('created_at', d.fromDate)
+    .lte('created_at', endOfDay(d.toDate))
+    .order('created_at', { ascending: false });
+
+  if (input.movementType) query = query.eq('type', input.movementType);
+  if (input.warehouseId) query = query.eq('warehouse_id', input.warehouseId);
+  if (input.searchTerm) {
+    const safe = input.searchTerm.replace(/[%_,()]/g, '');
+    query = query.or(`sku.ilike.%${safe}%`, { foreignTable: 'products' });
+  }
+
+  const from = (d.page - 1) * d.pageSize;
+  query = query.range(from, from + d.pageSize - 1);
+
+  const { data, error, count } = await query;
+  if (error) throw new Error(error.message);
+
+  return {
+    data,
+    pagination: {
+      page: d.page,
+      pageSize: d.pageSize,
+      total: count ?? 0,
+      totalPages: Math.ceil((count ?? 0) / d.pageSize),
+    },
+  };
+}
+
+// =====================================================================
+// ✅ YANGI QO'SHILDI (faqat o'qish, mavjud funksiyalarga tegilmagan) —
+// "qaysi to'lov turi orqali qancha sotildi" savoli uchun. `payments`
+// jadvalidan `payment_type` bo'yicha guruhlab, summa va son hisoblaydi.
+// 030-migratsiyadan keyin `payment_type` erkin matn bo'lgani uchun,
+// admin qo'shgan har qanday yangi to'lov turi ham AVTOMATIK shu yerda
+// ko'rinadi — kod o'zgartirish shart emas.
+// =====================================================================
+
+export async function getPaymentTypeBreakdownAction(input: z.input<typeof dateRangeSchema>) {
+  await requireRole(['admin', 'menejer']);
+
+  const parsed = dateRangeSchema.safeParse(input);
+  if (!parsed.success) throw formatZodError(parsed.error);
+  const d = parsed.data;
+
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from('payments')
+    .select('payment_type, amount')
+    .gte('paid_at', d.fromDate)
+    .lte('paid_at', endOfDay(d.toDate));
+
+  if (error) throw new Error(error.message);
+
+  const byType: Record<string, { amount: number; count: number }> = {};
+  (data ?? []).forEach((p: any) => {
+    const key = p.payment_type ?? 'boshqa';
+    if (!byType[key]) byType[key] = { amount: 0, count: 0 };
+    byType[key].amount += Number(p.amount);
+    byType[key].count += 1;
+  });
+
+  const totalAmount = Object.values(byType).reduce((s, v) => s + v.amount, 0);
+
+  return { byType, totalAmount };
+}

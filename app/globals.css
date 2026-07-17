@@ -1,0 +1,116 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* ---- Rang tokenlari ---- */
+  --ink: 28 25 23;           /* #1C1917 — asosiy matn */
+  --porcelain: 250 247 245;  /* #FAF7F5 — fon */
+  --surface: 255 255 255;    /* karta/panel foni */
+  --rose: 181 73 91;         /* #B5495B — asosiy amal (CTA, faol holat) */
+  --rose-soft: 244 228 231;  /* rose'ning yumshoq foni (badge/hover) */
+  --sage: 91 123 108;        /* #5B7B6C — musbat/qoldiq bor */
+  --sage-soft: 226 233 229;
+  --amber: 201 122 43;       /* #C97A2B — ogohlantirish/kam qoldiq */
+  --amber-soft: 245 231 214;
+  --red: 185 28 28;          /* xato/xavfli amal */
+  --red-soft: 253 226 226;
+  --warm-gray: 107 101 96;   /* #6B6560 — ikkinchi darajali matn/chegara */
+  --warm-gray-soft: 234 231 228;
+  --border: 28 25 23;        /* border-ink/10 kabi ishlatiladi — nom bilan */
+
+  /* ---- Radius scale ---- */
+  --radius-sm: 0.375rem;   /* badge, kichik tugma */
+  --radius: 0.5rem;        /* DEFAULT — input, button, card */
+  --radius-lg: 0.75rem;    /* modal, drawer panel */
+  --radius-xl: 1rem;       /* katta hero-kartalar */
+
+  /* ---- Shadow scale (rangga moyil, neytral qora emas — "porcelain" hissi) ---- */
+  --shadow-sm: 0 1px 2px 0 rgb(28 25 23 / 0.04);
+  --shadow-md: 0 4px 12px -2px rgb(28 25 23 / 0.08), 0 2px 4px -2px rgb(28 25 23 / 0.04);
+  --shadow-lg: 0 12px 24px -4px rgb(28 25 23 / 0.12), 0 4px 8px -4px rgb(28 25 23 / 0.06);
+  --shadow-xl: 0 24px 48px -8px rgb(28 25 23 / 0.18), 0 8px 16px -8px rgb(28 25 23 / 0.08);
+}
+
+/*
+ * ✅ DARK MODE ARXITEKTURASI: `class="dark"` <html>ga qo'shilganda
+ * (kelajakda — hozircha hech qayerda yoqilmagan, faqat TAYYORLIK)
+ * barcha ranglar avtomatik almashadi, chunki har bir Tailwind rang
+ * `rgb(var(--x) / <alpha-value>)` naqshi orqali ANIQLANGAN — komponent
+ * kodida (`bg-porcelain`, `text-ink` va h.k.) HECH QANDAY o'zgarish
+ * shart emas.
+ */
+.dark {
+  --ink: 250 247 245;
+  --porcelain: 20 18 17;
+  --surface: 32 29 27;
+  --rose: 224 110 128;
+  --rose-soft: 61 32 38;
+  --sage: 141 173 156;
+  --sage-soft: 34 45 39;
+  --amber: 224 163 96;
+  --amber-soft: 51 40 24;
+  --red: 239 100 100;
+  --red-soft: 55 26 26;
+  --warm-gray: 168 160 153;
+  --warm-gray-soft: 45 41 38;
+
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.2);
+  --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.35);
+  --shadow-lg: 0 12px 24px -4px rgb(0 0 0 / 0.45);
+  --shadow-xl: 0 24px 48px -8px rgb(0 0 0 / 0.55);
+}
+
+@layer base {
+  body {
+    background-color: rgb(var(--porcelain));
+    color: rgb(var(--ink));
+    font-feature-settings: 'cv11', 'ss01';
+  }
+
+  /* Barcha raqamli qiymatlar (SKU, order №, summalar) — imzo elementi:
+     mono shrift + tabular-nums, ilova bo'ylab izchil "ledger" hissi */
+  .font-data {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+  }
+
+  /* Klaviatura fokusi — har doim ko'rinadigan bo'lishi kerak */
+  :focus-visible {
+    outline: 2px solid rgb(var(--rose));
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  /* Page-transition — Framer Motion o'rniga yengil CSS animatsiya
+     (qo'shimcha bog'liqlik shart emas, bundle hajmi o'zgarmaydi) */
+  .animate-fade-in {
+    animation: fade-in 0.15s ease-out;
+  }
+  @keyframes fade-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .animate-scale-in {
+    animation: scale-in 0.12s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes scale-in {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  .animate-slide-up {
+    animation: slide-up 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes slide-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}

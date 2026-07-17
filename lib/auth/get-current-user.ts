@@ -1,0 +1,50 @@
+import { createClient } from '@/lib/supabase/server';
+import type { Database } from '@/lib/types/database.types';
+
+export type UserRole = Database['public']['Enums']['user_role'];
+
+export type CurrentUser = {
+  id: string;
+  role: UserRole;
+  fullName: string;
+  branchId: string | null;
+  tillId: string | null;
+};
+
+/**
+ * Joriy (cookie orqali autentifikatsiya qilingan) foydalanuvchini va
+ * uning `profiles` jadvalidagi rolini birga qaytaradi.
+ *
+ * Foydalanuvchi tizimga kirmagan bo'lsa `null` qaytaradi — chaqiruvchi
+ * (odatda requireRole()) buni tekshirib xato tashlaydi.
+ */
+export async function getCurrentUser(): Promise<CurrentUser | null> {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    return null;
+  }
+
+  const { data: profile, error: profileError } = await supabase
+    .from('profiles')
+    .select('id, role, full_name, branch_id, till_id, is_active')
+    .eq('id', user.id)
+    .single();
+
+  if (profileError || !profile || !profile.is_active) {
+    return null;
+  }
+
+  return {
+    id: profile.id,
+    role: profile.role,
+    fullName: profile.full_name,
+    branchId: profile.branch_id,
+    tillId: profile.till_id,
+  };
+}
