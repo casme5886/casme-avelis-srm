@@ -5,6 +5,6 @@
     { "path": "/api/cron/storage-cleanup", "schedule": "0 3 * * *" },
     { "path": "/api/cron/telegram-daily-report", "schedule": "0 18 * * *" },
     { "path": "/api/cron/debt-reminder", "schedule": "0 9 * * *" },
-    { "path": "/api/cron/telegram-retry", "schedule": "*/15 * * * *" }
+    { "path": "/api/cron/telegram-retry", "schedule": "0 12 * * *" }
   ]
 }
