@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { requireRole, assertOwnBranch } from '@/lib/auth/require-role';
 import { revalidatePath } from 'next/cache';
+import { uploadToR2, getR2PublicUrl } from '@/lib/utils/r2-client';
 import {
   requestPriceChangeAction as _requestPriceChangeAction,
   approvePriceChangeAction as _approvePriceChangeAction,
@@ -344,17 +345,15 @@ export async function uploadCompanyLogoAction(formData: FormData) {
   const fileExt = file.name.split('.').pop();
   const filePath = `logo-${Date.now()}.${fileExt}`;
 
-  const { error: uploadError } = await supabase.storage
-    .from('company-assets')
-    .upload(filePath, file, { upsert: true, contentType: file.type });
+  const { error: uploadError } = await uploadToR2(filePath, file, { contentType: file.type });
 
-  if (uploadError) throw new Error(uploadError.message);
+  if (uploadError) throw new Error(uploadError);
 
-  const { data: publicUrlData } = supabase.storage.from('company-assets').getPublicUrl(filePath);
+  const publicUrl = getR2PublicUrl(filePath);
 
   const { error: updateError } = await supabase
     .from('company_settings')
-    .update({ company_logo_url: publicUrlData.publicUrl })
+    .update({ company_logo_url: publicUrl })
     .eq('id', true);
 
   if (updateError) throw new Error(updateError.message);
@@ -368,7 +367,7 @@ export async function uploadCompanyLogoAction(formData: FormData) {
   });
 
   revalidatePath('/settings');
-  return publicUrlData.publicUrl;
+  return publicUrl;
 }
 
 // =====================================================================

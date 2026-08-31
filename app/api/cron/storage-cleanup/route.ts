@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { deleteFromR2 } from '@/lib/utils/r2-client';
 
 /**
  * `storage_cleanup_queue`dagi (016-patch) "pending" yozuvlarni qayta
@@ -27,9 +28,7 @@ export async function GET(request: NextRequest) {
   let failed = 0;
 
   for (const item of pending ?? []) {
-    const { error: removeError } = await supabase.storage
-      .from('company-assets')
-      .remove(item.storage_paths);
+    const { error: removeError } = await deleteFromR2(item.storage_paths);
 
     await supabase
       .from('storage_cleanup_queue')

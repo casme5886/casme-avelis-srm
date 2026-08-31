@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { requireRole, requireAuth } from '@/lib/auth/require-role';
 import { revalidatePath } from 'next/cache';
+import { uploadToR2, deleteFromR2, getR2PublicUrl } from '@/lib/utils/r2-client';
 
 const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
 const MAX_SIZE = 1.5 * 1024 * 1024;
@@ -42,13 +43,12 @@ export async function getCoverImagesForProductsAction(productIds: string[]) {
 
   if (error) throw new Error(error.message);
 
-  const bucket = supabase.storage.from('company-assets');
   const map: Record<string, { url: string; altText: string | null }> = {};
 
   for (const row of data) {
     const path = row.path_thumb_small || row.storage_path;
     map[row.product_id] = {
-      url: bucket.getPublicUrl(path).data.publicUrl,
+      url: getR2PublicUrl(path),
       altText: row.alt_text,
     };
   }
@@ -76,17 +76,15 @@ export async function listProductImagesAction(productId: string) {
 
   if (error) throw new Error(error.message);
 
-  const bucket = supabase.storage.from('company-assets');
-
   // RESPONSIVE IMAGES: har bir variant uchun public URL — frontend
   // srcset/sizes shulardan quriladi (components/products ichida).
   return data.map((img) => ({
     ...img,
     urls: {
-      original: bucket.getPublicUrl(img.storage_path).data.publicUrl,
-      small: img.path_thumb_small ? bucket.getPublicUrl(img.path_thumb_small).data.publicUrl : null,
-      medium: img.path_thumb_medium ? bucket.getPublicUrl(img.path_thumb_medium).data.publicUrl : null,
-      large: img.path_thumb_large ? bucket.getPublicUrl(img.path_thumb_large).data.publicUrl : null,
+      original: getR2PublicUrl(img.storage_path),
+      small: img.path_thumb_small ? getR2PublicUrl(img.path_thumb_small) : null,
+      medium: img.path_thumb_medium ? getR2PublicUrl(img.path_thumb_medium) : null,
+      large: img.path_thumb_large ? getR2PublicUrl(img.path_thumb_large) : null,
     },
   }));
 }
@@ -164,20 +162,26 @@ export async function uploadProductImageAction(
 
   const baseId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const prefix = `products/${productId}/${baseId}`;
-  const bucket = supabase.storage.from('company-assets');
 
-  const uploads = await Promise.all([
-    bucket.upload(`${prefix}.webp`, original, { contentType: 'image/webp', cacheControl: CDN_CACHE_CONTROL }),
-    bucket.upload(`${prefix}-sm.webp`, thumbSmall, { contentType: 'image/webp', cacheControl: CDN_CACHE_CONTROL }),
-    bucket.upload(`${prefix}-md.webp`, thumbMedium, { contentType: 'image/webp', cacheControl: CDN_CACHE_CONTROL }),
-    bucket.upload(`${prefix}-lg.webp`, thumbLarge, { contentType: 'image/webp', cacheControl: CDN_CACHE_CONTROL }),
-  ]);
+  const variants = [
+    { path: `${prefix}.webp`, file: original },
+    { path: `${prefix}-sm.webp`, file: thumbSmall },
+    { path: `${prefix}-md.webp`, file: thumbMedium },
+    { path: `${prefix}-lg.webp`, file: thumbLarge },
+  ];
+
+  const uploads = await Promise.all(
+    variants.map(async (v) => ({
+      path: v.path,
+      error: (await uploadToR2(v.path, v.file, { contentType: 'image/webp', cacheControl: CDN_CACHE_CONTROL })).error,
+    }))
+  );
 
   const uploadError = uploads.find((u) => u.error)?.error;
   if (uploadError) {
     // Compensating action — muvaffaqiyatli yuklangan variantlarni tozalash
-    await bucket.remove(uploads.filter((u) => !u.error).map((u) => u.data!.path));
-    throw new Error(uploadError.message);
+    await deleteFromR2(uploads.filter((u) => !u.error).map((u) => u.path));
+    throw new Error(uploadError);
   }
 
   const isFirstImage = (count ?? 0) === 0;
@@ -205,7 +209,7 @@ export async function uploadProductImageAction(
     .single();
 
   if (insertError) {
-    await bucket.remove(uploads.map((u) => u.data!.path));
+    await deleteFromR2(uploads.map((u) => u.path));
     if (insertError.code === '23505') {
       throw new Error('Bu rasm allaqachon yuklangan (duplicate)');
     }
