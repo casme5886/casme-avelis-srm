@@ -1,7 +1,8 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
-import { requireRole, requireAuth } from '@/lib/auth/require-role';
+import { requireRole, requireAuth, requireGlobalAdmin } from '@/lib/auth/require-role';
+import { assertOwnWarehouse, getWarehouseIdsForBranch, safeInList } from '@/lib/utils/branch-scope';
 import { revalidatePath } from 'next/cache';
 import { formatZodError } from '@/lib/utils/zod-error';
 import { z } from 'zod';
@@ -31,6 +32,7 @@ type ReceiveStockBatchInput = {
 export async function receiveStockBatchAction(input: ReceiveStockBatchInput) {
   const user = await requireRole(['admin', 'omborchi']);
   const supabase = await createClient();
+  await assertOwnWarehouse(supabase, user, input.warehouseId);
 
   const { data, error } = await supabase.rpc('receive_stock_batch', {
     p_product_id: input.productId,
@@ -86,6 +88,7 @@ type CreatePurchaseOrderInput = {
 export async function createPurchaseOrderAction(input: CreatePurchaseOrderInput) {
   const user = await requireRole(['admin', 'omborchi']);
   const supabase = await createClient();
+  await assertOwnWarehouse(supabase, user, input.warehouseId);
 
   const { data: purchaseOrderId, error } = await supabase.rpc('create_purchase_order', {
     p_supplier_id: input.supplierId,
@@ -114,6 +117,15 @@ export async function receivePurchaseOrderAction(purchaseOrderId: string) {
   const user = await requireRole(['admin', 'omborchi']);
   const supabase = await createClient();
 
+  if (user.branchId !== null) {
+    const { data: po } = await supabase
+      .from('purchase_orders')
+      .select('warehouse_id')
+      .eq('id', purchaseOrderId)
+      .single();
+    if (po?.warehouse_id) await assertOwnWarehouse(supabase, user, po.warehouse_id);
+  }
+
   const { error } = await supabase.rpc('receive_purchase_order', {
     p_purchase_order_id: purchaseOrderId,
     p_received_by: user.id,
@@ -128,6 +140,15 @@ export async function receivePurchaseOrderAction(purchaseOrderId: string) {
 export async function cancelPurchaseOrderAction(purchaseOrderId: string) {
   const user = await requireRole(['admin', 'omborchi']);
   const supabase = await createClient();
+
+  if (user.branchId !== null) {
+    const { data: po } = await supabase
+      .from('purchase_orders')
+      .select('warehouse_id')
+      .eq('id', purchaseOrderId)
+      .single();
+    if (po?.warehouse_id) await assertOwnWarehouse(supabase, user, po.warehouse_id);
+  }
 
   const { error } = await supabase.rpc('cancel_purchase_order', {
     p_po_id: purchaseOrderId,
@@ -153,6 +174,7 @@ export async function processDefectAction(input: {
 }) {
   const user = await requireRole(['admin', 'omborchi']);
   const supabase = await createClient();
+  await assertOwnWarehouse(supabase, user, input.warehouseId);
 
   const { data, error } = await supabase.rpc('process_defect', {
     p_product_id: input.productId,
@@ -188,6 +210,16 @@ export async function processReturnAction(input: {
   const user = await requireRole(['admin', 'menejer', 'kassir']);
   const supabase = await createClient();
 
+  if (user.branchId !== null) {
+    const { data: item } = await supabase
+      .from('order_items')
+      .select('orders(warehouse_id)')
+      .eq('id', input.orderItemId)
+      .single();
+    const warehouseId = (item as any)?.orders?.warehouse_id ?? null;
+    if (warehouseId) await assertOwnWarehouse(supabase, user, warehouseId);
+  }
+
   const { data, error } = await supabase.rpc('process_return', {
     p_order_item_id: input.orderItemId,
     p_quantity: input.quantity,
@@ -215,6 +247,7 @@ export async function processReturnAction(input: {
 export async function openInventoryCountAction(warehouseId: string) {
   const user = await requireRole(['admin', 'omborchi']);
   const supabase = await createClient();
+  await assertOwnWarehouse(supabase, user, warehouseId);
 
   const { data, error } = await supabase.rpc('open_inventory_count', {
     p_warehouse_id: warehouseId,
@@ -235,6 +268,15 @@ export async function recordInventoryCountItemAction(input: {
   const user = await requireRole(['admin', 'omborchi']);
   const supabase = await createClient();
 
+  if (user.branchId !== null) {
+    const { data: count } = await supabase
+      .from('inventory_counts')
+      .select('warehouse_id')
+      .eq('id', input.countId)
+      .single();
+    if (count?.warehouse_id) await assertOwnWarehouse(supabase, user, count.warehouse_id);
+  }
+
   const { error } = await supabase.rpc('record_inventory_count_item', {
     p_count_id: input.countId,
     p_product_id: input.productId,
@@ -250,6 +292,15 @@ export async function recordInventoryCountItemAction(input: {
 export async function closeInventoryCountAction(countId: string) {
   const user = await requireRole(['admin', 'omborchi']);
   const supabase = await createClient();
+
+  if (user.branchId !== null) {
+    const { data: count } = await supabase
+      .from('inventory_counts')
+      .select('warehouse_id')
+      .eq('id', countId)
+      .single();
+    if (count?.warehouse_id) await assertOwnWarehouse(supabase, user, count.warehouse_id);
+  }
 
   const { error } = await supabase.rpc('close_inventory_count', {
     p_count_id: countId,
@@ -267,8 +318,12 @@ export async function closeInventoryCountAction(countId: string) {
 // =====================================================================
 
 export async function getWarehouseStockAction(warehouseId?: string) {
-  await requireAuth();
+  const user = await requireAuth();
   const supabase = await createClient();
+
+  if (warehouseId) {
+    await assertOwnWarehouse(supabase, user, warehouseId);
+  }
 
   let query = supabase
     .from('warehouse_stock')
@@ -277,6 +332,11 @@ export async function getWarehouseStockAction(warehouseId?: string) {
 
   if (warehouseId) {
     query = query.eq('warehouse_id', warehouseId);
+  } else if (user.branchId !== null) {
+    // ✅ FILIAL CHEKLOVI: do'kon boshqaruvchisi ombor tanlamasa ham,
+    // faqat O'Z filiali omborlaridagi qoldiqni ko'radi.
+    const ids = await getWarehouseIdsForBranch(supabase, user.branchId);
+    query = query.in('warehouse_id', safeInList(ids));
   }
 
   const { data, error } = await query;
@@ -288,20 +348,26 @@ export async function getWarehouseStockAction(warehouseId?: string) {
  * underlying warehouse_stock/products RLS'iga bo'ysunadi (barcha
  * authenticated foydalanuvchi o'qiy oladi). */
 export async function getLowStockAction() {
-  await requireAuth();
+  const user = await requireAuth();
   const supabase = await createClient();
 
-  const { data, error } = await supabase.from('v_low_stock').select('*');
+  let query = supabase.from('v_low_stock').select('*');
+  if (user.branchId !== null) {
+    const ids = await getWarehouseIdsForBranch(supabase, user.branchId);
+    query = query.in('warehouse_id', safeInList(ids));
+  }
+
+  const { data, error } = await query;
   if (error) throw new Error(error.message);
   return data;
 }
 
 /** Faqat admin/omborchi/menejer — stock_batches sezgir (tannarx bor). */
 export async function getExpiringBatchesAction(daysThreshold = 30) {
-  await requireRole(['admin', 'omborchi', 'menejer']);
+  const user = await requireRole(['admin', 'omborchi', 'menejer']);
   const supabase = await createClient();
 
-  const { data, error } = await supabase
+  let query = supabase
     .from('stock_batches')
     .select('*, products(sku, name_i18n), warehouses(name)')
     .not('expiration_date', 'is', null)
@@ -309,6 +375,12 @@ export async function getExpiringBatchesAction(daysThreshold = 30) {
     .gt('remaining_quantity', 0)
     .order('expiration_date', { ascending: true });
 
+  if (user.branchId !== null) {
+    const ids = await getWarehouseIdsForBranch(supabase, user.branchId);
+    query = query.in('warehouse_id', safeInList(ids));
+  }
+
+  const { data, error } = await query;
   if (error) throw new Error(error.message);
   return data;
 }
@@ -318,13 +390,20 @@ export async function getExpiringBatchesAction(daysThreshold = 30) {
 // KIRIM sanasini olish, Ombor qoldig'i sahifasida ko'rsatish uchun.
 // =====================================================================
 export async function getLastReceivedDatesAction() {
-  await requireAuth();
+  const user = await requireAuth();
   const supabase = await createClient();
 
-  const { data, error } = await supabase
+  let query = supabase
     .from('stock_batches')
-    .select('product_id, received_at')
+    .select('product_id, received_at, warehouse_id')
     .order('received_at', { ascending: false });
+
+  if (user.branchId !== null) {
+    const ids = await getWarehouseIdsForBranch(supabase, user.branchId);
+    query = query.in('warehouse_id', safeInList(ids));
+  }
+
+  const { data, error } = await query;
 
   if (error) throw new Error(error.message);
 
@@ -344,15 +423,21 @@ export async function getLastReceivedDatesAction() {
 /** Faol omborlar ro'yxati — forma select'lari uchun (odatda 1 ta
  * markaziy ombor bo'ladi, lekin kelajakda ko'payishi mumkin). */
 export async function listWarehousesAction() {
-  await requireAuth();
+  const user = await requireAuth();
   const supabase = await createClient();
 
-  const { data, error } = await supabase
+  let query = supabase
     .from('warehouses')
     .select('id, name')
     .eq('is_active', true)
     .order('name');
 
+  // ✅ FILIAL CHEKLOVI: do'kon boshqaruvchisi (va uning xodimlari)
+  // dropdown'larda (mahsulot yaratish, kirim qilish va h.k.) faqat
+  // O'Z filiali omborini ko'radi.
+  if (user.branchId !== null) query = query.eq('branch_id', user.branchId);
+
+  const { data, error } = await query;
   if (error) throw new Error(error.message);
   return data;
 }
@@ -365,7 +450,7 @@ export async function listWarehousesAction() {
 // =====================================================================
 
 export async function listAllWarehousesAction() {
-  await requireRole(['admin']);
+  await requireGlobalAdmin();
   const supabase = await createClient();
 
   const { data, error } = await supabase
@@ -383,7 +468,7 @@ const createWarehouseSchema = z.object({
 });
 
 export async function createWarehouseAction(input: z.input<typeof createWarehouseSchema>) {
-  await requireRole(['admin']);
+  await requireGlobalAdmin();
 
   const parsed = createWarehouseSchema.safeParse(input);
   if (!parsed.success) throw formatZodError(parsed.error);
@@ -404,10 +489,16 @@ const updateWarehouseSchema = z.object({
   warehouseId: z.string().uuid(),
   name: z.string().min(2).optional(),
   isActive: z.boolean().optional(),
+  // ✅ YANGI: ombor qaysi filialga tegishli ekanligini KEYINCHALIK ham
+  // o'zgartirish imkoni — masalan ikkita ombor xato bilan bitta filialga
+  // bog'langan bo'lsa, buni to'g'irlash uchun (POS sotuvi filial->ombor
+  // orqali aniqlanadi, shuning uchun bitta filialda 2+ ombor bo'lsa,
+  // qaysi biridan sotilishi noaniq bo'lib qoladi).
+  branchId: z.string().uuid().nullable().optional(),
 });
 
 export async function updateWarehouseAction(input: z.input<typeof updateWarehouseSchema>) {
-  await requireRole(['admin']);
+  await requireGlobalAdmin();
 
   const parsed = updateWarehouseSchema.safeParse(input);
   if (!parsed.success) throw formatZodError(parsed.error);
@@ -416,6 +507,7 @@ export async function updateWarehouseAction(input: z.input<typeof updateWarehous
   const updatePayload: Record<string, unknown> = {};
   if (rest.name !== undefined) updatePayload.name = rest.name;
   if (rest.isActive !== undefined) updatePayload.is_active = rest.isActive;
+  if (rest.branchId !== undefined) updatePayload.branch_id = rest.branchId;
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -436,21 +528,27 @@ export async function updateWarehouseAction(input: z.input<typeof updateWarehous
 
 /** Barcha inventarizatsiyalar tarixi (ochiq va yopiq) — admin/omborchi/menejer. */
 export async function listInventoryCountsAction() {
-  await requireRole(['admin', 'omborchi', 'menejer']);
+  const user = await requireRole(['admin', 'omborchi', 'menejer']);
   const supabase = await createClient();
 
-  const { data, error } = await supabase
+  let query = supabase
     .from('inventory_counts')
     .select('*, warehouses(name), started_profile:profiles!inventory_counts_started_by_fkey(full_name), closed_profile:profiles!inventory_counts_closed_by_fkey(full_name)')
     .order('started_at', { ascending: false });
 
+  if (user.branchId !== null) {
+    const ids = await getWarehouseIdsForBranch(supabase, user.branchId);
+    query = query.in('warehouse_id', safeInList(ids));
+  }
+
+  const { data, error } = await query;
   if (error) throw new Error(error.message);
   return data;
 }
 
 /** Bitta inventarizatsiyaning barcha item'lari (mahsulot, kutilgan/sanalgan/farq). */
 export async function getInventoryCountDetailAction(countId: string) {
-  await requireRole(['admin', 'omborchi', 'menejer']);
+  const user = await requireRole(['admin', 'omborchi', 'menejer']);
   const supabase = await createClient();
 
   const { data: count, error: countError } = await supabase
@@ -459,6 +557,7 @@ export async function getInventoryCountDetailAction(countId: string) {
     .eq('id', countId)
     .single();
   if (countError) throw new Error(countError.message);
+  if (count?.warehouse_id) await assertOwnWarehouse(supabase, user, count.warehouse_id);
 
   const { data: items, error: itemsError } = await supabase
     .from('inventory_count_items')

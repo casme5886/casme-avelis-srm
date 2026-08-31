@@ -303,6 +303,8 @@ export function OrdersExplorer({ orders, canManage }: { orders: Order[]; canMana
             }
           />
         ) : (
+          <>
+          <div className="hidden md:block">
           <TableScroll>
             <table className="w-full min-w-[820px] text-sm">
               <thead className="sticky top-0 z-10 border-b border-ink/10 bg-porcelain text-left text-xs uppercase tracking-wide text-warm-gray">
@@ -364,7 +366,7 @@ export function OrdersExplorer({ orders, canManage }: { orders: Order[]; canMana
                     )}
                     <td className="px-4 py-2.5 font-data text-rose group-hover:underline">{o.order_number}</td>
                     <td className="px-4 py-2.5">
-                      <p className="truncate font-medium text-ink">{o.customers?.full_name ?? '—'}</p>
+                      <p className="min-w-0 truncate font-medium text-ink">{o.customers?.full_name ?? '—'}</p>
                       <p className="text-xs text-warm-gray">{o.customers?.phone}</p>
                     </td>
                     <td className="px-4 py-2.5 text-center font-data text-warm-gray">{o.order_items?.[0]?.count ?? 0}</td>
@@ -385,6 +387,45 @@ export function OrdersExplorer({ orders, canManage }: { orders: Order[]; canMana
               </tbody>
             </table>
           </TableScroll>
+          </div>
+
+          {/* ✅ YANGI: mobil karta-ro'yxat — jadval o'rniga buyurtma
+              raqami, mijoz, summa va holat bilan qator. */}
+          <ul className="divide-y divide-ink/5 md:hidden">
+            {pageItems.map((o) => (
+              <li key={o.id}>
+                <button
+                  onClick={() => setQuickViewId(o.id)}
+                  className="flex w-full flex-col gap-1 px-4 py-3 text-left transition-colors active:bg-rose-soft/30"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-data text-sm font-semibold text-rose">{o.order_number}</span>
+                    <span className="font-data text-sm font-semibold text-ink">
+                      {formatNumber(Number(o.total_amount))}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="min-w-0 truncate text-sm text-ink">{o.customers?.full_name ?? '—'}</p>
+                      <p className="text-xs text-warm-gray">{o.customers?.phone}</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Badge tone={STATUS_TONE[o.status] ?? 'neutral'}>
+                        {STATUS_KEY[o.status] ? t(STATUS_KEY[o.status]) : o.status}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-xs text-warm-gray">
+                    <Badge tone={PAYMENT_TONE[o.payment_status] ?? 'neutral'}>
+                      {PAYMENT_KEY[o.payment_status] ? t(PAYMENT_KEY[o.payment_status]) : o.payment_status}
+                    </Badge>
+                    <span>{formatDate(o.created_at)}</span>
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ul>
+          </>
         )}
 
         {filtered.length > 0 && (

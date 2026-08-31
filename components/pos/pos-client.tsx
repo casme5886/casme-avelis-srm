@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, Plus, Minus, X, ShoppingCart, ImageOff, Wallet, Trash2, Layers, LogOut, Percent, PauseCircle, Gift, CreditCard } from 'lucide-react';
+import { Search, Plus, Minus, X, ShoppingCart, ImageOff, Wallet, Trash2, Layers, LogOut, Percent, PauseCircle, Gift, CreditCard, Barcode } from 'lucide-react';
+import { BarcodeScannerModal } from '@/components/products/barcode-scanner-modal';
 import { openShiftAction, createPosSaleAction, closeShiftAction } from '@/lib/actions/pos';
 import { useToast } from '@/lib/hooks/use-toast';
 import { useTranslation } from '@/lib/i18n/language-context';
@@ -285,6 +286,28 @@ export function PosClient({
     setCart((prev) => prev.map((l) => (l.productId === productId ? { ...l, note } : l)));
   }
 
+  // ✅ YANGI: mobil "Skaner" tugmasi — qurilma kamerasi orqali
+  // shtrix-kod/QR-kodni o'qiydi (fizik USB skanerdan mustaqil,
+  // yuqoridagi klaviatura-emulyatsiya tinglagichiga qo'shimcha).
+  const [isCameraScannerOpen, setIsCameraScannerOpen] = useState(false);
+
+  // ✅ Kamera oynasi ENDI uzluksiz rejimda ishlaydi (continuous — pastga
+  // qarang) — har bir mahsulotdan keyin YOPILMAYDI, foydalanuvchi bir
+  // nechta mahsulotni ketma-ket, tugmani qayta bosmasdan skanerlayveradi.
+  // Faqat qo'lda "Yopish" bosilganda (yoki mahsulot topilmasa ham) kamera
+  // ochiq qolib, keyingi skanerlashni kutadi.
+  function handleCameraScan(code: string) {
+    const trimmed = code.trim();
+    const found = products.find((p) => p.barcode === trimmed || p.sku === trimmed);
+    if (found) {
+      addToCart(found);
+      playScanBeep();
+      showToast(found.name_i18n.uz, 'success');
+    } else {
+      showToast(t('barcode_scanned_not_found'), 'error');
+    }
+  }
+
   // ✅ Shtrix-kod skanerlanganda qisqa "bip" ovozi — Web Audio API
   // orqali, tashqi audio fayl kerak emas.
   function playScanBeep() {
@@ -550,7 +573,7 @@ export function PosClient({
           />
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="hidden flex-wrap gap-1.5 md:flex">
           {brands.length > 0 && (
             <select
               value={brandFilter}
@@ -595,6 +618,68 @@ export function PosClient({
           </div>
         )}
 
+        {/* ✅ YANGI: mobilda mahsulotlar to'ri umuman ko'rsatilmaydi —
+            buning o'rniga: (a) qidiruv bo'sh va savat bo'sh bo'lsa —
+            Billz uslubidagi shtrix-kod illyustratsiyasi, (b) qidiruv
+            maydoniga yozilganda — tez, "zamonaviy" tez-taklif
+            (autocomplete) ro'yxati, to'g'ridan-to'g'ri qidiruv
+            ostida. Desktopda hech narsa o'zgarmaydi (pastdagi
+            `hidden md:block` blok bilan). */}
+        {search.trim() ? (
+          <div className="rounded-2xl border border-ink/10 bg-surface shadow-sm md:hidden animate-fade-in">
+            {filteredProducts.length === 0 ? (
+              <p className="px-4 py-6 text-center text-sm text-warm-gray">{t('pos_no_products_found')}</p>
+            ) : (
+              <ul className="max-h-[60vh] divide-y divide-ink/5 overflow-y-auto">
+                {filteredProducts.slice(0, 8).map((p) => (
+                  <li key={p.id}>
+                    <button
+                      onClick={() => {
+                        addToCart(p);
+                        setSearch('');
+                      }}
+                      className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors active:bg-rose-soft/30"
+                    >
+                      <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-ink/5">
+                        {p.coverImageUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={p.coverImageUrl} alt={p.name_i18n.uz} className="h-full w-full object-cover" />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-warm-gray">
+                            <ImageOff size={14} />
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-ink">{p.name_i18n.uz}</p>
+                        <p className="truncate font-data text-xs text-warm-gray">{p.sku}</p>
+                      </div>
+                      <p className="shrink-0 font-data text-sm font-semibold text-rose">
+                        {formatNumber(
+                          isWholesaleMode && Number(p.wholesale_price) > 0
+                            ? Number(p.wholesale_price)
+                            : Number(p.sale_price)
+                        )}
+                      </p>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : (
+          cart.length === 0 && (
+            <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-ink/15 bg-surface px-6 py-16 text-center md:hidden">
+              <Barcode size={64} strokeWidth={1} className="text-ink/15" />
+              <div>
+                <p className="text-base font-semibold text-ink">{t('pos_cart_empty_title')}</p>
+                <p className="mx-auto mt-1.5 max-w-[220px] text-sm text-warm-gray">{t('pos_cart_empty_hint')}</p>
+              </div>
+            </div>
+          )
+        )}
+
+        <div className="hidden space-y-4 md:block">
         {frequentProducts.length > 0 && (
           <div>
             <p className="mb-2 text-xs font-medium uppercase tracking-wide text-warm-gray">
@@ -670,6 +755,7 @@ export function PosClient({
             ))}
           </div>
         )}
+        </div>
       </div>
 
       <div>
@@ -725,7 +811,9 @@ export function PosClient({
                 {t('wholesale_mode_toggle')}
               </button>
             )}
-            {cart.length === 0 && <p className="py-4 text-center text-sm text-warm-gray">{t('pos_cart_empty')}</p>}
+            {cart.length === 0 && (
+              <p className="hidden py-4 text-center text-sm text-warm-gray md:block">{t('pos_cart_empty')}</p>
+            )}
 
             {cart.map((line) => (
               <div key={line.productId} className="flex gap-3 rounded-xl border border-ink/5 p-2.5 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.03)] animate-fade-in">
@@ -1189,6 +1277,25 @@ export function PosClient({
           onClose={() => setReceipt(null)}
         />
       )}
+
+      {/* ✅ YANGI: mobil "Skaner" tugmasi — qurilma kamerasi orqali
+          shtrix-kod/QR-kodni o'qib, mos mahsulotni to'g'ridan-to'g'ri
+          savatga qo'shadi (fizik USB skaner ham parallel ishlayveradi). */}
+      <button
+        onClick={() => setIsCameraScannerOpen(true)}
+        className="fixed inset-x-0 z-30 mx-auto flex w-fit items-center gap-2 rounded-full bg-rose px-5 py-3 text-sm font-medium text-white shadow-lg transition-transform active:scale-95 md:hidden"
+        style={{ bottom: 'calc(5.5rem + env(safe-area-inset-bottom))' }}
+      >
+        <Barcode size={16} />
+        {t('pos_scan_button')}
+      </button>
+
+      <BarcodeScannerModal
+        open={isCameraScannerOpen}
+        onClose={() => setIsCameraScannerOpen(false)}
+        onDetected={handleCameraScan}
+        continuous
+      />
     </div>
   );
 }

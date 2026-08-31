@@ -126,6 +126,7 @@ export function GiftCardsPageBody({
             <div className="flex justify-end border-b border-ink/10 px-4 py-2">
               <ExportButtons filename="gift-kartalar" data={exportData} />
             </div>
+            <div className="hidden md:block">
             <TableScroll>
               <table className="w-full min-w-[760px] text-sm">
                 <thead className="border-b border-ink/10 bg-porcelain text-left text-xs uppercase tracking-wide text-warm-gray">
@@ -172,6 +173,38 @@ export function GiftCardsPageBody({
                 </tbody>
               </table>
             </TableScroll>
+            </div>
+
+            {/* ✅ YANGI: mobil karta-ro'yxat — jadval o'rniga kod, egasi,
+                balans va holat bilan qator. */}
+            <ul className="divide-y divide-ink/5 md:hidden">
+              {giftCards.map((gc: any) => (
+                <li key={gc.id} className="flex items-start gap-3 px-4 py-3">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink/5 text-warm-gray">
+                    <Gift size={18} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="min-w-0 truncate font-data text-sm font-semibold text-ink">{gc.code}</p>
+                      <Badge tone={STATUS_TONE[gc.status] ?? 'neutral'}>
+                        {STATUS_KEY[gc.status] ? t(STATUS_KEY[gc.status]) : gc.status}
+                      </Badge>
+                    </div>
+                    <p className="mt-0.5 font-data text-sm font-semibold text-rose">
+                      {formatNumber(Number(gc.remaining_balance))}{' '}
+                      <span className="text-xs font-normal text-warm-gray">
+                        / {formatNumber(Number(gc.initial_balance))}
+                      </span>
+                    </p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-warm-gray">
+                      {gc.customers?.full_name && <span>{gc.customers.full_name}</span>}
+                      <span>{formatDate(gc.created_at)}</span>
+                      {gc.expires_at && <span>{t('expires_col')}: {formatDate(gc.expires_at)}</span>}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
           </>
         )}
         <Pagination page={pagination.page} totalPages={pagination.totalPages} total={pagination.total} />

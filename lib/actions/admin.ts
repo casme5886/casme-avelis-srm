@@ -3,7 +3,7 @@
 import { formatZodError } from '@/lib/utils/zod-error';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
-import { requireRole } from '@/lib/auth/require-role';
+import { requireRole, assertOwnBranch } from '@/lib/auth/require-role';
 import { revalidatePath } from 'next/cache';
 import {
   requestPriceChangeAction as _requestPriceChangeAction,
@@ -540,9 +540,13 @@ export async function updateEmployeeRoleAction(input: z.input<typeof updateEmplo
 
   const { data: oldProfile } = await supabase
     .from('profiles')
-    .select('role')
+    .select('role, branch_id')
     .eq('id', parsed.data.employeeId)
     .single();
+
+  // ✅ FILIAL CHEKLOVI: do'kon boshqaruvchisi faqat o'z filiali
+  // xodimining rolini o'zgartira oladi.
+  assertOwnBranch(user, oldProfile?.branch_id ?? null);
 
   const { data, error } = await supabase
     .from('profiles')
@@ -577,6 +581,11 @@ export async function deactivateEmployeeAction(employeeId: string) {
 
   const supabase = await createClient();
 
+  if (user.branchId !== null) {
+    const { data: target } = await supabase.from('profiles').select('branch_id').eq('id', employeeId).single();
+    assertOwnBranch(user, target?.branch_id ?? null);
+  }
+
   const { data, error } = await supabase
     .from('profiles')
     .update({ is_active: false })
@@ -605,6 +614,11 @@ export async function reactivateEmployeeAction(employeeId: string) {
   if (!parsed.success) throw formatZodError(parsed.error);
 
   const supabase = await createClient();
+
+  if (user.branchId !== null) {
+    const { data: target } = await supabase.from('profiles').select('branch_id').eq('id', employeeId).single();
+    assertOwnBranch(user, target?.branch_id ?? null);
+  }
 
   const { data, error } = await supabase
     .from('profiles')

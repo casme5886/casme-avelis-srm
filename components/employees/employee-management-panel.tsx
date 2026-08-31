@@ -10,6 +10,7 @@ import {
   resetEmployeePasswordAction,
   resetEmployeePinAction,
   listTillsByBranchAction,
+  enablePhoneLoginAction,
 } from '@/lib/actions/employees';
 import { useTranslation } from '@/lib/i18n/language-context';
 import type { TranslationKey } from '@/lib/i18n/translations';
@@ -31,6 +32,7 @@ type Props = {
   isActive: boolean;
   currentBranchId: string | null;
   currentTillId: string | null;
+  employeePhone: string | null;
   branches: Option[];
   isSelf: boolean;
 };
@@ -41,6 +43,7 @@ export function EmployeeManagementPanel({
   isActive,
   currentBranchId,
   currentTillId,
+  employeePhone,
   branches,
   isSelf,
 }: Props) {
@@ -55,6 +58,7 @@ export function EmployeeManagementPanel({
       />
       <ActivationSection employeeId={employeeId} isActive={isActive} isSelf={isSelf} />
       <PasswordResetSection employeeId={employeeId} />
+      <PhoneLoginSection employeeId={employeeId} employeePhone={employeePhone} />
       <PinResetSection employeeId={employeeId} />
     </div>
   );
@@ -328,6 +332,47 @@ function PasswordResetSection({ employeeId }: { employeeId: string }) {
         {success && <p className="text-sm text-sage">{t('password_reset_success')}</p>}
         <Button size="sm" variant="secondary" onClick={handleSubmit} disabled={isPending}>
           {t('set_password_button')}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+function PhoneLoginSection({ employeeId, employeePhone }: { employeeId: string; employeePhone: string | null }) {
+  const { t } = useTranslation();
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
+  const [isPending, setIsPending] = useState(false);
+
+  async function handleSubmit() {
+    setError(null);
+    setSuccess(false);
+    setIsPending(true);
+    try {
+      await enablePhoneLoginAction({ employeeId });
+      setSuccess(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t('error_occurred'));
+    } finally {
+      setIsPending(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t('login_identifier_label')}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {employeePhone ? (
+          <p className="text-xs text-warm-gray">{employeePhone}</p>
+        ) : (
+          <p className="text-xs text-red-700">{t('phone_required_for_login')}</p>
+        )}
+        {error && <p className="text-sm text-red-700">{error}</p>}
+        {success && <p className="text-sm text-sage">{t('phone_login_enabled_success')}</p>}
+        <Button size="sm" variant="secondary" onClick={handleSubmit} disabled={isPending || !employeePhone}>
+          {t('enable_phone_login_button')}
         </Button>
       </CardContent>
     </Card>

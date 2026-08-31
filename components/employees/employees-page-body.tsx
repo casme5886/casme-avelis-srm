@@ -154,6 +154,7 @@ export function EmployeesPageBody({
             <div className="flex justify-end border-b border-ink/10 px-4 py-2">
               <ExportButtons filename="xodimlar" data={exportData} />
             </div>
+            <div className="hidden md:block">
             <TableScroll>
               <table className="w-full min-w-[920px] text-sm">
                 <thead className="border-b border-ink/10 bg-porcelain text-left text-xs uppercase tracking-wide text-warm-gray">
@@ -216,6 +217,49 @@ export function EmployeesPageBody({
                 </tbody>
               </table>
             </TableScroll>
+            </div>
+
+            {/* ✅ YANGI: mobil karta-ro'yxat — jadval o'rniga ism, rol,
+                telefon va asosiy ko'rsatkichlar bilan qator. */}
+            <ul className="divide-y divide-ink/5 md:hidden">
+              {employees.map((e: any) => (
+                <li key={e.id}>
+                  <Link
+                    href={`/employees/${e.id}`}
+                    className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors active:bg-rose-soft/30"
+                  >
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink/5 text-warm-gray">
+                      <UserCog size={18} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="min-w-0 truncate text-sm font-semibold text-ink">{e.full_name}</p>
+                        <Badge tone={e.is_active ? 'positive' : 'neutral'}>
+                          {e.is_active ? t('active') : t('inactive')}
+                        </Badge>
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-1.5">
+                        <Badge tone="accent" className="capitalize">
+                          {ROLE_KEY[e.role] ? t(ROLE_KEY[e.role]) : e.role}
+                        </Badge>
+                        <span className="font-data text-xs text-warm-gray">{e.phone ?? '—'}</span>
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                        {e.branches?.name && <span className="text-warm-gray">{e.branches.name}</span>}
+                        {Number(e.monthly_salary) > 0 && (
+                          <span className="font-data text-warm-gray">
+                            {t('salary_col')}: {formatNumber(Number(e.monthly_salary))}
+                          </span>
+                        )}
+                        <span className="font-data text-warm-gray">
+                          {t('month_sales')}: {formatNumber(monthSalesMap[e.id] ?? 0)}
+                        </span>
+                      </div>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </>
         )}
         <Pagination page={pagination.page} totalPages={pagination.totalPages} total={pagination.total} />

@@ -97,6 +97,7 @@ export function EmployeeDetailBody({
           isActive={employee.is_active}
           currentBranchId={employee.branch_id}
           currentTillId={employee.till_id}
+          employeePhone={employee.phone}
           branches={branches}
           isSelf={employee.id === currentUserId}
         />

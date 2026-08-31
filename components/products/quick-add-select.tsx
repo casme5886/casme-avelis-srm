@@ -58,7 +58,7 @@ export function QuickAddSelect({
           name={name}
           value={selected}
           onChange={(e) => setSelected(e.target.value)}
-          className="w-full rounded border border-ink/10 bg-white px-3 py-2 text-sm outline-none focus:border-rose"
+          className="w-full rounded-lg border border-ink/10 bg-surface px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-rose focus:ring-4 focus:ring-rose-soft/40"
         >
           <option value="">{t('not_selected')}</option>
           {options.map((o) => (
@@ -72,7 +72,7 @@ export function QuickAddSelect({
           onClick={handleQuickAdd}
           disabled={isCreating}
           title={t('add_new')}
-          className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded border border-ink/10 bg-white text-ink hover:bg-ink/5"
+          className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-lg border border-ink/10 bg-surface text-ink transition-colors hover:border-rose hover:bg-rose-soft hover:text-rose disabled:pointer-events-none disabled:opacity-50"
         >
           {isCreating ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />}
         </button>

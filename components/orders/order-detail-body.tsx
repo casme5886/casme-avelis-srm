@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { OrderActions } from '@/components/orders/order-actions';
+import { TableScroll } from '@/components/ui/table-scroll';
 import { PosReceipt } from '@/components/pos/pos-receipt';
 import { useTranslation } from '@/lib/i18n/language-context';
 import type { TranslationKey } from '@/lib/i18n/translations';
@@ -130,6 +131,8 @@ export function OrderDetailBody({
           <CardHeader>
             <CardTitle>{t('products_label')}</CardTitle>
           </CardHeader>
+          <div className="hidden md:block">
+          <TableScroll>
           <table className="w-full text-sm">
             <thead className="border-b border-ink/10 bg-ink/[0.03] text-left text-xs uppercase tracking-wide text-warm-gray">
               <tr>
@@ -191,6 +194,47 @@ export function OrderDetailBody({
               </tr>
             </tfoot>
           </table>
+          </TableScroll>
+          </div>
+
+          {/* ✅ YANGI: mobil karta-ro'yxat — jadval o'rniga mahsulot,
+              miqdor va summa bilan qator, oxirida jami. */}
+          <ul className="divide-y divide-ink/5 md:hidden">
+            {order.order_items.map((item: any) => {
+              const cover = coverImages[item.product_id];
+              return (
+                <li key={item.id}>
+                  <Link
+                    href={`/products/${item.product_id}/edit`}
+                    className="flex items-start gap-3 px-4 py-3 transition-colors active:bg-rose-soft/30"
+                  >
+                    <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-ink/10 bg-ink/5">
+                      {cover ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={cover.url} alt={cover.altText ?? ''} className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-warm-gray">
+                          <ImageOff size={16} />
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="min-w-0 truncate text-sm font-medium text-ink">{item.products?.name_i18n?.uz}</p>
+                      <p className="font-data text-xs text-warm-gray">{item.products?.sku}</p>
+                      <div className="mt-1 flex items-center gap-x-3 text-xs text-warm-gray">
+                        <span className="font-data">{item.quantity} × {formatNumber(Number(item.price))}</span>
+                        <span className="font-data font-medium text-ink">{formatNumber(Number(item.subtotal))}</span>
+                      </div>
+                    </div>
+                  </Link>
+                </li>
+              );
+            })}
+            <li className="flex items-center justify-between px-4 py-3 font-medium">
+              <span>{t('total')}</span>
+              <span className="font-data">{formatNumber(Number(order.total_amount))} so'm</span>
+            </li>
+          </ul>
         </Card>
 
         <Card>
@@ -219,7 +263,7 @@ export function OrderDetailBody({
           </CardContent>
         </Card>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle>{t('status_history')}</CardTitle>

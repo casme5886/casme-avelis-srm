@@ -75,6 +75,7 @@ export function ReturnsPageBody({
         <div className="flex justify-end border-b border-ink/10 px-4 py-2">
           <ExportButtons filename="qaytarishlar" data={exportData} />
         </div>
+        <div className="hidden md:block">
         <TableScroll>
           <table className="w-full min-w-[860px] text-sm">
             <thead className="border-b border-ink/10 bg-ink/[0.03] text-left text-xs uppercase tracking-wide text-warm-gray">
@@ -139,6 +140,53 @@ export function ReturnsPageBody({
             </tbody>
           </table>
         </TableScroll>
+        </div>
+
+        {/* ✅ YANGI: mobil karta-ro'yxat — jadval o'rniga mahsulot,
+            buyurtma, miqdor va holat bilan qator. */}
+        <ul className="divide-y divide-ink/5 md:hidden">
+          {returns.map((r: any) => {
+            const cover = coverImages[r.product_id];
+            return (
+              <li key={r.id}>
+                <Link
+                  href={`/returns/${r.id}`}
+                  className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors active:bg-rose-soft/30"
+                >
+                  <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-ink/10 bg-ink/5">
+                    {cover ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={cover.url} alt={cover.altText ?? ''} className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-warm-gray">
+                        <ImageOff size={16} />
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="min-w-0 truncate text-sm font-semibold text-ink">{r.products?.name_i18n?.uz}</p>
+                      <Badge tone={r.is_resellable ? 'positive' : 'warning'}>
+                        {r.is_resellable ? t('returned_to_stock') : t('became_defect')}
+                      </Badge>
+                    </div>
+                    <p className="mt-0.5 font-data text-xs text-rose">{r.orders?.order_number ?? '—'}</p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                      <span className="text-warm-gray">{r.quantity} {t('unit_pieces')}</span>
+                      {r.refund_amount > 0 && (
+                        <span className="font-data text-ink">{formatNumber(Number(r.refund_amount))}</span>
+                      )}
+                      <span className="text-warm-gray">{formatDate(r.created_at)}</span>
+                    </div>
+                  </div>
+                </Link>
+              </li>
+            );
+          })}
+          {returns.length === 0 && (
+            <li className="px-4 py-8 text-center text-sm text-warm-gray">{t('return_not_found')}</li>
+          )}
+        </ul>
         <Pagination page={pagination.page} totalPages={pagination.totalPages} total={pagination.total} />
       </Card>
     </div>

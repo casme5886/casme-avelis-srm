@@ -29,6 +29,7 @@ import {
   UserCog,
   Settings,
   LayoutGrid,
+  Menu,
 } from 'lucide-react';
 
 export type NavItem = {
@@ -103,3 +104,54 @@ export const NAV: NavGroup[] = [
     ],
   },
 ];
+
+
+export type BottomNavItem = {
+  href: string;
+  labelKey: TranslationKey;
+  icon: LucideIcon;
+};
+
+/**
+ * Mobil pastki tab-navigatsiya (Billz uslubida): har bir rol uchun
+ * eng ko'p ishlatiladigan 4 ta bo'lim + doim mavjud "Menyu" tugmasi
+ * (to'liq NAV ro'yxatini ochadi — pastki varaq/BottomSheet sifatida).
+ */
+const BOTTOM_NAV_BY_ROLE: Record<UserRole, BottomNavItem[]> = {
+  admin: [
+    { href: '/dashboard', labelKey: 'nav_dashboard', icon: LayoutDashboard },
+    { href: '/products', labelKey: 'nav_products', icon: Box },
+    { href: '/pos', labelKey: 'nav_pos', icon: ShoppingCart },
+    { href: '/reports/sales', labelKey: 'nav_transactions', icon: Receipt },
+  ],
+  menejer: [
+    { href: '/dashboard', labelKey: 'nav_dashboard', icon: LayoutDashboard },
+    { href: '/products', labelKey: 'nav_products', icon: Box },
+    { href: '/pos', labelKey: 'nav_pos', icon: ShoppingCart },
+    { href: '/reports/sales', labelKey: 'nav_transactions', icon: Receipt },
+  ],
+  kassir: [
+    { href: '/dashboard', labelKey: 'nav_dashboard', icon: LayoutDashboard },
+    { href: '/pos', labelKey: 'nav_pos', icon: ShoppingCart },
+    { href: '/customers', labelKey: 'nav_customers', icon: Users },
+    { href: '/returns', labelKey: 'nav_returns', icon: Undo2 },
+  ],
+  omborchi: [
+    { href: '/dashboard', labelKey: 'nav_dashboard', icon: LayoutDashboard },
+    { href: '/products', labelKey: 'nav_products', icon: Box },
+    { href: '/warehouse/stock', labelKey: 'nav_warehouse_stock', icon: Warehouse },
+    { href: '/suppliers', labelKey: 'nav_suppliers', icon: Truck },
+  ],
+  operator: [
+    { href: '/dashboard', labelKey: 'nav_dashboard', icon: LayoutDashboard },
+    { href: '/products', labelKey: 'nav_products', icon: Box },
+    { href: '/orders/casme', labelKey: 'nav_casme', icon: ShoppingBag },
+    { href: '/customers', labelKey: 'nav_customers', icon: Users },
+  ],
+};
+
+export const MORE_NAV_ICON = Menu;
+
+export function getBottomNavItems(role: UserRole): BottomNavItem[] {
+  return BOTTOM_NAV_BY_ROLE[role] ?? BOTTOM_NAV_BY_ROLE.operator;
+}

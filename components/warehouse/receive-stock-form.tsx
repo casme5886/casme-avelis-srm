@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Search, ImageOff, Trash2, PackagePlus } from 'lucide-react';
 import { receiveStockBatchAction } from '@/lib/actions/warehouse';
+import { BarcodeScannerModal } from '@/components/products/barcode-scanner-modal';
 import { useToast } from '@/lib/hooks/use-toast';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { Button } from '@/components/ui/button';
@@ -59,8 +60,14 @@ export function ReceiveStockForm({
   const [categoryFilter, setCategoryFilter] = useState('');
   const [cart, setCart] = useState<CartLine[]>([]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [isCameraScannerOpen, setIsCameraScannerOpen] = useState(false);
 
-  const [warehouseId, setWarehouseId] = useState(warehouses[0]?.id ?? '');
+  // ✅ TUZATILDI: standart ombor endi ro'yxatdagi BIRINCHISI emas, aynan
+  // "Markaziy ombor" — chunki kassadagi (POS) sotuvlar har doim shu
+  // ombordan yechiladi (filial → ombor bog'lanishi orqali). Agar "Markaziy
+  // ombor" topilmasa, ro'yxatdagi birinchisiga tushiladi (zaxira variant).
+  const defaultWarehouseId = warehouses.find((w) => w.name === 'Markaziy ombor')?.id ?? warehouses[0]?.id ?? '';
+  const [warehouseId, setWarehouseId] = useState(defaultWarehouseId);
   const [supplierId, setSupplierId] = useState('');
 
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -114,7 +121,21 @@ export function ReceiveStockForm({
     setCart((prev) => prev.filter((l) => l.productId !== productId));
   }
 
-  // ✅ Shtrix-kod skaner — POS'dagi bilan bir xil mantiq: belgilar
+  // ✅ Shtrix-kod bo'yicha mahsulotni topib savatga qo'shadi — HAM fizik
+  // USB/Bluetooth skaner (klaviatura emulyatsiyasi, pastga qarang), HAM
+  // kamera orqali skanerlash (BarcodeScannerModal) shu bitta funksiyadan
+  // foydalanadi, mantiq ikki joyda takrorlanmasin uchun.
+  function handleScannedCode(code: string) {
+    const found = products.find((p) => p.barcode === code);
+    if (found) {
+      addToCart(found);
+      showToast(`${found.name_i18n?.uz} — ${t('receive_cart_title')}`, 'success');
+    } else {
+      showToast(t('barcode_scanned_not_found'), 'error');
+    }
+  }
+
+  // ✅ Fizik shtrix-kod skaner — POS'dagi bilan bir xil mantiq: belgilar
   // 60ms dan tezroq ketma-ket kelsa, skaner deb hisoblanadi.
   useEffect(() => {
     let buffer = '';
@@ -129,12 +150,8 @@ export function ReceiveStockForm({
       if (e.key === 'Enter' && buffer.length >= 4) {
         const code = buffer;
         buffer = '';
-        const found = products.find((p) => p.barcode === code);
-        if (found) {
-          addToCart(found);
-          showToast(`${found.name_i18n?.uz} — ${t('receive_cart_title')}`, 'success');
-        } else if (!isTypingField) {
-          showToast(t('barcode_scanned_not_found'), 'error');
+        if (!isTypingField || products.some((p) => p.barcode === code)) {
+          handleScannedCode(code);
         }
         return;
       }
@@ -218,6 +235,7 @@ export function ReceiveStockForm({
   }
 
   return (
+    <>
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <div className="space-y-4 lg:col-span-2">
         <div className="flex flex-wrap gap-3">
@@ -457,5 +475,26 @@ export function ReceiveStockForm({
         </Card>
       </div>
     </div>
+    {/* ✅ Billz uslubidagi suzuvchi "Tezkor qidiruv" tugmasi — product-explorer.tsx
+        dagi bilan bir xil naqsh. Faqat mobil ekranda ko'rinadi. */}
+    <button
+      onClick={() => setIsCameraScannerOpen(true)}
+      className="fixed inset-x-0 z-30 mx-auto flex w-fit items-center gap-2 rounded-full bg-rose px-5 py-3 text-sm font-medium text-white shadow-lg transition-transform active:scale-95 md:hidden"
+      style={{ bottom: 'calc(5.5rem + env(safe-area-inset-bottom))' }}
+    >
+      <Search size={16} />
+      {t('quick_search')}
+    </button>
+
+    <BarcodeScannerModal
+      open={isCameraScannerOpen}
+      onClose={() => setIsCameraScannerOpen(false)}
+      title={t('quick_search')}
+      onDetected={(code) => {
+        setIsCameraScannerOpen(false);
+        handleScannedCode(code);
+      }}
+    />
+    </>
   );
 }

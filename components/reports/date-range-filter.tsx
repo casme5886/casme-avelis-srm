@@ -1,8 +1,26 @@
 'use client';
 
+import { useState } from 'react';
+import { Calendar } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  DashboardDatePickerModal,
+  parseDateKey,
+  toDateKey,
+  type DateRangeKey,
+} from '@/components/dashboard/dashboard-date-picker';
 import { useTranslation } from '@/lib/i18n/language-context';
+import { formatDate } from '@/lib/utils/format';
 
+/**
+ * ✅ YANGILANDI: sana oralig'ini tanlash endi ikkita alohida "eski"
+ * `<input type="date">` o'rniga, Bosh sahifadagi bilan bir xil zamonaviy
+ * kalendar (`DashboardDatePickerModal`) orqali amalga oshiriladi — bitta
+ * tugma bosilganda kalendar ochilib, "shu sanadan — shu sanagacha"
+ * oraliq tanlanadi. Tanlangan qiymatlar yashirin (`hidden`) inputlar
+ * orqali forma bilan birga (GET so'rov, `searchParams`) yuboriladi —
+ * shu sahifaning serverdagi qismi o'zgarishsiz qoladi.
+ */
 export function DateRangeFilter({
   fromDate,
   toDate,
@@ -13,35 +31,52 @@ export function DateRangeFilter({
   extraFields?: React.ReactNode;
 }) {
   const { t } = useTranslation();
-  const today = new Date().toISOString().slice(0, 10);
-  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1)
-    .toISOString()
-    .slice(0, 10);
+  const today = toDateKey(new Date());
+  const monthStart = toDateKey(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+
+  const [range, setRange] = useState<DateRangeKey>({
+    from: fromDate ?? monthStart,
+    to: toDate ?? today,
+  });
+  const [isPickerOpen, setIsPickerOpen] = useState(false);
+
+  const rangeLabel =
+    range.from === range.to
+      ? formatDate(parseDateKey(range.from))
+      : `${formatDate(parseDateKey(range.from))} — ${formatDate(parseDateKey(range.to))}`;
 
   return (
     <form className="flex flex-wrap items-end gap-3 print:hidden">
+      <input type="hidden" name="from" value={range.from} />
+      <input type="hidden" name="to" value={range.to} />
+
       <div>
-        <label className="mb-1 block text-xs text-warm-gray">{t('date_start')}</label>
-        <input
-          type="date"
-          name="from"
-          defaultValue={fromDate ?? monthStart}
-          className="rounded border border-ink/10 bg-white px-3 py-2 text-sm font-data outline-none focus:border-rose"
-        />
+        <label className="mb-1 block text-xs text-warm-gray">{t('date_range_label')}</label>
+        <button
+          type="button"
+          onClick={() => setIsPickerOpen(true)}
+          className="flex items-center gap-2 rounded-full border border-ink/10 bg-surface px-4 py-2.5 text-sm font-medium font-data text-ink shadow-sm outline-none transition-colors hover:border-rose focus:border-rose focus:ring-4 focus:ring-rose-soft/40"
+        >
+          <Calendar size={15} className="text-ink/70" />
+          {rangeLabel}
+        </button>
       </div>
-      <div>
-        <label className="mb-1 block text-xs text-warm-gray">{t('date_end')}</label>
-        <input
-          type="date"
-          name="to"
-          defaultValue={toDate ?? today}
-          className="rounded border border-ink/10 bg-white px-3 py-2 text-sm font-data outline-none focus:border-rose"
-        />
-      </div>
+
       {extraFields}
+
       <Button type="submit" size="sm" variant="secondary">
         {t('filter_button')}
       </Button>
+
+      <DashboardDatePickerModal
+        isOpen={isPickerOpen}
+        onClose={() => setIsPickerOpen(false)}
+        selectedRange={range}
+        onSelect={(next) => {
+          setRange(next);
+          setIsPickerOpen(false);
+        }}
+      />
     </form>
   );
 }

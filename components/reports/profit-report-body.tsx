@@ -66,6 +66,7 @@ export function ProfitReportBody({
       </Card>
 
       <Card className="overflow-hidden">
+        <div className="hidden md:block">
         <TableScroll>
           <table className="w-full min-w-[560px] text-sm">
             <thead className="border-b border-ink/10 bg-ink/[0.03] text-left text-xs uppercase tracking-wide text-warm-gray">
@@ -96,6 +97,25 @@ export function ProfitReportBody({
             </tfoot>
           </table>
         </TableScroll>
+        </div>
+
+        {/* ✅ YANGI: mobil karta-ro'yxat — jadval o'rniga kanal, daromad
+            va foyda bilan qator, oxirida jami. */}
+        <ul className="divide-y divide-ink/5 md:hidden">
+          {Object.entries(byChannel).map(([channel, v]) => (
+            <li key={channel} className="flex items-center justify-between gap-2 px-4 py-3">
+              <span className="min-w-0 truncate text-sm font-semibold capitalize text-ink">{channel}</span>
+              <div className="text-right">
+                <p className="font-data text-sm font-medium text-sage">{formatNumber(v.profit)}</p>
+                <p className="font-data text-xs text-warm-gray">{formatNumber(v.revenue)}</p>
+              </div>
+            </li>
+          ))}
+          <li className="flex items-center justify-between gap-2 bg-porcelain px-4 py-3 font-medium">
+            <span>{t('total')}</span>
+            <span className="font-data">{formatNumber(totals.profit)}</span>
+          </li>
+        </ul>
       </Card>
     </div>
   );

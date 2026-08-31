@@ -101,6 +101,7 @@ export function PromotionsPageBody({
             <div className="flex justify-end border-b border-ink/10 px-4 py-2">
               <ExportButtons filename="promo-kodlar" data={exportData} />
             </div>
+            <div className="hidden md:block">
             <TableScroll>
               <table className="w-full min-w-[760px] text-sm">
                 <thead className="border-b border-ink/10 bg-porcelain text-left text-xs uppercase tracking-wide text-warm-gray">
@@ -148,6 +149,44 @@ export function PromotionsPageBody({
                 </tbody>
               </table>
             </TableScroll>
+            </div>
+
+            {/* ✅ YANGI: mobil karta-ro'yxat — jadval o'rniga kod, nom,
+                chegirma va holat bilan qator. */}
+            <ul className="divide-y divide-ink/5 md:hidden">
+              {promotions.map((p: any) => (
+                <li key={p.id}>
+                  <Link
+                    href={`/promotions/${p.id}`}
+                    className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors active:bg-rose-soft/30"
+                  >
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink/5 text-warm-gray">
+                      <Tag size={18} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="min-w-0 truncate text-sm font-semibold text-ink">{p.name}</p>
+                        <Badge tone={p.is_active ? 'positive' : 'neutral'}>
+                          {p.is_active ? t('active') : t('inactive')}
+                        </Badge>
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-1.5">
+                        <span className="font-data text-xs text-rose">{p.code}</span>
+                        <Badge tone="accent">{MECHANISM_KEY[p.mechanism] ? t(MECHANISM_KEY[p.mechanism]) : p.mechanism}</Badge>
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-warm-gray">
+                        <span className="font-data font-medium text-ink">{discountValueLabel(p)}</span>
+                        <span>
+                          {usageMap[p.id]?.count ?? 0}
+                          {p.usage_limit_total ? ` / ${p.usage_limit_total}` : ''} {t('usage_count_col')}
+                        </span>
+                        <span>{p.ends_at ? formatDate(p.ends_at) : t('unlimited')}</span>
+                      </div>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </>
         )}
         <Pagination page={pagination.page} totalPages={pagination.totalPages} total={pagination.total} />

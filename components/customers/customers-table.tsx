@@ -66,6 +66,7 @@ export function CustomersTable({
       <div className="flex justify-end border-b border-ink/10 px-4 py-2">
         <ExportButtons filename="mijozlar" data={exportData} />
       </div>
+      <div className="hidden md:block">
       <TableScroll>
         <table className="w-full min-w-[920px] text-sm">
           <thead className="border-b border-ink/10 bg-porcelain text-left text-xs uppercase tracking-wide text-warm-gray">
@@ -143,6 +144,49 @@ export function CustomersTable({
           </tbody>
         </table>
       </TableScroll>
+      </div>
+
+      {/* ✅ YANGI: mobil karta-ro'yxat — jadval o'rniga ism, telefon,
+          daraja, qarz/bonus bilan qator, ekran kichik bo'lganda. */}
+      <ul className="divide-y divide-ink/5 md:hidden">
+        {customers.map((c) => {
+          const stats = purchaseStats[c.id];
+          return (
+            <li key={c.id}>
+              <button
+                onClick={() => setQuickViewId(c.id)}
+                className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors active:bg-rose-soft/30"
+              >
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink/5 text-warm-gray">
+                  <UserRound size={18} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="min-w-0 truncate text-sm font-semibold text-ink">{c.full_name}</p>
+                    {c.loyalty_tiers && <Badge tone="accent">{c.loyalty_tiers.name}</Badge>}
+                  </div>
+                  <p className="mt-0.5 font-data text-xs text-warm-gray">{c.phone}</p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                    {Number(c.total_debt) > 0 && (
+                      <span className="font-data text-amber">
+                        {t('debt')}: {formatNumber(Number(c.total_debt))}
+                      </span>
+                    )}
+                    {Number(c.bonus_balance) > 0 && (
+                      <span className="font-data text-sage">
+                        {t('bonus')}: {formatNumber(Number(c.bonus_balance))}
+                      </span>
+                    )}
+                    <span className="text-warm-gray">
+                      {stats?.orderCount ?? 0} {t('order_count_col')}
+                    </span>
+                  </div>
+                </div>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
 
       <CustomerQuickViewDrawer customerId={quickViewId} onClose={() => setQuickViewId(null)} />
     </>

@@ -47,7 +47,14 @@ export function ReportLineChart({
             fontSize: 13,
           }}
         />
-        <Line type="monotone" dataKey={yKey} stroke={COLORS[color]} strokeWidth={2} dot={false} />
+        <Line
+          type="monotone"
+          dataKey={yKey}
+          stroke={COLORS[color]}
+          strokeWidth={2}
+          dot={false}
+          isAnimationActive={false}
+        />
       </LineChart>
     </ResponsiveContainer>
   );
@@ -79,7 +86,7 @@ export function ReportBarChart({
             fontSize: 13,
           }}
         />
-        <Bar dataKey={yKey} fill={COLORS[color]} radius={[4, 4, 0, 0]} />
+        <Bar dataKey={yKey} fill={COLORS[color]} radius={[4, 4, 0, 0]} isAnimationActive={false} />
       </BarChart>
     </ResponsiveContainer>
   );

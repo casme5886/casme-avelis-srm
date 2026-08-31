@@ -56,6 +56,7 @@ export function WarehouseMovementsReportBody({
       />
 
       <Card className="overflow-hidden">
+        <div className="hidden md:block">
         <TableScroll>
           <table className="w-full min-w-[600px] text-sm">
             <thead className="border-b border-ink/10 bg-ink/[0.03] text-left text-xs uppercase tracking-wide text-warm-gray">
@@ -86,6 +87,26 @@ export function WarehouseMovementsReportBody({
             </tbody>
           </table>
         </TableScroll>
+        </div>
+
+        {/* ✅ YANGI: mobil karta-ro'yxat. */}
+        <ul className="divide-y divide-ink/5 md:hidden">
+          {data.map((m: any) => (
+            <li key={m.id} className="px-4 py-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="min-w-0 truncate text-sm font-semibold text-ink">{m.products?.name_i18n?.uz}</p>
+                <Badge tone={m.type === 'kirim' ? 'positive' : 'warning'}>
+                  {m.type === 'kirim' ? t('incoming') : t('outgoing')}
+                </Badge>
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-warm-gray">
+                <span className="font-data">{m.quantity} {t('unit_pieces')}</span>
+                <span>{m.reason}</span>
+                <span>{formatDate(m.created_at)}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
         <Pagination page={pagination.page} totalPages={pagination.totalPages} total={pagination.total} />
       </Card>
     </div>

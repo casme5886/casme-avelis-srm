@@ -14,11 +14,13 @@ export function SettingsBody({
   integrations,
   paymentMethods,
   branches,
+  tills,
 }: {
   settings: any;
   integrations: any[];
   paymentMethods: any[];
   branches: any[];
+  tills: any[];
 }) {
   const { t } = useTranslation();
 
@@ -85,7 +87,7 @@ export function SettingsBody({
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <BranchesPanel branches={branches} />
+          <BranchesPanel branches={branches} tills={tills} />
         </CardContent>
       </Card>
     </div>

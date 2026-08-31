@@ -76,6 +76,7 @@ export function DefectsPageBody({
         <div className="flex justify-end border-b border-ink/10 px-4 py-2">
           <ExportButtons filename="brak" data={exportData} />
         </div>
+        <div className="hidden md:block">
         <TableScroll>
           <table className="w-full min-w-[760px] text-sm">
             <thead className="border-b border-ink/10 bg-ink/[0.03] text-left text-xs uppercase tracking-wide text-warm-gray">
@@ -133,6 +134,47 @@ export function DefectsPageBody({
             </tbody>
           </table>
         </TableScroll>
+        </div>
+
+        {/* ✅ YANGI: mobil karta-ro'yxat — jadval o'rniga mahsulot,
+            miqdor va yo'qotilgan summa bilan qator. */}
+        <ul className="divide-y divide-ink/5 md:hidden">
+          {defects.map((d: any) => {
+            const cover = coverImages[d.product_id];
+            return (
+              <li key={d.id}>
+                <Link
+                  href={`/defects/${d.id}`}
+                  className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors active:bg-rose-soft/30"
+                >
+                  <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-ink/10 bg-ink/5">
+                    {cover ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={cover.url} alt={cover.altText ?? ''} className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-warm-gray">
+                        <ImageOff size={16} />
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="min-w-0 truncate text-sm font-semibold text-ink">{d.products?.name_i18n?.uz}</p>
+                    <p className="mt-0.5 font-data text-xs text-warm-gray">{d.products?.sku}</p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                      <span className="text-warm-gray">{d.quantity} {t('unit_pieces')}</span>
+                      <span className="font-data text-amber">{formatNumber(Number(d.cost_loss))}</span>
+                      <span className="text-warm-gray">{formatDate(d.created_at)}</span>
+                    </div>
+                    {d.reason && <p className="mt-0.5 truncate text-xs text-warm-gray">{d.reason}</p>}
+                  </div>
+                </Link>
+              </li>
+            );
+          })}
+          {defects.length === 0 && (
+            <li className="px-4 py-8 text-center text-sm text-warm-gray">{t('defect_not_found')}</li>
+          )}
+        </ul>
         <Pagination page={pagination.page} totalPages={pagination.totalPages} total={pagination.total} />
       </Card>
     </div>

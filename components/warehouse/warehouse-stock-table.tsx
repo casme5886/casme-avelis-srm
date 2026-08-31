@@ -162,6 +162,8 @@ export function WarehouseStockTable({
       {filtered.length === 0 ? (
         <EmptyState title={t('no_results')} description={t('try_different_search')} />
       ) : (
+        <>
+        <div className="hidden md:block">
         <TableScroll>
           <table className="w-full min-w-[720px] text-sm">
             <thead className="border-b border-ink/10 bg-porcelain text-left text-xs uppercase tracking-wide text-warm-gray">
@@ -253,6 +255,53 @@ export function WarehouseStockTable({
             </tfoot>
           </table>
         </TableScroll>
+        </div>
+
+        {/* ✅ YANGI: mobil karta-ro'yxat — jadval o'rniga mahsulot,
+            qoldiq va qiymat bilan qator, oxirida jami qiymat. */}
+        <ul className="divide-y divide-ink/5 md:hidden">
+          {filtered.map((row) => {
+            const isLow = row.total_quantity <= row.min_quantity;
+            const cover = coverImages[row.product_id];
+            const rowValue = row.total_quantity * (row.products?.cost_price ?? 0);
+            return (
+              <li key={`${row.product_id}-${row.warehouse_id}`}>
+                <Link
+                  href={`/products/${row.product_id}/edit`}
+                  className="flex items-start gap-3 px-4 py-3 transition-colors active:bg-rose-soft/30"
+                >
+                  <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-ink/10 bg-ink/5">
+                    {cover ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={cover.url} alt={cover.altText ?? ''} className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-warm-gray">
+                        <ImageOff size={16} />
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="min-w-0 truncate text-sm font-semibold text-ink">{row.products?.name_i18n?.uz}</p>
+                      <Badge tone={isLow ? 'warning' : 'positive'}>{isLow ? t('low') : t('sufficient')}</Badge>
+                    </div>
+                    <p className="mt-0.5 font-data text-xs text-warm-gray">{row.products?.sku}</p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-warm-gray">
+                      <span className="font-data">{t('available')}: {formatNumber(row.available_quantity)}</span>
+                      <span className="font-data">{t('total')}: {formatNumber(row.total_quantity)}</span>
+                      <span className="font-data">{formatNumber(rowValue)}</span>
+                    </div>
+                  </div>
+                </Link>
+              </li>
+            );
+          })}
+          <li className="flex items-center justify-between gap-2 bg-porcelain px-4 py-3 font-medium">
+            <span>{t('total_value_row')}</span>
+            <span className="font-data">{formatNumber(totalValue)}</span>
+          </li>
+        </ul>
+        </>
       )}
     </div>
   );

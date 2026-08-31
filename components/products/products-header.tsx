@@ -22,10 +22,10 @@ export function ProductsHeader({
     <>
       <div>
         <h1 className="font-display text-2xl font-medium text-ink">{t('products_title')}</h1>
-        <p className="text-sm text-warm-gray">{t('products_subtitle')}</p>
+        <p className="hidden text-sm text-warm-gray sm:block">{t('products_subtitle')}</p>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="hidden gap-4 sm:grid sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard label={t('total_products')} value={totalCount} suffix={t('unit_pieces')} tone="rose" icon={<Package size={20} />} />
         <KpiCard label={t('low_stock')} value={lowStockCount} suffix={t('unit_pieces')} tone="amber" icon={<AlertTriangle size={20} />} />
         <Link href="/products/expiring">

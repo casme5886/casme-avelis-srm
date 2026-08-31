@@ -87,6 +87,7 @@ export function CustomerDebtReportBody({
       </div>
 
       <Card className="overflow-hidden">
+        <div className="hidden md:block">
         <TableScroll>
           <table className="w-full min-w-[680px] text-sm">
             <thead className="border-b border-ink/10 bg-ink/[0.03] text-left text-xs uppercase tracking-wide text-warm-gray">
@@ -171,6 +172,64 @@ export function CustomerDebtReportBody({
             </tbody>
           </table>
         </TableScroll>
+        </div>
+
+        {/* ✅ YANGI: mobil karta-ro'yxat — jadval o'rniga mijoz, qarz va
+            "To'lash" tugmasi bilan qator (bosilganda shu yerda ochiladi). */}
+        <ul className="divide-y divide-ink/5 md:hidden">
+          {data.map((c: any) => (
+            <li key={c.id} className="px-4 py-3">
+              <div className="flex items-center justify-between gap-2">
+                <Link href={`/customers/${c.id}`} className="min-w-0 truncate text-sm font-semibold text-ink hover:text-rose">
+                  {c.full_name}
+                </Link>
+                <Button size="sm" variant="secondary" onClick={() => openPayRow(c.id, Number(c.total_debt))}>
+                  {t('pay_button')}
+                </Button>
+              </div>
+              <p className="mt-0.5 font-data text-xs text-warm-gray">{c.phone}</p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                <span className="font-data text-amber">{formatNumber(Number(c.total_debt))}</span>
+                {oldestDebtDates[c.id] && (
+                  <span className="text-warm-gray">{formatDate(oldestDebtDates[c.id])}</span>
+                )}
+              </div>
+              {payingId === c.id && (
+                <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-rose-soft/20 p-2">
+                  <input
+                    type="number"
+                    min={0}
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    placeholder={t('pay_debt_amount_label')}
+                    className="w-28 rounded border border-ink/10 px-2 py-1.5 text-sm font-data outline-none focus:border-rose"
+                  />
+                  <select
+                    value={paymentType}
+                    onChange={(e) => setPaymentType(e.target.value)}
+                    className="rounded border border-ink/10 px-2 py-1.5 text-sm outline-none focus:border-rose"
+                  >
+                    {paymentMethods.map((pm) => (
+                      <option key={pm.code} value={pm.code}>
+                        {pm.display_name}
+                      </option>
+                    ))}
+                  </select>
+                  <Button size="sm" onClick={() => handlePay(c.id)} disabled={isPending}>
+                    {isPending ? t('saving') : t('save')}
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={() => setPayingId(null)}>
+                    {t('cancel')}
+                  </Button>
+                  {error && <span className="text-sm text-red-700">{error}</span>}
+                </div>
+              )}
+            </li>
+          ))}
+          {data.length === 0 && (
+            <li className="px-4 py-8 text-center text-sm text-warm-gray">{t('no_debtor_customers')}</li>
+          )}
+        </ul>
         <Pagination page={pagination.page} totalPages={pagination.totalPages} total={pagination.total} />
       </Card>
     </div>

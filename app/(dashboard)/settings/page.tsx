@@ -1,6 +1,6 @@
 import { getCompanySettingsAction, listIntegrationConfigsAction } from '@/lib/actions/admin';
 import { listPaymentMethodsAction } from '@/lib/actions/payment-methods';
-import { listAllBranchesAction } from '@/lib/actions/employees';
+import { listAllBranchesAction, listAllTillsAction } from '@/lib/actions/employees';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { SettingsBody } from '@/components/settings/settings-body';
 import { AdminOnlyCard } from '@/components/settings/admin-only-card';
@@ -14,14 +14,21 @@ export default async function SettingsPage() {
     return <AdminOnlyCard />;
   }
 
-  const [settings, integrations, paymentMethods, branches] = await Promise.all([
+  const [settings, integrations, paymentMethods, branches, tills] = await Promise.all([
     getCompanySettingsAction(),
     listIntegrationConfigsAction(),
     listPaymentMethodsAction(),
     listAllBranchesAction(),
+    listAllTillsAction(),
   ]);
 
   return (
-    <SettingsBody settings={settings} integrations={integrations} paymentMethods={paymentMethods} branches={branches} />
+    <SettingsBody
+      settings={settings}
+      integrations={integrations}
+      paymentMethods={paymentMethods}
+      branches={branches}
+      tills={tills}
+    />
   );
 }

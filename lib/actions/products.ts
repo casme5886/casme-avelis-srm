@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { requireRole, requireAuth } from '@/lib/auth/require-role';
+import { assertOwnWarehouse } from '@/lib/utils/branch-scope';
 import { revalidatePath } from 'next/cache';
 import { sanitizeSearchTerm } from '@/lib/utils';
 
@@ -27,11 +28,18 @@ type CreateProductInput = {
   wholesalePrice?: number;
   /** ✅ YANGI: asosiy yetkazib beruvchi — ixtiyoriy, faqat ma'lumot uchun. */
   primarySupplierId?: string;
-  /** Ixtiyoriy: markaziy ombor uchun boshlang'ich minimal qoldiq chegarasi
-   * (kam qoldiq ogohlantirishi shu qiymatga nisbatan ishlaydi). Bu
-   * `products` emas, `warehouse_stock.min_quantity`ga yoziladi —
-   * shuning uchun mahsulot yaratilgandan KEYIN alohida upsert qilinadi. */
+  /** Ixtiyoriy: boshlang'ich minimal qoldiq chegarasi (kam qoldiq
+   * ogohlantirishi shu qiymatga nisbatan ishlaydi). Bu `products` emas,
+   * `warehouse_stock.min_quantity`ga yoziladi — shuning uchun mahsulot
+   * yaratilgandan KEYIN alohida upsert qilinadi. */
   minQuantity?: number;
+  /** ✅ FILIAL TUZATISHI: minQuantity qaysi ombor uchun ekanini aniq
+   * ko'rsatish — berilmasa, oldin "birinchi faol ombor" tasodifiy
+   * tanlanardi (POS'dagi asl ombor-noaniqligi xatosi bilan bir xil
+   * turdagi kamchilik). Endi forma boshlang'ich miqdor uchun tanlagan
+   * (yoki foydalanuvchining o'ziga biriktirilgan yagona) ombor id'si
+   * shu yerga ham uzatiladi. */
+  warehouseId?: string;
 };
 
 /** SKU kiritilmagan holatda avtomatik, taxminan noyob kod generatsiya
@@ -51,7 +59,7 @@ function generateSku(): string {
  * oqimi shart emas).
  */
 export async function createProductAction(input: CreateProductInput) {
-  await requireRole(['admin', 'menejer']);
+  const user = await requireRole(['admin', 'menejer']);
   const supabase = await createClient();
 
   const { data, error } = await supabase
@@ -86,18 +94,31 @@ export async function createProductAction(input: CreateProductInput) {
   // ogohlantirishi mahsulot birinchi marta kirim qilinmasdan oldin ham
   // to'g'ri ishlaydi.
   if (input.minQuantity !== undefined) {
-    const { data: warehouse } = await supabase
-      .from('warehouses')
-      .select('id')
-      .eq('is_active', true)
-      .limit(1)
-      .single();
+    // ✅ Avval aniq ko'rsatilgan ombor (forma tanlagani) ishlatiladi;
+    // faqat u berilmagan taqdirdagina "birinchi faol ombor"ga qaytamiz
+    // (masalan API'dan to'g'ridan-to'g'ri chaqirilganda, orqaga moslik
+    // uchun).
+    let warehouseId = input.warehouseId;
+    if (warehouseId) {
+      // ✅ FILIAL CHEKLOVI: filial-admin faqat o'z ombori uchun
+      // min_quantity belgilay oladi — boshqa filialning omborini
+      // ko'rsatishga urinishi rad etiladi.
+      await assertOwnWarehouse(supabase, user, warehouseId);
+    } else {
+      const { data: warehouse } = await supabase
+        .from('warehouses')
+        .select('id')
+        .eq('is_active', true)
+        .limit(1)
+        .single();
+      warehouseId = warehouse?.id;
+    }
 
-    if (warehouse) {
+    if (warehouseId) {
       await supabase
         .from('warehouse_stock')
         .upsert(
-          { product_id: data.id, warehouse_id: warehouse.id, min_quantity: input.minQuantity },
+          { product_id: data.id, warehouse_id: warehouseId, min_quantity: input.minQuantity },
           { onConflict: 'product_id,warehouse_id' }
         );
     }
@@ -456,6 +477,25 @@ export async function findProductBySkuAction(sku: string) {
     .from('products')
     .select('id, sku, name_i18n, cost_price')
     .eq('sku', sku)
+    .is('deleted_at', null)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/** Berilgan shtrix-kod bo'yicha (agar mavjud bo'lsa) mahsulotni topadi —
+ * yangi mahsulot yaratishdan oldin dublikatni ogohlantirish uchun
+ * ishlatiladi (barcode ustunida DB darajasida UNIQUE cheklov yo'q,
+ * shuning uchun bu faqat maslahat xarakteridagi tekshiruv). */
+export async function findProductByBarcodeAction(barcode: string) {
+  await requireAuth();
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from('products')
+    .select('id, sku, name_i18n')
+    .eq('barcode', barcode)
     .is('deleted_at', null)
     .maybeSingle();
 

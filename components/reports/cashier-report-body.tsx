@@ -34,6 +34,7 @@ export function CashierReportBody({
       <DateRangeFilter fromDate={fromDate} toDate={toDate} />
 
       <Card className="overflow-hidden">
+        <div className="hidden md:block">
         <TableScroll>
           <table className="w-full min-w-[720px] text-sm">
             <thead className="border-b border-ink/10 bg-ink/[0.03] text-left text-xs uppercase tracking-wide text-warm-gray">
@@ -70,6 +71,27 @@ export function CashierReportBody({
             </tbody>
           </table>
         </TableScroll>
+        </div>
+
+        {/* ✅ YANGI: mobil karta-ro'yxat — jadval o'rniga kassir, smena
+            vaqti va farq bilan qator. */}
+        <ul className="divide-y divide-ink/5 md:hidden">
+          {data.map((s: any) => (
+            <li key={s.id} className="px-4 py-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="min-w-0 truncate text-sm font-semibold text-ink">{s.profiles?.full_name}</p>
+                <Badge tone={Number(s.cash_difference) === 0 ? 'positive' : 'warning'} className="font-data">
+                  {formatNumber(Number(s.cash_difference))}
+                </Badge>
+              </div>
+              <p className="mt-0.5 text-xs text-warm-gray">{s.tills?.name}</p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-warm-gray">
+                <span className="font-data">{formatDateTime(s.started_at)}</span>
+                <span className="font-data">{t('expected_col')}: {formatNumber(Number(s.expected_cash))}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
         <Pagination page={pagination.page} totalPages={pagination.totalPages} total={pagination.total} />
       </Card>
     </div>

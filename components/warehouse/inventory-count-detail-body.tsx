@@ -113,6 +113,7 @@ export function InventoryCountDetailBody({
             />
           </div>
         </div>
+        <div className="hidden md:block">
         <TableScroll>
           <table className="w-full text-sm">
             <thead className="border-b border-ink/10 bg-ink/[0.03] text-left text-xs uppercase tracking-wide text-warm-gray">
@@ -184,6 +185,62 @@ export function InventoryCountDetailBody({
             </tbody>
           </table>
         </TableScroll>
+        </div>
+
+        {/* ✅ YANGI: mobil karta-ro'yxat — jadval o'rniga mahsulot,
+            kutilgan/sanalgan/farq va (ochiq bo'lsa) kiritish maydoni. */}
+        <ul className="divide-y divide-ink/5 md:hidden">
+          {filteredItems.map((item: any) => {
+            const cover = coverImages[item.product_id];
+            return (
+              <li key={item.id} className="px-4 py-3">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-ink/10 bg-ink/5">
+                    {cover ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={cover.url} alt={cover.altText ?? ''} className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-warm-gray">
+                        <ImageOff size={14} />
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="min-w-0 truncate text-sm font-medium text-ink">{item.products?.name_i18n?.uz}</p>
+                    <p className="font-data text-xs text-warm-gray">{item.products?.sku}</p>
+                  </div>
+                </div>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-warm-gray">
+                  <span className="font-data">{t('expected_col')}: {formatNumber(Number(item.expected_quantity))}</span>
+                  <span className="font-data">
+                    {t('counted_col')}: {item.counted_quantity ?? t('not_counted_yet')}
+                  </span>
+                  {item.difference !== null && (
+                    <span className={`font-data ${Number(item.difference) === 0 ? 'text-sage' : 'text-amber'}`}>
+                      {item.difference > 0 ? '+' : ''}
+                      {item.difference}
+                    </span>
+                  )}
+                </div>
+                {isOpen && (
+                  <div className="mt-2 flex gap-2">
+                    <input
+                      type="number"
+                      min={0}
+                      value={drafts[item.id] ?? ''}
+                      onChange={(e) => setDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))}
+                      placeholder={t('enter_count_placeholder')}
+                      className="w-24 rounded border border-ink/10 px-2 py-1.5 text-sm font-data outline-none focus:border-rose"
+                    />
+                    <Button size="sm" variant="secondary" onClick={() => handleRecord(item.product_id, item.id)}>
+                      {t('record_button')}
+                    </Button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       </Card>
 
       {isOpen && (

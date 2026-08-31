@@ -46,7 +46,7 @@ export function Field({
         step={type === 'number' ? '0.01' : undefined}
         {...(isControlled ? { value, onChange } : { defaultValue })}
         disabled={disabled}
-        className="w-full rounded border border-ink/10 bg-white px-3 py-2 text-sm font-data outline-none focus:border-rose disabled:bg-ink/5 disabled:text-warm-gray"
+        className="w-full rounded-lg border border-ink/10 bg-surface px-3.5 py-2.5 text-sm font-data outline-none transition-colors focus:border-rose focus:ring-4 focus:ring-rose-soft/40 disabled:bg-ink/5 disabled:text-warm-gray"
       />
       {hint && !error && <p className="mt-1 text-xs text-warm-gray">{hint}</p>}
       {error && <p className="mt-1 text-xs text-red-700">{error}</p>}
@@ -76,7 +76,7 @@ export function SelectField({
         id={name}
         name={name}
         defaultValue={defaultValue ?? ''}
-        className="w-full rounded border border-ink/10 bg-white px-3 py-2 text-sm outline-none focus:border-rose"
+        className="w-full rounded-lg border border-ink/10 bg-surface px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-rose focus:ring-4 focus:ring-rose-soft/40"
       >
         <option value="">{t('not_selected')}</option>
         {options.map((o) => (

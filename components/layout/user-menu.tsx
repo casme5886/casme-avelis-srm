@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { LogOut, User as UserIcon, Settings } from 'lucide-react';
+import { LogOut, User as UserIcon, Settings, UserCog } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Dropdown } from '@/components/ui/dropdown';
 import { useTranslation } from '@/lib/i18n/language-context';
@@ -51,7 +51,10 @@ export function UserMenu({ fullName, role }: { fullName: string; role: UserRole 
       items={[
         { label: t('profile'), icon: <UserIcon size={15} />, onClick: () => router.push('/profile') },
         ...(role === 'admin'
-          ? [{ label: t('nav_settings'), icon: <Settings size={15} />, onClick: () => router.push('/settings') }]
+          ? [
+              { label: t('nav_employees'), icon: <UserCog size={15} />, onClick: () => router.push('/employees') },
+              { label: t('nav_settings'), icon: <Settings size={15} />, onClick: () => router.push('/settings') },
+            ]
           : []),
         { label: t('logout'), icon: <LogOut size={15} />, onClick: handleLogout, tone: 'danger' as const },
       ]}

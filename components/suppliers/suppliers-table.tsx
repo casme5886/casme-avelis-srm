@@ -80,6 +80,7 @@ export function SuppliersTable({
       <div className="flex justify-end border-b border-ink/10 px-4 py-2">
         <ExportButtons filename="yetkazib-beruvchilar" data={exportData} />
       </div>
+      <div className="hidden md:block">
       <TableScroll>
         <table className="w-full min-w-[840px] text-sm">
           <thead className="border-b border-ink/10 bg-porcelain text-left text-xs uppercase tracking-wide text-warm-gray">
@@ -149,6 +150,46 @@ export function SuppliersTable({
           </tbody>
         </table>
       </TableScroll>
+      </div>
+
+      {/* ✅ YANGI: mobil karta-ro'yxat — jadval o'rniga nom, telefon,
+          manzil va asosiy ko'rsatkichlar bilan qator. */}
+      <ul className="divide-y divide-ink/5 md:hidden">
+        {suppliers.map((s) => {
+          const perf = performanceMap[s.id];
+          return (
+            <li key={s.id}>
+              <button
+                onClick={() => setQuickViewId(s.id)}
+                className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors active:bg-rose-soft/30"
+              >
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink/5 text-warm-gray">
+                  <Truck size={18} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="min-w-0 truncate text-sm font-semibold text-ink">{s.name}</p>
+                  <p className="mt-0.5 font-data text-xs text-warm-gray">{s.phone ?? '—'}</p>
+                  {s.address && <p className="mt-0.5 truncate text-xs text-warm-gray">{s.address}</p>}
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                    <span className="text-warm-gray">
+                      {productCounts[s.id] ?? 0} {t('product_count_col')}
+                    </span>
+                    {perf?.onTimePercent !== null && perf?.onTimePercent !== undefined && (
+                      <span className="text-warm-gray">{perf.onTimePercent}% {t('on_time_percent_col')}</span>
+                    )}
+                    {Number(s.total_debt) > 0 && (
+                      <span className="font-data text-amber">
+                        {t('our_debt_short')}: {formatNumber(Number(s.total_debt))}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
       <SupplierQuickViewDrawer supplierId={quickViewId} onClose={() => setQuickViewId(null)} />
     </>
   );

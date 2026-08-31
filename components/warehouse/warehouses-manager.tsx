@@ -71,6 +71,25 @@ export function WarehousesManager({
     }
   }
 
+  // ✅ YANGI: omborni boshqa filialga o'tkazish — masalan ikkita ombor
+  // xato bilan bitta filialga bog'langan bo'lsa (POS sotuvi filial orqali
+  // omborni aniqlagani uchun bu chalkashlik/xatoga sabab bo'ladi), buni
+  // shu yerdan to'g'irlash mumkin.
+  const [changingBranchId, setChangingBranchId] = useState<string | null>(null);
+
+  async function handleChangeBranch(w: WarehouseRow, newBranchId: string) {
+    setChangingBranchId(w.id);
+    try {
+      await updateWarehouseAction({ warehouseId: w.id, branchId: newBranchId || null });
+      showToast(t('warehouse_updated_success'), 'success');
+      router.refresh();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : t('error_occurred'), 'error');
+    } finally {
+      setChangingBranchId(null);
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
@@ -137,7 +156,20 @@ export function WarehousesManager({
                 </Badge>
               </CardHeader>
               <CardContent>
-                <p className="mb-3 text-sm text-warm-gray">{w.branches?.name ?? '—'}</p>
+                <label className="mb-1 block text-xs text-warm-gray">{t('change_branch_label')}</label>
+                <select
+                  value={w.branch_id ?? ''}
+                  onChange={(e) => handleChangeBranch(w, e.target.value)}
+                  disabled={changingBranchId === w.id}
+                  className="mb-3 w-full rounded-lg border border-ink/10 bg-surface px-3 py-2 text-sm outline-none focus:border-rose"
+                >
+                  <option value="">{t('no_branch_assigned')}</option>
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
                 <Button
                   size="sm"
                   variant="secondary"

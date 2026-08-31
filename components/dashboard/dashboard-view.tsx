@@ -2,11 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { BarChart3, Wallet, List, Award } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { KpiCard } from '@/components/dashboard/kpi-card';
-import { ReportBarChart } from '@/components/reports/report-chart';
+import { ReportBarChart, ReportLineChart } from '@/components/reports/report-chart';
 import { EmptyState } from '@/components/ui/empty-state';
+import { DashboardDatePickerModal, parseDateKey, toDateKey, type DateRangeKey } from '@/components/dashboard/dashboard-date-picker';
+import { getDashboardRangeStatsAction } from '@/lib/actions/reports';
 import { useTranslation } from '@/lib/i18n/language-context';
 import type { TranslationKey } from '@/lib/i18n/translations';
 import { formatNumber, formatDate } from '@/lib/utils/format';
@@ -67,11 +70,59 @@ export function DashboardView({
   // useEffect faqat mount'dan KEYIN ishlaydi — shuning uchun bu qiymat
   // serverda umuman render qilinmaydi, keyin brauzerda to'ldiriladi.
   const [todayLabel, setTodayLabel] = useState('');
+  const [todayShort, setTodayShort] = useState('');
+  const [todayKey, setTodayKey] = useState('');
   useEffect(() => {
+    const now = new Date();
     setTodayLabel(
-      new Date().toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+      now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
     );
+    setTodayShort(formatDate(now));
+    setTodayKey(toDateKey(now));
   }, [locale]);
+
+  // ✅ YANGI: Bosh sahifadagi sana pilli — bosilganda kalendar ochiladi,
+  // foydalanuvchi bitta kun YOKI "shu sanadan — shu sanagacha" oraliqni
+  // tanlasa, o'sha davrning savdo/to'lov/tranzaksiya statistikasi alohida
+  // so'rov bilan yuklanadi (`selectedRange === null` — hali hech narsa
+  // tanlanmagan, "bugungi" dastlab yuklangan `summary` qiymatlari
+  // ko'rsatiladi).
+  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
+  const [selectedRange, setSelectedRange] = useState<DateRangeKey | null>(null);
+  const [isLoadingDaily, setIsLoadingDaily] = useState(false);
+  const [dailyStats, setDailyStats] = useState<{
+    revenue: number;
+    paymentBreakdown: Record<string, number>;
+    ordersCount: number;
+    itemsCount: number;
+    returnsCount: number;
+    chartData: { label: string; revenue: number }[];
+  } | null>(
+    summary
+      ? {
+          revenue: summary.todayRevenue,
+          paymentBreakdown: summary.todayPaymentBreakdown,
+          ordersCount: summary.todayOrdersCount,
+          itemsCount: summary.todayItemsCount,
+          returnsCount: summary.todayReturnsCount,
+          chartData: summary.hourlySales,
+        }
+      : null
+  );
+
+  async function handleSelectRange(range: DateRangeKey) {
+    setIsDatePickerOpen(false);
+    setSelectedRange(range);
+    setIsLoadingDaily(true);
+    try {
+      const stats = await getDashboardRangeStatsAction(range.from, range.to);
+      setDailyStats(stats);
+    } catch {
+      // ✅ Jim: tarmoq xatosi bo'lsa, oldingi ma'lumot ekranda qoladi.
+    } finally {
+      setIsLoadingDaily(false);
+    }
+  }
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -89,6 +140,127 @@ export function DashboardView({
 
       {summary && (
         <>
+          {/* ✅ YANGI: mobil Bosh sahifa (Billz uslubida) — "Sotuvlar",
+              "To'lovlar", "Tranzaksiyalar" va "Top sotuvchilar" kartalari,
+              desktopdagi KPI panjaralar o'rniga (pastda hidden md:block). */}
+          <div
+            className={`space-y-4 transition-opacity md:hidden ${isLoadingDaily ? 'opacity-50' : ''}`}
+          >
+            {dailyStats && (
+              <>
+            <div className="rounded-2xl border border-ink/10 bg-surface p-4 shadow-sm">
+              <div className="flex items-center justify-between">
+                <p className="text-base font-semibold text-ink">{t('dashboard_sales_card')}</p>
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-soft text-rose">
+                  <BarChart3 size={18} />
+                </span>
+              </div>
+              <p className="mt-2 font-data text-2xl font-semibold text-rose">
+                {formatNumber(dailyStats.revenue)}{' '}
+                <span className="text-sm font-normal text-warm-gray">UZS</span>
+              </p>
+              <div className="-mx-2 mt-2">
+                <ReportLineChart
+                  key={selectedRange ? `${selectedRange.from}_${selectedRange.to}` : 'today'}
+                  data={dailyStats.chartData}
+                  xKey="label"
+                  yKey="revenue"
+                  height={160}
+                />
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-ink/10 bg-surface p-4 shadow-sm">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-base font-semibold text-ink">{t('dashboard_payments_card')}</p>
+                  <p className="font-data text-lg font-semibold text-rose">
+                    {formatNumber(dailyStats.revenue)}{' '}
+                    <span className="text-xs font-normal text-warm-gray">UZS</span>
+                  </p>
+                </div>
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sage-soft text-sage">
+                  <Wallet size={18} />
+                </span>
+              </div>
+              <div className="mt-2 divide-y divide-ink/5">
+                {Object.keys(dailyStats.paymentBreakdown).length === 0 && (
+                  <p className="py-3 text-sm text-warm-gray">{t('no_data')}</p>
+                )}
+                {Object.entries(dailyStats.paymentBreakdown)
+                  .sort((a: any, b: any) => b[1] - a[1])
+                  .map(([code, amount]: any) => (
+                    <div key={code} className="flex items-center justify-between py-2.5 text-sm">
+                      <span className="text-ink/70">
+                        {paymentMethods.find((pm) => pm.code === code)?.display_name ?? code}
+                      </span>
+                      <span className="font-data font-medium text-rose">{formatNumber(amount)} UZS</span>
+                    </div>
+                  ))}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-ink/10 bg-surface p-4 shadow-sm">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-base font-semibold text-ink">{t('dashboard_transactions_card')}</p>
+                  <p className="font-data text-lg font-semibold text-rose">
+                    {formatNumber(dailyStats.ordersCount)}{' '}
+                    <span className="text-xs font-normal text-warm-gray">{t('unit_short')}</span>
+                  </p>
+                </div>
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-soft text-amber">
+                  <List size={18} />
+                </span>
+              </div>
+              <div className="mt-2 divide-y divide-ink/5 text-sm">
+                <div className="flex items-center justify-between py-2.5">
+                  <span className="text-ink/70">{t('dashboard_items_sold')}</span>
+                  <span className="font-data font-medium">
+                    {formatNumber(dailyStats.itemsCount)} {t('unit_short')}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between py-2.5">
+                  <span className="text-ink/70">{t('dashboard_returns')}</span>
+                  <span className="font-data font-medium">
+                    {formatNumber(dailyStats.returnsCount)} {t('unit_short')}
+                  </span>
+                </div>
+              </div>
+            </div>
+              </>
+            )}
+
+            <div className="rounded-2xl border border-ink/10 bg-surface p-4 shadow-sm">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-base font-semibold text-ink">{t('dashboard_top_sellers_card')}</p>
+                  <p className="text-xs text-rose">{t('dashboard_by_sales_amount')}</p>
+                </div>
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-soft text-rose">
+                  <Award size={18} />
+                </span>
+              </div>
+              <div className="mt-2 divide-y divide-ink/5">
+                {summary.employeeKpi.length === 0 && <p className="py-3 text-sm text-warm-gray">{t('no_data')}</p>}
+                {summary.employeeKpi.map((e: any, i: number) => (
+                  <div key={i} className="flex items-center justify-between py-2.5 text-sm">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-rose-soft text-xs font-medium text-rose">
+                        {i + 1}
+                      </span>
+                      <span className="truncate">{e.name}</span>
+                    </div>
+                    <span className="font-data font-medium text-rose">{formatNumber(e.totalSales)} UZS</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* ✅ Desktop (md+): avvalgi KPI panjaralar va diagrammalar
+              o'zgarishsiz qoladi. */}
+          <div className="hidden space-y-6 md:block">
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <KpiCard label={t('today_sales')} value={summary.todayRevenue} tone="rose" icon={<SalesIcon />} />
             <KpiCard label={t('today_profit')} value={summary.todayProfit} tone="sage" icon={<ProfitIcon />} />
@@ -145,6 +317,36 @@ export function DashboardView({
               </CardContent>
             </Card>
           </div>
+          </div>
+
+          {/* ✅ YANGI: mobil — joriy sana pilli, Billz'dagi kabi pastki
+              navigatsiya ustida suzib turadi. Bosilganda kalendar ochilib,
+              foydalanuvchi bitta kunni yoki "shu sanadan — shu sanagacha"
+              oraliqni tanlab, o'sha davrning savdo tarixini ko'ra oladi. */}
+          {todayShort && (
+            <button
+              type="button"
+              onClick={() => setIsDatePickerOpen(true)}
+              className="fixed inset-x-0 z-20 mx-auto flex w-fit items-center gap-2 rounded-full border border-ink/10 bg-surface px-5 py-3 text-sm font-medium text-ink shadow-lg transition-transform active:scale-95 md:hidden"
+              style={{ bottom: 'calc(5.5rem + env(safe-area-inset-bottom))' }}
+            >
+              <CalendarIcon />
+              {selectedRange
+                ? selectedRange.from === selectedRange.to
+                  ? formatDate(parseDateKey(selectedRange.from))
+                  : `${formatDate(parseDateKey(selectedRange.from))} — ${formatDate(parseDateKey(selectedRange.to))}`
+                : todayShort}
+            </button>
+          )}
+
+          {todayKey && (
+            <DashboardDatePickerModal
+              isOpen={isDatePickerOpen}
+              onClose={() => setIsDatePickerOpen(false)}
+              selectedRange={selectedRange ?? { from: todayKey, to: todayKey }}
+              onSelect={handleSelectRange}
+            />
+          )}
         </>
       )}
 

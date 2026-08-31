@@ -4,8 +4,9 @@ import { formatZodError } from '@/lib/utils/zod-error';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { requireRole } from '@/lib/auth/require-role';
+import { requireRole, requireGlobalAdmin, assertOwnBranch } from '@/lib/auth/require-role';
 import { sanitizeSearchTerm } from '@/lib/utils';
+import { isValidLoginPhone, phoneToAuthEmail } from '@/lib/utils/phone-auth';
 import { revalidatePath } from 'next/cache';
 import {
   updateEmployeeRoleAction as _updateEmployeeRoleAction,
@@ -35,11 +36,17 @@ const listEmployeesSchema = z.object({
 });
 
 export async function listEmployeesAction(input: z.input<typeof listEmployeesSchema> = {}) {
-  await requireRole(['admin']);
+  const user = await requireRole(['admin']);
 
   const parsed = listEmployeesSchema.safeParse(input);
   if (!parsed.success) throw formatZodError(parsed.error);
   const d = parsed.data;
+
+  // ✅ FILIAL CHEKLOVI: do'kon boshqaruvchisi (branch_id bor admin)
+  // faqat O'Z filiali xodimlarini ko'radi — client'dan kelgan
+  // `branchId` filtri e'tiborga olinmaydi (boshqa filialni "so'rab"
+  // ko'ra olmasligi uchun).
+  const effectiveBranchId = user.branchId ?? d.branchId;
 
   const supabase = await createClient();
 
@@ -58,7 +65,7 @@ export async function listEmployeesAction(input: z.input<typeof listEmployeesSch
     query = query.or(`full_name.ilike.%${safe}%,phone.ilike.%${safe}%`);
   }
   if (d.role) query = query.eq('role', d.role);
-  if (d.branchId) query = query.eq('branch_id', d.branchId);
+  if (effectiveBranchId) query = query.eq('branch_id', effectiveBranchId);
   if (d.isActive !== undefined) query = query.eq('is_active', d.isActive);
 
   const from = (d.page - 1) * d.pageSize;
@@ -79,7 +86,7 @@ export async function listEmployeesAction(input: z.input<typeof listEmployeesSch
 }
 
 export async function getEmployeeByIdAction(employeeId: string) {
-  await requireRole(['admin']);
+  const user = await requireRole(['admin']);
 
   const parsed = z.string().uuid().safeParse(employeeId);
   if (!parsed.success) throw formatZodError(parsed.error);
@@ -93,6 +100,9 @@ export async function getEmployeeByIdAction(employeeId: string) {
     .single();
 
   if (error) throw new Error('Xodim topilmadi');
+  // ✅ FILIAL CHEKLOVI: boshqa filial xodimining profilini ID orqali
+  // to'g'ridan-to'g'ri ochib ko'rishning oldini oladi.
+  assertOwnBranch(user, data.branch_id);
   return data;
 }
 
@@ -111,10 +121,13 @@ export async function getEmployeeByIdAction(employeeId: string) {
 // =====================================================================
 
 const createEmployeeSchema = z.object({
-  email: z.string().email('email noto\'g\'ri formatda'),
+  // ✅ Endi EMAIL emas, TELEFON RAQAMI orqali kirish tizimi ishlatiladi
+  // — xodim yaratishda email so'ralmaydi, faqat telefon (bu tizimga
+  // kirish identifikatori bo'ladi, phoneToAuthEmail() orqali Supabase
+  // uchun ichki sintetik email'ga aylantiriladi).
+  phone: z.string().refine(isValidLoginPhone, 'telefon raqami noto\'g\'ri formatda (kamida 9 ta raqam)'),
   password: z.string().min(8, 'parol kamida 8 belgi bo\'lishi kerak'),
   fullName: z.string().min(2, 'ism kamida 2 belgi bo\'lishi kerak'),
-  phone: z.string().optional(),
   role: z.enum(USER_ROLES),
   branchId: z.string().uuid().optional(),
   tillId: z.string().uuid().optional(),
@@ -130,15 +143,28 @@ export async function createEmployeeAction(input: z.input<typeof createEmployeeS
   if (!parsed.success) throw formatZodError(parsed.error);
   const d = parsed.data;
 
+  // ✅ FILIAL CHEKLOVI: do'kon boshqaruvchisi faqat O'Z FILIALIGA xodim
+  // qo'sha oladi — boshqa filialni (yoki "filialsiz" = global huquqni)
+  // tanlashga urinishi e'tiborga olinmaydi, majburan o'z filialiga
+  // biriktiriladi.
+  if (admin.branchId !== null) {
+    d.branchId = admin.branchId;
+  }
+
   if (d.tillId && !d.branchId) {
     throw new Error('till_id belgilanganda branch_id ham tanlanishi shart');
   }
 
   const adminClient = createAdminClient();
 
+  // ✅ Telefon raqami — kirish identifikatori. Supabase Auth email
+  // talab qilgani uchun sintetik email'ga aylantiriladi (foydalanuvchi
+  // buni hech qachon ko'rmaydi/ishlatmaydi — faqat telefon + parol).
+  const authEmail = phoneToAuthEmail(d.phone);
+
   // 1) Supabase Auth foydalanuvchisini yaratish
   const { data: authUser, error: authError } = await adminClient.auth.admin.createUser({
-    email: d.email,
+    email: authEmail,
     password: d.password,
     email_confirm: true, // ichki xodim — email tasdiqlash oqimi shart emas
   });
@@ -154,7 +180,7 @@ export async function createEmployeeAction(input: z.input<typeof createEmployeeS
     .insert({
       id: authUser.user.id,
       full_name: d.fullName,
-      phone: d.phone ?? null,
+      phone: d.phone,
       role: d.role,
       branch_id: d.branchId ?? null,
       till_id: d.tillId ?? null,
@@ -175,7 +201,7 @@ export async function createEmployeeAction(input: z.input<typeof createEmployeeS
     table_name: 'profiles',
     record_id: profile.id,
     action: 'insert',
-    new_data: { email: d.email, role: d.role, full_name: d.fullName },
+    new_data: { phone: d.phone, role: d.role, full_name: d.fullName },
     user_id: admin.id,
   });
 
@@ -210,6 +236,13 @@ export async function updateEmployeeAction(input: z.input<typeof updateEmployeeS
   if (rest.monthlySalary !== undefined) updatePayload.monthly_salary = rest.monthlySalary;
 
   const supabase = await createClient();
+
+  // ✅ FILIAL CHEKLOVI: do'kon boshqaruvchisi faqat o'z filiali
+  // xodimini tahrirlay oladi.
+  if (user.branchId !== null) {
+    const { data: target } = await supabase.from('profiles').select('branch_id').eq('id', employeeId).single();
+    assertOwnBranch(user, target?.branch_id ?? null);
+  }
 
   const { data, error } = await supabase
     .from('profiles')
@@ -255,6 +288,16 @@ export async function assignBranchTillAction(input: z.input<typeof assignBranchT
 
   const supabase = await createClient();
 
+  // ✅ FILIAL CHEKLOVI: do'kon boshqaruvchisi (a) faqat o'z filiali
+  // xodimini qayta biriktira oladi, (b) xodimni boshqa filialga yoki
+  // "filialsiz" (global) holatga o'tkaza olmaydi — majburan o'z
+  // filialiga qaytariladi.
+  if (user.branchId !== null) {
+    const { data: target } = await supabase.from('profiles').select('branch_id').eq('id', d.employeeId).single();
+    assertOwnBranch(user, target?.branch_id ?? null);
+    d.branchId = user.branchId;
+  }
+
   const { data, error } = await supabase
     .from('profiles')
     .update({ branch_id: d.branchId, till_id: d.tillId })
@@ -295,6 +338,18 @@ export async function resetEmployeePasswordAction(input: z.input<typeof resetPas
   const parsed = resetPasswordSchema.safeParse(input);
   if (!parsed.success) throw formatZodError(parsed.error);
 
+  // ✅ FILIAL CHEKLOVI: do'kon boshqaruvchisi faqat o'z filiali
+  // xodimining parolini tiklay oladi.
+  if (admin.branchId !== null) {
+    const supabase = await createClient();
+    const { data: target } = await supabase
+      .from('profiles')
+      .select('branch_id')
+      .eq('id', parsed.data.employeeId)
+      .single();
+    assertOwnBranch(admin, target?.branch_id ?? null);
+  }
+
   const adminClient = createAdminClient();
 
   const { error } = await adminClient.auth.admin.updateUserById(parsed.data.employeeId, {
@@ -310,6 +365,64 @@ export async function resetEmployeePasswordAction(input: z.input<typeof resetPas
     new_data: null, // parolning o'zi hech qachon audit'ga yozilmaydi
     user_id: admin.id,
   });
+}
+
+// =====================================================================
+// TELEFON ORQALI KIRISHGA O'TKAZISH
+// RISK: 🔴 YUQORI — xodimning tizimga kirish identifikatorini
+// o'zgartiradi (Supabase Auth email). Eski (email-asosli) hisoblarni
+// yangi telefon-asosli kirish tizimiga bir martalik o'tkazish uchun.
+// Xodimning profilida telefon raqami bo'lishi SHART — bo'lmasa avval
+// "Asosiy ma'lumot" bo'limida telefon kiritilishi kerak.
+// =====================================================================
+
+const enablePhoneLoginSchema = z.object({
+  employeeId: z.string().uuid(),
+});
+
+export async function enablePhoneLoginAction(input: z.input<typeof enablePhoneLoginSchema>) {
+  const admin = await requireRole(['admin']);
+
+  const parsed = enablePhoneLoginSchema.safeParse(input);
+  if (!parsed.success) throw formatZodError(parsed.error);
+
+  const supabase = await createClient();
+  const { data: target } = await supabase
+    .from('profiles')
+    .select('branch_id, phone')
+    .eq('id', parsed.data.employeeId)
+    .single();
+
+  // ✅ FILIAL CHEKLOVI: do'kon boshqaruvchisi faqat o'z filiali
+  // xodimining kirish usulini o'zgartira oladi.
+  if (admin.branchId !== null) {
+    assertOwnBranch(admin, target?.branch_id ?? null);
+  }
+
+  if (!target?.phone || !isValidLoginPhone(target.phone)) {
+    throw new Error('Avval xodimning telefon raqamini "Asosiy ma\'lumot" bo\'limida kiriting');
+  }
+
+  const authEmail = phoneToAuthEmail(target.phone);
+  const adminClient = createAdminClient();
+
+  const { error } = await adminClient.auth.admin.updateUserById(parsed.data.employeeId, {
+    email: authEmail,
+    email_confirm: true,
+  });
+
+  if (error) throw new Error(error.message);
+
+  await adminClient.from('audit_logs').insert({
+    table_name: 'profiles',
+    record_id: parsed.data.employeeId,
+    action: 'phone_login_enabled',
+    new_data: { phone: target.phone },
+    user_id: admin.id,
+  });
+
+  revalidatePath(`/employees/${parsed.data.employeeId}`);
+  return { ok: true };
 }
 
 // =====================================================================
@@ -333,6 +446,17 @@ export async function resetEmployeePinAction(input: z.input<typeof pinSchema>) {
   if (!parsed.success) throw formatZodError(parsed.error);
 
   const supabase = await createClient();
+
+  // ✅ FILIAL CHEKLOVI: do'kon boshqaruvchisi faqat o'z filiali
+  // xodimining PIN kodini tiklay oladi.
+  if (admin.branchId !== null) {
+    const { data: target } = await supabase
+      .from('profiles')
+      .select('branch_id')
+      .eq('id', parsed.data.employeeId)
+      .single();
+    assertOwnBranch(admin, target?.branch_id ?? null);
+  }
 
   const { error } = await supabase.rpc('set_employee_pin', {
     p_employee_id: parsed.data.employeeId,
@@ -379,10 +503,16 @@ export async function verifyPinAction(employeeId: string, pin: string) {
 }
 
 export async function listBranchesAction() {
-  await requireRole(['admin']);
+  const user = await requireRole(['admin']);
   const supabase = await createClient();
 
-  const { data, error } = await supabase.from('branches').select('id, name').order('name');
+  let query = supabase.from('branches').select('id, name').order('name');
+  // ✅ FILIAL CHEKLOVI: do'kon boshqaruvchisi dropdown'da faqat o'z
+  // filialini ko'radi (xodim qo'shish/biriktirishda boshqa do'konni
+  // "tanlay olmasligi" uchun).
+  if (user.branchId !== null) query = query.eq('id', user.branchId);
+
+  const { data, error } = await query;
   if (error) throw new Error(error.message);
   return data;
 }
@@ -394,7 +524,7 @@ export async function listBranchesAction() {
 // =====================================================================
 
 export async function listAllBranchesAction() {
-  await requireRole(['admin']);
+  await requireGlobalAdmin();
   const supabase = await createClient();
 
   const { data, error } = await supabase
@@ -413,7 +543,7 @@ const createBranchSchema = z.object({
 });
 
 export async function createBranchAction(input: z.input<typeof createBranchSchema>) {
-  await requireRole(['admin']);
+  await requireGlobalAdmin();
 
   const parsed = createBranchSchema.safeParse(input);
   if (!parsed.success) throw formatZodError(parsed.error);
@@ -440,7 +570,7 @@ const updateBranchSchema = z.object({
 });
 
 export async function updateBranchAction(input: z.input<typeof updateBranchSchema>) {
-  await requireRole(['admin']);
+  await requireGlobalAdmin();
 
   const parsed = updateBranchSchema.safeParse(input);
   if (!parsed.success) throw formatZodError(parsed.error);
@@ -466,10 +596,11 @@ export async function updateBranchAction(input: z.input<typeof updateBranchSchem
 }
 
 export async function listTillsByBranchAction(branchId: string) {
-  await requireRole(['admin']);
+  const user = await requireRole(['admin']);
 
   const parsed = z.string().uuid().safeParse(branchId);
   if (!parsed.success) throw formatZodError(parsed.error);
+  assertOwnBranch(user, branchId);
 
   const supabase = await createClient();
 
@@ -480,6 +611,51 @@ export async function listTillsByBranchAction(branchId: string) {
     .order('name');
 
   if (error) throw new Error(error.message);
+  return data;
+}
+
+/** Barcha kassalar (filial nomi bilan) — Sozlamalar > Filiallar sahifasida
+ * har bir filialning kassalarini bittada ko'rsatish uchun (N ta alohida
+ * so'rov o'rniga). Faqat admin. */
+export async function listAllTillsAction() {
+  await requireGlobalAdmin();
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('tills')
+    .select('id, name, branch_id, is_active')
+    .order('name');
+
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+const createTillSchema = z.object({
+  branchId: z.string().uuid(),
+  name: z.string().min(1, 'kassa nomi kiritilishi shart'),
+});
+
+/** ✅ YANGI: yangi do'kon ochilganda, o'sha filial uchun kamida bitta
+ * kassa kerak bo'ladi (aks holda kassirlar/boshqaruvchilar POS'ga
+ * kira olmaydi — profiles.till_id bo'sh qoladi). Ilgari kassalar faqat
+ * to'g'ridan-to'g'ri bazada seed qilingan edi, UI orqali yaratib
+ * bo'lmas edi. */
+export async function createTillAction(input: z.input<typeof createTillSchema>) {
+  await requireGlobalAdmin();
+
+  const parsed = createTillSchema.safeParse(input);
+  if (!parsed.success) throw formatZodError(parsed.error);
+  const d = parsed.data;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('tills')
+    .insert({ branch_id: d.branchId, name: d.name, is_active: true })
+    .select('id, name, branch_id, is_active')
+    .single();
+
+  if (error) throw new Error(error.message);
+  revalidatePath('/settings');
   return data;
 }
 

@@ -70,6 +70,7 @@ export function ExpiringProductsBody({
         {batches.length === 0 ? (
           <EmptyState title={t('no_expiring_products')} description="" />
         ) : (
+          <div className="hidden md:block">
           <TableScroll>
             <table className="w-full min-w-[820px] text-sm">
               <thead className="border-b border-ink/10 bg-porcelain text-left text-xs uppercase tracking-wide text-warm-gray">
@@ -125,6 +126,48 @@ export function ExpiringProductsBody({
               </tbody>
             </table>
           </TableScroll>
+          </div>
+        )}
+
+        {/* ✅ YANGI: mobil karta-ro'yxat — jadval o'rniga mahsulot,
+            muddat sanasi va qolgan kun bilan qator. */}
+        {batches.length > 0 && (
+          <ul className="divide-y divide-ink/5 md:hidden">
+            {batches.map((b: any) => {
+              const cover = coverImages[b.product_id];
+              const days = daysLeft(b.expiration_date);
+              const isExpired = days < 0;
+              const isUrgent = days >= 0 && days <= 7;
+              return (
+                <li key={b.id} className="flex items-start gap-3 px-4 py-3">
+                  <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-ink/10 bg-ink/5">
+                    {cover ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={cover.url} alt={cover.altText ?? ''} className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-warm-gray">
+                        <ImageOff size={16} />
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="min-w-0 truncate text-sm font-semibold text-ink">{b.products?.name_i18n?.uz}</p>
+                      <Badge tone={isExpired ? 'warning' : isUrgent ? 'warning' : 'neutral'}>
+                        {isExpired ? t('already_expired') : `${days} ${t('days_unit')}`}
+                      </Badge>
+                    </div>
+                    <p className="mt-0.5 font-data text-xs text-warm-gray">{b.products?.sku}</p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-warm-gray">
+                      <span>{formatNumber(Number(b.remaining_quantity))} {t('unit_pieces')}</span>
+                      <span>{formatDate(b.expiration_date)}</span>
+                      {b.warehouses?.name && <span>{b.warehouses.name}</span>}
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </Card>
     </div>

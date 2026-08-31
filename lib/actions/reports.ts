@@ -4,6 +4,7 @@ import { formatZodError } from '@/lib/utils/zod-error';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { requireRole } from '@/lib/auth/require-role';
+import { getWarehouseIdsForBranch, getTillIdsForBranch, assertOwnWarehouse, safeInList } from '@/lib/utils/branch-scope';
 
 const dateRangeSchema = z.object({
   fromDate: z.string().date(),
@@ -40,7 +41,7 @@ export async function getDashboardSummaryAction() {
 
   const [todaySales, monthSales, lowStock, topProducts, topCustomers, supplierPerf] =
     await Promise.all([
-      supabase.from('v_order_profit').select('revenue, profit').gte('created_at', today),
+      supabase.from('v_order_profit').select('revenue, profit, created_at').gte('created_at', today),
       supabase.from('v_order_profit').select('revenue, profit, channel').gte('created_at', monthStart),
       supabase.from('v_low_stock').select('*').limit(5),
       supabase
@@ -60,8 +61,17 @@ export async function getDashboardSummaryAction() {
 
   // ✅ YANGI: 5 ta qo'shimcha ma'lumot — mavjud so'rovlarga tegilmagan,
   // faqat qo'shimcha parallel so'rovlar.
-  const [customerDebtRes, openShiftsRes, discrepancyShiftsRes, pendingOrdersRes, monthPaymentsRes, empPerfRes] =
-    await Promise.all([
+  const [
+    customerDebtRes,
+    openShiftsRes,
+    discrepancyShiftsRes,
+    pendingOrdersRes,
+    monthPaymentsRes,
+    empPerfRes,
+    todayOrdersDetailRes,
+    todayReturnsRes,
+    todayPaymentsRes,
+  ] = await Promise.all([
       supabase.from('debts').select('amount, paid_amount').eq('direction', 'bizga_qarz').eq('status', 'open'),
       supabase.from('shifts').select('id', { count: 'exact', head: true }).eq('status', 'open'),
       supabase
@@ -79,6 +89,14 @@ export async function getDashboardSummaryAction() {
         p_limit: 5,
         p_offset: 0,
       }),
+      // ✅ YANGI: mobil Bosh sahifa (Billz uslubi) uchun — bugungi
+      // buyurtmalar soni + sotilgan mahsulot birliklari soni.
+      supabase.from('orders').select('id, order_items(quantity)').gte('created_at', today),
+      // ✅ YANGI: bugungi qaytarishlar soni ("Tranzaksiyalar" kartasi).
+      supabase.from('returns').select('id', { count: 'exact', head: true }).gte('created_at', today),
+      // ✅ YANGI: bugungi to'lov turlari bo'yicha taqsimot ("Platejlar"
+      // kartasi) — mavjud `monthPaymentsRes` oylik, bu esa faqat bugun.
+      supabase.from('payments').select('payment_type, amount').gte('paid_at', today),
     ]);
 
   const totalCustomerDebt = (customerDebtRes.data ?? []).reduce(
@@ -114,6 +132,34 @@ export async function getDashboardSummaryAction() {
     monthByChannel[r.channel] = (monthByChannel[r.channel] ?? 0) + Number(r.revenue);
   });
 
+  // ✅ YANGI: mobil Bosh sahifa (Billz uslubi) uchun qo'shimcha hisoblar —
+  // bugungi soatlik savdo grafigi, to'lov taqsimoti va tranzaksiya sonlari.
+  const todayPaymentBreakdown: Record<string, number> = {};
+  (todayPaymentsRes.data ?? []).forEach((p: any) => {
+    todayPaymentBreakdown[p.payment_type] = (todayPaymentBreakdown[p.payment_type] ?? 0) + Number(p.amount);
+  });
+
+  const todayOrdersCount = (todayOrdersDetailRes.data ?? []).length;
+  const todayItemsCount = (todayOrdersDetailRes.data ?? []).reduce(
+    (s: number, o: any) => s + (o.order_items ?? []).reduce((s2: number, oi: any) => s2 + Number(oi.quantity), 0),
+    0
+  );
+  const todayReturnsCount = todayReturnsRes.count ?? 0;
+
+  const HOUR_BUCKET_SIZE = 3;
+  const hourlySales = Array.from({ length: 24 / HOUR_BUCKET_SIZE }, (_, i) => ({
+    label: `${i * HOUR_BUCKET_SIZE}:00`,
+    revenue: 0,
+  }));
+  (todaySales.data ?? []).forEach((r: any) => {
+    if (!r.created_at) return;
+    const bucketIndex = Math.floor(new Date(r.created_at).getUTCHours() / HOUR_BUCKET_SIZE);
+    hourlySales[bucketIndex].revenue += Number(r.revenue);
+  });
+  hourlySales.forEach((b) => {
+    b.revenue = Math.round(b.revenue);
+  });
+
   return {
     todayRevenue,
     todayProfit,
@@ -130,7 +176,109 @@ export async function getDashboardSummaryAction() {
     pendingOrdersCount: pendingOrdersRes.count ?? 0,
     paymentBreakdown,
     employeeKpi,
+    todayPaymentBreakdown,
+    todayOrdersCount,
+    todayItemsCount,
+    todayReturnsCount,
+    hourlySales,
   };
+}
+
+const rangeStatsSchema = z
+  .object({ fromDate: z.string().date(), toDate: z.string().date() })
+  .refine((v) => v.fromDate <= v.toDate, { message: 'fromDate toDate dan katta bo\'lishi mumkin emas' });
+
+/** ✅ YANGI: mobil Bosh sahifadagi sana pilli — foydalanuvchi kalendardan
+ * ISTALGAN kun YOKI kunlar oralig'ini tanlaganda, o'sha davrning
+ * savdo/to'lov/tranzaksiya statistikasini alohida, YENGIL so'rov bilan
+ * qaytaradi (butun `getDashboardSummaryAction`ni qayta yugurtirmasdan —
+ * oylik hisoblar o'zgarmaydi, faqat shu davr uchun kerakli qism).
+ * Bir kunlik oraliqda (fromDate === toDate) grafik SOATLIK (3 soatlik
+ * bo'laklarda), bir necha kunlik oraliqda esa KUNLIK bo'laklarda
+ * ko'rsatiladi — ikkalasi ham `chartData: {label, revenue}[]` shaklida. */
+export async function getDashboardRangeStatsAction(fromDate: string, toDate: string) {
+  await requireRole(['admin', 'menejer']);
+
+  const parsed = rangeStatsSchema.safeParse({ fromDate, toDate });
+  if (!parsed.success) throw formatZodError(parsed.error);
+  const { fromDate: from, toDate: to } = parsed.data;
+  const isSingleDay = from === to;
+
+  const supabase = await createClient();
+
+  const [salesRes, ordersDetailRes, returnsRes, paymentsRes] = await Promise.all([
+    supabase
+      .from('v_order_profit')
+      .select('revenue, profit, created_at')
+      .gte('created_at', from)
+      .lte('created_at', endOfDay(to)),
+    supabase
+      .from('orders')
+      .select('id, order_items(quantity)')
+      .gte('created_at', from)
+      .lte('created_at', endOfDay(to)),
+    supabase
+      .from('returns')
+      .select('id', { count: 'exact', head: true })
+      .gte('created_at', from)
+      .lte('created_at', endOfDay(to)),
+    supabase.from('payments').select('payment_type, amount').gte('paid_at', from).lte('paid_at', endOfDay(to)),
+  ]);
+
+  const revenue = (salesRes.data ?? []).reduce((s, r) => s + Number(r.revenue), 0);
+
+  const paymentBreakdown: Record<string, number> = {};
+  (paymentsRes.data ?? []).forEach((p: any) => {
+    paymentBreakdown[p.payment_type] = (paymentBreakdown[p.payment_type] ?? 0) + Number(p.amount);
+  });
+
+  const ordersCount = (ordersDetailRes.data ?? []).length;
+  const itemsCount = (ordersDetailRes.data ?? []).reduce(
+    (s: number, o: any) => s + (o.order_items ?? []).reduce((s2: number, oi: any) => s2 + Number(oi.quantity), 0),
+    0
+  );
+  const returnsCount = returnsRes.count ?? 0;
+
+  let chartData: { label: string; revenue: number }[];
+
+  if (isSingleDay) {
+    const HOUR_BUCKET_SIZE = 3;
+    const buckets = Array.from({ length: 24 / HOUR_BUCKET_SIZE }, (_, i) => ({
+      label: `${i * HOUR_BUCKET_SIZE}:00`,
+      revenue: 0,
+    }));
+    (salesRes.data ?? []).forEach((r: any) => {
+      if (!r.created_at) return;
+      const bucketIndex = Math.floor(new Date(r.created_at).getUTCHours() / HOUR_BUCKET_SIZE);
+      buckets[bucketIndex].revenue += Number(r.revenue);
+    });
+    chartData = buckets;
+  } else {
+    // ✅ Kunlik bo'laklar — oraliqdagi HAR bir kun (savdosi bo'lmasa ham
+    // 0 bilan) ko'rinishi uchun avval bo'sh xarita bilan boshlaymiz.
+    const dayMap = new Map<string, number>();
+    const cursor = new Date(`${from}T00:00:00.000Z`);
+    const endDate = new Date(`${to}T00:00:00.000Z`);
+    while (cursor <= endDate) {
+      dayMap.set(cursor.toISOString().slice(0, 10), 0);
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+    (salesRes.data ?? []).forEach((r: any) => {
+      if (!r.created_at) return;
+      const key = new Date(r.created_at).toISOString().slice(0, 10);
+      dayMap.set(key, (dayMap.get(key) ?? 0) + Number(r.revenue));
+    });
+    chartData = Array.from(dayMap.entries()).map(([day, rev]) => ({
+      label: day.slice(5).replace('-', '.'),
+      revenue: Math.round(rev),
+    }));
+  }
+
+  chartData.forEach((b) => {
+    b.revenue = Math.round(b.revenue);
+  });
+
+  return { revenue, paymentBreakdown, ordersCount, itemsCount, returnsCount, chartData, isSingleDay };
 }
 
 // =====================================================================
@@ -143,13 +291,14 @@ const salesReportSchema = dateRangeSchema.extend({
 });
 
 export async function getSalesReportAction(input: z.input<typeof salesReportSchema>) {
-  await requireRole(['admin', 'menejer']);
+  const user = await requireRole(['admin', 'menejer']);
 
   const parsed = salesReportSchema.safeParse(input);
   if (!parsed.success) throw formatZodError(parsed.error);
   const d = parsed.data;
 
   const supabase = await createClient();
+  const scopedWarehouseIds = user.branchId !== null ? await getWarehouseIdsForBranch(supabase, user.branchId) : null;
 
   // ✅ YANGI: agar to'lov turi bo'yicha filtr berilgan bo'lsa, `payments`
   // jadvaliga ICHKI (inner) qo'shiladi — faqat shu turdagi to'lovi bor
@@ -175,6 +324,9 @@ export async function getSalesReportAction(input: z.input<typeof salesReportSche
 
   if (d.channel) query = query.eq('channel', d.channel);
   if (d.paymentType) query = query.eq('payments.payment_type', d.paymentType);
+  // ✅ FILIAL CHEKLOVI: do'kon boshqaruvchisi faqat O'Z omboridan
+  // sotilgan buyurtmalarni ko'radi.
+  if (scopedWarehouseIds) query = query.in('warehouse_id', safeInList(scopedWarehouseIds));
 
   const from = (d.page - 1) * d.pageSize;
   query = query.range(from, from + d.pageSize - 1);
@@ -182,13 +334,27 @@ export async function getSalesReportAction(input: z.input<typeof salesReportSche
   const { data, error, count } = await query;
   if (error) throw new Error(error.message);
 
-  // Kunlik trend (chart uchun) — sahifalashdan mustaqil, butun davr bo'yicha
-  const { data: dailyTrend } = await supabase
+  // Kunlik trend (chart uchun) — sahifalashdan mustaqil, butun davr bo'yicha.
+  // ✅ FILIAL CHEKLOVI: `v_order_profit` view'ida `warehouse_id` yo'q
+  // (faqat `order_id`), shuning uchun avval shu davr+filial uchun mos
+  // order ID'lar olinadi, keyin ular bo'yicha filtrlaymiz.
+  let dailyTrendQuery = supabase
     .from('v_order_profit')
-    .select('created_at, revenue')
+    .select('order_id, created_at, revenue')
     .gte('created_at', d.fromDate)
     .lte('created_at', endOfDay(d.toDate))
     .order('created_at', { ascending: true });
+  if (scopedWarehouseIds) {
+    const { data: scopedOrders } = await supabase
+      .from('orders')
+      .select('id')
+      .eq('status', 'completed')
+      .gte('created_at', d.fromDate)
+      .lte('created_at', endOfDay(d.toDate))
+      .in('warehouse_id', safeInList(scopedWarehouseIds));
+    dailyTrendQuery = dailyTrendQuery.in('order_id', safeInList((scopedOrders ?? []).map((o) => o.id)));
+  }
+  const { data: dailyTrend } = await dailyTrendQuery;
 
   const trendByDay: Record<string, number> = {};
   (dailyTrend ?? []).forEach((r) => {
@@ -493,7 +659,7 @@ export async function getEmployeePerformanceAction(input: z.input<typeof dateRan
 // 7. CASHIER REPORT (smena bo'yicha naqd solishtiruv)
 // =====================================================================
 export async function getCashierReportAction(input: z.input<typeof dateRangeSchema>) {
-  await requireRole(['admin', 'menejer']);
+  const user = await requireRole(['admin', 'menejer']);
 
   const parsed = dateRangeSchema.safeParse(input);
   if (!parsed.success) throw formatZodError(parsed.error);
@@ -501,7 +667,7 @@ export async function getCashierReportAction(input: z.input<typeof dateRangeSche
 
   const supabase = await createClient();
 
-  const { data, error, count } = await supabase
+  let query = supabase
     .from('shifts')
     .select('*, profiles(full_name), tills(name)', { count: 'exact' })
     .eq('status', 'closed')
@@ -509,6 +675,15 @@ export async function getCashierReportAction(input: z.input<typeof dateRangeSche
     .lte('started_at', endOfDay(d.toDate))
     .order('started_at', { ascending: false })
     .range((d.page - 1) * d.pageSize, d.page * d.pageSize - 1);
+
+  // ✅ FILIAL CHEKLOVI: do'kon boshqaruvchisi faqat O'Z filiali
+  // kassalaridagi smenalarni ko'radi.
+  if (user.branchId !== null) {
+    const tillIds = await getTillIdsForBranch(supabase, user.branchId);
+    query = query.in('till_id', safeInList(tillIds));
+  }
+
+  const { data, error, count } = await query;
 
   if (error) throw new Error(error.message);
 
@@ -533,13 +708,17 @@ export async function getWarehouseReportAction(
     searchTerm?: string;
   }
 ) {
-  await requireRole(['admin', 'omborchi', 'menejer']);
+  const user = await requireRole(['admin', 'omborchi', 'menejer']);
 
   const parsed = dateRangeSchema.safeParse(input);
   if (!parsed.success) throw formatZodError(parsed.error);
   const d = parsed.data;
 
   const supabase = await createClient();
+
+  if (input.warehouseId) {
+    await assertOwnWarehouse(supabase, user, input.warehouseId);
+  }
 
   // ✅ YANGI: warehouse nomi, kim bajargani (profiles) va tannarx
   // (stock_batches orqali) ham qo'shildi — mavjud maydonlarga
@@ -555,7 +734,14 @@ export async function getWarehouseReportAction(
     .order('created_at', { ascending: false });
 
   if (input.movementType) query = query.eq('type', input.movementType);
-  if (input.warehouseId) query = query.eq('warehouse_id', input.warehouseId);
+  if (input.warehouseId) {
+    query = query.eq('warehouse_id', input.warehouseId);
+  } else if (user.branchId !== null) {
+    // ✅ FILIAL CHEKLOVI: ombor tanlanmagan bo'lsa ham, do'kon
+    // boshqaruvchisi faqat O'Z ombori harakatlarini ko'radi.
+    const ids = await getWarehouseIdsForBranch(supabase, user.branchId);
+    query = query.in('warehouse_id', safeInList(ids));
+  }
   if (input.searchTerm) {
     const safe = input.searchTerm.replace(/[%_,()]/g, '');
     query = query.or(`sku.ilike.%${safe}%`, { foreignTable: 'products' });

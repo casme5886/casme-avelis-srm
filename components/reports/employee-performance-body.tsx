@@ -48,6 +48,7 @@ export function EmployeePerformanceBody({
       </Card>
 
       <Card className="overflow-hidden">
+        <div className="hidden md:block">
         <TableScroll>
           <table className="w-full min-w-[480px] text-sm">
             <thead className="border-b border-ink/10 bg-ink/[0.03] text-left text-xs uppercase tracking-wide text-warm-gray">
@@ -75,6 +76,23 @@ export function EmployeePerformanceBody({
             </tbody>
           </table>
         </TableScroll>
+        </div>
+
+        {/* ✅ YANGI: mobil karta-ro'yxat. */}
+        <ul className="divide-y divide-ink/5 md:hidden">
+          {employees.map((e: any) => (
+            <li key={e.employeeId} className="flex items-center justify-between gap-2 px-4 py-3">
+              <div className="min-w-0">
+                <p className="min-w-0 truncate text-sm font-semibold text-ink">{e.name}</p>
+                <p className="text-xs text-warm-gray">{e.orderCount} {t('orders_col')}</p>
+              </div>
+              <span className="font-data text-sm font-medium text-ink">{formatNumber(e.totalSales)}</span>
+            </li>
+          ))}
+          {employees.length === 0 && (
+            <li className="px-4 py-8 text-center text-sm text-warm-gray">{t('no_data')}</li>
+          )}
+        </ul>
         <Pagination page={pagination.page} totalPages={pagination.totalPages} total={pagination.total} />
       </Card>
     </div>

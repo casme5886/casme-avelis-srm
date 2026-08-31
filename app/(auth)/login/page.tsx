@@ -6,13 +6,14 @@ import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useTranslation } from '@/lib/i18n/language-context';
+import { loginInputToAuthEmail } from '@/lib/utils/phone-auth';
 
 export default function LoginPage() {
   const router = useRouter();
   const supabase = createClient();
   const { t } = useTranslation();
 
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -21,15 +22,22 @@ export default function LoginPage() {
     e.preventDefault();
     setError(null);
 
-    if (!email || !password) {
+    if (!identifier || !password) {
       setError(t('login_error'));
       return;
     }
 
     setIsSubmitting(true);
 
+    // ✅ Xodimlar endi TELEFON RAQAMI orqali kiradi (avval faqat email
+    // orqali edi). Supabase Auth email-asosli bo'lgani uchun telefon
+    // raqami ichki (sintetik) email'ga aylantiriladi — foydalanuvchi
+    // buni ko'rmaydi. Hali telefon-kirishga o'tkazilmagan eski hisoblar
+    // uchun haqiqiy email kiritish ham davom etadi (orqaga moslik).
+    const authEmail = loginInputToAuthEmail(identifier);
+
     const { data, error: authError } = await supabase.auth.signInWithPassword({
-      email,
+      email: authEmail,
       password,
     });
 
@@ -55,17 +63,18 @@ export default function LoginPage() {
       <CardContent className="space-y-4 pt-6">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="email" className="mb-1 block text-sm font-medium text-ink">
-              {t('email')}
+            <label htmlFor="identifier" className="mb-1 block text-sm font-medium text-ink">
+              {t('login_identifier_label')}
             </label>
             <input
-              id="email"
-              type="email"
+              id="identifier"
+              type="text"
+              inputMode="tel"
               autoComplete="username"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
               className="w-full rounded border border-ink/10 bg-white px-3 py-2 text-sm outline-none focus:border-rose"
-              placeholder="ism@kompaniya.uz"
+              placeholder="+998 90 123 45 67"
             />
           </div>
 

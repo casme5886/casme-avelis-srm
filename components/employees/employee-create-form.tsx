@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { z } from 'zod';
 import { createEmployeeAction, listTillsByBranchAction } from '@/lib/actions/employees';
+import { isValidLoginPhone } from '@/lib/utils/phone-auth';
 import { useTranslation } from '@/lib/i18n/language-context';
 import type { TranslationKey } from '@/lib/i18n/translations';
 import { Button } from '@/components/ui/button';
@@ -18,10 +19,10 @@ const ROLE_KEY: Record<string, TranslationKey> = {
 };
 
 const formSchema = z.object({
-  email: z.string().email('email noto\'g\'ri formatda'),
+  // ✅ Endi EMAIL emas, TELEFON RAQAMI orqali kirish tizimi ishlatiladi.
+  phone: z.string().refine(isValidLoginPhone, 'telefon raqami noto\'g\'ri formatda (kamida 9 ta raqam)'),
   password: z.string().min(8, 'parol kamida 8 belgi bo\'lishi kerak'),
   fullName: z.string().min(2, 'ism kamida 2 belgi bo\'lishi kerak'),
-  phone: z.string().optional(),
 });
 
 export function EmployeeCreateForm({ branches }: { branches: Option[] }) {
@@ -74,10 +75,9 @@ export function EmployeeCreateForm({ branches }: { branches: Option[] }) {
     setErrors({});
 
     const raw = {
-      email: formData.get('email') as string,
+      phone: formData.get('phone') as string,
       password: formData.get('password') as string,
       fullName: formData.get('fullName') as string,
-      phone: (formData.get('phone') as string) || undefined,
     };
 
     const parsed = formSchema.safeParse(raw);
@@ -117,7 +117,14 @@ export function EmployeeCreateForm({ branches }: { branches: Option[] }) {
   return (
     <form action={handleSubmit} className="space-y-4">
       <div className="grid grid-cols-2 gap-4">
-        <Field label="Email" name="email" type="email" error={errors.email} required />
+        <Field
+          label={t('phone')}
+          name="phone"
+          type="tel"
+          error={errors.phone}
+          hint={t('login_via_phone_hint')}
+          required
+        />
         <Field
           label={t('temp_password')}
           name="password"
@@ -128,9 +135,8 @@ export function EmployeeCreateForm({ branches }: { branches: Option[] }) {
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div>
         <Field label={t('full_name_label')} name="fullName" error={errors.fullName} required />
-        <Field label={t('phone')} name="phone" />
       </div>
 
       <div>

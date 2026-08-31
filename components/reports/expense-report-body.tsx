@@ -82,6 +82,7 @@ export function ExpenseReportBody({
       </Card>
 
       <Card className="overflow-hidden">
+        <div className="hidden md:block">
         <TableScroll>
           <table className="w-full min-w-[560px] text-sm">
             <thead className="border-b border-ink/10 bg-ink/[0.03] text-left text-xs uppercase tracking-wide text-warm-gray">
@@ -114,6 +115,30 @@ export function ExpenseReportBody({
             </tfoot>
           </table>
         </TableScroll>
+        </div>
+
+        {/* ✅ YANGI: mobil karta-ro'yxat — jadval o'rniga sana, kategoriya
+            va summa bilan qator, oxirida jami summa. */}
+        <ul className="divide-y divide-ink/5 md:hidden">
+          {data.map((e: any) => (
+            <li key={e.id} className="flex items-center justify-between gap-2 px-4 py-3">
+              <div className="min-w-0">
+                <p className="min-w-0 truncate text-sm font-semibold text-ink">{e.expense_categories?.name}</p>
+                <p className="mt-0.5 text-xs text-warm-gray">
+                  {e.expense_date}
+                  {e.description ? ` · ${e.description}` : ''}
+                </p>
+              </div>
+              <span className="shrink-0 font-data text-sm font-medium text-amber">
+                {formatNumber(Number(e.amount))}
+              </span>
+            </li>
+          ))}
+          <li className="flex items-center justify-between gap-2 bg-porcelain px-4 py-3 font-medium">
+            <span>{t('total_expenses_label')}</span>
+            <span className="font-data text-amber">{formatNumber(totalAmount)}</span>
+          </li>
+        </ul>
         <Pagination page={pagination.page} totalPages={pagination.totalPages} total={pagination.total} />
       </Card>
     </div>
