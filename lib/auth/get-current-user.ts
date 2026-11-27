@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { createClient } from '@/lib/supabase/server';
 import type { Database } from '@/lib/types/database.types';
 
@@ -18,7 +19,13 @@ export type CurrentUser = {
  * Foydalanuvchi tizimga kirmagan bo'lsa `null` qaytaradi — chaqiruvchi
  * (odatda requireRole()) buni tekshirib xato tashlaydi.
  */
-export async function getCurrentUser(): Promise<CurrentUser | null> {
+/**
+ * ⚡ Bitta so'rov (sahifa render) ichida natija keshlanadi (React cache):
+ * layout, sahifa va undagi har bir action alohida-alohida Supabase'ga
+ * (auth + profiles) bormaydi — birinchi chaqiruv natijasi qayta ishlatiladi.
+ * Keyingi so'rovda kesh yangidan boshlanadi, shuning uchun xavfsizlik o'zgarmaydi.
+ */
+export const getCurrentUser = cache(async function getCurrentUser(): Promise<CurrentUser | null> {
   const supabase = await createClient();
 
   const {
@@ -47,4 +54,4 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     branchId: profile.branch_id,
     tillId: profile.till_id,
   };
-}
+});
