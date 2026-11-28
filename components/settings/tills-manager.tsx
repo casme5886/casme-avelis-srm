@@ -12,7 +12,7 @@ import { SettingsSectionPage } from '@/components/settings/settings-section-page
 type Branch = { id: string; name: string };
 type Till = { id: string; name: string; branch_id: string; is_active: boolean };
 
-/** iOS uslubidagi switch */
+/** iOS uslubidagi almashtirgich — tizimning urg'u rangida */
 function Switch({ checked, onChange, disabled }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <button
@@ -21,13 +21,13 @@ function Switch({ checked, onChange, disabled }: { checked: boolean; onChange: (
       aria-checked={checked}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors disabled:opacity-50 ${
-        checked ? 'bg-[#34C759]' : 'bg-ink/[0.16]'
+      className={`inline-flex h-[31px] w-[51px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 disabled:opacity-50 ${
+        checked ? 'bg-rose' : 'bg-ink/[0.16]'
       }`}
     >
       <span
-        className={`absolute left-0 top-[2px] h-[27px] w-[27px] rounded-full bg-white shadow-[0_3px_8px_rgba(0,0,0,0.15)] transition-transform ${
-          checked ? 'translate-x-[22px]' : 'translate-x-[2px]'
+        className={`block h-[27px] w-[27px] rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.2)] transition-transform duration-200 ${
+          checked ? 'translate-x-[20px]' : 'translate-x-0'
         }`}
       />
     </button>

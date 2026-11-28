@@ -853,8 +853,9 @@ export async function updateTillAction(input: z.input<typeof updateTillSchema>) 
   if (d.isActive !== undefined) patch.is_active = d.isActive;
 
   const supabase = await createClient();
-  const { error } = await supabase.from('tills').update(patch).eq('id', d.tillId);
+  const { data: updated, error } = await supabase.from('tills').update(patch).eq('id', d.tillId).select('id');
   if (error) throw new Error(error.message);
+  if (!updated || updated.length === 0) throw new Error("O'zgartirish saqlanmadi (ruxsat yo'q)");
   revalidatePath('/settings/tills');
   revalidatePath('/pos');
 }
@@ -877,8 +878,11 @@ export async function deleteTillAction(tillId: string) {
     throw new Error('Bu kassaga xodim biriktirilgan — avval xodimni boshqa kassaga o\'tkazing.');
   }
 
-  const { error } = await supabase.from('tills').delete().eq('id', tillId);
+  // tills jadvalida DELETE uchun RLS qoidasi yo'q (ataylab) — shuning uchun
+  // tekshiruvlardan keyin service-role orqali o'chiriladi va natija tasdiqlanadi.
+  const { data: removed, error } = await createAdminClient().from('tills').delete().eq('id', tillId).select('id');
   if (error) throw new Error(error.message);
+  if (!removed || removed.length === 0) throw new Error("Kassa o'chirilmadi");
   revalidatePath('/settings/tills');
   revalidatePath('/pos');
 }
