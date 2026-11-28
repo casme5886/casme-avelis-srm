@@ -48,6 +48,7 @@ export const translations = {
     bnav_home: 'Asosiy',
     bnav_catalog: 'Katalog',
     bnav_sale: 'Sotuv',
+    bnav_transactions: 'Savdolar',
 
     // ---- Topbar / UserMenu ----
     search_placeholder: 'Mahsulot, order raqami yoki mijoz qidirish...',
@@ -1141,6 +1142,7 @@ export const translations = {
     bnav_home: 'Главная',
     bnav_catalog: 'Каталог',
     bnav_sale: 'Продажа',
+    bnav_transactions: 'Транзакции',
 
     search_placeholder: 'Поиск товара, номера заказа или клиента...',
     profile: 'Профиль',
@@ -2159,6 +2161,7 @@ export const translations = {
     bnav_home: 'Home',
     bnav_catalog: 'Catalog',
     bnav_sale: 'Sale',
+    bnav_transactions: 'Sales',
 
     search_placeholder: 'Search product, order number or customer...',
     profile: 'Profile',

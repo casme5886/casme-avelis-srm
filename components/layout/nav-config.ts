@@ -125,13 +125,13 @@ const BOTTOM_NAV_BY_ROLE: Record<UserRole, BottomNavItem[]> = {
     { href: '/dashboard', labelKey: 'bnav_home', icon: LayoutDashboard, glyph: 'home' },
     { href: '/products', labelKey: 'bnav_catalog', icon: Box, glyph: 'catalog' },
     { href: '/pos', labelKey: 'bnav_sale', icon: ShoppingCart, glyph: 'sale' },
-    { href: '/reports/sales', labelKey: 'nav_transactions', icon: Receipt, glyph: 'transactions' },
+    { href: '/reports/sales', labelKey: 'bnav_transactions', icon: Receipt, glyph: 'transactions' },
   ],
   menejer: [
     { href: '/dashboard', labelKey: 'bnav_home', icon: LayoutDashboard, glyph: 'home' },
     { href: '/products', labelKey: 'bnav_catalog', icon: Box, glyph: 'catalog' },
     { href: '/pos', labelKey: 'bnav_sale', icon: ShoppingCart, glyph: 'sale' },
-    { href: '/reports/sales', labelKey: 'nav_transactions', icon: Receipt, glyph: 'transactions' },
+    { href: '/reports/sales', labelKey: 'bnav_transactions', icon: Receipt, glyph: 'transactions' },
   ],
   kassir: [
     { href: '/dashboard', labelKey: 'bnav_home', icon: LayoutDashboard, glyph: 'home' },
