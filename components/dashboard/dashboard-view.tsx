@@ -159,7 +159,7 @@ export function DashboardView({
       </div>
 
       {summary && dailyStats && (
-        <div className={`grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 ${isLoadingDaily ? 'opacity-50' : ''} transition-opacity`}>
+        <div className={`grid grid-cols-1 gap-3 pb-16 md:grid-cols-2 md:gap-4 md:pb-0 ${isLoadingDaily ? 'opacity-50' : ''} transition-opacity`}>
           <div className="md:col-span-2">
             <LearnCard />
           </div>
