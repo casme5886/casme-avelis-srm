@@ -24,7 +24,8 @@ export default async function PosPage() {
     let q = supabase.from('tills').select('id, name, branch_id, branches(name)').eq('is_active', true).order('name');
     if (user.branchId) q = q.eq('branch_id', user.branchId);
     const { data: tills } = await q;
-    const list = ((tills ?? []) as any[]).map((t) => ({ id: t.id, name: t.name, branch: t.branches?.name ?? null }));
+    const list = ((tills ?? []) as any[]).map((t) => ({ id: t.id, name: t.name, branch: t.branches?.name ?? null }))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     const saved = (await cookies()).get(POS_TILL_COOKIE)?.value;
     const picked = list.find((t) => t.id === saved) ?? (list.length === 1 ? list[0] : null);
     if (!picked) return <TillPicker tills={list} />;
