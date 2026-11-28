@@ -26,7 +26,7 @@ export async function Topbar() {
   }
 
   return (
-    <header className="sticky top-0 z-40 flex h-[72px] items-center justify-between gap-3 sm:h-16 border-b border-ink/[0.07] bg-surface/90 px-4 backdrop-blur-sm print:hidden sm:px-6">
+    <header data-topbar className="sticky top-0 z-40 flex h-[72px] items-center justify-between gap-3 sm:h-16 border-b border-ink/[0.07] bg-surface/90 px-4 backdrop-blur-sm print:hidden sm:px-6">
       <div className="flex flex-1 items-center gap-2">
         {/* Telefonda: chapda tizim belgisi (Billz'dagi kabi) */}
         <Link href="/dashboard" className="flex items-center gap-2.5 sm:hidden" aria-label="Bosh sahifa">

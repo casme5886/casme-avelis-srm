@@ -14,6 +14,12 @@ export const translations = {
     group_sales_tools: 'Savdo vositalari',
     group_reports: 'Hisobotlar',
     group_management: 'Boshqaruv',
+    menu_title: 'Barcha modullar',
+    menu_group_sales: 'Savdo',
+    menu_group_products: 'Mahsulotlar',
+    menu_group_customers: 'Mijozlar',
+    menu_new_sale: 'Yangi savdo',
+    menu_all_customers: 'Barcha mijozlar',
 
     // ---- Nav ----
     nav_dashboard: 'Bosh sahifa',
@@ -1221,6 +1227,12 @@ export const translations = {
     group_sales_tools: 'Инструменты продаж',
     group_reports: 'Отчёты',
     group_management: 'Управление',
+    menu_title: 'Все модули',
+    menu_group_sales: 'Продажи',
+    menu_group_products: 'Товары',
+    menu_group_customers: 'Клиенты',
+    menu_new_sale: 'Новая продажа',
+    menu_all_customers: 'Все клиенты',
 
     nav_dashboard: 'Главная',
     nav_pos: 'Касса (POS)',
@@ -2352,6 +2364,12 @@ export const translations = {
     group_sales_tools: 'Sales Tools',
     group_reports: 'Reports',
     group_management: 'Management',
+    menu_title: 'All modules',
+    menu_group_sales: 'Sales',
+    menu_group_products: 'Products',
+    menu_group_customers: 'Customers',
+    menu_new_sale: 'New sale',
+    menu_all_customers: 'All customers',
 
     nav_dashboard: 'Dashboard',
     nav_pos: 'POS',
