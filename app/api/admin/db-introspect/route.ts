@@ -1,0 +1,34 @@
+import { NextResponse } from 'next/server';
+import { getCurrentUser } from '@/lib/auth/get-current-user';
+import { pgQuery } from '@/lib/db/run-migrations';
+
+export const dynamic = 'force-dynamic';
+
+// Faqat o'qish: baza tuzilishini ko'rish (ko'p mijozli tizimga o'tishni rejalash uchun).
+const QUERIES: Record<string, string> = {
+  tables: `select c.relname as t, c.relrowsecurity as rls, (select count(*) from pg_policies p where p.schemaname='public' and p.tablename=c.relname) as pol,
+    (select string_agg(a.attname, ',' order by a.attnum) from pg_attribute a where a.attrelid=c.oid and a.attnum>0 and not a.attisdropped and a.attname in ('branch_id','warehouse_id','tenant_id','product_id','order_id','customer_id')) as fk_cols,
+    c.reltuples::bigint as rows
+    from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' order by 1`,
+  uniques: `select tc.table_name t, tc.constraint_name c, string_agg(k.column_name, ',' order by k.ordinal_position) cols, tc.constraint_type ty
+    from information_schema.table_constraints tc join information_schema.key_column_usage k on k.constraint_name=tc.constraint_name and k.table_schema=tc.table_schema
+    where tc.table_schema='public' and tc.constraint_type in ('UNIQUE') group by 1,2,4 order by 1`,
+  uidx: `select tablename t, indexname i, indexdef d from pg_indexes where schemaname='public' and indexdef ilike '%unique%' and indexname not like '%_pkey' order by 1`,
+  views: `select c.relname v, c.relkind k, coalesce(array_to_string(c.reloptions, ','), '') opts from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('v','m') order by 1`,
+  definer: `select p.proname f, p.prosecdef def, pg_get_function_identity_arguments(p.oid) args from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' order by 1`,
+  company: `select count(*) n from public.company_settings`,
+  checks: `select conrelid::regclass::text t, conname, pg_get_constraintdef(oid) d from pg_constraint where connamespace='public'::regnamespace and contype='c' and conrelid::regclass::text in ('company_settings','payment_methods') `,
+};
+
+export async function GET(req: Request) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== 'admin' || user.branchId) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+  const which = new URL(req.url).searchParams.get('q') ?? 'tables';
+  const sql = QUERIES[which];
+  if (!sql) return NextResponse.json({ error: 'unknown' }, { status: 400 });
+  try {
+    return NextResponse.json(await pgQuery(sql));
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+  }
+}

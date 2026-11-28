@@ -4,7 +4,7 @@ import { APP_MIGRATIONS } from './migrations';
  * Supabase'ning postgres-meta xizmati (/pg/query, faqat service_role kaliti bilan)
  * orqali SQL bajaradi. Server ichida ishlaydi, kalit brauzerga chiqmaydi.
  */
-async function pgQuery(query: string): Promise<any[]> {
+export async function pgQuery(query: string): Promise<any[]> {
   const base = process.env.SUPABASE_INTERNAL_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!base || !key) throw new Error('Supabase URL yoki service kaliti yo\'q');
