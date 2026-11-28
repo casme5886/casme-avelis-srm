@@ -43,7 +43,7 @@ export function SidebarShell({
       <div className="mb-8 flex items-center justify-between px-1">
         <Link href="/dashboard" className={isCollapsed ? 'sr-only' : 'block'}>
           <span className="font-display text-xl font-bold text-ink">Casme & Avelis</span>
-          <span className="mt-0.5 block text-xs text-warm-gray">SRM boshqaruv paneli</span>
+          <span className="mt-0.5 block text-xs text-warm-gray">Merko</span>
         </Link>
         {isCollapsed && (
           <Link href="/dashboard" aria-label="Bosh sahifa" className="mx-auto">

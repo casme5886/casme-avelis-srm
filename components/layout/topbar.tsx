@@ -30,9 +30,9 @@ export async function Topbar() {
         {/* Telefonda: chapda tizim belgisi (Billz'dagi kabi) */}
         <Link href="/dashboard" className="flex items-center gap-2.5 sm:hidden" aria-label="Bosh sahifa">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose text-[17px] font-bold text-white">
-            S
+            M
           </span>
-          <span className="text-[19px] font-bold tracking-[0.18em] text-ink">SRM</span>
+          <span className="text-[20px] font-bold tracking-tight text-ink">merko</span>
         </Link>
         <TopbarSearch />
       </div>

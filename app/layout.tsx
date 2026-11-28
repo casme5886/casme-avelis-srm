@@ -18,7 +18,7 @@ const mono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Casme & Avelis — SRM',
+  title: 'Merko',
   description: 'Kosmetika savdosi uchun boshqaruv tizimi',
   icons: {
     icon: [

@@ -8,8 +8,11 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       </div>
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
-          <h1 className="font-display text-2xl font-medium text-ink">Casme & Avelis</h1>
-          <p className="mt-1 text-sm text-warm-gray">SRM boshqaruv paneli</p>
+          <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-[20px] bg-rose text-[28px] font-bold text-white">
+            M
+          </span>
+          <h1 className="mt-4 text-[30px] font-bold tracking-tight text-ink">merko</h1>
+          <p className="mt-1 text-sm text-warm-gray">Casme & Avelis</p>
         </div>
         {children}
       </div>
