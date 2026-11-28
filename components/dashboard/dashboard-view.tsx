@@ -484,7 +484,7 @@ export function DashboardView({
       )}
 
       {summary && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="hidden grid-cols-1 gap-4 md:grid lg:grid-cols-3">
           <Card>
             <CardHeader>
               <CardTitle>{t('cash_discrepancies_title')}</CardTitle>
@@ -557,7 +557,7 @@ export function DashboardView({
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="hidden grid-cols-1 gap-4 md:grid md:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>{t('low_stock_products')}</CardTitle>
