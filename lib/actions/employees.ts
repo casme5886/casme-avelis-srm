@@ -828,3 +828,57 @@ export async function getLastPayrollCalculationMapAction() {
   });
   return map;
 }
+
+// =====================================================================
+// ✅ YANGI: KASSALARNI BOSHQARISH (Sozlamalar → Kassalar)
+// Nomini o'zgartirish, yoqish/o'chirish, o'chirib tashlash.
+// O'chirib tashlash faqat kassada hech qachon smena/sotuv bo'lmagan va
+// hech kim biriktirilmagan bo'lsa ruxsat etiladi — aks holda tarixiy
+// hisobotlar buzilmasligi uchun faqat "o'chirilgan" (nofaol) qilinadi.
+// =====================================================================
+const updateTillSchema = z.object({
+  tillId: z.string().uuid(),
+  name: z.string().trim().min(1).max(60).optional(),
+  isActive: z.boolean().optional(),
+});
+
+export async function updateTillAction(input: z.input<typeof updateTillSchema>) {
+  await requireGlobalAdmin();
+  const parsed = updateTillSchema.safeParse(input);
+  if (!parsed.success) throw formatZodError(parsed.error);
+  const d = parsed.data;
+
+  const patch: Record<string, unknown> = {};
+  if (d.name !== undefined) patch.name = d.name;
+  if (d.isActive !== undefined) patch.is_active = d.isActive;
+
+  const supabase = await createClient();
+  const { error } = await supabase.from('tills').update(patch).eq('id', d.tillId);
+  if (error) throw new Error(error.message);
+  revalidatePath('/settings/tills');
+  revalidatePath('/pos');
+}
+
+export async function deleteTillAction(tillId: string) {
+  await requireGlobalAdmin();
+  const parsed = z.string().uuid().safeParse(tillId);
+  if (!parsed.success) throw formatZodError(parsed.error);
+
+  const supabase = await createClient();
+  const [shifts, orders, staff] = await Promise.all([
+    supabase.from('shifts').select('id', { count: 'exact', head: true }).eq('till_id', tillId),
+    supabase.from('orders').select('id', { count: 'exact', head: true }).eq('till_id', tillId),
+    supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('till_id', tillId),
+  ]);
+  if ((shifts.count ?? 0) > 0 || (orders.count ?? 0) > 0) {
+    throw new Error("Bu kassada smena yoki sotuvlar bo'lgan — o'chirib bo'lmaydi, faqat nofaol qilish mumkin.");
+  }
+  if ((staff.count ?? 0) > 0) {
+    throw new Error('Bu kassaga xodim biriktirilgan — avval xodimni boshqa kassaga o\'tkazing.');
+  }
+
+  const { error } = await supabase.from('tills').delete().eq('id', tillId);
+  if (error) throw new Error(error.message);
+  revalidatePath('/settings/tills');
+  revalidatePath('/pos');
+}

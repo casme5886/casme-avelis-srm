@@ -10,6 +10,7 @@ import {
   Blocks,
   Warehouse,
   Info,
+  Monitor,
 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { SubpageHeader, SettingsGroup, SettingsRow, initialsOf } from '@/components/settings/ios-list';
@@ -55,6 +56,9 @@ export function SettingsHub({
           <SettingsRow href="/settings/company" icon={<Building2 size={24} />} title={t('set_company')} subtitle={t('set_company_sub')} />
           {globalAdmin && (
             <SettingsRow href="/settings/branches" icon={<Store size={24} />} title={t('set_stores')} subtitle={t('set_stores_sub')} />
+          )}
+          {globalAdmin && (
+            <SettingsRow href="/settings/tills" icon={<Monitor size={24} />} title={t('set_tills')} subtitle={t('set_tills_sub')} />
           )}
           <SettingsRow href="/warehouse/list" icon={<Warehouse size={24} />} title={t('nav_warehouse_list')} subtitle={t('set_warehouses_sub')} />
           <SettingsRow href="/employees" icon={<Briefcase size={24} fill="currentColor" />} title={t('set_employees')} subtitle={t('set_employees_sub')} />
