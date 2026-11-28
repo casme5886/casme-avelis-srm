@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bell, Languages, Moon, Sun } from 'lucide-react';
+import { Bell, Languages } from 'lucide-react';
+import { THEME_ICONS, THEME_OPTIONS, useThemePref } from '@/components/theme/theme-toggle';
 import { Dropdown } from '@/components/ui/dropdown';
 import { Badge } from '@/components/ui/badge';
 import { useTranslation } from '@/lib/i18n/language-context';
@@ -23,22 +23,9 @@ export function TopbarMobileMenu({ unreadCount }: { unreadCount: number }) {
 
   // Hydratsiya nomuvofiqligining oldini olish uchun — mount bo'lgunga
   // qadar dark-mode holatini bilmaymiz (ThemeToggle'dagi bilan bir xil naqsh).
-  const [mounted, setMounted] = useState(false);
-  const [isDark, setIsDark] = useState(false);
+  const [themePref, chooseTheme] = useThemePref();
 
-  useEffect(() => {
-    setMounted(true);
-    setIsDark(document.documentElement.classList.contains('dark'));
-  }, []);
-
-  function toggleTheme() {
-    const next = !isDark;
-    setIsDark(next);
-    document.documentElement.classList.toggle('dark', next);
-    localStorage.setItem('theme', next ? 'dark' : 'light');
-  }
-
-  if (!mounted) {
+  if (!themePref) {
     return <div className="h-9 w-9 sm:hidden" aria-hidden="true" />;
   }
 
@@ -65,11 +52,14 @@ export function TopbarMobileMenu({ unreadCount }: { unreadCount: number }) {
             icon: <Bell size={15} />,
             onClick: () => router.push('/notifications'),
           },
-          {
-            label: isDark ? t('theme_switch_light') : t('theme_switch_dark'),
-            icon: isDark ? <Sun size={15} /> : <Moon size={15} />,
-            onClick: toggleTheme,
-          },
+          ...THEME_OPTIONS.map((p) => {
+            const I = THEME_ICONS[p];
+            return {
+              label: t(`theme_${p}` as const) + (p === themePref ? ' ✓' : ''),
+              icon: <I size={15} />,
+              onClick: () => chooseTheme(p),
+            };
+          }),
           ...LANGUAGES.map((lang) => ({
             label: LANGUAGE_LABELS[lang] + (lang === language ? ' ✓' : ''),
             icon: <Languages size={15} />,

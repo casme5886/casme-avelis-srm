@@ -53,6 +53,10 @@ export const translations = {
     notifications: 'Bildirishnomalar',
     theme_switch_dark: 'Qorong\'i rejim',
     theme_switch_light: 'Yorug\' rejim',
+    theme_label: 'Mavzu',
+    theme_light: 'Kunduzgi rejim',
+    theme_dark: 'Tungi rejim',
+    theme_system: 'Tizimga qarab',
 
     // ---- Dashboard ----
     welcome: 'Xush kelibsiz',
@@ -1138,6 +1142,10 @@ export const translations = {
     notifications: 'Уведомления',
     theme_switch_dark: 'Тёмная тема',
     theme_switch_light: 'Светлая тема',
+    theme_label: 'Тема',
+    theme_light: 'Дневной режим',
+    theme_dark: 'Ночной режим',
+    theme_system: 'Как в системе',
 
     welcome: 'Добро пожаловать',
     today_sales: 'Продажи сегодня',
@@ -2149,6 +2157,10 @@ export const translations = {
     notifications: 'Notifications',
     theme_switch_dark: 'Dark mode',
     theme_switch_light: 'Light mode',
+    theme_label: 'Theme',
+    theme_light: 'Light mode',
+    theme_dark: 'Dark mode',
+    theme_system: 'Match system',
 
     welcome: 'Welcome',
     today_sales: 'Today\'s Sales',
