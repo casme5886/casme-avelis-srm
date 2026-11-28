@@ -76,7 +76,7 @@ function SwipeRow({ onDelete, deleteLabel, children }: { onDelete: () => void; d
   const OPEN = -104;
 
   return (
-    <div className="relative overflow-hidden rounded-[22px] bg-danger">
+    <div className={`relative overflow-hidden rounded-[22px] ${dx < 0 ? 'bg-danger' : 'bg-surface'}`}>
       <button
         type="button"
         onClick={onDelete}
@@ -556,9 +556,7 @@ export function MobilePos({
 
             <div className="space-y-1.5 rounded-[22px] bg-surface px-5 py-4 text-[16px]">
               <div className="flex justify-between text-warm-gray">
-                <span>
-                  {count} × {t('pm_cart').toLowerCase()}
-                </span>
+                <span>{t('pm_items_count').replace('{n}', String(count))}</span>
                 <Money value={subtotal} />
               </div>
               {subtotal - total > 0.01 && (
