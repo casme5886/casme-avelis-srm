@@ -928,7 +928,14 @@ function Thumb({ url, alt, size }: { url?: string | null; alt: string; size: num
     >
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt={alt} className="h-full w-full object-cover" />
+        <img
+          src={url}
+          alt=""
+          className="h-full w-full object-cover"
+          onError={(e) => {
+            e.currentTarget.style.display = 'none';
+          }}
+        />
       ) : (
         <div className="flex h-full w-full items-center justify-center text-warm-gray">
           <ImageOff size={18} />

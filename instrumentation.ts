@@ -8,4 +8,11 @@ export async function register() {
   } catch (e) {
     console.error('[migrations] xato:', e instanceof Error ? e.message : e);
   }
+  // Kunlik vazifalar (cron) va kuzatuv.
+  try {
+    const { startScheduler } = await import('./lib/scheduler');
+    startScheduler();
+  } catch (e) {
+    console.error('[scheduler] xato:', e instanceof Error ? e.message : e);
+  }
 }

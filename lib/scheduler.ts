@@ -1,0 +1,110 @@
+import { randomBytes } from 'crypto';
+
+/**
+ * Ichki rejalashtiruvchi — Vercel Cron o'rniga (o'z serverimizda).
+ * Server ishga tushganda (instrumentation.ts) bir marta yoqiladi va har
+ * daqiqada vaqtni tekshiradi. Vazifalar odatdagi /api/cron/* manzillari
+ * orqali chaqiriladi — ularning mantiqi o'zgarmaydi.
+ *
+ * CRON_SECRET o'rnatilmagan bo'lsa, ishga tushishda tasodifiy maxfiy
+ * kalit yaratiladi (tashqaridan hech kim cron'ni chaqira olmaydi —
+ * "Bearer undefined" bilan ham).
+ *
+ * Kuzatuv: har 5 daqiqada baza va ombor (storage) tekshiriladi; ishlamay
+ * qolsa yoki qayta tiklansa — adminlarga Telegram xabari boradi.
+ */
+
+type Job = { path: string; minute: number; hour: number }; // UTC
+
+const JOBS: Job[] = [
+  { path: '/api/cron/low-stock', minute: 0, hour: 6 },
+  { path: '/api/cron/expiring-batches', minute: 30, hour: 6 },
+  { path: '/api/cron/storage-cleanup', minute: 0, hour: 3 },
+  { path: '/api/cron/telegram-daily-report', minute: 0, hour: 18 },
+  { path: '/api/cron/debt-reminder', minute: 0, hour: 9 },
+  { path: '/api/cron/telegram-retry', minute: 0, hour: 12 },
+];
+
+const g = globalThis as unknown as { __merkoScheduler?: boolean };
+
+function base() {
+  return `http://127.0.0.1:${process.env.PORT || 3000}`;
+}
+
+async function runJob(path: string) {
+  try {
+    const res = await fetch(base() + path, {
+      headers: { authorization: `Bearer ${process.env.CRON_SECRET}` },
+      cache: 'no-store',
+    });
+    console.log(`[cron] ${path} → ${res.status}`);
+  } catch (e) {
+    console.error(`[cron] ${path} xato:`, e instanceof Error ? e.message : e);
+  }
+}
+
+// ------------------------------------------------------------- kuzatuv
+let healthy = true;
+let failStreak = 0;
+
+async function checkHealth(): Promise<string | null> {
+  const url = (process.env.SUPABASE_INTERNAL_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return null;
+  const headers = { apikey: key, Authorization: `Bearer ${key}` };
+  const ctl = AbortSignal.timeout(10_000);
+  try {
+    const db = await fetch(`${url}/rest/v1/company_settings?select=id&limit=1`, { headers, signal: ctl, cache: 'no-store' });
+    if (!db.ok) return `Baza javob bermayapti (HTTP ${db.status})`;
+    const st = await fetch(`${url}/storage/v1/bucket`, { headers, signal: AbortSignal.timeout(10_000), cache: 'no-store' });
+    if (!st.ok) return `Fayl ombori javob bermayapti (HTTP ${st.status})`;
+    return null;
+  } catch (e) {
+    return `Bazaga ulanib bo'lmadi: ${e instanceof Error ? e.message : String(e)}`;
+  }
+}
+
+async function alertAdmins(text: string) {
+  try {
+    const { notifyAdmins } = await import('./telegram/notify');
+    await notifyAdmins(text);
+  } catch (e) {
+    console.error('[monitor] Telegram xatosi:', e instanceof Error ? e.message : e);
+  }
+}
+
+async function monitorTick() {
+  const problem = await checkHealth();
+  if (problem) {
+    failStreak++;
+    console.error('[monitor]', problem);
+    // Bir martalik uzilishga xabar yubormaymiz — ketma-ket 2 marta (≈10 daqiqa).
+    if (healthy && failStreak >= 2) {
+      healthy = false;
+      await alertAdmins(`🔴 Merko: muammo\n${problem}\n\nTekshirib ko'ring: Coolify → srm-supabase.`);
+    }
+  } else {
+    if (!healthy) await alertAdmins('🟢 Merko: hammasi yana ishlayapti.');
+    healthy = true;
+    failStreak = 0;
+  }
+}
+
+export function startScheduler() {
+  if (g.__merkoScheduler) return;
+  g.__merkoScheduler = true;
+  if (!process.env.CRON_SECRET) process.env.CRON_SECRET = randomBytes(24).toString('hex');
+
+  let last = '';
+  setInterval(() => {
+    const d = new Date();
+    const stamp = `${d.getUTCHours()}:${d.getUTCMinutes()}`;
+    if (stamp === last) return;
+    last = stamp;
+    for (const j of JOBS) {
+      if (j.hour === d.getUTCHours() && j.minute === d.getUTCMinutes()) void runJob(j.path);
+    }
+    if (d.getUTCMinutes() % 5 === 0) void monitorTick();
+  }, 20_000);
+  console.log('[scheduler] ishga tushdi:', JOBS.length, 'ta vazifa + kuzatuv');
+}
