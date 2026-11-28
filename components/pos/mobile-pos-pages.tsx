@@ -566,3 +566,88 @@ export function PromoSheet({ initial, onClose, onApply }: { initial: string; onC
     </div>
   );
 }
+
+// ================================================ TO'LOV SUMMASI varag'i
+function fmt(n: number) {
+  return Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ');
+}
+
+export function PayAmountSheet({
+  title,
+  remaining,
+  initial,
+  allowOver,
+  onClose,
+  onAdd,
+}: {
+  title: string;
+  /** Shu usul uchun to'lanishi kerak bo'lgan qoldiq */
+  remaining: number;
+  initial?: number;
+  /** Naqd — mijoz ko'proq berishi mumkin (qaytim) */
+  allowOver: boolean;
+  onClose: () => void;
+  onAdd: (v: number) => void;
+}) {
+  const { t } = useTranslation();
+  const [raw, setRaw] = useState(String(Math.round(initial ?? remaining)));
+  const value = Number(raw) || 0;
+  const left = Math.max(remaining - value, 0);
+  const over = !allowOver && value > remaining + 0.01;
+  const chips = remaining > 0 ? [remaining / 4, remaining / 2, remaining].map((v) => Math.round(v)) : [];
+
+  return (
+    <div className="fixed inset-0 z-[55] flex flex-col justify-end">
+      <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={onClose} aria-hidden="true" />
+      <div
+        className="relative rounded-t-[32px] bg-surface px-5 pt-7 animate-slide-up"
+        style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1.25rem)' }}
+      >
+        <div className="text-center">
+          <h3 className="text-[24px] font-bold text-ink">{title}</h3>
+          <p className="mt-1 text-[16px] text-warm-gray">
+            {t('pm_due')}: {fmt(left)} UZS
+          </p>
+        </div>
+        <label className="mt-5 flex h-14 items-center rounded-2xl bg-ink/[0.06] px-4 ring-2 ring-rose/60">
+          <input
+            autoFocus
+            inputMode="numeric"
+            value={raw ? fmt(Number(raw)) : ''}
+            onChange={(e) => setRaw(e.target.value.replace(/\D/g, '').slice(0, 13))}
+            className="min-w-0 flex-1 bg-transparent text-[18px] font-medium text-ink outline-none"
+          />
+          <span className="text-[17px] text-warm-gray">UZS</span>
+        </label>
+        {over && <p className="mt-2 text-center text-[14px] text-danger">{t('pm_too_much')}</p>}
+        {chips.length > 0 && (
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            {chips.map((c, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => setRaw(String(c))}
+                className="h-10 rounded-full border border-ink/10 bg-ink/[0.04] px-4 text-[15px] font-medium text-rose"
+              >
+                {fmt(c)} UZS
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <button type="button" onClick={onClose} className="h-[58px] rounded-full bg-ink/[0.06] text-[17px] font-semibold text-ink/75">
+            {t('pm_return')}
+          </button>
+          <button
+            type="button"
+            onClick={() => onAdd(value)}
+            disabled={!(value > 0) || over}
+            className="h-[58px] rounded-full bg-rose text-[17px] font-semibold text-white disabled:opacity-40"
+          >
+            {t('pm_add')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

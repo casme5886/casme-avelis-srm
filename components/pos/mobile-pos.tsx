@@ -19,9 +19,10 @@ import {
   LogOut,
   Check,
   StickyNote,
+  X,
 } from 'lucide-react';
 import { AccountSheet } from '@/components/account/account-sheet';
-import { CustomerPage, SellerPage, DiscountPage, NotePage, PromoSheet } from '@/components/pos/mobile-pos-pages';
+import { CustomerPage, SellerPage, DiscountPage, NotePage, PromoSheet, PayAmountSheet } from '@/components/pos/mobile-pos-pages';
 import { listPosSellersAction } from '@/lib/actions/pos';
 import { Modal } from '@/components/ui/modal';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
@@ -235,13 +236,11 @@ export function MobilePos({
   const [draftMode, setDraftMode] = useState<'percent' | 'amount'>('percent');
   const [txNo, setTxNo] = useState('');
 
-  // To'lov holati
+  // To'lov holati: har usulga kiritilgan summa (Billz uslubi).
   const [mixed, setMixed] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [amounts, setAmounts] = useState<Record<string, string>>({});
-  const [tendered, setTendered] = useState('');
+  const [amounts, setAmounts] = useState<Record<string, number>>({});
+  const [payFor, setPayFor] = useState<string | null>(null);
   const [debt, setDebt] = useState(false);
-  const [paidNow, setPaidNow] = useState('');
 
   const count = cart.reduce((s, l) => s + l.quantity, 0);
 
@@ -258,25 +257,22 @@ export function MobilePos({
       .slice(0, 12);
   }, [products, search]);
 
-  const mixedPaid = Object.values(amounts).reduce((s, v) => s + (Number(v) || 0), 0);
-  const singlePaid = debt && paidNow !== '' ? Math.min(Math.max(Number(paidNow) || 0, 0), total) : total;
-  const paid = mixed ? mixedPaid : selected ? singlePaid : 0;
+  const paid = Object.values(amounts).reduce((sum, v) => sum + v, 0);
   const due = Math.round((total - paid) * 100) / 100;
+  // Ortiqcha to'lov faqat naqdda bo'lishi mumkin — u qaytim bo'ladi.
+  const change = due < -0.01 && (amounts['naqd'] ?? 0) > 0 ? Math.min(-due, amounts['naqd']) : 0;
   const canPay =
     !isPending &&
     cart.length > 0 &&
-    (mixed ? Object.keys(amounts).length > 0 : !!selected) &&
-    (due <= 0.01 || (debt && !!customer));
-  const selectedIsCash = !mixed && selected === 'naqd';
-  const change = selectedIsCash && tendered ? Number(tendered) - total : null;
+    (Object.keys(amounts).length > 0 || (debt && !!customer)) &&
+    (due <= 0.01 || (debt && !!customer)) &&
+    !(due < -0.01 && change < -due - 0.01);
 
   function resetPayment() {
     setMixed(false);
-    setSelected(null);
     setAmounts({});
-    setTendered('');
+    setPayFor(null);
     setDebt(false);
-    setPaidNow('');
   }
 
   function openCheckout() {
@@ -287,26 +283,17 @@ export function MobilePos({
     setScreen('checkout');
   }
 
-  function tapMethod(code: string) {
-    if (!mixed) {
-      setSelected(code);
-      return;
-    }
-    setAmounts((prev) => {
-      if (code in prev) return prev;
-      const left = Math.max(Math.round((total - mixedPaid) * 100) / 100, 0);
-      return { ...prev, [code]: left > 0 ? String(left) : '' };
-    });
+  /** Varaqdan summa qo'shish: oddiy rejimda bitta usul, aralashda bir nechta. */
+  function addAmount(code: string, value: number) {
+    if (!(value > 0)) return;
+    setAmounts((prev) => (mixed ? { ...prev, [code]: value } : { [code]: value }));
+    setPayFor(null);
   }
 
   async function pay() {
-    const payments: MobilePayment[] = mixed
-      ? Object.entries(amounts)
-          .map(([code, v]) => ({ payment_type: code, amount: Number(v) || 0 }))
-          .filter((p) => p.amount > 0)
-      : selected
-        ? [{ payment_type: selected, amount: singlePaid }]
-        : [];
+    const payments: MobilePayment[] = Object.entries(amounts)
+      .map(([code, v]) => ({ payment_type: code, amount: code === 'naqd' ? Math.max(v - change, 0) : v }))
+      .filter((p) => p.amount > 0);
     const ok = await onSubmit(payments, { sellerId: seller?.id ?? undefined, comment: note || undefined });
     if (ok) {
       resetPayment();
@@ -603,7 +590,6 @@ export function MobilePos({
                 checked={mixed}
                 onChange={(v) => {
                   setMixed(v);
-                  setSelected(null);
                   setAmounts({});
                 }}
               />
@@ -611,99 +597,65 @@ export function MobilePos({
 
             <div className="grid grid-cols-2 gap-2.5">
               {paymentMethods.map((pm) => {
-                const active = mixed ? pm.code in amounts : selected === pm.code;
+                const amt = amounts[pm.code];
+                const active = amt !== undefined;
                 return (
-                  <div
-                    key={pm.id}
-                    className={`rounded-2xl border-2 transition ${
-                      active ? 'border-rose bg-rose/[0.06]' : 'border-transparent bg-ink/[0.05]'
-                    }`}
-                  >
+                  <div key={pm.id} className="relative">
                     <button
                       type="button"
-                      onClick={() => tapMethod(pm.code)}
-                      className="flex min-h-[96px] w-full flex-col items-center justify-center gap-2 px-2 py-3"
+                      onClick={() => setPayFor(pm.code)}
+                      className={`flex min-h-[108px] w-full flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-3 transition active:scale-[0.98] ${
+                        active ? 'bg-rose/[0.12]' : 'bg-ink/[0.05]'
+                      }`}
                     >
                       {pm.code === 'naqd' ? (
-                        <Banknote size={24} className="text-rose" />
+                        <Banknote size={26} className="text-rose" fill="currentColor" stroke="white" />
                       ) : (
-                        <CreditCard size={24} className="text-rose" />
+                        <CreditCard size={26} className="text-rose" fill="currentColor" stroke="white" />
                       )}
-                      <span className="text-center text-[16px] font-semibold leading-tight text-ink">{pm.display_name}</span>
+                      <span className="text-center text-[17px] font-semibold leading-tight text-ink">{pm.display_name}</span>
+                      {active && (
+                        <span className="text-[15px] font-medium text-rose">
+                          {formatNumber(amt)} {UZS}
+                        </span>
+                      )}
                     </button>
-                    {mixed && pm.code in amounts && (
-                      <div className="flex items-center gap-1 px-2.5 pb-2.5">
-                        <input
-                          inputMode="decimal"
-                          value={amounts[pm.code]}
-                          onChange={(e) => setAmounts({ ...amounts, [pm.code]: e.target.value.replace(/[^\d.]/g, '') })}
-                          className="h-10 min-w-0 flex-1 rounded-xl bg-surface px-2.5 text-right text-[16px] font-semibold text-ink outline-none ring-1 ring-ink/10 focus:ring-rose/50"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const next = { ...amounts };
-                            delete next[pm.code];
-                            setAmounts(next);
-                          }}
-                          className="flex h-10 w-8 items-center justify-center text-warm-gray"
-                          aria-label={t('pm_remove')}
-                        >
-                          <XCircle size={18} />
-                        </button>
-                      </div>
+                    {active && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = { ...amounts };
+                          delete next[pm.code];
+                          setAmounts(next);
+                        }}
+                        aria-label={t('pm_remove')}
+                        className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-danger text-white shadow"
+                      >
+                        <X size={16} strokeWidth={3} />
+                      </button>
                     )}
                   </div>
                 );
               })}
             </div>
 
-            {selectedIsCash && (
-              <div className="space-y-2 rounded-2xl bg-ink/[0.05] p-4">
-                <label className="block text-[14px] font-medium text-warm-gray">{t('pm_tendered')}</label>
-                <input
-                  inputMode="decimal"
-                  value={tendered}
-                  onChange={(e) => setTendered(e.target.value.replace(/[^\d.]/g, ''))}
-                  placeholder={formatNumber(total)}
-                  className="h-12 w-full rounded-xl bg-surface px-3.5 text-[18px] font-semibold text-ink outline-none ring-1 ring-ink/10 focus:ring-rose/50"
-                />
-                {change !== null && (
-                  <div className="flex justify-between text-[17px] font-semibold">
-                    <span className="text-warm-gray">{t('pm_change')}</span>
-                    <span className={change >= 0 ? 'text-sage' : 'text-danger'}>
-                      {formatNumber(Math.abs(change))} {UZS}
-                    </span>
-                  </div>
-                )}
+            {change > 0 && (
+              <div className="flex items-center justify-between rounded-2xl bg-sage/[0.1] px-4 py-3.5 text-[17px] font-semibold">
+                <span className="text-ink/70">{t('pm_change')}</span>
+                <span className="text-sage">
+                  {formatNumber(change)} {UZS}
+                </span>
               </div>
             )}
 
             {customer && (
-              <div className="space-y-2 rounded-2xl bg-ink/[0.05] p-4">
-                <label className="flex items-center justify-between gap-3">
-                  <span>
-                    <span className="block text-[16px] font-medium text-ink">{t('pm_debt')}</span>
-                    <span className="block text-[13px] text-warm-gray">{t('pm_debt_hint')}</span>
-                  </span>
-                  <Toggle
-                    checked={debt}
-                    onChange={(v) => {
-                      setDebt(v);
-                      setPaidNow('');
-                    }}
-                  />
-                </label>
-                {debt && !mixed && (
-                  <input
-                    inputMode="decimal"
-                    value={paidNow}
-                    onChange={(e) => setPaidNow(e.target.value.replace(/[^\d.]/g, ''))}
-                    placeholder={`${t('pm_amount')}: ${formatNumber(total)}`}
-                    className="h-12 w-full rounded-xl bg-surface px-3.5 text-[17px] font-semibold text-ink outline-none ring-1 ring-ink/10 focus:ring-rose/50"
-                  />
-                )}
-              </div>
+              <label className="flex items-center justify-between gap-3 rounded-2xl bg-ink/[0.05] p-4">
+                <span>
+                  <span className="block text-[16px] font-medium text-ink">{t('pm_debt')}</span>
+                  <span className="block text-[13px] text-warm-gray">{t('pm_debt_hint')}</span>
+                </span>
+                <Toggle checked={debt} onChange={setDebt} />
+              </label>
             )}
           </div>
         )}
@@ -871,6 +823,16 @@ export function MobilePos({
     <div className="md:hidden">
       {cartScreen}
       {screen === 'checkout' && checkoutScreen}
+      {payFor && (
+        <PayAmountSheet
+          title={paymentMethods.find((m) => m.code === payFor)?.display_name ?? payFor}
+          remaining={Math.max(Math.round((total - paid + (amounts[payFor] ?? 0)) * 100) / 100, 0)}
+          initial={amounts[payFor]}
+          allowOver={payFor === 'naqd'}
+          onClose={() => setPayFor(null)}
+          onAdd={(v) => addAmount(payFor, v)}
+        />
+      )}
       {sheets}
       {page === 'customer' && (
         <CustomerPage
