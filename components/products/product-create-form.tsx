@@ -251,6 +251,7 @@ export function ProductCreateForm({
         salePrice: sale,
         wholesalePrice: wholesale,
         isWeighted: formData.get('isWeighted') === 'on',
+        freePrice: formData.get('freePrice') === 'on',
         hasSerialTracking: formData.get('isMarked') === 'on',
         primarySupplierId: (formData.get('primarySupplierId') as string) || undefined,
         minQuantity,
@@ -583,6 +584,13 @@ export function ProductCreateForm({
                 <span className="flex items-center gap-1.5 rounded-full border border-ink/10 bg-surface px-3.5 py-2 text-sm font-medium text-ink/70 transition-colors peer-checked:border-rose peer-checked:bg-rose-soft peer-checked:text-rose peer-focus-visible:ring-4 peer-focus-visible:ring-rose-soft/40">
                   <Scale size={14} />
                   {t('is_weighted_label')}
+                </span>
+              </label>
+              <label className="cursor-pointer">
+                <input type="checkbox" name="freePrice" className="peer sr-only" />
+                <span className="flex items-center gap-1.5 rounded-full border border-ink/10 bg-surface px-3.5 py-2 text-sm font-medium text-ink/70 transition-colors peer-checked:border-rose peer-checked:bg-rose-soft peer-checked:text-rose peer-focus-visible:ring-4 peer-focus-visible:ring-rose-soft/40">
+                  <Tag size={14} />
+                  {t('free_price_label')}
                 </span>
               </label>
               <label className="cursor-pointer">

@@ -45,6 +45,7 @@ type Product = {
   is_active: boolean;
   unit: string | null;
   is_weighted: boolean | null;
+  free_price?: boolean | null;
   has_serial_tracking: boolean | null;
   wholesale_price: number | null;
   primary_supplier_id: string | null;
@@ -125,6 +126,7 @@ export function ProductEditForm({
         minQuantity: parsed.data.minQuantity,
         unit: parsed.data.unit,
         isWeighted: formData.get('isWeighted') === 'on',
+        freePrice: formData.get('freePrice') === 'on',
         hasSerialTracking: formData.get('isMarked') === 'on',
         wholesalePrice: parsed.data.wholesalePrice,
         primarySupplierId: parsed.data.primarySupplierId ?? null,
@@ -232,6 +234,16 @@ export function ProductEditForm({
                   className="h-4 w-4 accent-rose"
                 />
                 {t('is_weighted_label')}
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  name="freePrice"
+                  defaultChecked={product.free_price ?? false}
+                  disabled={!canManage}
+                  className="h-4 w-4 accent-rose"
+                />
+                {t('free_price_label')}
               </label>
               <label className="flex items-center gap-2 text-sm">
                 <input

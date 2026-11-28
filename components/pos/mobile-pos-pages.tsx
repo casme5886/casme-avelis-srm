@@ -651,3 +651,60 @@ export function PayAmountSheet({
     </div>
   );
 }
+
+// ================================================ ERKIN NARX varag'i
+export function FreePriceSheet({
+  name,
+  suggested,
+  onClose,
+  onApply,
+}: {
+  name: string;
+  suggested: number;
+  onClose: () => void;
+  onApply: (price: number) => void;
+}) {
+  const { t } = useTranslation();
+  const [raw, setRaw] = useState(suggested > 0 ? String(Math.round(suggested)) : '');
+  const value = Number(raw) || 0;
+  return (
+    <div className="fixed inset-0 z-[60] flex flex-col justify-end sm:items-center sm:justify-center">
+      <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={onClose} aria-hidden="true" />
+      <div
+        className="relative w-full rounded-t-[32px] bg-surface px-5 pt-7 animate-slide-up sm:max-w-md sm:rounded-[28px] sm:pb-6"
+        style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1.25rem)' }}
+      >
+        <div className="text-center">
+          <h3 className="text-[22px] font-bold text-ink">{t('free_price_title')}</h3>
+          <p className="mt-1 line-clamp-2 text-[15px] text-warm-gray">{name}</p>
+        </div>
+        <label className="mt-5 flex h-14 items-center rounded-2xl bg-ink/[0.06] px-4 ring-2 ring-rose/60">
+          <input
+            autoFocus
+            inputMode="numeric"
+            value={raw ? fmt(Number(raw)) : ''}
+            onChange={(e) => setRaw(e.target.value.replace(/\D/g, '').slice(0, 13))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && value > 0) onApply(value);
+            }}
+            className="min-w-0 flex-1 bg-transparent text-[20px] font-semibold text-ink outline-none"
+          />
+          <span className="text-[17px] text-warm-gray">UZS</span>
+        </label>
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <button type="button" onClick={onClose} className="h-[58px] rounded-full bg-ink/[0.06] text-[17px] font-semibold text-ink/75">
+            {t('cancel')}
+          </button>
+          <button
+            type="button"
+            onClick={() => onApply(value)}
+            disabled={!(value > 0)}
+            className="h-[58px] rounded-full bg-rose text-[17px] font-semibold text-white disabled:opacity-40"
+          >
+            {t('pm_add')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -45,4 +45,8 @@ export const APP_MIGRATIONS: { id: string; sql: string }[] = [
       alter table orders add column if not exists seller_id uuid references profiles(id);
     `,
   },
+  {
+    id: '2026-11-29-02-product-free-price',
+    sql: `alter table products add column if not exists free_price boolean not null default false;`,
+  },
 ];

@@ -17,6 +17,7 @@ import { CustomerPicker } from '@/components/pos/customer-picker';
 import { PosReceipt } from '@/components/pos/pos-receipt';
 import { formatNumber } from '@/lib/utils/format';
 import { MobilePos, type MobilePayment, type MobileSaleExtras } from '@/components/pos/mobile-pos';
+import { FreePriceSheet } from '@/components/pos/mobile-pos-pages';
 
 type Product = {
   id: string;
@@ -28,6 +29,7 @@ type Product = {
   brand_id?: string | null;
   category_id?: string | null;
   coverImageUrl?: string | null;
+  free_price?: boolean | null;
 };
 
 type Shift = {
@@ -115,6 +117,7 @@ export function PosClient({
   const [bonusToUse, setBonusToUse] = useState('');
   const [promoCode, setPromoCode] = useState('');
   const [mobilePending, setMobilePending] = useState(false);
+  const [freePriceFor, setFreePriceFor] = useState<Product | null>(null);
 
   const [splitMode, setSplitMode] = useState(false);
   const [splits, setSplits] = useState<{ type: string; amount: string }[]>([]);
@@ -245,11 +248,16 @@ export function PosClient({
     );
   }
 
-  function addToCart(p: Product) {
+  function addToCart(p: Product, manualPrice?: number) {
+    // Erkin narxli mahsulot — avval kassir narxni kiritadi.
+    if (p.free_price && manualPrice === undefined && !cart.some((l) => l.productId === p.id)) {
+      setFreePriceFor(p);
+      return;
+    }
     const salePrice = Number(p.sale_price);
     const wholesalePrice = Number(p.wholesale_price ?? 0);
     const useWholesale = isWholesaleMode && wholesalePrice > 0;
-    const price = useWholesale ? wholesalePrice : salePrice;
+    const price = manualPrice ?? (useWholesale ? wholesalePrice : salePrice);
     setCart((prev) => {
       const existing = prev.find((l) => l.productId === p.id);
       if (existing) {
@@ -261,7 +269,7 @@ export function PosClient({
           productId: p.id,
           name: p.name_i18n.uz,
           price,
-          originalPrice: price,
+          originalPrice: manualPrice !== undefined ? -1 : price,
           quantity: 1,
           imageUrl: p.coverImageUrl,
           isWholesale: useWholesale,
@@ -1408,6 +1416,19 @@ export function PosClient({
         />
       )}
 
+
+      {freePriceFor && (
+        <FreePriceSheet
+          name={freePriceFor.name_i18n.uz}
+          suggested={Number(freePriceFor.sale_price) || 0}
+          onClose={() => setFreePriceFor(null)}
+          onApply={(price) => {
+            const p = freePriceFor;
+            setFreePriceFor(null);
+            addToCart(p, price);
+          }}
+        />
+      )}
 
       <BarcodeScannerModal
         open={isCameraScannerOpen}
