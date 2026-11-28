@@ -142,7 +142,10 @@ begin
       and c.relname not in ('_app_migrations', 'tenants', 'tenant_payments', 'learn_videos', 'currencies', 'exchange_rates')
   loop
     execute format('alter table public.%I add column if not exists tenant_id uuid', t);
+    -- Himoya trigger'lari (ombor, yopilgan davr va h.k.) to'ldirishga xalaqit bermasin.
+    execute format('alter table public.%I disable trigger user', t);
     execute format('update public.%I set tenant_id = %L where tenant_id is null', t, tid);
+    execute format('alter table public.%I enable trigger user', t);
     execute format('alter table public.%I alter column tenant_id set default public.current_tenant_id()', t);
     execute format('alter table public.%I alter column tenant_id set not null', t);
     execute format('alter table public.%I drop constraint if exists %I', t, t || '_tenant_fk');
