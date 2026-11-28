@@ -32,12 +32,22 @@ import { ProductStatusBadge } from '@/components/products/product-status-badge';
 import { ProductQuickViewDrawer } from '@/components/products/product-quick-view-drawer';
 import { BarcodeScannerModal } from '@/components/products/barcode-scanner-modal';
 import { formatNumber } from '@/lib/utils/format';
+import {
+  ProductFilterSheet,
+  EMPTY_PRODUCT_FILTERS,
+  countProductFilters,
+  type ProductFilters,
+} from '@/components/products/product-filter-sheet';
 
 type Product = {
   id: string;
   sku: string;
   name_i18n: { uz?: string };
   sale_price: number;
+  cost_price?: number;
+  wholesale_price?: number;
+  primary_supplier_id?: string | null;
+  is_weighted?: boolean;
   is_active: boolean;
   barcode: string | null;
   categories: { name: string } | null;
@@ -59,6 +69,9 @@ export function ProductExplorer({
   canManage,
   stockByProduct,
   lowStockProductIds,
+  warehouses = [],
+  suppliers = [],
+  productsByWarehouse = {},
 }: {
   products: Product[];
   categories: { id: string; name: string }[];
@@ -67,6 +80,10 @@ export function ProductExplorer({
   canManage: boolean;
   stockByProduct: Record<string, number>;
   lowStockProductIds: string[];
+  warehouses?: { id: string; name: string }[];
+  suppliers?: { id: string; name: string }[];
+  /** ombor ID -> shu omborda qoldig'i bor mahsulot ID'lari */
+  productsByWarehouse?: Record<string, string[]>;
 }) {
   const lowStockSet = useMemo(() => new Set(lowStockProductIds), [lowStockProductIds]);
   const { showToast } = useToast();
@@ -76,10 +93,10 @@ export function ProductExplorer({
   const [isPending, startTransition] = useTransition();
 
   const [searchTerm, setSearchTerm] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('');
-  const [brandFilter, setBrandFilter] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
-  const [sortKey, setSortKey] = useState<SortKey>('name');
+  const [pf, setPf] = useState<ProductFilters>(EMPTY_PRODUCT_FILTERS);
+  const statusFilter = pf.status;
+  const setStatusFilter = (s: ProductFilters['status']) => setPf((p) => ({ ...p, status: s }));
+  const sortKey: SortKey = pf.sort;
   const [showFilters, setShowFilters] = useState(false);
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -181,15 +198,27 @@ export function ProductExplorer({
           p.barcode?.toLowerCase().includes(q)
       );
     }
-    if (categoryFilter) {
-      result = result.filter((p) => p.categories?.name === categoryFilter);
+    if (pf.category) result = result.filter((p) => p.categories?.name === pf.category);
+    if (pf.brand) result = result.filter((p) => p.brands?.name === pf.brand);
+    if (pf.supplierId) result = result.filter((p) => p.primary_supplier_id === pf.supplierId);
+    if (pf.sku.trim()) {
+      const s = pf.sku.trim().toLowerCase();
+      result = result.filter((p) => p.sku.toLowerCase().includes(s));
     }
-    if (brandFilter) {
-      result = result.filter((p) => p.brands?.name === brandFilter);
+    if (pf.warehouseId) {
+      const inWh = new Set(productsByWarehouse[pf.warehouseId] ?? []);
+      result = result.filter((p) => inWh.has(p.id));
     }
-    if (statusFilter !== 'all') {
-      result = result.filter((p) => (statusFilter === 'active' ? p.is_active : !p.is_active));
-    }
+    const inRange = (v: number | undefined, a?: number, b?: number) =>
+      (a === undefined || Number(v ?? 0) >= a) && (b === undefined || Number(v ?? 0) <= b);
+    result = result.filter(
+      (p) =>
+        inRange(p.cost_price, pf.costMin, pf.costMax) &&
+        inRange(p.sale_price, pf.saleMin, pf.saleMax) &&
+        inRange(p.wholesale_price, pf.wholesaleMin, pf.wholesaleMax)
+    );
+    if (pf.status !== 'all') result = result.filter((p) => (pf.status === 'active' ? p.is_active : !p.is_active));
+    if (pf.weighted !== 'all') result = result.filter((p) => !!p.is_weighted === (pf.weighted === 'yes'));
 
     const sorted = [...result].sort((a, b) => {
       switch (sortKey) {
@@ -205,20 +234,12 @@ export function ProductExplorer({
     });
 
     return sorted;
-  }, [products, searchTerm, categoryFilter, brandFilter, statusFilter, sortKey]);
+  }, [products, searchTerm, pf, productsByWarehouse, sortKey]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const pageItems = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const activeFilterCount = [categoryFilter, brandFilter, statusFilter !== 'all' ? 1 : ''].filter(Boolean).length;
-
-  function resetFilters() {
-    setCategoryFilter('');
-    setBrandFilter('');
-    setStatusFilter('all');
-    setSortKey('name');
-    setPage(1);
-  }
+  const activeFilterCount = countProductFilters(pf);
 
   function toggleSelect(id: string) {
     setSelectedIds((prev) => {
@@ -325,8 +346,7 @@ export function ProductExplorer({
                 {activeFilterCount}
               </span>
             )}
-            <ChevronDown size={14} className={`hidden transition-transform sm:inline-block ${showFilters ? 'rotate-180' : ''}`} />
-          </button>
+                      </button>
         </div>
 
         {/* Desktop (sm+): eksport tugmalari + "Arxivlanganlar" alohida
@@ -420,86 +440,21 @@ export function ProductExplorer({
       ) : (
         <>
       {showFilters && (
-        <Card className="animate-slide-up p-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-warm-gray">{t('category')}</label>
-              <select
-                value={categoryFilter}
-                onChange={(e) => {
-                  setCategoryFilter(e.target.value);
-                  setPage(1);
-                }}
-                className="w-full rounded-lg border border-ink/10 bg-surface px-3 py-2 text-sm outline-none focus:border-rose"
-              >
-                <option value="">{t('all')}</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.name}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-medium text-warm-gray">{t('brand')}</label>
-              <select
-                value={brandFilter}
-                onChange={(e) => {
-                  setBrandFilter(e.target.value);
-                  setPage(1);
-                }}
-                className="w-full rounded-lg border border-ink/10 bg-surface px-3 py-2 text-sm outline-none focus:border-rose"
-              >
-                <option value="">{t('all')}</option>
-                {brands.map((b) => (
-                  <option key={b.id} value={b.name}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-medium text-warm-gray">{t('status')}</label>
-              <select
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value as typeof statusFilter);
-                  setPage(1);
-                }}
-                className="w-full rounded-lg border border-ink/10 bg-surface px-3 py-2 text-sm outline-none focus:border-rose"
-              >
-                <option value="all">{t('all')}</option>
-                <option value="active">{t('active')}</option>
-                <option value="inactive">{t('inactive')}</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-medium text-warm-gray">{t('sort')}</label>
-              <select
-                value={sortKey}
-                onChange={(e) => setSortKey(e.target.value as SortKey)}
-                className="w-full rounded-lg border border-ink/10 bg-surface px-3 py-2 text-sm outline-none focus:border-rose"
-              >
-                <option value="name">{t('sort_name')}</option>
-                <option value="sku">SKU</option>
-                <option value="price_asc">{t('sort_price_asc')}</option>
-                <option value="price_desc">{t('sort_price_desc')}</option>
-              </select>
-            </div>
-          </div>
-
-          {activeFilterCount > 0 && (
-            <button
-              onClick={resetFilters}
-              className="mt-3 flex items-center gap-1 text-xs font-medium text-rose hover:underline"
-            >
-              <X size={13} /> {t('clear_filters')}
-            </button>
-          )}
-        </Card>
+        <ProductFilterSheet
+          value={pf}
+          options={{
+            warehouses: warehouses.map((w) => ({ id: w.id, label: w.name })),
+            categories: categories.map((c) => ({ id: c.name, label: c.name })),
+            suppliers: suppliers.map((x) => ({ id: x.id, label: x.name })),
+            brands: brands.map((b) => ({ id: b.name, label: b.name })),
+          }}
+          onClose={() => setShowFilters(false)}
+          onApply={(f) => {
+            setPf(f);
+            setPage(1);
+            setShowFilters(false);
+          }}
+        />
       )}
 
       {canManage && selectedIds.size > 0 && (
@@ -531,7 +486,7 @@ export function ProductExplorer({
                   variant="secondary"
                   onClick={() => {
                     setSearchTerm('');
-                    resetFilters();
+                    setPf(EMPTY_PRODUCT_FILTERS);
                   }}
                 >
                   {t('clear_filters')}

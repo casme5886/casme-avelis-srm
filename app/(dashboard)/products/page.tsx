@@ -5,13 +5,14 @@ import {
   getArchivedProductsCountAction,
 } from '@/lib/actions/products';
 import { getCoverImagesForProductsAction } from '@/lib/actions/product-images';
-import { getLowStockAction, getExpiringBatchesAction, getWarehouseStockAction } from '@/lib/actions/warehouse';
+import { getLowStockAction, getExpiringBatchesAction, getWarehouseStockAction, listWarehousesAction } from '@/lib/actions/warehouse';
+import { listSuppliersAction } from '@/lib/actions/suppliers';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { ProductsHeader } from '@/components/products/products-header';
 import { ProductExplorer } from '@/components/products/product-explorer';
 
 export default async function ProductsPage() {
-  const [products, categories, brands, archivedCount, lowStock, expiring, user, warehouseStock] =
+  const [products, categories, brands, archivedCount, lowStock, expiring, user, warehouseStock, warehouses, suppliers] =
     await Promise.all([
       listProductsAction(),
       listCategoriesAction(),
@@ -21,6 +22,10 @@ export default async function ProductsPage() {
       getExpiringBatchesAction().catch(() => []),
       getCurrentUser(),
       getWarehouseStockAction().catch(() => []),
+      listWarehousesAction().catch(() => []),
+      listSuppliersAction({ pageSize: 100 })
+        .then((r) => r.data as { id: string; name: string }[])
+        .catch(() => []),
     ]);
 
   const coverImages = await getCoverImagesForProductsAction(products.map((p: any) => p.id));
@@ -29,8 +34,12 @@ export default async function ProductsPage() {
   // ✅ YANGI: har bir mahsulot uchun jami ombor qoldig'i (barcha
   // omborlar bo'yicha yig'ilgan) — ro'yxatda ko'rsatish uchun.
   const stockByProduct: Record<string, number> = {};
+  const productsByWarehouse: Record<string, string[]> = {};
   (warehouseStock as any[]).forEach((row) => {
     stockByProduct[row.product_id] = (stockByProduct[row.product_id] ?? 0) + Number(row.total_quantity);
+    if (Number(row.total_quantity) > 0) {
+      (productsByWarehouse[row.warehouse_id] ??= []).push(row.product_id);
+    }
   });
 
   // ✅ YANGI: kam qoldiqli mahsulotlar ID'lari — ro'yxatda belgi
@@ -55,6 +64,9 @@ export default async function ProductsPage() {
         canManage={canManage}
         stockByProduct={stockByProduct}
         lowStockProductIds={lowStockProductIds}
+        warehouses={(warehouses ?? []) as { id: string; name: string }[]}
+        suppliers={suppliers}
+        productsByWarehouse={productsByWarehouse}
       />
     </div>
   );
