@@ -194,7 +194,7 @@ function CountryPage({ selected, onBack, onPick }: { selected: CountryCode; onBa
   const { t, language } = useTranslation() as any;
   const names = useMemo(() => {
     try {
-      return new Intl.DisplayNames([language === 'ru' ? 'ru' : language === 'uz' ? 'uz' : 'en'], { type: 'region' });
+      return new Intl.DisplayNames([language === 'ru' ? 'ru' : 'en'], { type: 'region' });
     } catch {
       return null;
     }
@@ -547,7 +547,7 @@ export function PromoSheet({ initial, onClose, onApply }: { initial: string; onC
           value={v}
           onChange={(e) => setV(e.target.value.toUpperCase())}
           placeholder={t('pm_enter_promo')}
-          className={`${field} mt-5 uppercase`}
+          className={`${field} mt-5 uppercase placeholder:normal-case`}
         />
         <div className="mt-4 grid grid-cols-2 gap-3">
           <button type="button" onClick={onClose} className="h-[58px] rounded-full bg-ink/[0.06] text-[17px] font-semibold text-ink/75">
