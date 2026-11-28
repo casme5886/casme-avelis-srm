@@ -8,9 +8,12 @@ import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { LanguageSwitcher } from '@/components/layout/language-switcher';
 import { TopbarSearch } from '@/components/layout/topbar-search';
 import { TopbarMobileMenu } from '@/components/layout/topbar-mobile-menu';
+import { AccountSheet } from '@/components/account/account-sheet';
+import { getAccountSummaryAction } from '@/lib/actions/account';
 
 export async function Topbar() {
   const user = await getCurrentUser();
+  const account = user ? await getAccountSummaryAction().catch(() => null) : null;
 
   let unreadCount = 0;
   try {
@@ -59,7 +62,7 @@ export async function Topbar() {
             bir xil uslub (joy tejash uchun). */}
         <TopbarMobileMenu unreadCount={unreadCount} />
 
-        {user?.role === 'admin' && (
+        {user && (
           <Link
             href="/settings"
             aria-label="Sozlamalar"
@@ -69,9 +72,21 @@ export async function Topbar() {
           </Link>
         )}
 
-        <div className="mx-1 h-6 w-px bg-ink/10" aria-hidden="true" />
+        <div className="mx-1 hidden h-6 w-px bg-ink/10 sm:block" aria-hidden="true" />
 
-        {user && <UserMenu fullName={user.fullName} role={user.role} />}
+        {user && (
+          <>
+            <div className="hidden sm:block">
+              <UserMenu fullName={user.fullName} role={user.role} />
+            </div>
+            <div className="sm:hidden">
+              <AccountSheet
+                fullName={user.fullName}
+                storeName={account?.branchName ?? account?.companyName ?? null}
+              />
+            </div>
+          </>
+        )}
       </div>
     </header>
   );

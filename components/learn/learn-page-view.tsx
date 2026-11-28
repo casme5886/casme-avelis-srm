@@ -4,11 +4,7 @@ import Link from 'next/link';
 import { ChevronLeft, PlayCircle } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n/language-context';
 
-/**
- * O'quv videolar sahifasi. Videolar tayyor bo'lgach, VIDEOS ro'yxatiga qo'shiladi:
- * { title: 'Kassada sotuv qilish', youtubeId: 'xxxxxxxxxxx', duration: '3:20' }
- */
-const VIDEOS: { title: string; youtubeId: string; duration?: string }[] = [];
+import { LEARN_VIDEOS as VIDEOS } from '@/lib/learn/videos';
 
 export function LearnPageView() {
   const { t } = useTranslation();
