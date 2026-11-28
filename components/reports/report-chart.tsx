@@ -13,7 +13,7 @@ import {
 } from 'recharts';
 
 const COLORS = {
-  rose: '#B5495B',
+  rose: '#2563EB',
   sage: '#5B7B6C',
   amber: '#C97A2B',
   warmGray: '#6B6560',
