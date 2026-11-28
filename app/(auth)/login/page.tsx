@@ -73,7 +73,7 @@ export default function LoginPage() {
               autoComplete="username"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              className="w-full rounded border border-ink/10 bg-white px-3 py-2 text-sm outline-none focus:border-rose"
+              className="w-full rounded border border-ink/10 bg-white px-3 py-2 text-sm text-gray-900 caret-gray-900 placeholder:text-gray-400 outline-none focus:border-rose"
               placeholder="+998 90 123 45 67"
             />
           </div>
@@ -88,7 +88,7 @@ export default function LoginPage() {
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded border border-ink/10 bg-white px-3 py-2 text-sm outline-none focus:border-rose"
+              className="w-full rounded border border-ink/10 bg-white px-3 py-2 text-sm text-gray-900 caret-gray-900 placeholder:text-gray-400 outline-none focus:border-rose"
               placeholder="••••••••"
             />
           </div>

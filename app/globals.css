@@ -114,3 +114,15 @@
     to { opacity: 1; transform: translateY(0); }
   }
 }
+
+/* Qorong'i rejimda oq fonli maydonlarda matn oq bo'lib ko'rinmay qolmasin */
+.dark input.bg-white,
+.dark textarea.bg-white,
+.dark select.bg-white {
+  color: #111827;
+  caret-color: #111827;
+}
+.dark input.bg-white::placeholder,
+.dark textarea.bg-white::placeholder {
+  color: #9ca3af;
+}
