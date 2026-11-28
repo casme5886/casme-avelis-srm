@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusTrap } from '@/lib/hooks/use-focus-trap';
+import { useSwipeToClose } from '@/lib/hooks/use-swipe-to-close';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { formatDate } from '@/lib/utils/format';
 import { MONTHS, WEEKDAYS_SHORT } from '@/lib/utils/calendar-names';
@@ -60,6 +61,7 @@ export function DashboardDatePickerModal({
   const [draftTo, setDraftTo] = useState<string | null>(selectedRange.to);
 
   useFocusTrap(panelRef, isOpen, onClose);
+  const swipe = useSwipeToClose(panelRef, onClose, scrollRef);
 
   const today = useMemo(() => new Date(), []);
   const todayKey = toDateKey(today);
@@ -147,6 +149,7 @@ export function DashboardDatePickerModal({
 
       <div
         ref={panelRef}
+        {...swipe}
         role="dialog"
         aria-modal="true"
         aria-label={t('tx_pick_date')}
@@ -158,7 +161,7 @@ export function DashboardDatePickerModal({
           <button
             type="button"
             onClick={onClose}
-            className="absolute left-4 top-1/2 mt-1 -translate-y-1/2 text-[16px] text-rose"
+            className="absolute left-1 top-1/2 mt-1 -translate-y-1/2 rounded-lg px-3 py-2.5 text-[16px] text-rose"
           >
             {t('tx_cancel')}
           </button>
@@ -166,7 +169,7 @@ export function DashboardDatePickerModal({
         </div>
 
         {/* Tezkor tanlovlar */}
-        <div className="flex shrink-0 gap-2 overflow-x-auto px-4 py-3 [scrollbar-width:none]">
+        <div data-no-swipe className="flex shrink-0 gap-2 overflow-x-auto px-4 py-3 [scrollbar-width:none]">
           {presets.map((p) => (
             <button
               key={p.label}

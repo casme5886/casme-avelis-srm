@@ -2,6 +2,7 @@
 
 import { useRef, useEffect } from 'react';
 import { useFocusTrap } from '@/lib/hooks/use-focus-trap';
+import { useSwipeToClose } from '@/lib/hooks/use-swipe-to-close';
 import { cn } from '@/lib/utils';
 
 export function Modal({
@@ -21,6 +22,7 @@ export function Modal({
   const previouslyFocused = useRef<HTMLElement | null>(null);
 
   useFocusTrap(panelRef, isOpen, onClose);
+  const swipe = useSwipeToClose(panelRef, onClose, panelRef);
 
   useEffect(() => {
     if (isOpen) {
@@ -49,6 +51,7 @@ export function Modal({
       />
       <div
         ref={panelRef}
+        {...swipe}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"

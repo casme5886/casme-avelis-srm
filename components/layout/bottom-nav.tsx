@@ -8,6 +8,7 @@ import { NavList } from './nav-list';
 import { getBottomNavItems } from './nav-config';
 import { BottomNavGlyph } from './bottom-nav-glyphs';
 import { useFocusTrap } from '@/lib/hooks/use-focus-trap';
+import { useSwipeToClose } from '@/lib/hooks/use-swipe-to-close';
 import { useTranslation } from '@/lib/i18n/language-context';
 import type { UserRole } from '@/lib/auth/get-current-user';
 
@@ -36,6 +37,8 @@ export function BottomNav({ role }: { role: UserRole }) {
   }
 
   useFocusTrap(panelRef, isMenuOpen, closeMenu);
+  const menuScrollRef = useRef<HTMLDivElement>(null);
+  const swipe = useSwipeToClose(panelRef, closeMenu, menuScrollRef);
 
   useEffect(() => {
     if (isMenuOpen) closeButtonRef.current?.focus();
@@ -102,6 +105,7 @@ export function BottomNav({ role }: { role: UserRole }) {
 
           <div
             ref={panelRef}
+            {...swipe}
             className="relative flex max-h-[85vh] flex-col rounded-t-2xl bg-porcelain px-4 pb-4 pt-3 shadow-xl animate-slide-up"
             style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 1rem)' }}
           >
@@ -121,7 +125,7 @@ export function BottomNav({ role }: { role: UserRole }) {
               </button>
             </div>
 
-            <div className="overflow-y-auto">
+            <div ref={menuScrollRef} className="overflow-y-auto overscroll-contain">
               <NavList role={role} onNavigate={closeMenu} />
             </div>
           </div>
