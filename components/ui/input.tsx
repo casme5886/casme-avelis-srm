@@ -1,15 +1,16 @@
 import { cn } from '@/lib/utils';
 import { forwardRef, type InputHTMLAttributes, type TextareaHTMLAttributes, type SelectHTMLAttributes } from 'react';
 
+// iOS uslubi: kulrang to'ldirilgan maydon, chegarasiz, fokusda urg'u halqasi.
 const fieldBase =
-  'w-full rounded border border-ink/10 bg-surface px-3 py-2 text-sm text-ink outline-none transition-colors placeholder:text-warm-gray focus:border-rose disabled:cursor-not-allowed disabled:opacity-50';
+  'w-full rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[16px] text-ink outline-none transition-[box-shadow,background-color] placeholder:text-warm-gray focus:bg-surface focus:ring-2 focus:ring-rose/40 disabled:cursor-not-allowed disabled:opacity-50';
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }>(
   ({ className, invalid, ...props }, ref) => (
     <input
       ref={ref}
       aria-invalid={invalid}
-      className={cn(fieldBase, invalid && 'border-danger focus:border-danger', className)}
+      className={cn(fieldBase, invalid && 'ring-2 ring-danger/50 focus:ring-danger/60', className)}
       {...props}
     />
   )
@@ -23,7 +24,7 @@ export const Textarea = forwardRef<
   <textarea
     ref={ref}
     aria-invalid={invalid}
-    className={cn(fieldBase, 'resize-y', invalid && 'border-danger focus:border-danger', className)}
+    className={cn(fieldBase, 'resize-y', invalid && 'ring-2 ring-danger/50 focus:ring-danger/60', className)}
     {...props}
   />
 ));
@@ -34,7 +35,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
     <select
       ref={ref}
       aria-invalid={invalid}
-      className={cn(fieldBase, 'cursor-pointer', invalid && 'border-danger focus:border-danger', className)}
+      className={cn(fieldBase, 'cursor-pointer', invalid && 'ring-2 ring-danger/50 focus:ring-danger/60', className)}
       {...props}
     />
   )
@@ -62,7 +63,7 @@ export function FormControl({
 
   return (
     <div>
-      <label htmlFor={htmlFor} className="mb-1 block text-sm font-medium text-ink">
+      <label htmlFor={htmlFor} className="mb-1.5 block px-1 text-[13px] font-medium uppercase tracking-wide text-warm-gray">
         {label}
         {required && <span className="ml-0.5 text-danger">*</span>}
       </label>

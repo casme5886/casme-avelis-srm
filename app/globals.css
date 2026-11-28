@@ -3,35 +3,38 @@
 @tailwind utilities;
 
 :root {
-  /* ---- Rang tokenlari ---- */
-  --ink: 28 25 23;           /* #1C1917 — asosiy matn */
-  --porcelain: 250 247 245;  /* #FAF7F5 — fon */
+  /* ---- Rang tokenlari (iOS tizim ranglari asosida) ---- */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', var(--font-inter), 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', var(--font-inter), 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  --ink: 0 0 0;              /* label — asosiy matn */
+  --porcelain: 242 242 247;  /* systemGroupedBackground — sahifa foni */
   --surface: 255 255 255;    /* karta/panel foni */
-  /* Asosiy urg'u rangi (nomi tarixan "rose"). Betaraf indigo — har qanday biznesga mos.
+  /* Asosiy urg'u rangi (nomi tarixan "rose"). iOS Indigo — har qanday biznesga mos.
      Keyinchalik har bir mijoz o'z brend rangini shu o'zgaruvchi orqali tanlashi mumkin. */
-  --rose: 79 70 229;         /* #4F46E5 (indigo) — asosiy amal (CTA, faol holat) */
-  --rose-soft: 224 231 255;  /* urg'u rangining yumshoq foni (badge/hover) */
-  --sage: 91 123 108;        /* #5B7B6C — musbat/qoldiq bor */
-  --sage-soft: 226 233 229;
-  --amber: 201 122 43;       /* #C97A2B — ogohlantirish/kam qoldiq */
-  --amber-soft: 245 231 214;
-  --red: 185 28 28;          /* xato/xavfli amal */
-  --red-soft: 253 226 226;
-  --warm-gray: 107 101 96;   /* #6B6560 — ikkinchi darajali matn/chegara */
-  --warm-gray-soft: 234 231 228;
-  --border: 28 25 23;        /* border-ink/10 kabi ishlatiladi — nom bilan */
+  --rose: 88 86 214;         /* #5856D6 — asosiy amal (CTA, faol holat) */
+  --rose-soft: 232 232 250;  /* urg'u rangining yumshoq foni (badge/hover) */
+  --sage: 36 138 61;         /* iOS green (to'qroq — oq fonda o'qiladi) */
+  --sage-soft: 222 245 228;
+  --amber: 201 107 0;        /* iOS orange (to'qroq) — ogohlantirish/kam qoldiq */
+  --amber-soft: 255 239 214;
+  --red: 255 59 48;          /* iOS red — xato/xavfli amal */
+  --red-soft: 255 228 226;
+  --warm-gray: 134 134 139;  /* secondaryLabel — ikkinchi darajali matn */
+  --warm-gray-soft: 229 229 234;
+  --border: 60 60 67;        /* separator (alfa bilan ishlatiladi) */
 
   /* ---- Radius scale ---- */
-  --radius-sm: 0.375rem;   /* badge, kichik tugma */
-  --radius: 0.5rem;        /* DEFAULT — input, button, card */
-  --radius-lg: 0.75rem;    /* modal, drawer panel */
-  --radius-xl: 1rem;       /* katta hero-kartalar */
+  --radius-sm: 0.5rem;     /* badge, kichik tugma */
+  --radius: 0.75rem;       /* DEFAULT — input, button (iOS ~12px) */
+  --radius-lg: 1rem;       /* karta, modal (iOS inset grouped) */
+  --radius-xl: 1.25rem;    /* katta hero-kartalar, varaqlar */
 
   /* ---- Shadow scale (rangga moyil, neytral qora emas — "porcelain" hissi) ---- */
-  --shadow-sm: 0 1px 2px 0 rgb(28 25 23 / 0.04);
-  --shadow-md: 0 4px 12px -2px rgb(28 25 23 / 0.08), 0 2px 4px -2px rgb(28 25 23 / 0.04);
-  --shadow-lg: 0 12px 24px -4px rgb(28 25 23 / 0.12), 0 4px 8px -4px rgb(28 25 23 / 0.06);
-  --shadow-xl: 0 24px 48px -8px rgb(28 25 23 / 0.18), 0 8px 16px -8px rgb(28 25 23 / 0.08);
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.04);
+  --shadow-md: 0 2px 10px -2px rgb(0 0 0 / 0.08);
+  --shadow-lg: 0 10px 30px -6px rgb(0 0 0 / 0.14);
+  --shadow-xl: 0 20px 50px -10px rgb(0 0 0 / 0.22);
 }
 
 /*
@@ -43,19 +46,20 @@
  * shart emas.
  */
 .dark {
-  --ink: 250 247 245;
-  --porcelain: 20 18 17;
-  --surface: 32 29 27;
-  --rose: 129 140 248;
-  --rose-soft: 30 27 75;
-  --sage: 141 173 156;
-  --sage-soft: 34 45 39;
-  --amber: 224 163 96;
-  --amber-soft: 51 40 24;
-  --red: 239 100 100;
-  --red-soft: 55 26 26;
-  --warm-gray: 168 160 153;
-  --warm-gray-soft: 45 41 38;
+  --ink: 255 255 255;
+  --porcelain: 0 0 0;          /* iOS qorong'i: sof qora fon */
+  --surface: 28 28 30;         /* secondarySystemGroupedBackground */
+  --rose: 125 122 255;         /* iOS Indigo (dark) */
+  --rose-soft: 38 37 74;
+  --sage: 48 209 88;
+  --sage-soft: 20 48 28;
+  --amber: 255 159 10;
+  --amber-soft: 56 38 10;
+  --red: 255 69 58;
+  --red-soft: 62 22 20;
+  --warm-gray: 142 142 147;
+  --warm-gray-soft: 44 44 46;
+  --border: 84 84 88;
 
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.2);
   --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.35);
@@ -67,20 +71,31 @@
   body {
     background-color: rgb(var(--porcelain));
     color: rgb(var(--ink));
-    font-feature-settings: 'cv11', 'ss01';
+    -webkit-tap-highlight-color: transparent;
+    letter-spacing: -0.01em;
   }
 
   /* Barcha raqamli qiymatlar (SKU, order №, summalar) — imzo elementi:
      mono shrift + tabular-nums, ilova bo'ylab izchil "ledger" hissi */
   .font-data {
-    font-family: var(--font-mono);
+    /* iOS: raqamlar tizim shriftida, bir xil kenglikda (tabular) */
+    font-family: var(--font-sans);
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.01em;
   }
 
   h1, h2, h3 {
     font-family: var(--font-display);
+    letter-spacing: -0.02em;
   }
+  /* iOS "Large Title" — sarlavhalar qalin */
+  h1.font-display { font-weight: 700; }
+  h2.font-display, h3.font-display { font-weight: 600; }
+
+  input[type='checkbox'], input[type='radio'] { accent-color: rgb(var(--rose)); }
+
+  /* iOS: tugma bosilganda xiralashadi */
+  button:not(:disabled):active, a:active { opacity: 0.7; }
 
   /* Klaviatura fokusi — har doim ko'rinadigan bo'lishi kerak */
   :focus-visible {

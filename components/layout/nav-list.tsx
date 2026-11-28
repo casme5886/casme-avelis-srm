@@ -28,7 +28,7 @@ export function NavList({
         return (
           <div key={group.labelKey ?? 'root'}>
             {group.labelKey && !collapsed && (
-              <p className="mb-1.5 px-2 text-[11px] font-semibold uppercase tracking-wider text-warm-gray/70">
+              <p className="mb-1.5 px-2 text-[12px] font-semibold uppercase tracking-wide text-warm-gray">
                 {t(group.labelKey)}
               </p>
             )}
@@ -46,16 +46,13 @@ export function NavList({
                       title={collapsed ? label : undefined}
                       className={cn(
                         // min-h-11 — touch-friendly (≥44px) maqsad hajmi
-                        'group relative flex min-h-[44px] items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-150',
+                        'group relative flex min-h-[44px] items-center gap-3 rounded-[10px] px-3 py-2.5 text-[15px] font-medium transition-colors duration-150',
                         collapsed && 'justify-center px-0',
                         isActive
-                          ? 'bg-rose text-white shadow-sm'
+                          ? 'bg-rose text-white'
                           : 'text-ink/70 hover:bg-ink/5 hover:text-ink'
                       )}
                     >
-                      {isActive && !collapsed && (
-                        <span className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r bg-white/80" aria-hidden="true" />
-                      )}
                       <Icon
                         size={18}
                         strokeWidth={isActive ? 2.25 : 1.75}

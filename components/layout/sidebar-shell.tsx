@@ -36,13 +36,13 @@ export function SidebarShell({
 
   return (
     <aside
-      className={`hidden h-screen flex-col border-r border-ink/10 bg-surface/60 py-6 transition-[width] duration-200 md:flex print:hidden ${
+      className={`hidden h-screen flex-col border-r border-ink/[0.07] bg-surface py-6 transition-[width] duration-200 md:flex print:hidden ${
         isCollapsed ? 'w-[76px] px-3' : 'w-64 px-4'
       }`}
     >
       <div className="mb-8 flex items-center justify-between px-1">
         <Link href="/dashboard" className={isCollapsed ? 'sr-only' : 'block'}>
-          <span className="font-display text-xl font-medium text-ink">Casme & Avelis</span>
+          <span className="font-display text-xl font-bold text-ink">Casme & Avelis</span>
           <span className="mt-0.5 block text-xs text-warm-gray">SRM boshqaruv paneli</span>
         </Link>
         {isCollapsed && (

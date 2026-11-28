@@ -1,18 +1,14 @@
 import { THEME_INIT_SCRIPT } from '@/lib/theme/theme';
 import type { Metadata } from 'next';
-import { Fraunces, Inter, IBM_Plex_Mono } from 'next/font/google';
+import { Inter, IBM_Plex_Mono } from 'next/font/google';
 import './globals.css';
 import { LanguageProvider } from '@/lib/i18n/language-context';
 
-const display = Fraunces({
-  subsets: ['latin'],
-  weight: ['500', '600'],
-  variable: '--font-display',
-});
-
+// iOS uslubi: asosiy shrift — qurilmaning tizim shrifti (iPhone/Mac'da SF Pro).
+// Inter faqat SF yo'q qurilmalar (Windows/Android) uchun zaxira.
 const sans = Inter({
   subsets: ['latin', 'cyrillic'],
-  variable: '--font-sans',
+  variable: '--font-inter',
 });
 
 const mono = IBM_Plex_Mono({
@@ -34,7 +30,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="uz" className={`${display.variable} ${sans.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang="uz" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         {/*
           ✅ DARK MODE — FOUC (Flash of Unstyled Content) oldini olish.
