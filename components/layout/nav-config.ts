@@ -86,6 +86,7 @@ export const NAV: NavGroup[] = [
     labelKey: 'group_reports',
     items: [
       { href: '/reports', labelKey: 'nav_reports_overview', icon: LayoutGrid, roles: ['admin', 'menejer'] },
+      { href: '/transactions', labelKey: 'nav_transactions', icon: Receipt, roles: ['admin', 'menejer'] },
       { href: '/reports/sales', labelKey: 'nav_reports_sales', icon: TrendingUp, roles: ['admin', 'menejer'] },
       { href: '/reports/inventory', labelKey: 'nav_reports_inventory', icon: PackageSearch, roles: ['admin', 'menejer', 'omborchi'] },
       { href: '/reports/profit-loss', labelKey: 'nav_reports_profit_loss', icon: DollarSign, roles: ['admin', 'menejer'] },
@@ -125,13 +126,13 @@ const BOTTOM_NAV_BY_ROLE: Record<UserRole, BottomNavItem[]> = {
     { href: '/dashboard', labelKey: 'bnav_home', icon: LayoutDashboard, glyph: 'home' },
     { href: '/products', labelKey: 'bnav_catalog', icon: Box, glyph: 'catalog' },
     { href: '/pos', labelKey: 'bnav_sale', icon: ShoppingCart, glyph: 'sale' },
-    { href: '/reports/sales', labelKey: 'bnav_transactions', icon: Receipt, glyph: 'transactions' },
+    { href: '/transactions', labelKey: 'bnav_transactions', icon: Receipt, glyph: 'transactions' },
   ],
   menejer: [
     { href: '/dashboard', labelKey: 'bnav_home', icon: LayoutDashboard, glyph: 'home' },
     { href: '/products', labelKey: 'bnav_catalog', icon: Box, glyph: 'catalog' },
     { href: '/pos', labelKey: 'bnav_sale', icon: ShoppingCart, glyph: 'sale' },
-    { href: '/reports/sales', labelKey: 'bnav_transactions', icon: Receipt, glyph: 'transactions' },
+    { href: '/transactions', labelKey: 'bnav_transactions', icon: Receipt, glyph: 'transactions' },
   ],
   kassir: [
     { href: '/dashboard', labelKey: 'bnav_home', icon: LayoutDashboard, glyph: 'home' },

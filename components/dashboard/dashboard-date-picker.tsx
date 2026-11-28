@@ -94,6 +94,36 @@ export function DashboardDatePickerModal({
     onSelect({ from: todayKey, to: todayKey });
   }
 
+  // Tezkor tanlovlar: Kecha / Bugun / Shu hafta / Shu oy.
+  function applyPreset(from: Date, to: Date) {
+    setDraftFrom(toDateKey(from));
+    setDraftTo(toDateKey(to));
+    setViewMonth(new Date(to.getFullYear(), to.getMonth(), 1));
+  }
+  const presets: { label: string; run: () => void }[] = [
+    {
+      label: t('transactions_yesterday'),
+      run: () => {
+        const y = new Date(today);
+        y.setDate(today.getDate() - 1);
+        applyPreset(y, y);
+      },
+    },
+    { label: t('transactions_today'), run: () => applyPreset(today, today) },
+    {
+      label: t('date_this_week'),
+      run: () => {
+        const m = new Date(today);
+        m.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+        applyPreset(m, today);
+      },
+    },
+    {
+      label: t('date_this_month'),
+      run: () => applyPreset(new Date(today.getFullYear(), today.getMonth(), 1), today),
+    },
+  ];
+
   const weeks = useMemo(() => {
     const year = viewMonth.getFullYear();
     const month = viewMonth.getMonth();
@@ -136,6 +166,19 @@ export function DashboardDatePickerModal({
   return (
     <Modal isOpen={isOpen} onClose={onClose} size="sm">
       <div className="space-y-4">
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+          {presets.map((p) => (
+            <button
+              key={p.label}
+              type="button"
+              onClick={p.run}
+              className="shrink-0 rounded-full border border-ink/10 bg-ink/[0.03] px-4 py-2 text-sm font-medium text-rose transition-colors hover:bg-rose-soft/60"
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+
         <div className="flex items-center justify-between">
           <button
             type="button"
