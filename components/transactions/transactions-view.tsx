@@ -100,7 +100,7 @@ export function TransactionsView({
       <div className="rounded-b-3xl bg-surface px-4 pb-4 pt-4 shadow-sm sm:rounded-3xl">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <h1 className="truncate text-2xl font-bold text-ink">{t('nav_transactions')}</h1>
+            <h1 className="truncate font-sans text-2xl font-bold text-ink">{t('nav_transactions')}</h1>
             <span className="flex h-10 min-w-10 items-center justify-center rounded-full bg-ink/[0.05] px-3 font-data text-lg font-semibold text-rose">
               {visible.length}
             </span>
