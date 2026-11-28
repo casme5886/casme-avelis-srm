@@ -24,7 +24,19 @@ export async function GET(req: Request) {
   const user = await getCurrentUser();
   if (!user || user.role !== 'admin' || user.branchId) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   const which = new URL(req.url).searchParams.get('q') ?? 'tables';
-  const sql = QUERIES[which];
+  const name = new URL(req.url).searchParams.get('name') ?? '';
+  const sql =
+    which === 'fn'
+      ? `select pg_get_functiondef(p.oid) d from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname = '${name.replace(/[^a-z0-9_]/g, '')}'`
+      : which === 'view'
+        ? `select pg_get_viewdef('public.${name.replace(/[^a-z0-9_]/g, '')}'::regclass, true) d`
+        : which === 'policies'
+          ? `select tablename t, policyname p, permissive, cmd, qual, with_check from pg_policies where schemaname='public' and tablename = '${name.replace(/[^a-z0-9_]/g, '')}'`
+          : which === 'trg'
+            ? `select event_object_table t, trigger_name n, action_timing w, event_manipulation e, action_statement s from information_schema.triggers where trigger_schema='public' order by 1`
+            : which === 'roles'
+              ? `select rolname, rolsuper, rolbypassrls from pg_roles where rolname in ('postgres','authenticated','anon','service_role','supabase_admin')`
+              : QUERIES[which];
   if (!sql) return NextResponse.json({ error: 'unknown' }, { status: 400 });
   try {
     return NextResponse.json(await pgQuery(sql));
