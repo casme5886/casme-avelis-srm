@@ -148,8 +148,8 @@ export function MenuModules({
         className="flex items-center justify-between gap-3 rounded-b-[24px] bg-surface px-5 pb-4 shadow-[0_1px_0_rgba(0,0,0,0.04)] sm:rounded-[24px] sm:pt-4"
         style={{ paddingTop: 'max(env(safe-area-inset-top), 1rem)' }}
       >
-        <h1 className="text-[30px] font-bold leading-tight tracking-tight text-ink">{t('menu_title')}</h1>
-        <div className="flex items-center gap-2.5">
+        <h1 className="truncate whitespace-nowrap text-[27px] font-bold leading-tight tracking-tight text-ink">{t('menu_title')}</h1>
+        <div className="flex shrink-0 items-center gap-2.5">
           <Link
             href="/settings"
             aria-label={t('nav_settings')}
