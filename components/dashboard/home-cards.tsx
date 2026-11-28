@@ -127,12 +127,12 @@ export function LearnCard() {
       className="flex items-center justify-between gap-3 overflow-hidden rounded-3xl bg-surface py-4 pl-5 pr-4 shadow-[0_1px_2px_rgb(0_0_0/0.04)]"
     >
       <div className="min-w-0">
-        <p className="text-[22px] font-bold tracking-tight text-ink">{t('learn_title')}</p>
-        <p className="mt-1 text-[15px] text-ink/70">{t('learn_subtitle')}</p>
+        <p className="whitespace-nowrap text-[20px] font-bold tracking-tight text-ink">{t('learn_title')}</p>
+        <p className="mt-1 text-[14px] leading-snug text-ink/70">{t('learn_subtitle')}</p>
       </div>
       {/* Kichik illyustratsiya: ikki telefon va ijro tugmasi */}
-      <div className="relative h-[92px] w-[150px] shrink-0 rounded-2xl bg-rose/[0.1]">
-        <div className="absolute bottom-0 left-5 h-[78px] w-[44px] rounded-t-[10px] border-[3px] border-b-0 border-ink/80 bg-surface p-1">
+      <div className="relative h-[88px] w-[124px] shrink-0 rounded-2xl bg-rose/[0.1]">
+        <div className="absolute bottom-0 left-3 h-[74px] w-[44px] rounded-t-[10px] border-[3px] border-b-0 border-ink/80 bg-surface p-1">
           <div className="mb-1 h-1.5 w-6 rounded bg-ink/15" />
           <div className="grid grid-cols-3 gap-0.5">
             {Array.from({ length: 9 }).map((_, i) => (
@@ -140,7 +140,7 @@ export function LearnCard() {
             ))}
           </div>
         </div>
-        <div className="absolute bottom-0 right-5 h-[84px] w-[48px] rounded-t-[10px] border-[3px] border-b-0 border-ink/80 bg-surface p-1">
+        <div className="absolute bottom-0 right-3 h-[80px] w-[48px] rounded-t-[10px] border-[3px] border-b-0 border-ink/80 bg-surface p-1">
           <div className="mb-1 h-1.5 w-7 rounded bg-ink/15" />
           <div className="space-y-1">
             <div className="h-2 rounded-sm bg-rose/30" />
