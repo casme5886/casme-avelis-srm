@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { NavList } from './nav-list';
-import { getBottomNavItems } from './nav-config';
+import { getBottomNavItems, type NavModules } from './nav-config';
 import { BottomNavGlyph } from './bottom-nav-glyphs';
 import { useFocusTrap } from '@/lib/hooks/use-focus-trap';
 import { useSwipeToClose } from '@/lib/hooks/use-swipe-to-close';
@@ -21,7 +21,7 @@ import type { UserRole } from '@/lib/auth/get-current-user';
  * chiqadigan varaq (bottom sheet) sifatida ochadi — `NavList`ni qayta
  * ishlatib (DRY), avvalgi hamburger-drawer o'rniga.
  */
-export function BottomNav({ role }: { role: UserRole }) {
+export function BottomNav({ role, modules }: { role: UserRole; modules?: NavModules }) {
   const pathname = usePathname();
   const { t } = useTranslation();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -64,15 +64,15 @@ export function BottomNav({ role }: { role: UserRole }) {
               key={item.href}
               href={item.href}
               className={cn(
-                'flex min-h-[64px] min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 py-2 text-[12px] font-medium transition-colors active:scale-95',
+                'flex min-h-[68px] min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 pb-2 pt-2.5 text-[12.5px] font-medium transition-colors active:scale-95',
                 isActive ? 'text-rose' : 'text-slate-400 dark:text-slate-500'
               )}
               aria-current={isActive ? 'page' : undefined}
             >
               {item.glyph ? (
-                <BottomNavGlyph name={item.glyph} />
+                <BottomNavGlyph name={item.glyph} size={28} />
               ) : (
-                <Icon size={24} strokeWidth={isActive ? 2.25 : 1.9} />
+                <Icon size={27} strokeWidth={isActive ? 2.25 : 1.9} />
               )}
               <span className="max-w-full truncate">{t(item.labelKey)}</span>
             </Link>
@@ -85,11 +85,11 @@ export function BottomNav({ role }: { role: UserRole }) {
           aria-label={t('nav_more')}
           aria-expanded={isMenuOpen}
           className={cn(
-            'flex min-h-[64px] min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 py-2 text-[12px] font-medium transition-colors active:scale-95',
+            'flex min-h-[68px] min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 pb-2 pt-2.5 text-[12.5px] font-medium transition-colors active:scale-95',
             isMenuOpen ? 'text-rose' : 'text-slate-400 dark:text-slate-500'
           )}
         >
-          <BottomNavGlyph name="menu" />
+          <BottomNavGlyph name="menu" size={28} />
           <span className="max-w-full truncate">{t('nav_more')}</span>
         </button>
       </nav>
@@ -117,7 +117,7 @@ export function BottomNav({ role }: { role: UserRole }) {
                 ref={closeButtonRef}
                 onClick={closeMenu}
                 aria-label="Yopish"
-                className="flex h-9 w-9 items-center justify-center rounded hover:bg-ink/5"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-ink/[0.06] text-ink/70 outline-none focus-visible:ring-2 focus-visible:ring-rose/40"
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
                   <path d="M18 6 6 18M6 6l12 12" strokeLinecap="round" />
@@ -126,7 +126,12 @@ export function BottomNav({ role }: { role: UserRole }) {
             </div>
 
             <div ref={menuScrollRef} className="overflow-y-auto overscroll-contain">
-              <NavList role={role} onNavigate={closeMenu} />
+              <NavList
+                role={role}
+                onNavigate={closeMenu}
+                modules={modules}
+                hideHrefs={[...items.map((i) => i.href), '/settings']}
+              />
             </div>
           </div>
         </div>

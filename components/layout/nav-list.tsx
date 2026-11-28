@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { NAV } from './nav-config';
+import { NAV, type NavModules } from './nav-config';
 import { useTranslation } from '@/lib/i18n/language-context';
 import type { UserRole } from '@/lib/auth/get-current-user';
 
@@ -11,10 +11,15 @@ export function NavList({
   role,
   collapsed = false,
   onNavigate,
+  modules,
+  hideHrefs = [],
 }: {
   role: UserRole;
   collapsed?: boolean;
   onNavigate?: () => void;
+  modules?: NavModules;
+  /** Mobil menyuda: pastki panel/tepada allaqachon bor bo'limlar. */
+  hideHrefs?: string[];
 }) {
   const pathname = usePathname();
   const { t } = useTranslation();
@@ -22,7 +27,12 @@ export function NavList({
   return (
     <nav className="flex-1 space-y-5 overflow-y-auto overflow-x-hidden">
       {NAV.map((group) => {
-        const visibleItems = group.items.filter((item) => item.roles.includes(role));
+        const visibleItems = group.items.filter(
+          (item) =>
+            item.roles.includes(role) &&
+            (!item.module || modules?.[item.module]) &&
+            !hideHrefs.includes(item.href)
+        );
         if (visibleItems.length === 0) return null;
 
         return (

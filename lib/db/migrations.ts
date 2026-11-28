@@ -21,4 +21,12 @@ export const APP_MIGRATIONS: { id: string; sql: string }[] = [
       update branches set is_active = false where name ilike 'Avelis%';
     `,
   },
+  {
+    id: '2026-11-28-02-module-web-orders',
+    sql: `
+      alter table company_settings add column if not exists module_web_orders boolean not null default false;
+      -- Hozirgi (Casme & Avelis) kompaniyada sayt buyurtmalari ishlatiladi
+      update company_settings set module_web_orders = true;
+    `,
+  },
 ];

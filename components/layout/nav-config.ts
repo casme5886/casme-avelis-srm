@@ -38,7 +38,11 @@ export type NavItem = {
   labelKey: TranslationKey;
   roles: UserRole[];
   icon: LucideIcon;
+  /** Faqat shu modul yoqilgan kompaniyalarda ko'rinadi. */
+  module?: 'web_orders';
 };
+
+export type NavModules = { web_orders: boolean };
 
 export type NavGroup = {
   labelKey: TranslationKey | null;
@@ -56,8 +60,8 @@ export const NAV: NavGroup[] = [
   {
     labelKey: 'group_orders',
     items: [
-      { href: '/orders/casme', labelKey: 'nav_casme', icon: ShoppingBag, roles: ['admin', 'menejer', 'operator', 'omborchi'] },
-      { href: '/orders/avelis', labelKey: 'nav_avelis', icon: Store, roles: ['admin', 'menejer', 'operator', 'omborchi'] },
+      { href: '/orders/casme', labelKey: 'nav_casme', icon: ShoppingBag, module: 'web_orders', roles: ['admin', 'menejer', 'operator', 'omborchi'] },
+      { href: '/orders/avelis', labelKey: 'nav_avelis', icon: Store, module: 'web_orders', roles: ['admin', 'menejer', 'operator', 'omborchi'] },
     ],
   },
   {
@@ -149,8 +153,8 @@ const BOTTOM_NAV_BY_ROLE: Record<UserRole, BottomNavItem[]> = {
   operator: [
     { href: '/dashboard', labelKey: 'bnav_home', icon: LayoutDashboard, glyph: 'home' },
     { href: '/products', labelKey: 'bnav_catalog', icon: Box, glyph: 'catalog' },
-    { href: '/orders/casme', labelKey: 'nav_casme', icon: ShoppingBag },
     { href: '/customers', labelKey: 'nav_customers', icon: Users },
+    { href: '/returns', labelKey: 'nav_returns', icon: Undo2 },
   ],
 };
 

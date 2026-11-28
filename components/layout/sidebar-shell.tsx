@@ -5,15 +5,18 @@ import Link from 'next/link';
 import { MerkoLogo, MerkoMark } from '@/components/brand/merko-logo';
 import { ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { NavList } from './nav-list';
+import type { NavModules } from './nav-config';
 import type { UserRole } from '@/lib/auth/get-current-user';
 
 const STORAGE_KEY = 'sidebar-collapsed';
 
 export function SidebarShell({
   role,
+  modules,
   fullName,
 }: {
   role: UserRole;
+  modules?: NavModules;
   fullName: string;
 }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -53,7 +56,7 @@ export function SidebarShell({
         )}
       </div>
 
-      <NavList role={role} collapsed={isCollapsed} />
+      <NavList role={role} collapsed={isCollapsed} modules={modules} />
 
       <div className="mt-4 space-y-2 border-t border-ink/10 pt-4">
         {!isCollapsed && (
