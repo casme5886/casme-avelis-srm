@@ -6,17 +6,36 @@ import { listEnabledPaymentMethodsAction } from '@/lib/actions/payment-methods';
 import { getCompanySettingsAction } from '@/lib/actions/admin';
 import { PosClient } from '@/components/pos/pos-client';
 import { NoTillCard } from '@/components/pos/no-till-card';
+import { TillPicker, POS_TILL_COOKIE } from '@/components/pos/till-picker';
+import { cookies } from 'next/headers';
+import { createClient } from '@/lib/supabase/server';
 
 export default async function PosPage() {
   const user = await getCurrentUser();
 
-  if (!user?.tillId) {
-    return <NoTillCard />;
+  if (!user) return <NoTillCard />;
+
+  // Kassir — o'ziga biriktirilgan kassada. Admin/menejer kassaga biriktirilmagan
+  // bo'lsa, istalgan (o'z filialidagi) kassani tanlab sotuv qila oladi.
+  let tillId: string | null = user.tillId;
+  if (!tillId) {
+    if (user.role !== 'admin' && user.role !== 'menejer') return <NoTillCard />;
+    const supabase = await createClient();
+    let q = supabase.from('tills').select('id, name, branch_id, branches(name)').eq('is_active', true).order('name');
+    if (user.branchId) q = q.eq('branch_id', user.branchId);
+    const { data: tills } = await q;
+    const list = ((tills ?? []) as any[]).map((t) => ({ id: t.id, name: t.name, branch: t.branches?.name ?? null }));
+    const saved = (await cookies()).get(POS_TILL_COOKIE)?.value;
+    const picked = list.find((t) => t.id === saved) ?? (list.length === 1 ? list[0] : null);
+    if (!picked) return <TillPicker tills={list} />;
+    tillId = picked.id;
   }
+  if (!tillId) return <NoTillCard />;
+  const activeTillId: string = tillId;
 
   const [openShift, products, paymentMethods, companySettings, categories, brands, frequentProductIds] =
     await Promise.all([
-      getOpenShiftForTillAction(user.tillId),
+      getOpenShiftForTillAction(activeTillId),
       listProductsAction(),
       listEnabledPaymentMethodsAction(),
       getCompanySettingsAction().catch(() => null),
@@ -30,7 +49,7 @@ export default async function PosPage() {
 
   return (
     <PosClient
-      tillId={user.tillId}
+      tillId={activeTillId}
       initialShift={openShift}
       products={activeProducts.map((p: any) => ({
         ...p,
