@@ -14,6 +14,13 @@ import { NextResponse, type NextRequest } from 'next/server';
  * kelishmovchilik xavfini oshiradi.
  */
 export async function middleware(request: NextRequest) {
+  // Bosh admin paneli: admin.<asosiy domen> → /superadmin
+  const host = (request.headers.get('host') || '').toLowerCase().split(':')[0];
+  const base = (process.env.APP_BASE_DOMAIN || 'merko.uz').toLowerCase();
+  if (host === `admin.${base}` && request.nextUrl.pathname === '/') {
+    return NextResponse.redirect(new URL('/superadmin', request.url));
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(

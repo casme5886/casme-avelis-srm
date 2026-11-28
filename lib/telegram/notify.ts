@@ -23,6 +23,8 @@ export type NotifyOptions = {
   relatedType?: string;
   /** telegram_outbox.related_id — tegishli order/mahsulot/smena ID'si */
   relatedId?: string;
+  /** Qaysi mijoz xodimlariga (berilmasa — joriy foydalanuvchining mijozi) */
+  tenantId?: string | null;
 };
 
 export type NotifyResult = {
@@ -45,7 +47,7 @@ async function sendToChatIds(
   message: string,
   options: NotifyOptions
 ): Promise<NotifyResult> {
-  const supabase = createAdminClient();
+  const supabase = createAdminClient(options.tenantId);
   let sent = 0;
   let failed = 0;
 
@@ -77,14 +79,25 @@ async function sendToChatIds(
  * oladi (`telegram_users` — bitta xodimda bitta faol chat, 020-modul
  * partial unique index orqali kafolatlangan).
  */
-async function getChatIdsForRoles(roles: UserRole[]): Promise<number[]> {
-  const supabase = createAdminClient();
+async function resolveTenantId(explicit?: string | null): Promise<string | null> {
+  if (explicit) return explicit;
+  try {
+    const { getCurrentUser } = await import('@/lib/auth/get-current-user');
+    return (await getCurrentUser())?.tenantId ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function getChatIdsForRoles(roles: UserRole[], tenantId: string): Promise<number[]> {
+  const supabase = createAdminClient(tenantId);
 
   const { data, error } = await supabase
     .from('telegram_users')
-    .select('chat_id, profiles!inner(role, is_active)')
+    .select('chat_id, profiles!inner(role, is_active, tenant_id)')
     .eq('is_active', true)
     .eq('profiles.is_active', true)
+    .eq('profiles.tenant_id', tenantId)
     .in('profiles.role', roles);
 
   if (error) {
@@ -103,9 +116,12 @@ export async function notifyRoles(
   message: string,
   options: NotifyOptions = {}
 ): Promise<NotifyResult> {
-  const chatIds = await getChatIdsForRoles(roles);
+  // Mijoz aniqlanmasa — hech kimga yubormaymiz (boshqa mijozga xabar ketmasin).
+  const tenantId = await resolveTenantId(options.tenantId);
+  if (!tenantId) return EMPTY_RESULT;
+  const chatIds = await getChatIdsForRoles(roles, tenantId);
   if (chatIds.length === 0) return EMPTY_RESULT;
-  return sendToChatIds(chatIds, message, options);
+  return sendToChatIds(chatIds, message, { ...options, tenantId });
 }
 
 export async function notifyAdmins(

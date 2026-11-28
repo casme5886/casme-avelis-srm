@@ -49,4 +49,234 @@ export const APP_MIGRATIONS: { id: string; sql: string }[] = [
     id: '2026-11-29-02-product-free-price',
     sql: `alter table products add column if not exists free_price boolean not null default false;`,
   },
+  {
+    id: '2026-11-29-03-multi-tenant',
+    sql: String.raw`
+-- ================= KO'P MIJOZLI TIZIM (multi-tenant), 1-bosqich =================
+create table if not exists public.tenants (
+  id uuid primary key default gen_random_uuid(),
+  slug text not null unique check (slug ~ '^[a-z0-9][a-z0-9-]{1,30}$'),
+  name text not null,
+  status text not null default 'active' check (status in ('active', 'blocked')),
+  plan_name text not null default 'Start',
+  max_stores integer not null default 1,
+  monthly_price numeric(14,2) not null default 0,
+  expires_at date,
+  modules jsonb not null default '{}'::jsonb,
+  domains text[] not null default '{}',
+  contact_name text,
+  contact_phone text,
+  note text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.tenants enable row level security;
+
+create table if not exists public.tenant_payments (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null references public.tenants(id) on delete cascade,
+  amount numeric(14,2) not null,
+  months integer not null default 1,
+  paid_at date not null default current_date,
+  note text,
+  created_at timestamptz not null default now()
+);
+alter table public.tenant_payments enable row level security;
+
+create table if not exists public.learn_videos (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  youtube_id text not null,
+  sort integer not null default 0,
+  created_at timestamptz not null default now()
+);
+alter table public.learn_videos enable row level security;
+drop policy if exists learn_videos_read on public.learn_videos;
+create policy learn_videos_read on public.learn_videos for select to authenticated using (true);
+
+insert into public.tenants (slug, name, plan_name, max_stores, domains)
+select 'casme', coalesce((select company_name from public.company_settings limit 1), 'Casme & Avelis'),
+       coalesce((select plan_name from public.company_settings limit 1), 'Start'),
+       coalesce((select max_stores from public.company_settings limit 1), 1),
+       array['srm.casme.uz']
+where not exists (select 1 from public.tenants where slug = 'casme');
+
+alter table public.profiles add column if not exists tenant_id uuid;
+alter table public.profiles add column if not exists is_superadmin boolean not null default false;
+update public.profiles set is_superadmin = true where role = 'admin' and branch_id is null and tenant_id is null;
+
+-- Joriy foydalanuvchining mijozi (tenant):
+--  1) server (service_role) so'rovida — x-tenant-id sarlavhasidan,
+--  2) app.tenant_id sozlamasidan (SQL ichida),
+--  3) aks holda — tizimga kirgan xodimning profilidan.
+create or replace function public.current_tenant_id() returns uuid
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v uuid;
+  h text;
+begin
+  if coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role', '') = 'service_role' then
+    h := nullif(current_setting('request.headers', true), '')::jsonb ->> 'x-tenant-id';
+    if h is not null and h <> '' then return h::uuid; end if;
+  end if;
+  h := current_setting('app.tenant_id', true);
+  if h is not null and h <> '' then return h::uuid; end if;
+  select p.tenant_id into v from public.profiles p where p.id = auth.uid();
+  return v;
+end $$;
+
+drop policy if exists tenants_self on public.tenants;
+create policy tenants_self on public.tenants for select to authenticated using (id = public.current_tenant_id());
+drop policy if exists tenant_payments_self on public.tenant_payments;
+create policy tenant_payments_self on public.tenant_payments for select to authenticated using (tenant_id = public.current_tenant_id());
+
+-- Barcha biznes jadvallariga tenant_id + qat'iy (restrictive) ajratish siyosati.
+do $$
+declare
+  t text;
+  tid uuid := (select id from public.tenants where slug = 'casme');
+begin
+  for t in
+    select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind = 'r'
+      and c.relname not in ('_app_migrations', 'tenants', 'tenant_payments', 'learn_videos', 'currencies', 'exchange_rates')
+  loop
+    execute format('alter table public.%I add column if not exists tenant_id uuid', t);
+    execute format('update public.%I set tenant_id = %L where tenant_id is null', t, tid);
+    execute format('alter table public.%I alter column tenant_id set default public.current_tenant_id()', t);
+    execute format('alter table public.%I alter column tenant_id set not null', t);
+    execute format('alter table public.%I drop constraint if exists %I', t, t || '_tenant_fk');
+    execute format('alter table public.%I add constraint %I foreign key (tenant_id) references public.tenants(id)', t, t || '_tenant_fk');
+    execute format('create index if not exists %I on public.%I (tenant_id)', 'idx_' || t || '_tenant', t);
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists tenant_isolation on public.%I', t);
+    execute format('create policy tenant_isolation on public.%I as restrictive for all to authenticated, anon using (tenant_id = public.current_tenant_id()) with check (tenant_id = public.current_tenant_id())', t);
+  end loop;
+end $$;
+
+-- Noyob qiymatlar endi har bir mijoz ichida noyob.
+do $$
+declare
+  r record;
+  pairs text[][] := array[
+    ['brands', 'UNIQUE (name)', 'name'],
+    ['expense_categories', 'UNIQUE (name)', 'name'],
+    ['loyalty_tiers', 'UNIQUE (name)', 'name'],
+    ['gift_cards', 'UNIQUE (code)', 'code'],
+    ['payment_methods', 'UNIQUE (code)', 'code'],
+    ['products', 'UNIQUE (sku)', 'sku'],
+    ['promotions', 'UNIQUE (code)', 'code'],
+    ['external_order_map', 'UNIQUE (channel, external_order_id)', 'channel, external_order_id']
+  ];
+  i int;
+begin
+  for i in 1 .. array_length(pairs, 1) loop
+    for r in
+      select conname from pg_constraint
+      where conrelid = ('public.' || pairs[i][1])::regclass and contype = 'u' and pg_get_constraintdef(oid) = pairs[i][2]
+    loop
+      execute format('alter table public.%I drop constraint %I', pairs[i][1], r.conname);
+    end loop;
+    execute format('create unique index if not exists %I on public.%I (tenant_id, %s)', pairs[i][1] || '_tenant_uq', pairs[i][1], pairs[i][3]);
+  end loop;
+end $$;
+
+drop index if exists public.idx_orders_external_channel;
+create unique index if not exists idx_orders_external_channel on public.orders (tenant_id, channel, external_order_id) where external_order_id is not null;
+
+-- Kompaniya sozlamalari: endi har mijozga bitta qator.
+do $$
+declare
+  r record;
+begin
+  for r in
+    select conrelid::regclass::text as t, conname from pg_constraint
+    where contype = 'p' and conrelid in ('public.company_settings'::regclass, 'public.integration_configs'::regclass, 'public.role_discount_limits'::regclass)
+  loop
+    execute format('alter table %s drop constraint %I', r.t, r.conname);
+  end loop;
+end $$;
+alter table public.company_settings drop constraint if exists single_row;
+create unique index if not exists company_settings_tenant_uq on public.company_settings (tenant_id);
+
+-- Integratsiya va chegirma limitlari: mijoz ichida noyob.
+alter table public.integration_configs add primary key (tenant_id, provider);
+alter table public.role_discount_limits add primary key (tenant_id, role);
+
+-- Ko'rinishlar: mijoz ustuni (server/bot filtrlashi uchun) va RLS invoker.
+create or replace view public.v_low_stock with (security_invoker = true) as
+select ws.product_id, ws.warehouse_id, p.sku, p.name_i18n, ws.total_quantity, ws.min_quantity, p.tenant_id
+from public.warehouse_stock ws
+join public.products p on p.id = ws.product_id
+where ws.total_quantity <= ws.min_quantity and p.deleted_at is null;
+
+create or replace view public.v_order_profit with (security_invoker = true) as
+select o.id as order_id, o.order_number, o.channel, o.created_at,
+  sum(oi.subtotal) as revenue,
+  sum(oi.quantity * oi.cost_price) as cost,
+  sum(oi.subtotal - oi.quantity * oi.cost_price) as profit,
+  case when sum(oi.subtotal) > 0 then round(sum(oi.subtotal - oi.quantity * oi.cost_price) / sum(oi.subtotal) * 100, 2) else 0 end as margin_percent,
+  o.tenant_id
+from public.orders o
+join public.order_items oi on oi.order_id = o.id
+where o.status = 'completed'
+group by o.id, o.order_number, o.channel, o.created_at, o.tenant_id;
+
+alter view public.v_cash_flow_daily set (security_invoker = true);
+
+-- Cron funksiyalari: faqat joriy mijoz bo'yicha.
+create or replace function public.check_low_stock() returns void
+language plpgsql security definer set search_path = public as $$
+declare r record;
+begin
+  for r in select * from v_low_stock where tenant_id = current_tenant_id() loop
+    insert into notifications (type, channel, title, payload, tenant_id)
+    values ('low_stock', 'dashboard', 'Kam qoldiq: ' || coalesce(r.name_i18n->>'uz', r.sku),
+      jsonb_build_object('product_id', r.product_id, 'warehouse_id', r.warehouse_id,
+        'total_quantity', r.total_quantity, 'min_quantity', r.min_quantity), r.tenant_id);
+  end loop;
+end $$;
+
+create or replace function public.check_expiring_batches() returns void
+language plpgsql security definer set search_path = public as $$
+declare b record;
+begin
+  for b in
+    select sb.id, sb.product_id, sb.expiration_date, sb.remaining_quantity, p.name_i18n, p.sku, p.tenant_id
+    from stock_batches sb join products p on p.id = sb.product_id
+    where p.tenant_id = current_tenant_id() and sb.remaining_quantity > 0 and sb.expiration_date is not null
+      and (sb.expiration_date - current_date) in (30, 15, 7, 1)
+  loop
+    insert into notifications (type, channel, title, payload, tenant_id)
+    values ('expiring_batch', 'dashboard', 'Muddati tugamoqda: ' || coalesce(b.name_i18n->>'uz', b.sku),
+      jsonb_build_object('batch_id', b.id, 'product_id', b.product_id,
+        'expiration_date', b.expiration_date, 'remaining_quantity', b.remaining_quantity), b.tenant_id);
+  end loop;
+end $$;
+
+-- Baza funksiyalari ichidagi umumiy jadval o'qishlarini mijoz bilan cheklash.
+do $$
+declare
+  f record;
+  d text;
+  nd text;
+begin
+  for f in
+    select p.oid from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.prokind = 'f'
+  loop
+    d := pg_get_functiondef(f.oid);
+    nd := regexp_replace(d, 'from role_discount_limits where role = v_role', 'from role_discount_limits where role = v_role and tenant_id = current_tenant_id()', 'g');
+    nd := regexp_replace(nd, 'from loyalty_tiers(\s+)where min_spend', 'from loyalty_tiers\1where tenant_id = o.tenant_id and min_spend', 'g');
+    nd := regexp_replace(nd, 'from warehouses where is_active limit 1', 'from warehouses where is_active and tenant_id = current_tenant_id() limit 1', 'g');
+    nd := regexp_replace(nd, 'from promotions where code = p_promo_code', 'from promotions where tenant_id = current_tenant_id() and code = p_promo_code', 'g');
+    nd := regexp_replace(nd, 'from gift_cards where code = p_code', 'from gift_cards where tenant_id = current_tenant_id() and code = p_code', 'g');
+    if nd <> d then
+      execute nd;
+    end if;
+  end loop;
+end $$;
+
+`,
+  },
 ];

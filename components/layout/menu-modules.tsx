@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Settings } from 'lucide-react';
-import { NAV, ORDER_ROLES, type NavModules } from './nav-config';
+import { NAV, ORDER_ROLES, moduleHiddenHrefs, type NavModules } from './nav-config';
 import { BottomNavGlyph, type BottomGlyph } from './bottom-nav-glyphs';
 import { AccountSheet } from '@/components/account/account-sheet';
 import { useTranslation } from '@/lib/i18n/language-context';
@@ -134,7 +134,9 @@ export function MenuModules({
     },
   ];
 
+  const hidden = moduleHiddenHrefs(modules);
   const allowed = (tile: Tile) => {
+    if (hidden.includes(tile.href)) return false;
     const roles = tile.raw ? ORDER_ROLES : ROLES.get(tile.href);
     return !roles || roles.includes(role);
   };

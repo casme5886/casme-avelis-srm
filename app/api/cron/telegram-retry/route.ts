@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
 
   const { data: candidates, error } = await supabase
     .from('telegram_outbox')
-    .select('id, chat_id, message_text, attempts, last_attempted_at')
+    .select('id, chat_id, message_text, attempts, last_attempted_at, tenant_id')
     .eq('status', 'failed')
     .lt('attempts', MAX_RETRIES)
     .limit(50);
@@ -85,6 +85,7 @@ export async function GET(request: NextRequest) {
           action: 'telegram_retry_exhausted',
           new_data: { chat_id: item.chat_id, totalAttempts: item.attempts + 1 },
           user_id: null,
+          tenant_id: item.tenant_id,
         });
       }
     }

@@ -34,7 +34,7 @@ export async function getStoresOverviewAction(): Promise<StoresOverview> {
   const [branches, tills, settings] = await Promise.all([
     supabase.from('branches').select('*').order('created_at'),
     supabase.from('tills').select('branch_id').eq('is_active', true),
-    supabase.from('company_settings').select('*').single(),
+    supabase.from('tenants').select('plan_name, max_stores').maybeSingle(),
   ]);
   const tillCount = new Map<string, number>();
   (tills.data ?? []).forEach((t: any) => tillCount.set(t.branch_id, (tillCount.get(t.branch_id) ?? 0) + 1));

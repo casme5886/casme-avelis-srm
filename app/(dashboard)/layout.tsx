@@ -4,6 +4,8 @@ import { Sidebar } from '@/components/layout/sidebar';
 import { Topbar } from '@/components/layout/topbar';
 import { BottomNav } from '@/components/layout/bottom-nav';
 import { getNavModules } from '@/lib/auth/get-nav-modules';
+import { checkTenantGate } from '@/lib/tenant/gate';
+import { AccessBlocked } from '@/components/tenant/access-blocked';
 import { ToastProvider } from '@/lib/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 
@@ -12,6 +14,19 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   if (!user) {
     redirect('/login');
+  }
+
+  // Ko'p mijozli tizim: manzil va obuna tekshiruvi.
+  const gate = await checkTenantGate(user);
+  if (!gate.ok) {
+    return (
+      <AccessBlocked
+        reason={gate.reason}
+        tenantName={gate.tenant?.name}
+        supportPhone={process.env.SUPPORT_PHONE || '+998979494499'}
+        supportTelegram={process.env.SUPPORT_TELEGRAM || ''}
+      />
+    );
   }
 
   const modules = await getNavModules();

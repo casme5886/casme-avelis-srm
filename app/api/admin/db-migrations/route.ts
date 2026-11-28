@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 /** Faqat bosh admin: baza o'zgarishlarini qo'lda ishga tushirish / holatini ko'rish. */
 export async function POST() {
   const user = await getCurrentUser();
-  if (!user || user.role !== 'admin' || user.branchId) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+  if (!user || !user.isSuperadmin) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   try {
     return NextResponse.json(await runMigrations());
   } catch (e) {

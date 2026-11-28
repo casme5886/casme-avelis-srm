@@ -4,6 +4,7 @@ import { formatZodError } from '@/lib/utils/zod-error';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { requireRole, requireGlobalAdmin, assertOwnBranch } from '@/lib/auth/require-role';
 import { sanitizeSearchTerm } from '@/lib/utils';
 import { isValidLoginPhone, phoneToAuthEmail } from '@/lib/utils/phone-auth';
@@ -155,7 +156,7 @@ export async function createEmployeeAction(input: z.input<typeof createEmployeeS
     throw new Error('till_id belgilanganda branch_id ham tanlanishi shart');
   }
 
-  const adminClient = createAdminClient();
+  const adminClient = createAdminClient(admin.tenantId);
 
   // ✅ Telefon raqami — kirish identifikatori. Supabase Auth email
   // talab qilgani uchun sintetik email'ga aylantiriladi (foydalanuvchi
@@ -883,7 +884,13 @@ export async function deleteTillAction(tillId: string): Promise<{ error?: string
 
   // tills jadvalida DELETE uchun RLS qoidasi yo'q (ataylab) — shuning uchun
   // tekshiruvlardan keyin service-role orqali o'chiriladi va natija tasdiqlanadi.
-  const { data: removed, error } = await createAdminClient().from('tills').delete().eq('id', tillId).select('id');
+  const me = await getCurrentUser();
+  const { data: removed, error } = await createAdminClient(me?.tenantId)
+    .from('tills')
+    .delete()
+    .eq('id', tillId)
+    .eq('tenant_id', me?.tenantId ?? '')
+    .select('id');
   if (error) return { error: error.message };
   if (!removed || removed.length === 0) return { error: "Kassa o'chirilmadi" };
   revalidatePath('/settings/tills');

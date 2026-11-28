@@ -1,0 +1,251 @@
+'use client';
+
+import { useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { ExternalLink, Lock, Unlock, Plus } from 'lucide-react';
+import { updateTenantAction, addTenantPaymentAction } from '@/lib/actions/superadmin';
+import { PLANS, MODULES } from '@/lib/tenant/plans';
+import { useToast } from '@/lib/hooks/use-toast';
+import { confirmDialog } from '@/components/ui/confirm-dialog';
+import { formatNumber } from '@/lib/utils/format';
+import { Section, Field, Toggle, Segmented, fieldCls } from './tenant-form-bits';
+
+type Detail = {
+  tenant: {
+    id: string;
+    slug: string;
+    name: string;
+    status: 'active' | 'blocked';
+    plan_name: string;
+    max_stores: number;
+    monthly_price: number;
+    expires_at: string | null;
+    modules: Record<string, boolean>;
+    domains: string[];
+    contact_name: string | null;
+    contact_phone: string | null;
+    note: string | null;
+  };
+  payments: { id: string; amount: number; months: number; paid_at: string; note: string | null }[];
+  users: { id: string; full_name: string; phone: string | null; role: string; is_active: boolean }[];
+  stores: { id: string; name: string; is_active: boolean }[];
+};
+
+const ROLE: Record<string, string> = { admin: 'Admin', menejer: 'Menejer', kassir: 'Kassir', omborchi: 'Omborchi', operator: 'Operator' };
+
+export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: string }) {
+  const router = useRouter();
+  const { showToast } = useToast();
+  const [pending, start] = useTransition();
+  const t = data.tenant;
+
+  const [name, setName] = useState(t.name);
+  const [plan, setPlan] = useState(t.plan_name);
+  const [maxStores, setMaxStores] = useState(t.max_stores);
+  const [price, setPrice] = useState(String(Math.round(Number(t.monthly_price || 0))));
+  const [expires, setExpires] = useState(t.expires_at ?? '');
+  const [modules, setModules] = useState<Record<string, boolean>>(t.modules ?? {});
+  const [domains, setDomains] = useState((t.domains ?? []).join(', '));
+  const [contactName, setContactName] = useState(t.contact_name ?? '');
+  const [contactPhone, setContactPhone] = useState(t.contact_phone ?? '');
+  const [note, setNote] = useState(t.note ?? '');
+
+  const [payAmount, setPayAmount] = useState(String(Math.round(Number(t.monthly_price || 0))));
+  const [payMonths, setPayMonths] = useState('1');
+  const [payNote, setPayNote] = useState('');
+
+  const url = `https://${t.slug}.${baseDomain}`;
+  const activeStores = data.stores.filter((s) => s.is_active).length;
+
+  function run(fn: () => Promise<{ error?: string }>, ok: string) {
+    start(async () => {
+      const r = await fn();
+      if (r.error) showToast(r.error, 'error');
+      else {
+        showToast(ok, 'success');
+        router.refresh();
+      }
+    });
+  }
+
+  function save() {
+    run(
+      () =>
+        updateTenantAction({
+          id: t.id,
+          name,
+          plan,
+          maxStores,
+          monthlyPrice: Number(price) || 0,
+          expiresAt: expires || null,
+          modules,
+          domains: domains.split(',').map((d) => d.trim()).filter(Boolean),
+          contactName,
+          contactPhone,
+          note,
+        }),
+      'Saqlandi'
+    );
+  }
+
+  async function toggleBlock() {
+    const blocking = t.status === 'active';
+    const ok = await confirmDialog(
+      blocking ? `"${t.name}" bloklansinmi? Uning xodimlari tizimga kira olmaydi.` : `"${t.name}" qayta yoqilsinmi?`,
+      { title: blocking ? 'Bloklash' : 'Yoqish', confirmText: blocking ? 'Bloklash' : 'Yoqish', destructive: blocking }
+    );
+    if (ok) run(() => updateTenantAction({ id: t.id, status: blocking ? 'blocked' : 'active' }), blocking ? 'Bloklandi' : 'Yoqildi');
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="truncate text-[28px] font-bold tracking-tight text-ink">{t.name}</h1>
+          <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[15px] text-rose">
+            {t.slug}.{baseDomain} <ExternalLink size={14} />
+          </a>
+        </div>
+        <button
+          type="button"
+          onClick={toggleBlock}
+          disabled={pending}
+          className={`flex h-11 items-center gap-2 rounded-full px-4 text-[15px] font-semibold ${
+            t.status === 'active' ? 'bg-danger/[0.1] text-danger' : 'bg-sage/[0.12] text-sage'
+          }`}
+        >
+          {t.status === 'active' ? <Lock size={17} /> : <Unlock size={17} />}
+          {t.status === 'active' ? 'Bloklash' : 'Yoqish'}
+        </button>
+      </div>
+
+      <Section title="Obuna — to'lov qo'shish">
+        <p className="px-1 text-[14px] text-warm-gray">
+          Hozirgi muddat: <b className="text-ink">{t.expires_at ? t.expires_at.split('-').reverse().join('.') : 'cheksiz'}</b>. To'lov
+          qo'shilsa, muddat shuncha oyga uzayadi va mijoz faollashadi.
+        </p>
+        <div className="grid grid-cols-3 gap-2.5">
+          <Field label="Summa">
+            <input inputMode="numeric" value={payAmount} onChange={(e) => setPayAmount(e.target.value.replace(/\D/g, ''))} className={fieldCls} />
+          </Field>
+          <Field label="Oy">
+            <input inputMode="numeric" value={payMonths} onChange={(e) => setPayMonths(e.target.value.replace(/\D/g, ''))} className={fieldCls} />
+          </Field>
+          <Field label="Izoh">
+            <input value={payNote} onChange={(e) => setPayNote(e.target.value)} placeholder="Click, naqd…" className={fieldCls} />
+          </Field>
+        </div>
+        <button
+          type="button"
+          disabled={pending || !(Number(payMonths) > 0)}
+          onClick={() =>
+            run(
+              () => addTenantPaymentAction({ tenantId: t.id, amount: Number(payAmount) || 0, months: Number(payMonths) || 1, note: payNote }),
+              "To'lov qo'shildi"
+            )
+          }
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-rose text-[16px] font-semibold text-white disabled:opacity-40"
+        >
+          <Plus size={19} />
+          To'lovni qo'shish
+        </button>
+        {data.payments.length > 0 && (
+          <div className="overflow-hidden rounded-xl bg-ink/[0.04]">
+            {data.payments.map((p, i) => (
+              <div key={p.id} className={`flex items-center justify-between px-4 py-2.5 text-[15px] ${i ? 'border-t border-ink/[0.06]' : ''}`}>
+                <span className="text-ink/80">
+                  {p.paid_at.split('-').reverse().join('.')} · {p.months} oy{p.note ? ` · ${p.note}` : ''}
+                </span>
+                <span className="font-semibold text-ink">{formatNumber(p.amount)}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Section>
+
+      <Section
+        title="Sozlamalar"
+        footer={
+          <div className="border-t border-ink/[0.06] p-4">
+            <button
+              type="button"
+              onClick={save}
+              disabled={pending}
+              className="h-12 w-full rounded-xl bg-rose text-[16px] font-semibold text-white disabled:opacity-40"
+            >
+              {pending ? 'Saqlanmoqda…' : 'Saqlash'}
+            </button>
+          </div>
+        }
+      >
+        <Field label="Nomi">
+          <input value={name} onChange={(e) => setName(e.target.value)} className={fieldCls} />
+        </Field>
+        <Segmented
+          value={plan}
+          options={PLANS.map((p) => ({ value: p.name, label: p.name }))}
+          onChange={(v) => {
+            setPlan(v);
+            setMaxStores(PLANS.find((p) => p.name === v)?.maxStores ?? maxStores);
+          }}
+        />
+        <div className="grid grid-cols-3 gap-2.5">
+          <Field label={`Do'kon (${activeStores} faol)`}>
+            <input inputMode="numeric" value={maxStores} onChange={(e) => setMaxStores(Math.max(1, Number(e.target.value.replace(/\D/g, '')) || 1))} className={fieldCls} />
+          </Field>
+          <Field label="Oylik narx">
+            <input inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} className={fieldCls} />
+          </Field>
+          <Field label="Muddati">
+            <input type="date" value={expires} onChange={(e) => setExpires(e.target.value)} className={fieldCls} />
+          </Field>
+        </div>
+        <Field label="O'z domenlari" hint="Vergul bilan: srm.casme.uz, kassa.dokon.uz">
+          <input value={domains} onChange={(e) => setDomains(e.target.value)} className={fieldCls} />
+        </Field>
+        <div className="grid grid-cols-2 gap-2.5">
+          <Field label="Mas'ul shaxs">
+            <input value={contactName} onChange={(e) => setContactName(e.target.value)} className={fieldCls} />
+          </Field>
+          <Field label="Telefon">
+            <input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} className={fieldCls} />
+          </Field>
+        </div>
+        <Field label="Izoh">
+          <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className={`${fieldCls} h-auto py-3`} />
+        </Field>
+        <p className="px-1 pt-1 text-[13px] font-medium uppercase tracking-wide text-warm-gray">Modullar</p>
+        {MODULES.map((m) => (
+          <div key={m.key} className="flex items-center justify-between gap-3 rounded-xl bg-ink/[0.04] px-4 py-3">
+            <span className="text-[16px] text-ink">{m.label}</span>
+            <Toggle checked={modules[m.key] !== false} onChange={(v) => setModules({ ...modules, [m.key]: v })} />
+          </div>
+        ))}
+      </Section>
+
+      <Section title={`Xodimlar (${data.users.length})`}>
+        <div className="overflow-hidden rounded-xl bg-ink/[0.04]">
+          {data.users.map((u, i) => (
+            <div key={u.id} className={`flex items-center justify-between px-4 py-2.5 ${i ? 'border-t border-ink/[0.06]' : ''}`}>
+              <div className="min-w-0">
+                <p className={`truncate text-[15px] ${u.is_active ? 'text-ink' : 'text-warm-gray line-through'}`}>{u.full_name}</p>
+                <p className="text-[13px] text-warm-gray">{u.phone}</p>
+              </div>
+              <span className="text-[13px] font-medium text-ink/60">{ROLE[u.role] ?? u.role}</span>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section title={`Do'konlar (${activeStores}/${t.max_stores})`}>
+        <div className="flex flex-wrap gap-2">
+          {data.stores.map((s) => (
+            <span key={s.id} className={`rounded-full px-3 py-1.5 text-[14px] ${s.is_active ? 'bg-rose/[0.1] text-rose' : 'bg-ink/[0.06] text-warm-gray'}`}>
+              {s.name}
+            </span>
+          ))}
+        </div>
+      </Section>
+    </div>
+  );
+}

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { getWebhookTenantId } from '@/lib/tenant/server';
 import type { ExternalOrderPayload } from '@/lib/types/webhook-payloads';
 import { safeNotify, notifyAdmins } from '@/lib/telegram/notify';
 import { newOrderTemplate } from '@/lib/telegram/templates';
@@ -50,13 +51,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'JSON formatida xato' }, { status: 400 });
     }
 
-    const supabase = createAdminClient();
+    const tenantId = await getWebhookTenantId();
+    const supabase = createAdminClient(tenantId);
 
     const skus = payload.items.map((i) => i.product_sku);
     const { data: products, error: productsError } = await supabase
       .from('products')
       .select('id, sku')
-      .in('sku', skus);
+      .in('sku', skus)
+      .eq('tenant_id', tenantId ?? '');
 
     if (productsError) {
       await logWebhookError({ source: 'casme', error: productsError.message, payload, requestId });
@@ -76,6 +79,7 @@ export async function POST(request: NextRequest) {
       .from('customers')
       .select('id')
       .eq('phone', payload.customer.phone)
+      .eq('tenant_id', tenantId ?? '')
       .maybeSingle();
 
     if (existingCustomer) {
@@ -104,6 +108,7 @@ export async function POST(request: NextRequest) {
       .select('order_id')
       .eq('channel', 'casme')
       .eq('external_order_id', payload.order_id)
+      .eq('tenant_id', tenantId ?? '')
       .maybeSingle();
 
     const isNewOrder = !existingMapping;

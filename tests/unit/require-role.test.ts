@@ -17,8 +17,8 @@ vi.mock('@/lib/auth/get-current-user', async () => {
   return { ...actual, getCurrentUser: vi.fn() };
 });
 
-const admin: CurrentUser = { id: 'u1', role: 'admin', fullName: 'Admin', branchId: null, tillId: null };
-const kassir: CurrentUser = { id: 'u2', role: 'kassir', fullName: 'Kassir', branchId: 'b1', tillId: 't1' };
+const admin: CurrentUser = { id: 'u1', role: 'admin', fullName: 'Admin', branchId: null, tillId: null, tenantId: null, isSuperadmin: false };
+const kassir: CurrentUser = { id: 'u2', role: 'kassir', fullName: 'Kassir', branchId: 'b1', tillId: 't1', tenantId: null, isSuperadmin: false };
 
 describe('requireRole', () => {
   beforeEach(() => {

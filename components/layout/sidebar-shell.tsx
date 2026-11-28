@@ -14,10 +14,12 @@ export function SidebarShell({
   role,
   modules,
   fullName,
+  companyName,
 }: {
   role: UserRole;
   modules?: NavModules;
   fullName: string;
+  companyName?: string | null;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -47,7 +49,7 @@ export function SidebarShell({
       <div className="mb-8 flex items-center justify-between px-1">
         <Link href="/dashboard" className={isCollapsed ? 'sr-only' : 'block'}>
           <MerkoLogo height={30} />
-          <span className="mt-2 block truncate text-xs text-warm-gray">Casme & Avelis</span>
+          {companyName && <span className="mt-2 block truncate text-xs text-warm-gray">{companyName}</span>}
         </Link>
         {isCollapsed && (
           <Link href="/dashboard" aria-label="Bosh sahifa" className="mx-auto">

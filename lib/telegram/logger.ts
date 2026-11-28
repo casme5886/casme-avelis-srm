@@ -93,7 +93,7 @@ export async function markOutboxRetryAttempt(
 ): Promise<void> {
   const { data, error: fetchError } = await supabase
     .from('telegram_outbox')
-    .select('attempts, chat_id')
+    .select('attempts, chat_id, tenant_id')
     .eq('id', outboxId)
     .single();
 
@@ -119,6 +119,7 @@ export async function markOutboxRetryAttempt(
     action: 'telegram_retry',
     new_data: { chat_id: data.chat_id, attempt: nextAttempt },
     user_id: null, // tizim (cron) harakati — aniq foydalanuvchi yo'q
+    tenant_id: (data as any).tenant_id,
   });
 
   if (auditError) {

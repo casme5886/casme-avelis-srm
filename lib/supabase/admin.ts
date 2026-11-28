@@ -21,7 +21,7 @@ import { serverSupabaseUrl } from '@/lib/supabase/config';
  * ⚠️ ATAYLAB `<Database>` generic'siz — `lib/supabase/client.ts`dagi
  * izohga qarang.
  */
-export function createAdminClient() {
+export function createAdminClient(tenantId?: string | null) {
   return createSupabaseClient(
     serverSupabaseUrl(),
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
@@ -30,6 +30,9 @@ export function createAdminClient() {
         autoRefreshToken: false,
         persistSession: false,
       },
+      // Ko'p mijozli tizim: yangi yozuvlar shu mijozga tegishli bo'ladi
+      // (bazadagi current_tenant_id() shu sarlavhani o'qiydi).
+      global: tenantId ? { headers: { 'x-tenant-id': tenantId } } : undefined,
     }
   );
 }

@@ -72,11 +72,16 @@ export async function createPosSaleAction(input: CreatePosSaleInput) {
   // yoziladi (faqat shu kassir hozir yaratgan buyurtmaga).
   const row = data?.[0];
   if (row?.out_order_id && (input.sellerId || input.comment)) {
-    const admin = createAdminClient();
+    const admin = createAdminClient(user.tenantId);
     const patch: Record<string, unknown> = {};
     if (input.sellerId) patch.seller_id = input.sellerId;
     if (input.comment) patch.comment = input.comment.slice(0, 500);
-    await admin.from('orders').update(patch).eq('id', row.out_order_id).eq('cashier_id', user.id);
+    await admin
+      .from('orders')
+      .update(patch)
+      .eq('id', row.out_order_id)
+      .eq('cashier_id', user.id)
+      .eq('tenant_id', user.tenantId ?? '');
   }
 
   revalidatePath('/pos');
@@ -226,11 +231,12 @@ export async function getFrequentlySoldProductIdsAction(limit = 8) {
 
 /** Kassada "Sotuvchi" tanlash uchun — faol xodimlar (faqat ism). */
 export async function listPosSellersAction(): Promise<{ id: string; fullName: string }[]> {
-  await requireRole(['admin', 'menejer', 'kassir']);
-  const admin = createAdminClient();
+  const me = await requireRole(['admin', 'menejer', 'kassir']);
+  const admin = createAdminClient(me.tenantId);
   const { data } = await admin
     .from('profiles')
     .select('id, full_name, role, is_active')
+    .eq('tenant_id', me.tenantId ?? '')
     .eq('is_active', true)
     .in('role', ['admin', 'menejer', 'kassir'])
     .order('full_name');

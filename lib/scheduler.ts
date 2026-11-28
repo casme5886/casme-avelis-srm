@@ -21,6 +21,7 @@ const JOBS: Job[] = [
   { path: '/api/cron/telegram-daily-report', minute: 0, hour: 18 },
   { path: '/api/cron/debt-reminder', minute: 0, hour: 9 },
   { path: '/api/cron/telegram-retry', minute: 0, hour: 12 },
+  { path: '/api/cron/subscription-reminder', minute: 0, hour: 5 }, // 10:00 Toshkent
 ];
 
 const g = globalThis as unknown as { __merkoScheduler?: boolean };

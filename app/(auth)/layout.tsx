@@ -1,7 +1,17 @@
 import { LanguageSwitcher } from '@/components/layout/language-switcher';
+import { headers } from 'next/headers';
 import { MerkoLogo } from '@/components/brand/merko-logo';
+import { getTenantByHost, hostToSlug, ADMIN_SUBDOMAIN } from '@/lib/tenant/server';
 
-export default function AuthLayout({ children }: { children: React.ReactNode }) {
+export default async function AuthLayout({ children }: { children: React.ReactNode }) {
+  // Manzilga qarab do'kon nomi (masalan lola.merko.uz → "Lola Kosmetika").
+  const host = headers().get('x-forwarded-host') || headers().get('host') || '';
+  let subtitle: string | null = null;
+  try {
+    subtitle = hostToSlug(host) === ADMIN_SUBDOMAIN ? 'Admin panel' : (await getTenantByHost(host))?.name ?? null;
+  } catch {
+    subtitle = null;
+  }
   return (
     <div className="flex min-h-screen items-center justify-center bg-porcelain px-4">
       <div className="absolute right-4 top-4">
@@ -12,7 +22,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <h1 className="flex justify-center">
             <MerkoLogo height={48} />
           </h1>
-          <p className="mt-3 text-sm text-warm-gray">Casme & Avelis</p>
+          {subtitle && <p className="mt-3 text-sm text-warm-gray">{subtitle}</p>}
         </div>
         {children}
       </div>

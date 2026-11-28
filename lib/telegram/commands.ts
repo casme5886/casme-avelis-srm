@@ -41,14 +41,14 @@ type TelegramCommandContext = {
 type ResolveResult =
   | { linked: false }
   | { linked: true; hasPermission: false }
-  | { linked: true; hasPermission: true; employeeId: string; fullName: string; role: UserRole };
+  | { linked: true; hasPermission: true; employeeId: string; fullName: string; role: UserRole; tenantId: string };
 
 async function resolveTelegramUser(chatId: number): Promise<ResolveResult> {
   const supabase = createAdminClient();
 
   const { data, error } = await supabase
     .from('telegram_users')
-    .select('employee_id, profiles!inner(full_name, role, is_active)')
+    .select('employee_id, profiles!inner(full_name, role, is_active, tenant_id)')
     .eq('chat_id', chatId)
     .eq('is_active', true)
     .maybeSingle();
@@ -57,7 +57,7 @@ async function resolveTelegramUser(chatId: number): Promise<ResolveResult> {
     return { linked: false };
   }
 
-  const profile = (data as any).profiles as { full_name: string; role: UserRole; is_active: boolean };
+  const profile = (data as any).profiles as { full_name: string; role: UserRole; is_active: boolean; tenant_id: string };
   const hasPermission = profile.role === 'admin' || profile.role === 'menejer';
 
   if (!hasPermission) {
@@ -70,6 +70,7 @@ async function resolveTelegramUser(chatId: number): Promise<ResolveResult> {
     employeeId: data.employee_id as string,
     fullName: profile.full_name,
     role: profile.role,
+    tenantId: profile.tenant_id,
   };
 }
 
@@ -105,7 +106,9 @@ async function handleStart(
     ].join('\n');
   }
 
-  const supabase = createAdminClient();
+  // Bog'lash havolasi qaysi mijozga tegishli — o'sha mijoz nomidan bog'laymiz.
+  const { data: tok } = await createAdminClient().from('telegram_link_tokens').select('tenant_id').eq('token', token).maybeSingle();
+  const supabase = createAdminClient((tok as { tenant_id: string } | null)?.tenant_id ?? null);
 
   const { data, error } = await supabase.rpc('link_telegram_user', {
     p_token: token,
@@ -148,13 +151,14 @@ function handleHelp(): string {
 // /today_sales — v_order_profit (reports.ts'dagi getDashboardSummaryAction
 // bilan BIR XIL view, bir xil "bugun" filtri)
 // =====================================================================
-async function handleTodaySales(): Promise<string> {
-  const supabase = createAdminClient();
+async function handleTodaySales(tenantId: string): Promise<string> {
+  const supabase = createAdminClient(tenantId);
   const today = new Date().toISOString().slice(0, 10);
 
   const { data, error } = await supabase
     .from('v_order_profit')
     .select('revenue, profit, channel')
+    .eq('tenant_id', tenantId)
     .gte('created_at', today);
 
   if (error) return `Xato: ${error.message}`;
@@ -181,10 +185,10 @@ async function handleTodaySales(): Promise<string> {
 // /low_stock — v_low_stock (warehouse.ts'dagi getLowStockAction bilan
 // BIR XIL view)
 // =====================================================================
-async function handleLowStock(): Promise<string> {
-  const supabase = createAdminClient();
+async function handleLowStock(tenantId: string): Promise<string> {
+  const supabase = createAdminClient(tenantId);
 
-  const { data, error } = await supabase.from('v_low_stock').select('*');
+  const { data, error } = await supabase.from('v_low_stock').select('*').eq('tenant_id', tenantId);
   if (error) return `Xato: ${error.message}`;
 
   return lowStockTemplate(
@@ -201,13 +205,14 @@ async function handleLowStock(): Promise<string> {
 // /expiring — stock_batches (warehouse.ts'dagi getExpiringBatchesAction
 // bilan BIR XIL so'rov: 30 kunlik ostona, remaining_quantity > 0)
 // =====================================================================
-async function handleExpiring(): Promise<string> {
-  const supabase = createAdminClient();
+async function handleExpiring(tenantId: string): Promise<string> {
+  const supabase = createAdminClient(tenantId);
   const daysThreshold = 30;
 
   const { data, error } = await supabase
     .from('stock_batches')
     .select('*, products(sku, name_i18n)')
+    .eq('tenant_id', tenantId)
     .not('expiration_date', 'is', null)
     .lte('expiration_date', new Date(Date.now() + daysThreshold * 86400000).toISOString())
     .gt('remaining_quantity', 0)
@@ -229,12 +234,13 @@ async function handleExpiring(): Promise<string> {
 // /debts — customers.total_debt > 0 (reports.ts'dagi
 // getCustomerDebtReportAction bilan BIR XIL filtr/tartib)
 // =====================================================================
-async function handleDebts(): Promise<string> {
-  const supabase = createAdminClient();
+async function handleDebts(tenantId: string): Promise<string> {
+  const supabase = createAdminClient(tenantId);
 
   const { data, error } = await supabase
     .from('customers')
     .select('full_name, phone, total_debt')
+    .eq('tenant_id', tenantId)
     .gt('total_debt', 0)
     .order('total_debt', { ascending: false })
     .limit(20);
@@ -254,13 +260,14 @@ async function handleDebts(): Promise<string> {
 // /cashiers — shifts (reports.ts'dagi getCashierReportAction bilan BIR
 // XIL jadval, "bugun" filtri bilan)
 // =====================================================================
-async function handleCashiers(): Promise<string> {
-  const supabase = createAdminClient();
+async function handleCashiers(tenantId: string): Promise<string> {
+  const supabase = createAdminClient(tenantId);
   const today = new Date().toISOString().slice(0, 10);
 
   const { data, error } = await supabase
     .from('shifts')
     .select('status, opening_cash, profiles(full_name), tills(name)')
+    .eq('tenant_id', tenantId)
     .gte('started_at', today)
     .order('started_at', { ascending: false });
 
@@ -280,12 +287,13 @@ async function handleCashiers(): Promise<string> {
 // /orders — orders (orders.ts'dagi listOrdersAction bilan BIR XIL
 // jadval, so'nggi 10 ta)
 // =====================================================================
-async function handleOrders(): Promise<string> {
-  const supabase = createAdminClient();
+async function handleOrders(tenantId: string): Promise<string> {
+  const supabase = createAdminClient(tenantId);
 
   const { data, error } = await supabase
     .from('orders')
     .select('order_number, channel, status, total_amount')
+    .eq('tenant_id', tenantId)
     .order('created_at', { ascending: false })
     .limit(10);
 
@@ -345,17 +353,17 @@ export async function dispatchTelegramCommand(input: {
     case '/help':
       return handleHelp();
     case '/today_sales':
-      return handleTodaySales();
+      return handleTodaySales(auth.tenantId);
     case '/low_stock':
-      return handleLowStock();
+      return handleLowStock(auth.tenantId);
     case '/expiring':
-      return handleExpiring();
+      return handleExpiring(auth.tenantId);
     case '/debts':
-      return handleDebts();
+      return handleDebts(auth.tenantId);
     case '/cashiers':
-      return handleCashiers();
+      return handleCashiers(auth.tenantId);
     case '/orders':
-      return handleOrders();
+      return handleOrders(auth.tenantId);
     default:
       return 'Noma\'lum buyruq. Buyruqlar ro\'yxati uchun /help yuboring.';
   }

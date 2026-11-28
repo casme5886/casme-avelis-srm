@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { ChevronLeft, PlayCircle } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n/language-context';
 
-import { LEARN_VIDEOS as VIDEOS } from '@/lib/learn/videos';
+type Video = { title: string; youtubeId: string; duration?: string };
 
-export function LearnPageView() {
+export function LearnPageView({ videos: VIDEOS }: { videos: Video[] }) {
   const { t } = useTranslation();
   return (
     <div className="-mx-4 -mt-4 space-y-3 pb-8 animate-fade-in sm:mx-auto sm:mt-0 sm:max-w-2xl">

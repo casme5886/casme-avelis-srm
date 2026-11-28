@@ -22,7 +22,7 @@ const QUERIES: Record<string, string> = {
 
 export async function GET(req: Request) {
   const user = await getCurrentUser();
-  if (!user || user.role !== 'admin' || user.branchId) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+  if (!user || !user.isSuperadmin) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   const which = new URL(req.url).searchParams.get('q') ?? 'tables';
   const name = new URL(req.url).searchParams.get('name') ?? '';
   const sql =

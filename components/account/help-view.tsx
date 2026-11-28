@@ -4,9 +4,16 @@ import Link from 'next/link';
 import { ChevronRight, Phone, Send, PlayCircle } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { SubpageHeader } from '@/components/settings/ios-list';
-import { LEARN_VIDEOS } from '@/lib/learn/videos';
 
-export function HelpView({ supportPhone, supportTelegram }: { supportPhone: string; supportTelegram: string }) {
+export function HelpView({
+  supportPhone,
+  supportTelegram,
+  videos: LEARN_VIDEOS = [],
+}: {
+  supportPhone: string;
+  supportTelegram: string;
+  videos?: { title: string; youtubeId: string; duration?: string }[];
+}) {
   const { t } = useTranslation();
   const tgHref = supportTelegram
     ? supportTelegram.startsWith('http')

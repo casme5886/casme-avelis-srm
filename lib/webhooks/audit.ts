@@ -23,7 +23,8 @@ export async function logWebhookError(params: {
   requestId: string;
 }): Promise<void> {
   try {
-    const supabase = createAdminClient();
+    const { getWebhookTenantId } = await import('@/lib/tenant/server');
+    const supabase = createAdminClient(await getWebhookTenantId());
 
     await supabase.from('audit_logs').insert({
       table_name: `${params.source}_webhook`,

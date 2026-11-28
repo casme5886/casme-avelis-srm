@@ -7,5 +7,5 @@ export default async function SettingsPage() {
   const user = await getCurrentUser();
   if (!user) redirect('/login');
   const account = await getAccountSummaryAction();
-  return <SettingsHub account={account} isAdmin={user.role === 'admin'} globalAdmin={user.role === 'admin' && !user.branchId} />;
+  return <SettingsHub account={account} isAdmin={user.role === 'admin'} globalAdmin={user.role === 'admin' && !user.branchId} isSuperadmin={user.isSuperadmin} />;
 }

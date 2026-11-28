@@ -10,6 +10,10 @@ export type CurrentUser = {
   fullName: string;
   branchId: string | null;
   tillId: string | null;
+  /** Mijoz (tenant) — har bir xodim bitta mijozga tegishli */
+  tenantId: string | null;
+  /** Merko bosh administratori (admin panel) */
+  isSuperadmin: boolean;
 };
 
 /**
@@ -39,7 +43,7 @@ export const getCurrentUser = cache(async function getCurrentUser(): Promise<Cur
 
   const { data: profile, error: profileError } = await supabase
     .from('profiles')
-    .select('id, role, full_name, branch_id, till_id, is_active')
+    .select('*')
     .eq('id', user.id)
     .single();
 
@@ -53,5 +57,7 @@ export const getCurrentUser = cache(async function getCurrentUser(): Promise<Cur
     fullName: profile.full_name,
     branchId: profile.branch_id,
     tillId: profile.till_id,
+    tenantId: (profile as any).tenant_id ?? null,
+    isSuperadmin: (profile as any).is_superadmin === true,
   };
 });

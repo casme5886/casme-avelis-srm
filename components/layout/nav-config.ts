@@ -41,7 +41,18 @@ export type NavItem = {
 };
 
 /** Onlayn buyurtma qabul qiladigan do'konlar — menyuda «Buyurtmalar» guruhi. */
-export type NavModules = { orderStores: { id: string; name: string }[] };
+export type NavModules = { orderStores: { id: string; name: string }[]; disabled?: string[] };
+
+/** Mijoz uchun o'chirilishi mumkin bo'lgan modul → menyu manzili. */
+export const MODULE_HREFS: Record<string, string[]> = {
+  promotions: ['/promotions'],
+  gift_cards: ['/gift-cards'],
+  accounting: ['/accounting'],
+};
+
+export function moduleHiddenHrefs(modules?: NavModules): string[] {
+  return (modules?.disabled ?? []).flatMap((m) => MODULE_HREFS[m] ?? []);
+}
 
 export const ORDER_ROLES: UserRole[] = ['admin', 'menejer', 'operator', 'omborchi'];
 
