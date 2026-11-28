@@ -26,7 +26,10 @@ export const metadata: Metadata = {
       { url: '/favicon.ico', sizes: 'any' },
       { url: '/icon.png', type: 'image/png' },
     ],
+    apple: '/apple-touch-icon.png',
   },
+  applicationName: 'Merko',
+  appleWebApp: { title: 'Merko', capable: true, statusBarStyle: 'default' },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

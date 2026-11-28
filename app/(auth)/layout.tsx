@@ -1,4 +1,5 @@
 import { LanguageSwitcher } from '@/components/layout/language-switcher';
+import { MerkoLogo } from '@/components/brand/merko-logo';
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -8,11 +9,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       </div>
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
-          <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-[20px] bg-rose text-[28px] font-bold text-white">
-            M
-          </span>
-          <h1 className="mt-4 text-[30px] font-bold tracking-tight text-ink">merko</h1>
-          <p className="mt-1 text-sm text-warm-gray">Casme & Avelis</p>
+          <h1 className="flex justify-center">
+            <MerkoLogo height={48} />
+          </h1>
+          <p className="mt-3 text-sm text-warm-gray">Casme & Avelis</p>
         </div>
         {children}
       </div>

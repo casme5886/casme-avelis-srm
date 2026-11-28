@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { MerkoLogo, MerkoMark } from '@/components/brand/merko-logo';
 import { ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { NavList } from './nav-list';
 import type { UserRole } from '@/lib/auth/get-current-user';
@@ -42,12 +43,12 @@ export function SidebarShell({
     >
       <div className="mb-8 flex items-center justify-between px-1">
         <Link href="/dashboard" className={isCollapsed ? 'sr-only' : 'block'}>
-          <span className="font-display text-xl font-bold text-ink">Casme & Avelis</span>
-          <span className="mt-0.5 block text-xs text-warm-gray">Merko</span>
+          <MerkoLogo height={30} />
+          <span className="mt-2 block truncate text-xs text-warm-gray">Casme & Avelis</span>
         </Link>
         {isCollapsed && (
           <Link href="/dashboard" aria-label="Bosh sahifa" className="mx-auto">
-            <span className="font-display text-xl font-medium text-rose">C</span>
+            <MerkoMark height={26} />
           </Link>
         )}
       </div>

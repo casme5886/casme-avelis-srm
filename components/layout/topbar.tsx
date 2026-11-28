@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { MerkoLogo } from '@/components/brand/merko-logo';
 import { Bell, Settings } from 'lucide-react';
 import { listNotificationsAction } from '@/lib/actions/operations';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
@@ -29,10 +30,7 @@ export async function Topbar() {
       <div className="flex flex-1 items-center gap-2">
         {/* Telefonda: chapda tizim belgisi (Billz'dagi kabi) */}
         <Link href="/dashboard" className="flex items-center gap-2.5 sm:hidden" aria-label="Bosh sahifa">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose text-[17px] font-bold text-white">
-            M
-          </span>
-          <span className="text-[20px] font-bold tracking-tight text-ink">merko</span>
+          <MerkoLogo height={30} />
         </Link>
         <TopbarSearch />
       </div>

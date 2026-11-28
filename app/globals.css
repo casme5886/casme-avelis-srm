@@ -12,7 +12,7 @@
   --surface: 255 255 255;    /* karta/panel foni */
   /* Asosiy urg'u rangi (nomi tarixan "rose"). iOS Indigo — har qanday biznesga mos.
      Keyinchalik har bir mijoz o'z brend rangini shu o'zgaruvchi orqali tanlashi mumkin. */
-  --rose: 88 86 214;         /* #5856D6 — asosiy amal (CTA, faol holat) */
+  --rose: 71 69 219;         /* #4745DB — Merko logotipi rangi (asosiy amal, faol holat) */
   --rose-soft: 232 232 250;  /* urg'u rangining yumshoq foni (badge/hover) */
   --sage: 36 138 61;         /* iOS green (to'qroq — oq fonda o'qiladi) */
   --sage-soft: 222 245 228;
