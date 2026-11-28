@@ -14,6 +14,7 @@ import { getDashboardRangeStatsAction } from '@/lib/actions/reports';
 import { useTranslation } from '@/lib/i18n/language-context';
 import type { TranslationKey } from '@/lib/i18n/translations';
 import { formatNumber, formatDate } from '@/lib/utils/format';
+import { longDateLabel } from '@/lib/utils/calendar-names';
 
 const ORDER_STATUS_TONE: Record<string, 'neutral' | 'positive' | 'warning' | 'accent'> = {
   new: 'accent',
@@ -39,7 +40,6 @@ const ROLE_KEY: Record<string, TranslationKey> = {
   operator: 'role_operator',
 };
 
-const LOCALE_MAP = { uz: 'uz-UZ', ru: 'ru-RU', en: 'en-US' } as const;
 
 export function DashboardView({
   fullName,
@@ -61,7 +61,6 @@ export function DashboardView({
   paymentMethods: { code: string; display_name: string }[];
 }) {
   const { t, language } = useTranslation();
-  const locale = LOCALE_MAP[language];
 
   // ✅ BUG FIX: bugungi sanani (hafta kuni/oy nomi bilan) FAQAT brauzerda
   // hisoblaymiz. Sabab: `new Date()` server va client'da bir xil
@@ -75,12 +74,10 @@ export function DashboardView({
   const [todayKey, setTodayKey] = useState('');
   useEffect(() => {
     const now = new Date();
-    setTodayLabel(
-      now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-    );
+    setTodayLabel(longDateLabel(now, language));
     setTodayShort(formatDate(now));
     setTodayKey(toDateKey(now));
-  }, [locale]);
+  }, [language]);
 
   // Bosh sahifa ochilganda joriy hafta (dushanbadan bugungacha) ko'rsatiladi.
   useEffect(() => {
