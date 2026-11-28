@@ -64,7 +64,7 @@ export function BottomNav({ role, modules }: { role: UserRole; modules?: NavModu
               key={item.href}
               href={item.href}
               className={cn(
-                'flex min-h-[68px] min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 pb-2 pt-2.5 text-[12.5px] font-medium transition-colors active:scale-95',
+                'flex min-h-[68px] min-w-0 flex-1 outline-none flex-col items-center justify-center gap-1 px-0.5 pb-2 pt-2.5 text-[12.5px] font-medium transition-colors active:scale-95',
                 isActive ? 'text-rose' : 'text-slate-400 dark:text-slate-500'
               )}
               aria-current={isActive ? 'page' : undefined}
@@ -85,7 +85,7 @@ export function BottomNav({ role, modules }: { role: UserRole; modules?: NavModu
           aria-label={t('nav_more')}
           aria-expanded={isMenuOpen}
           className={cn(
-            'flex min-h-[68px] min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 pb-2 pt-2.5 text-[12.5px] font-medium transition-colors active:scale-95',
+            'flex min-h-[68px] min-w-0 flex-1 outline-none flex-col items-center justify-center gap-1 px-0.5 pb-2 pt-2.5 text-[12.5px] font-medium transition-colors active:scale-95',
             isMenuOpen ? 'text-rose' : 'text-slate-400 dark:text-slate-500'
           )}
         >
