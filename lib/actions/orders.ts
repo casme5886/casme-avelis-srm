@@ -325,3 +325,27 @@ export async function refundOrderAction(input: z.input<typeof refundOrderSchema>
 export async function processReturnAction(...args: Parameters<typeof _processReturnAction>) {
   return _processReturnAction(...args);
 }
+
+// Do'kon bo'yicha onlayn buyurtmalar (do'konning omborlari orqali).
+export async function listStoreOrdersAction(branchId: string) {
+  await requireAuth();
+  const id = z.string().uuid().safeParse(branchId);
+  if (!id.success) return { store: null, orders: [] as any[] };
+
+  const supabase = await createClient();
+  const [{ data: store }, { data: whs }] = await Promise.all([
+    supabase.from('branches').select('id, name').eq('id', id.data).maybeSingle(),
+    supabase.from('warehouses').select('id').eq('branch_id', id.data),
+  ]);
+  const whIds = (whs ?? []).map((w: any) => w.id);
+  if (!store || whIds.length === 0) return { store, orders: [] as any[] };
+
+  const { data } = await supabase
+    .from('orders')
+    .select('*, customers(full_name, phone), order_items(count)')
+    .in('warehouse_id', whIds)
+    .neq('channel', 'offline')
+    .order('created_at', { ascending: false })
+    .limit(200);
+  return { store, orders: (data ?? []) as any[] };
+}

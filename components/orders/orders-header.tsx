@@ -10,16 +10,22 @@ export function OrdersHeader({
   totalRevenue,
   processingCount,
   completedCount,
+  title: customTitle,
 }: {
-  channel: 'casme' | 'avelis';
+  channel?: 'casme' | 'avelis';
+  title?: string;
   totalCount: number;
   totalRevenue: number;
   processingCount: number;
   completedCount: number;
 }) {
   const { t } = useTranslation();
-  const title = channel === 'casme' ? t('casme_orders_title') : t('avelis_orders_title');
-  const subtitle = channel === 'casme' ? t('casme_orders_subtitle') : t('avelis_orders_subtitle');
+  const title = customTitle ?? (channel === 'casme' ? t('casme_orders_title') : t('avelis_orders_title'));
+  const subtitle = customTitle
+    ? t('store_orders_subtitle')
+    : channel === 'casme'
+      ? t('casme_orders_subtitle')
+      : t('avelis_orders_subtitle');
 
   return (
     <>

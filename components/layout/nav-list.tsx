@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { NAV, type NavModules } from './nav-config';
+import { ShoppingBag } from 'lucide-react';
+import { NAV, ORDER_ROLES, type NavGroup, type NavModules } from './nav-config';
 import { useTranslation } from '@/lib/i18n/language-context';
 import type { UserRole } from '@/lib/auth/get-current-user';
 
@@ -24,13 +25,31 @@ export function NavList({
   const pathname = usePathname();
   const { t } = useTranslation();
 
+  // «Buyurtmalar» — faqat onlayn buyurtma yoqilgan do'konlar bo'lsa.
+  const stores = modules?.orderStores ?? [];
+  const groups: NavGroup[] = stores.length
+    ? [
+        NAV[0],
+        {
+          labelKey: 'group_orders',
+          items: stores.map((s) => ({
+            href: `/orders/store/${s.id}`,
+            labelKey: s.name as never,
+            icon: ShoppingBag,
+            roles: ORDER_ROLES,
+          })),
+        },
+        ...NAV.slice(1),
+      ]
+    : NAV;
+  const dynamicHrefs = new Set(stores.map((s) => `/orders/store/${s.id}`));
+
   return (
     <nav className="flex-1 space-y-5 overflow-y-auto overflow-x-hidden">
-      {NAV.map((group) => {
+      {groups.map((group) => {
         const visibleItems = group.items.filter(
           (item) =>
             item.roles.includes(role) &&
-            (!item.module || modules?.[item.module]) &&
             !hideHrefs.includes(item.href)
         );
         if (visibleItems.length === 0) return null;
@@ -46,7 +65,7 @@ export function NavList({
               {visibleItems.map((item) => {
                 const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
                 const Icon = item.icon;
-                const label = t(item.labelKey);
+                const label = dynamicHrefs.has(item.href) ? String(item.labelKey) : t(item.labelKey);
 
                 return (
                   <li key={item.href}>

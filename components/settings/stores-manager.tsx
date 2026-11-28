@@ -11,7 +11,7 @@ import { SettingsGroup, SettingsRow } from '@/components/settings/ios-list';
 import { SettingsSectionPage } from '@/components/settings/settings-section-page';
 import { createStoreAction, updateStoreAction, type StoresOverview, type StoreRow } from '@/lib/actions/stores';
 
-type Form = { id?: string; name: string; address: string; phone: string };
+type Form = { id?: string; name: string; address: string; phone: string; onlineOrders: boolean };
 
 export function StoresManager({ overview }: { overview: StoresOverview }) {
   const { t } = useTranslation();
@@ -51,7 +51,7 @@ export function StoresManager({ overview }: { overview: StoresOverview }) {
     const f = form;
     start(async () => {
       const res = f.id
-        ? await updateStoreAction({ id: f.id, name: f.name, address: f.address, phone: f.phone })
+        ? await updateStoreAction({ id: f.id, name: f.name, address: f.address, phone: f.phone, onlineOrders: f.onlineOrders })
         : await createStoreAction({ name: f.name, address: f.address, phone: f.phone });
       if (handle(res, f.id ? t('saved_success') : t('store_created'))) setForm(null);
     });
@@ -95,14 +95,14 @@ export function StoresManager({ overview }: { overview: StoresOverview }) {
             icon={<Store size={24} />}
             title={s.name}
             subtitle={sub(s)}
-            onClick={() => setForm({ id: s.id, name: s.name, address: s.address ?? '', phone: s.phone ?? '' })}
+            onClick={() => setForm({ id: s.id, name: s.name, address: s.address ?? '', phone: s.phone ?? '', onlineOrders: s.online_orders })}
           />
         ))}
       </SettingsGroup>
 
       <button
         type="button"
-        onClick={() => (canAdd ? setForm({ name: '', address: '', phone: '' }) : void showLimit())}
+        onClick={() => (canAdd ? setForm({ name: '', address: '', phone: '', onlineOrders: false }) : void showLimit())}
         className="flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-rose text-[17px] font-semibold text-white active:opacity-70"
       >
         <Plus size={20} /> {t('store_add')}
@@ -157,6 +157,29 @@ export function StoresManager({ overview }: { overview: StoresOverview }) {
                 />
               </div>
             ))}
+            {form.id && (
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-ink/[0.04] px-3.5 py-3">
+                <div className="min-w-0">
+                  <p className="text-[16px] text-ink">{t('store_online_orders')}</p>
+                  <p className="mt-0.5 text-[13px] leading-snug text-warm-gray">{t('store_online_orders_hint')}</p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={form.onlineOrders}
+                  onClick={() => setForm({ ...form, onlineOrders: !form.onlineOrders })}
+                  className={`inline-flex h-[31px] w-[51px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 ${
+                    form.onlineOrders ? 'bg-rose' : 'bg-ink/[0.16]'
+                  }`}
+                >
+                  <span
+                    className={`block h-[27px] w-[27px] rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.2)] transition-transform duration-200 ${
+                      form.onlineOrders ? 'translate-x-[20px]' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+            )}
             <button
               type="submit"
               disabled={pending || form.name.trim().length < 2}

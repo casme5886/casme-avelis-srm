@@ -38,11 +38,12 @@ export type NavItem = {
   labelKey: TranslationKey;
   roles: UserRole[];
   icon: LucideIcon;
-  /** Faqat shu modul yoqilgan kompaniyalarda ko'rinadi. */
-  module?: 'web_orders';
 };
 
-export type NavModules = { web_orders: boolean };
+/** Onlayn buyurtma qabul qiladigan do'konlar — menyuda «Buyurtmalar» guruhi. */
+export type NavModules = { orderStores: { id: string; name: string }[] };
+
+export const ORDER_ROLES: UserRole[] = ['admin', 'menejer', 'operator', 'omborchi'];
 
 export type NavGroup = {
   labelKey: TranslationKey | null;
@@ -55,13 +56,6 @@ export const NAV: NavGroup[] = [
     items: [
       { href: '/dashboard', labelKey: 'nav_dashboard', icon: LayoutDashboard, roles: ['admin', 'menejer', 'omborchi', 'kassir', 'operator'] },
       { href: '/pos', labelKey: 'nav_pos', icon: ShoppingCart, roles: ['admin', 'menejer', 'kassir'] },
-    ],
-  },
-  {
-    labelKey: 'group_orders',
-    items: [
-      { href: '/orders/casme', labelKey: 'nav_casme', icon: ShoppingBag, module: 'web_orders', roles: ['admin', 'menejer', 'operator', 'omborchi'] },
-      { href: '/orders/avelis', labelKey: 'nav_avelis', icon: Store, module: 'web_orders', roles: ['admin', 'menejer', 'operator', 'omborchi'] },
     ],
   },
   {
