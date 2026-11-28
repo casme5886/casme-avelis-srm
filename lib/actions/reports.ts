@@ -239,7 +239,7 @@ export async function getDashboardRangeStatsAction(fromDate: string, toDate: str
   );
   const returnsCount = returnsRes.count ?? 0;
 
-  let chartData: { label: string; revenue: number }[];
+  let chartData: { label: string; revenue: number; date?: string }[];
 
   if (isSingleDay) {
     const HOUR_BUCKET_SIZE = 3;
@@ -269,7 +269,8 @@ export async function getDashboardRangeStatsAction(fromDate: string, toDate: str
       dayMap.set(key, (dayMap.get(key) ?? 0) + Number(r.revenue));
     });
     chartData = Array.from(dayMap.entries()).map(([day, rev]) => ({
-      label: day.slice(5).replace('-', '.'),
+      label: `${day.slice(8, 10)}.${day.slice(5, 7)}`,
+      date: day,
       revenue: Math.round(rev),
     }));
   }

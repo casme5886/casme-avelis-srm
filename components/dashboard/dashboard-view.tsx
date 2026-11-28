@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BarChart3, Wallet, List, Award } from 'lucide-react';
+import { BarChart3, Wallet, List, Award, CalendarDays } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { KpiCard } from '@/components/dashboard/kpi-card';
-import { ReportBarChart, ReportLineChart } from '@/components/reports/report-chart';
+import { ReportBarChart } from '@/components/reports/report-chart';
+import { SalesChart } from '@/components/dashboard/sales-chart';
 import { EmptyState } from '@/components/ui/empty-state';
 import { DashboardDatePickerModal, parseDateKey, toDateKey, type DateRangeKey } from '@/components/dashboard/dashboard-date-picker';
 import { getDashboardRangeStatsAction } from '@/lib/actions/reports';
@@ -81,6 +82,18 @@ export function DashboardView({
     setTodayKey(toDateKey(now));
   }, [locale]);
 
+  // Bosh sahifa ochilganda joriy hafta (dushanbadan bugungacha) ko'rsatiladi.
+  useEffect(() => {
+    if (!isManager) return;
+    const now = new Date();
+    const monday = new Date(now);
+    monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+    const from = toDateKey(monday);
+    const to = toDateKey(now);
+    void loadRange({ from, to });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isManager]);
+
   // ✅ YANGI: Bosh sahifadagi sana pilli — bosilganda kalendar ochiladi,
   // foydalanuvchi bitta kun YOKI "shu sanadan — shu sanagacha" oraliqni
   // tanlasa, o'sha davrning savdo/to'lov/tranzaksiya statistikasi alohida
@@ -112,6 +125,10 @@ export function DashboardView({
 
   async function handleSelectRange(range: DateRangeKey) {
     setIsDatePickerOpen(false);
+    await loadRange(range);
+  }
+
+  async function loadRange(range: DateRangeKey) {
     setSelectedRange(range);
     setIsLoadingDaily(true);
     try {
@@ -126,7 +143,7 @@ export function DashboardView({
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="hidden flex-wrap items-center justify-between gap-3 md:flex">
         <div>
           <h1 className="font-display text-2xl font-medium text-ink">
             {t('welcome')}, {fullName}
@@ -138,6 +155,46 @@ export function DashboardView({
         </Badge>
       </div>
 
+      {summary && dailyStats && (
+        <div
+          className={`overflow-hidden rounded-3xl border border-ink/10 bg-surface shadow-sm transition-opacity ${isLoadingDaily ? 'opacity-50' : ''}`}
+        >
+          <div className="flex items-start justify-between gap-3 p-5 pb-3">
+            <div className="min-w-0">
+              <p className="text-xl font-semibold text-ink">{t('dashboard_sales_card')}</p>
+              <p className="mt-0.5 truncate font-data text-3xl font-bold text-rose">
+                {formatNumber(Math.round(dailyStats.revenue))}{' '}
+                <span className="text-lg font-semibold text-warm-gray">UZS</span>
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsDatePickerOpen(true)}
+                className="hidden items-center gap-2 rounded-full bg-rose-soft px-4 py-2.5 text-sm font-medium text-rose transition-colors hover:bg-rose-soft/70 md:flex"
+              >
+                <CalendarDays size={16} />
+                {selectedRange
+                  ? selectedRange.from === selectedRange.to
+                    ? formatDate(parseDateKey(selectedRange.from))
+                    : `${formatDate(parseDateKey(selectedRange.from))} — ${formatDate(parseDateKey(selectedRange.to))}`
+                  : todayShort}
+              </button>
+              <Link
+                href="/reports/sales"
+                aria-label={t('dashboard_sales_card')}
+                className="flex h-14 w-14 items-center justify-center rounded-full bg-rose-soft text-rose transition-colors hover:bg-rose-soft/70"
+              >
+                <BarChart3 size={22} />
+              </Link>
+            </div>
+          </div>
+          <div className="border-t border-ink/5 px-2 pb-3 pt-3 md:px-4">
+            <SalesChart data={dailyStats.chartData} language={language} height={240} />
+          </div>
+        </div>
+      )}
+
       {summary && (
         <>
           {/* ✅ YANGI: mobil Bosh sahifa (Billz uslubida) — "Sotuvlar",
@@ -148,28 +205,6 @@ export function DashboardView({
           >
             {dailyStats && (
               <>
-            <div className="rounded-2xl border border-ink/10 bg-surface p-4 shadow-sm">
-              <div className="flex items-center justify-between">
-                <p className="text-base font-semibold text-ink">{t('dashboard_sales_card')}</p>
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-soft text-rose">
-                  <BarChart3 size={18} />
-                </span>
-              </div>
-              <p className="mt-2 font-data text-2xl font-semibold text-rose">
-                {formatNumber(dailyStats.revenue)}{' '}
-                <span className="text-sm font-normal text-warm-gray">UZS</span>
-              </p>
-              <div className="-mx-2 mt-2">
-                <ReportLineChart
-                  key={selectedRange ? `${selectedRange.from}_${selectedRange.to}` : 'today'}
-                  data={dailyStats.chartData}
-                  xKey="label"
-                  yKey="revenue"
-                  height={160}
-                />
-              </div>
-            </div>
-
             <div className="rounded-2xl border border-ink/10 bg-surface p-4 shadow-sm">
               <div className="flex items-center justify-between">
                 <div>
