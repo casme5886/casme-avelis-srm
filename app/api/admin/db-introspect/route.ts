@@ -17,6 +17,7 @@ const QUERIES: Record<string, string> = {
   views: `select c.relname v, c.relkind k, coalesce(array_to_string(c.reloptions, ','), '') opts from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('v','m') order by 1`,
   definer: `select p.proname f, p.prosecdef def, pg_get_function_identity_arguments(p.oid) args from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' order by 1`,
   company: `select count(*) n from public.company_settings`,
+  grants: `select table_name t, grantee, string_agg(privilege_type, ',') p from information_schema.role_table_grants where table_schema='public' and table_name in ('tenants','products','tenant_payments') group by 1,2 order by 1,2`,
   checks: `select conrelid::regclass::text t, conname, pg_get_constraintdef(oid) d from pg_constraint where connamespace='public'::regnamespace and contype='c' and conrelid::regclass::text in ('company_settings','payment_methods') `,
 };
 

@@ -282,4 +282,12 @@ end $$;
 
 `,
   },
+  {
+    id: '2026-11-29-04-tenant-grants',
+    sql: `
+      grant select, insert, update, delete on public.tenants, public.tenant_payments, public.learn_videos to service_role;
+      grant select on public.tenants, public.tenant_payments, public.learn_videos to authenticated;
+      grant execute on function public.current_tenant_id() to anon, authenticated, service_role;
+    `,
+  },
 ];
