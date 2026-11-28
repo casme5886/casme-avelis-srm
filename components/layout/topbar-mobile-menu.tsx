@@ -26,7 +26,7 @@ export function TopbarMobileMenu({ unreadCount }: { unreadCount: number }) {
   const [themePref, chooseTheme] = useThemePref();
 
   if (!themePref) {
-    return <div className="h-9 w-9 sm:hidden" aria-hidden="true" />;
+    return <div className="h-12 w-12 sm:hidden" aria-hidden="true" />;
   }
 
   return (
@@ -35,10 +35,10 @@ export function TopbarMobileMenu({ unreadCount }: { unreadCount: number }) {
         align="right"
         trigger={
           <span
-            className="relative flex h-9 w-9 items-center justify-center rounded-lg text-warm-gray transition-colors hover:bg-ink/5 hover:text-ink"
+            className="relative flex h-12 w-12 items-center justify-center rounded-full text-warm-gray transition-colors hover:bg-ink/5 hover:text-ink"
             aria-label={t('notifications')}
           >
-            <Bell size={18} />
+            <Bell size={24} />
             {unreadCount > 0 && (
               <Badge tone="accent" className="absolute right-0.5 top-0.5 min-w-[1.1rem] justify-center px-1">
                 {unreadCount}

@@ -170,7 +170,7 @@ export function OrdersExplorer({ orders, canManage }: { orders: Order[]; canMana
 
   return (
     <div className="space-y-4">
-      <div className="sticky top-16 z-30 -mx-4 space-y-3 bg-porcelain/95 px-4 py-3 backdrop-blur-sm sm:-mx-6 sm:px-6">
+      <div className="sticky top-[72px] z-30 sm:top-16 -mx-4 space-y-3 bg-porcelain/95 px-4 py-3 backdrop-blur-sm sm:-mx-6 sm:px-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-warm-gray" />

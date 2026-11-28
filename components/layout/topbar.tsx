@@ -26,16 +26,16 @@ export async function Topbar() {
   }
 
   return (
-    <header className="sticky top-0 z-40 flex h-16 items-center justify-between gap-3 border-b border-ink/[0.07] bg-surface/90 px-4 backdrop-blur-sm print:hidden sm:px-6">
+    <header className="sticky top-0 z-40 flex h-[72px] items-center justify-between gap-3 sm:h-16 border-b border-ink/[0.07] bg-surface/90 px-4 backdrop-blur-sm print:hidden sm:px-6">
       <div className="flex flex-1 items-center gap-2">
         {/* Telefonda: chapda tizim belgisi (Billz'dagi kabi) */}
         <Link href="/dashboard" className="flex items-center gap-2.5 sm:hidden" aria-label="Bosh sahifa">
-          <MerkoLogo height={30} />
+          <MerkoLogo height={38} />
         </Link>
         <TopbarSearch />
       </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-2">
+      <div className="flex items-center gap-2.5 sm:gap-2">
         {/* Desktop (sm+): til, mavzu va bildirishnoma alohida tugmalar. */}
         <div className="hidden items-center gap-1.5 sm:flex sm:gap-2">
           <LanguageSwitcher />
@@ -64,9 +64,9 @@ export async function Topbar() {
           <Link
             href="/settings"
             aria-label="Sozlamalar"
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-ink/[0.06] text-rose sm:hidden"
+            className="flex h-12 w-12 items-center justify-center rounded-full bg-ink/[0.06] text-rose sm:hidden"
           >
-            <Settings size={20} />
+            <Settings size={24} />
           </Link>
         )}
 

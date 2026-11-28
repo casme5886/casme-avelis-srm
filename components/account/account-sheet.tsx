@@ -41,7 +41,7 @@ export function AccountSheet({ fullName, storeName }: { fullName: string; storeN
         type="button"
         onClick={() => setOpen(true)}
         aria-label={t('profile')}
-        className="flex h-10 w-10 items-center justify-center rounded-full bg-rose text-[15px] font-semibold text-white"
+        className="flex h-12 w-12 items-center justify-center rounded-full bg-rose text-[17px] font-semibold text-white"
       >
         {initials}
       </button>
