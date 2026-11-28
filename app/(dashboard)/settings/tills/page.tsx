@@ -9,5 +9,5 @@ export default async function TillsSettingsPage() {
   if (!user) redirect('/login');
   if (user.role !== 'admin' || user.branchId) return <AdminOnlyCard />;
   const [branches, tills] = await Promise.all([listAllBranchesAction(), listAllTillsAction()]);
-  return <TillsManager branches={branches as any[]} tills={tills as any[]} />;
+  return <TillsManager branches={(branches as any[]).filter((b) => b.is_active)} tills={tills as any[]} />;
 }

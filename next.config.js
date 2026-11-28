@@ -17,6 +17,7 @@ const nextConfig = {
     ],
   },
   experimental: {
+    instrumentationHook: true,
     serverActions: {
       // POS savatidagi ko'p mahsulotli order va rasm URL'lari uchun
       // standart 1mb chegarasi ba'zan yetmasligi mumkin
