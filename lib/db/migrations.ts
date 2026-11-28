@@ -29,4 +29,8 @@ export const APP_MIGRATIONS: { id: string; sql: string }[] = [
       update company_settings set module_web_orders = true;
     `,
   },
+  {
+    id: '2026-11-28-03-web-orders-off',
+    sql: `update company_settings set module_web_orders = false;`,
+  },
 ];
