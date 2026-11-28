@@ -7,10 +7,10 @@
   --ink: 28 25 23;           /* #1C1917 — asosiy matn */
   --porcelain: 250 247 245;  /* #FAF7F5 — fon */
   --surface: 255 255 255;    /* karta/panel foni */
-  /* Asosiy urg'u rangi (nomi tarixan "rose"). Betaraf ko'k — har qanday biznesga mos.
+  /* Asosiy urg'u rangi (nomi tarixan "rose"). Betaraf indigo — har qanday biznesga mos.
      Keyinchalik har bir mijoz o'z brend rangini shu o'zgaruvchi orqali tanlashi mumkin. */
-  --rose: 37 99 235;         /* #2563EB — asosiy amal (CTA, faol holat) */
-  --rose-soft: 219 234 254;  /* urg'u rangining yumshoq foni (badge/hover) */
+  --rose: 79 70 229;         /* #4F46E5 (indigo) — asosiy amal (CTA, faol holat) */
+  --rose-soft: 224 231 255;  /* urg'u rangining yumshoq foni (badge/hover) */
   --sage: 91 123 108;        /* #5B7B6C — musbat/qoldiq bor */
   --sage-soft: 226 233 229;
   --amber: 201 122 43;       /* #C97A2B — ogohlantirish/kam qoldiq */
@@ -46,8 +46,8 @@
   --ink: 250 247 245;
   --porcelain: 20 18 17;
   --surface: 32 29 27;
-  --rose: 96 165 250;
-  --rose-soft: 23 37 64;
+  --rose: 129 140 248;
+  --rose-soft: 30 27 75;
   --sage: 141 173 156;
   --sage-soft: 34 45 39;
   --amber: 224 163 96;
