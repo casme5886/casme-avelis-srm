@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { NavList } from './nav-list';
-import { getBottomNavItems, MORE_NAV_ICON } from './nav-config';
+import { getBottomNavItems } from './nav-config';
+import { BottomNavGlyph } from './bottom-nav-glyphs';
 import { useFocusTrap } from '@/lib/hooks/use-focus-trap';
 import { useTranslation } from '@/lib/i18n/language-context';
 import type { UserRole } from '@/lib/auth/get-current-user';
@@ -28,7 +29,6 @@ export function BottomNav({ role }: { role: UserRole }) {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   const items = getBottomNavItems(role);
-  const MoreIcon = MORE_NAV_ICON;
 
   function closeMenu() {
     setIsMenuOpen(false);
@@ -50,7 +50,7 @@ export function BottomNav({ role }: { role: UserRole }) {
     <>
       <nav
         aria-label="Asosiy navigatsiya"
-        className="fixed inset-x-0 bottom-0 z-40 flex items-stretch border-t border-ink/10 bg-surface/95 backdrop-blur-sm shadow-[0_-2px_10px_rgba(0,0,0,0.04)] print:hidden md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 flex items-stretch border-t border-ink/5 bg-surface/95 px-1 backdrop-blur-sm shadow-[0_-4px_16px_rgba(0,0,0,0.04)] print:hidden md:hidden"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         {items.map((item) => {
@@ -61,13 +61,17 @@ export function BottomNav({ role }: { role: UserRole }) {
               key={item.href}
               href={item.href}
               className={cn(
-                'flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-medium transition-colors',
-                isActive ? 'text-rose' : 'text-warm-gray'
+                'flex min-h-[64px] min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 py-2 text-[12px] font-medium transition-colors active:scale-95',
+                isActive ? 'text-rose' : 'text-slate-400 dark:text-slate-500'
               )}
               aria-current={isActive ? 'page' : undefined}
             >
-              <Icon size={20} strokeWidth={isActive ? 2.25 : 1.75} />
-              <span className="truncate">{t(item.labelKey)}</span>
+              {item.glyph ? (
+                <BottomNavGlyph name={item.glyph} />
+              ) : (
+                <Icon size={24} strokeWidth={isActive ? 2.25 : 1.9} />
+              )}
+              <span className="max-w-full truncate">{t(item.labelKey)}</span>
             </Link>
           );
         })}
@@ -78,12 +82,12 @@ export function BottomNav({ role }: { role: UserRole }) {
           aria-label={t('nav_more')}
           aria-expanded={isMenuOpen}
           className={cn(
-            'flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-medium transition-colors',
-            isMenuOpen ? 'text-rose' : 'text-warm-gray'
+            'flex min-h-[64px] min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 py-2 text-[12px] font-medium transition-colors active:scale-95',
+            isMenuOpen ? 'text-rose' : 'text-slate-400 dark:text-slate-500'
           )}
         >
-          <MoreIcon size={20} strokeWidth={isMenuOpen ? 2.25 : 1.75} />
-          <span className="truncate">{t('nav_more')}</span>
+          <BottomNavGlyph name="menu" />
+          <span className="max-w-full truncate">{t('nav_more')}</span>
         </button>
       </nav>
 

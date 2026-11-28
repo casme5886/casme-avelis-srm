@@ -45,6 +45,9 @@ export const translations = {
     nav_employees: 'Xodimlar',
     nav_settings: 'Sozlamalar',
     nav_more: 'Menyu',
+    bnav_home: 'Asosiy',
+    bnav_catalog: 'Katalog',
+    bnav_sale: 'Sotuv',
 
     // ---- Topbar / UserMenu ----
     search_placeholder: 'Mahsulot, order raqami yoki mijoz qidirish...',
@@ -1135,6 +1138,9 @@ export const translations = {
     nav_employees: 'Сотрудники',
     nav_settings: 'Настройки',
     nav_more: 'Меню',
+    bnav_home: 'Главная',
+    bnav_catalog: 'Каталог',
+    bnav_sale: 'Продажа',
 
     search_placeholder: 'Поиск товара, номера заказа или клиента...',
     profile: 'Профиль',
@@ -2149,7 +2155,10 @@ export const translations = {
     nav_accounting: 'Accounting Period',
     nav_employees: 'Employees',
     nav_settings: 'Settings',
-    nav_more: 'More',
+    nav_more: 'Menu',
+    bnav_home: 'Home',
+    bnav_catalog: 'Catalog',
+    bnav_sale: 'Sale',
 
     search_placeholder: 'Search product, order number or customer...',
     profile: 'Profile',

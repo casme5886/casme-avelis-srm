@@ -1,3 +1,4 @@
+import type { BottomGlyph } from './bottom-nav-glyphs';
 import type { UserRole } from '@/lib/auth/get-current-user';
 import type { LucideIcon } from 'lucide-react';
 import type { TranslationKey } from '@/lib/i18n/translations';
@@ -110,6 +111,8 @@ export type BottomNavItem = {
   href: string;
   labelKey: TranslationKey;
   icon: LucideIcon;
+  /** Bo'yalgan (filled) ikonka — bo'lsa, `icon` o'rniga chiziladi. */
+  glyph?: BottomGlyph;
 };
 
 /**
@@ -119,32 +122,32 @@ export type BottomNavItem = {
  */
 const BOTTOM_NAV_BY_ROLE: Record<UserRole, BottomNavItem[]> = {
   admin: [
-    { href: '/dashboard', labelKey: 'nav_dashboard', icon: LayoutDashboard },
-    { href: '/products', labelKey: 'nav_products', icon: Box },
-    { href: '/pos', labelKey: 'nav_pos', icon: ShoppingCart },
-    { href: '/reports/sales', labelKey: 'nav_transactions', icon: Receipt },
+    { href: '/dashboard', labelKey: 'bnav_home', icon: LayoutDashboard, glyph: 'home' },
+    { href: '/products', labelKey: 'bnav_catalog', icon: Box, glyph: 'catalog' },
+    { href: '/pos', labelKey: 'bnav_sale', icon: ShoppingCart, glyph: 'sale' },
+    { href: '/reports/sales', labelKey: 'nav_transactions', icon: Receipt, glyph: 'transactions' },
   ],
   menejer: [
-    { href: '/dashboard', labelKey: 'nav_dashboard', icon: LayoutDashboard },
-    { href: '/products', labelKey: 'nav_products', icon: Box },
-    { href: '/pos', labelKey: 'nav_pos', icon: ShoppingCart },
-    { href: '/reports/sales', labelKey: 'nav_transactions', icon: Receipt },
+    { href: '/dashboard', labelKey: 'bnav_home', icon: LayoutDashboard, glyph: 'home' },
+    { href: '/products', labelKey: 'bnav_catalog', icon: Box, glyph: 'catalog' },
+    { href: '/pos', labelKey: 'bnav_sale', icon: ShoppingCart, glyph: 'sale' },
+    { href: '/reports/sales', labelKey: 'nav_transactions', icon: Receipt, glyph: 'transactions' },
   ],
   kassir: [
-    { href: '/dashboard', labelKey: 'nav_dashboard', icon: LayoutDashboard },
-    { href: '/pos', labelKey: 'nav_pos', icon: ShoppingCart },
+    { href: '/dashboard', labelKey: 'bnav_home', icon: LayoutDashboard, glyph: 'home' },
+    { href: '/pos', labelKey: 'bnav_sale', icon: ShoppingCart, glyph: 'sale' },
     { href: '/customers', labelKey: 'nav_customers', icon: Users },
     { href: '/returns', labelKey: 'nav_returns', icon: Undo2 },
   ],
   omborchi: [
-    { href: '/dashboard', labelKey: 'nav_dashboard', icon: LayoutDashboard },
-    { href: '/products', labelKey: 'nav_products', icon: Box },
+    { href: '/dashboard', labelKey: 'bnav_home', icon: LayoutDashboard, glyph: 'home' },
+    { href: '/products', labelKey: 'bnav_catalog', icon: Box, glyph: 'catalog' },
     { href: '/warehouse/stock', labelKey: 'nav_warehouse_stock', icon: Warehouse },
     { href: '/suppliers', labelKey: 'nav_suppliers', icon: Truck },
   ],
   operator: [
-    { href: '/dashboard', labelKey: 'nav_dashboard', icon: LayoutDashboard },
-    { href: '/products', labelKey: 'nav_products', icon: Box },
+    { href: '/dashboard', labelKey: 'bnav_home', icon: LayoutDashboard, glyph: 'home' },
+    { href: '/products', labelKey: 'bnav_catalog', icon: Box, glyph: 'catalog' },
     { href: '/orders/casme', labelKey: 'nav_casme', icon: ShoppingBag },
     { href: '/customers', labelKey: 'nav_customers', icon: Users },
   ],
