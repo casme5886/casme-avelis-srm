@@ -8,7 +8,6 @@ import { UserMenu } from '@/components/layout/user-menu';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { LanguageSwitcher } from '@/components/layout/language-switcher';
 import { TopbarSearch } from '@/components/layout/topbar-search';
-import { TopbarMobileMenu } from '@/components/layout/topbar-mobile-menu';
 import { AccountSheet } from '@/components/account/account-sheet';
 import { getAccountSummaryAction } from '@/lib/actions/account';
 
@@ -55,10 +54,6 @@ export async function Topbar() {
           </a>
         </div>
 
-        {/* ✅ YANGI: mobilda (sm dan kichik) til / mavzu / bildirishnoma
-            bitta tugma ostiga yig'iladi — eksport tugmalaridagi bilan
-            bir xil uslub (joy tejash uchun). */}
-        <TopbarMobileMenu unreadCount={unreadCount} />
 
         {user && (
           <Link
