@@ -1,5 +1,3 @@
-import { randomBytes } from 'crypto';
-
 /**
  * Ichki rejalashtiruvchi — Vercel Cron o'rniga (o'z serverimizda).
  * Server ishga tushganda (instrumentation.ts) bir marta yoqiladi va har
@@ -93,7 +91,7 @@ async function monitorTick() {
 export function startScheduler() {
   if (g.__merkoScheduler) return;
   g.__merkoScheduler = true;
-  if (!process.env.CRON_SECRET) process.env.CRON_SECRET = randomBytes(24).toString('hex');
+  if (!process.env.CRON_SECRET) process.env.CRON_SECRET = Array.from(globalThis.crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
 
   let last = '';
   setInterval(() => {
