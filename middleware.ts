@@ -1,4 +1,5 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
+import { AUTH_COOKIE_NAME, serverSupabaseUrl } from '@/lib/supabase/config';
 import { NextResponse, type NextRequest } from 'next/server';
 
 /**
@@ -16,9 +17,10 @@ export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    serverSupabaseUrl(),
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      cookieOptions: { name: AUTH_COOKIE_NAME },
       cookies: {
         getAll() {
           return request.cookies.getAll();
@@ -34,8 +36,13 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  // Sessiyani yangilaydi (token muddati tugagan bo'lsa yangilaydi)
-  await supabase.auth.getUser();
+  // Sessiyani yangilaydi (token muddati tugagan bo'lsa yangilaydi).
+  // ✅ TEZLIK: getUser() har so'rovda Auth serverga borardi; getSession() esa
+  // cookie'dagi tokenni o'qiydi va faqat muddati tugaganda yangilaydi.
+  // Xavfsizlik shu bilan pasaymaydi: middleware ruxsat bermaydi/bermaydi
+  // ham — foydalanuvchi har sahifada getCurrentUser() (getUser) va har
+  // Server Action'da requireRole() orqali haqiqiy tekshiriladi.
+  await supabase.auth.getSession();
 
   return response;
 }

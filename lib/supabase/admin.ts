@@ -1,4 +1,5 @@
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
+import { serverSupabaseUrl } from '@/lib/supabase/config';
 
 /**
  * SERVICE-ROLE client — RLS'NI TO'LIQ BYPASS QILADI.
@@ -22,7 +23,7 @@ import { createClient as createSupabaseClient } from '@supabase/supabase-js';
  */
 export function createAdminClient() {
   return createSupabaseClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    serverSupabaseUrl(),
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
     {
       auth: {
