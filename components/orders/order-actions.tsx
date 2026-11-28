@@ -1,5 +1,7 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/confirm-dialog';
+
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -83,7 +85,7 @@ export function OrderActions({
   }
 
   async function handleCancel() {
-    if (!confirm(t('confirm_cancel_order'))) return;
+    if (!await confirmDialog(t('confirm_cancel_order'))) return;
     setError(null);
     setIsPending(true);
     try {

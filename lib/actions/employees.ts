@@ -842,10 +842,12 @@ const updateTillSchema = z.object({
   isActive: z.boolean().optional(),
 });
 
-export async function updateTillAction(input: z.input<typeof updateTillSchema>) {
+// Bu ikki action xatoni `throw` qilmaydi, `{ error }` qaytaradi: production'da
+// Next.js tashlangan xato matnini yashiradi, foydalanuvchi esa aniq sababni ko'rishi kerak.
+export async function updateTillAction(input: z.input<typeof updateTillSchema>): Promise<{ error?: string }> {
   await requireGlobalAdmin();
   const parsed = updateTillSchema.safeParse(input);
-  if (!parsed.success) throw formatZodError(parsed.error);
+  if (!parsed.success) return { error: "Ma'lumot noto'g'ri" };
   const d = parsed.data;
 
   const patch: Record<string, unknown> = {};
@@ -854,16 +856,17 @@ export async function updateTillAction(input: z.input<typeof updateTillSchema>) 
 
   const supabase = await createClient();
   const { data: updated, error } = await supabase.from('tills').update(patch).eq('id', d.tillId).select('id');
-  if (error) throw new Error(error.message);
-  if (!updated || updated.length === 0) throw new Error("O'zgartirish saqlanmadi (ruxsat yo'q)");
+  if (error) return { error: error.message };
+  if (!updated || updated.length === 0) return { error: "O'zgartirish saqlanmadi (ruxsat yo'q)" };
   revalidatePath('/settings/tills');
   revalidatePath('/pos');
+  return {};
 }
 
-export async function deleteTillAction(tillId: string) {
+export async function deleteTillAction(tillId: string): Promise<{ error?: string }> {
   await requireGlobalAdmin();
   const parsed = z.string().uuid().safeParse(tillId);
-  if (!parsed.success) throw formatZodError(parsed.error);
+  if (!parsed.success) return { error: "Ma'lumot noto'g'ri" };
 
   const supabase = await createClient();
   const [shifts, orders, staff] = await Promise.all([
@@ -872,17 +875,18 @@ export async function deleteTillAction(tillId: string) {
     supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('till_id', tillId),
   ]);
   if ((shifts.count ?? 0) > 0 || (orders.count ?? 0) > 0) {
-    throw new Error("Bu kassada smena yoki sotuvlar bo'lgan — o'chirib bo'lmaydi, faqat nofaol qilish mumkin.");
+    return { error: "Bu kassada smena yoki sotuvlar bo'lgan — o'chirib bo'lmaydi. O'ng tomondagi almashtirgich bilan o'chirib qo'ying." };
   }
   if ((staff.count ?? 0) > 0) {
-    throw new Error('Bu kassaga xodim biriktirilgan — avval xodimni boshqa kassaga o\'tkazing.');
+    return { error: "Bu kassaga xodim biriktirilgan — avval xodimni boshqa kassaga o'tkazing." };
   }
 
   // tills jadvalida DELETE uchun RLS qoidasi yo'q (ataylab) — shuning uchun
   // tekshiruvlardan keyin service-role orqali o'chiriladi va natija tasdiqlanadi.
   const { data: removed, error } = await createAdminClient().from('tills').delete().eq('id', tillId).select('id');
-  if (error) throw new Error(error.message);
-  if (!removed || removed.length === 0) throw new Error("Kassa o'chirilmadi");
+  if (error) return { error: error.message };
+  if (!removed || removed.length === 0) return { error: "Kassa o'chirilmadi" };
   revalidatePath('/settings/tills');
   revalidatePath('/pos');
+  return {};
 }

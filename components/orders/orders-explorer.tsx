@@ -1,5 +1,7 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/confirm-dialog';
+
 import { useMemo, useState, useTransition } from 'react';
 import {
   Search,
@@ -149,8 +151,8 @@ export function OrdersExplorer({ orders, canManage }: { orders: Order[]; canMana
     Sana: o.created_at,
   }));
 
-  function handleBulkCancel() {
-    if (!confirm(`${selectedIds.size}`)) return;
+  async function handleBulkCancel() {
+    if (!await confirmDialog(`${selectedIds.size}`)) return;
     startTransition(async () => {
       let ok = 0;
       for (const id of selectedIds) {

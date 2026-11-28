@@ -1,5 +1,7 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/confirm-dialog';
+
 import { useMemo, useState, useTransition, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -258,8 +260,8 @@ export function ProductExplorer({
     });
   }
 
-  function handleBulkArchive() {
-    if (!confirm(`${selectedIds.size} ${t('selected_count')}`)) return;
+  async function handleBulkArchive() {
+    if (!await confirmDialog(`${selectedIds.size} ${t('selected_count')}`)) return;
     startTransition(async () => {
       let ok = 0;
       for (const id of selectedIds) {

@@ -28,7 +28,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const showToast = useCallback(
-    (message: string, tone: ToastTone = 'info') => {
+    (rawMessage: string, tone: ToastTone = 'info') => {
+      // Production'da Next.js server xatosi matnini yashiradi va inglizcha uzun
+      // texnik matn chiqaradi — foydalanuvchiga tushunarli qisqa xabar ko'rsatamiz.
+      const message = /Server Components render|digest property/i.test(rawMessage)
+        ? "Amal bajarilmadi. Qaytadan urinib ko'ring yoki administratorga murojaat qiling."
+        : rawMessage;
       const id = crypto.randomUUID();
       setToasts((prev) => [...prev, { id, message, tone }]);
       setTimeout(() => dismissToast(id), 4000);

@@ -1,5 +1,7 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/confirm-dialog';
+
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -56,7 +58,7 @@ export function PaymentMethodsPanel({ methods: initial }: { methods: PaymentMeth
   }
 
   async function handleDelete(method: PaymentMethod) {
-    if (!confirm(`"${method.display_name}"?`)) return;
+    if (!await confirmDialog(`"${method.display_name}"?`)) return;
     setError(null);
     try {
       await deletePaymentMethodAction(method.id);

@@ -1,5 +1,7 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/confirm-dialog';
+
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search, Plus, Minus, X, ShoppingCart, ImageOff, Wallet, Trash2, Layers, LogOut, Percent, PauseCircle, Gift, CreditCard, Barcode } from 'lucide-react';
@@ -479,7 +481,7 @@ export function PosClient({
     });
   }
 
-  function handleCloseShift() {
+  async function handleCloseShift() {
     if (!shift) return;
     setCloseShiftError(null);
     const cash = Number(closingCash);
@@ -487,7 +489,7 @@ export function PosClient({
       setCloseShiftError(t('pos_invalid_cash'));
       return;
     }
-    if (!confirm(t('confirm_close_shift'))) return;
+    if (!await confirmDialog(t('confirm_close_shift'))) return;
 
     setIsClosingShift(true);
     startTransition(async () => {

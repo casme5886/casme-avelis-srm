@@ -1,5 +1,7 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/confirm-dialog';
+
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -55,7 +57,7 @@ export function EmployeesPageBody({
   const [isCalculating, setIsCalculating] = useState(false);
 
   async function handleCalculatePayroll() {
-    if (!confirm(t('confirm_calculate_payroll'))) return;
+    if (!await confirmDialog(t('confirm_calculate_payroll'))) return;
     setIsCalculating(true);
     try {
       const now = new Date();

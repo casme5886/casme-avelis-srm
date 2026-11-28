@@ -1,5 +1,7 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/confirm-dialog';
+
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search, ImageOff } from 'lucide-react';
@@ -66,7 +68,7 @@ export function InventoryCountDetailBody({
   }
 
   async function handleClose() {
-    if (!confirm(t('confirm_close_count'))) return;
+    if (!await confirmDialog(t('confirm_close_count'))) return;
     setError(null);
     setIsPending(true);
     try {

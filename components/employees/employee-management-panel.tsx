@@ -1,5 +1,7 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/confirm-dialog';
+
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -246,7 +248,7 @@ function ActivationSection({
   const [isPending, setIsPending] = useState(false);
 
   async function handleToggle() {
-    if (isActive && !confirm(t('confirm_deactivate'))) return;
+    if (isActive && !await confirmDialog(t('confirm_deactivate'))) return;
     setError(null);
     setIsPending(true);
     try {

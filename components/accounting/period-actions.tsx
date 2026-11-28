@@ -1,5 +1,7 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/confirm-dialog';
+
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { closeAccountingPeriodAction, reopenAccountingPeriodAction } from '@/lib/actions/accounting';
@@ -35,7 +37,7 @@ export function PeriodActions({
     const today = new Date().toISOString().slice(0, 10);
     const includesToday = periodEnd ? periodEnd >= today : false;
     const message = includesToday ? t('confirm_close_period_includes_today') : t('confirm_close_period');
-    if (!confirm(message)) {
+    if (!await confirmDialog(message)) {
       return;
     }
     setError(null);

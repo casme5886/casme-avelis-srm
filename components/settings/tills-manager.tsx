@@ -7,6 +7,7 @@ import { useTranslation } from '@/lib/i18n/language-context';
 import { useToast } from '@/lib/hooks/use-toast';
 import { createTillAction, updateTillAction, deleteTillAction } from '@/lib/actions/employees';
 import { SettingsGroup } from '@/components/settings/ios-list';
+import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { SettingsSectionPage } from '@/components/settings/settings-section-page';
 
 type Branch = { id: string; name: string };
@@ -48,7 +49,11 @@ export function TillsManager({ branches, tills }: { branches: Branch[]; tills: T
   function run(fn: () => Promise<unknown>, okMsg: string) {
     start(async () => {
       try {
-        await fn();
+        const res = (await fn()) as { error?: string } | undefined;
+        if (res && typeof res === 'object' && 'error' in res && res.error) {
+          showToast(res.error, 'error');
+          return;
+        }
         showToast(okMsg, 'success');
         router.refresh();
       } catch (e) {
@@ -110,8 +115,12 @@ export function TillsManager({ branches, tills }: { branches: Branch[]; tills: T
                         type="button"
                         aria-label={t('delete')}
                         disabled={pending}
-                        onClick={() => {
-                          if (!window.confirm(`${till.name} — ${t('till_delete_confirm')}`)) return;
+                        onClick={async () => {
+                          const ok = await confirmDialog(t('till_delete_confirm'), {
+                            title: till.name,
+                            confirmText: t('confirm_delete'),
+                          });
+                          if (!ok) return;
                           run(() => deleteTillAction(till.id), t('deleted_success'));
                         }}
                         className="flex h-9 w-9 items-center justify-center rounded-full text-danger/80 hover:bg-danger/10"

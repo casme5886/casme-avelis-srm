@@ -1,5 +1,7 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/confirm-dialog';
+
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { z } from 'zod';
@@ -138,7 +140,7 @@ export function ProductEditForm({
   }
 
   async function handleArchive() {
-    if (!confirm(t('archive_confirm_named').replace('{name}', product.name_i18n.uz))) return;
+    if (!await confirmDialog(t('archive_confirm_named').replace('{name}', product.name_i18n.uz))) return;
     setIsSubmitting(true);
     try {
       await archiveProductAction(product.id);

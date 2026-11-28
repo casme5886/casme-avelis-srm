@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { Inter, IBM_Plex_Mono } from 'next/font/google';
 import './globals.css';
 import { LanguageProvider } from '@/lib/i18n/language-context';
+import { ConfirmHost } from '@/components/ui/confirm-dialog';
 
 // iOS uslubi: asosiy shrift — qurilmaning tizim shrifti (iPhone/Mac'da SF Pro).
 // Inter faqat SF yo'q qurilmalar (Windows/Android) uchun zaxira.
@@ -48,7 +49,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="font-sans antialiased">
-        <LanguageProvider>{children}</LanguageProvider>
+        <LanguageProvider>
+          {children}
+          <ConfirmHost />
+        </LanguageProvider>
       </body>
     </html>
   );

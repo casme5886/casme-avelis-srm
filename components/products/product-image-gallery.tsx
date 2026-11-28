@@ -1,5 +1,7 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/confirm-dialog';
+
 import { useState, useCallback } from 'react';
 import {
   uploadProductImageAction,
@@ -115,7 +117,7 @@ export function ProductImageGallery({
   }
 
   async function handleDelete(imageId: string) {
-    if (!confirm(t('delete_confirm_image'))) return;
+    if (!await confirmDialog(t('delete_confirm_image'))) return;
     try {
       await deleteProductImageAction(imageId);
       setImages((prev) => prev.filter((i) => i.id !== imageId));

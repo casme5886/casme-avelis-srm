@@ -1,5 +1,7 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/confirm-dialog';
+
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { archiveSupplierAction } from '@/lib/actions/suppliers';
@@ -13,7 +15,7 @@ export function SupplierArchiveButton({ supplierId, name }: { supplierId: string
   const [isPending, setIsPending] = useState(false);
 
   async function handleArchive() {
-    if (!confirm(t('confirm_archive').replace('{name}', name))) return;
+    if (!await confirmDialog(t('confirm_archive').replace('{name}', name))) return;
     setIsPending(true);
     try {
       await archiveSupplierAction(supplierId);

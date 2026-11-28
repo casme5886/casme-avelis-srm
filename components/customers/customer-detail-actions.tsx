@@ -1,5 +1,7 @@
 'use client';
 
+import { confirmDialog } from '@/components/ui/confirm-dialog';
+
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { payCustomerDebtAction, deleteCustomerAction } from '@/lib/actions/customers';
@@ -58,7 +60,7 @@ export function CustomerDetailActions({
   }
 
   async function handleArchive() {
-    if (!confirm(t('confirm_archive_customer'))) return;
+    if (!await confirmDialog(t('confirm_archive_customer'))) return;
     try {
       await deleteCustomerAction(customerId);
       router.push('/customers');
