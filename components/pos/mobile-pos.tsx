@@ -18,9 +18,11 @@ import {
   PauseCircle,
   LogOut,
   Check,
+  StickyNote,
 } from 'lucide-react';
 import { AccountSheet } from '@/components/account/account-sheet';
-import { CustomerPicker } from '@/components/pos/customer-picker';
+import { CustomerPage, SellerPage, DiscountPage, NotePage, PromoSheet } from '@/components/pos/mobile-pos-pages';
+import { listPosSellersAction } from '@/lib/actions/pos';
 import { Modal } from '@/components/ui/modal';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { useTranslation } from '@/lib/i18n/language-context';
@@ -57,6 +59,7 @@ export type MobileCartLine = {
 type PaymentMethod = { id: string; code: string; display_name: string };
 type SelectedCustomer = { id: string; fullName: string; phone: string; bonusBalance: number };
 export type MobilePayment = { payment_type: string; amount: number };
+export type MobileSaleExtras = { sellerId?: string; comment?: string };
 
 const UZS = 'UZS';
 
@@ -213,7 +216,7 @@ export function MobilePos({
   total: number;
   isPending: boolean;
   error: string | null;
-  onSubmit: (payments: MobilePayment[]) => Promise<boolean>;
+  onSubmit: (payments: MobilePayment[], extras: MobileSaleExtras) => Promise<boolean>;
   heldSales: { id: string; count: number; label: string }[];
   onHold: () => void;
   onRestoreHeld: (id: string) => void;
@@ -223,7 +226,11 @@ export function MobilePos({
   const { t } = useTranslation();
   const [screen, setScreen] = useState<'cart' | 'checkout'>('cart');
   const [tab, setTab] = useState<'details' | 'payment'>('details');
-  const [sheet, setSheet] = useState<null | 'more' | 'customer' | 'discount' | 'promo' | 'bonus' | 'close'>(null);
+  const [sheet, setSheet] = useState<null | 'more' | 'bonus' | 'close'>(null);
+  const [page, setPage] = useState<null | 'customer' | 'seller' | 'discount' | 'promo' | 'note'>(null);
+  const [sellers, setSellers] = useState<{ id: string; fullName: string }[] | null>(null);
+  const [seller, setSeller] = useState<{ id: string | null; fullName: string } | null>({ id: null, fullName: cashierName });
+  const [note, setNote] = useState('');
   const [draft, setDraft] = useState('');
   const [draftMode, setDraftMode] = useState<'percent' | 'amount'>('percent');
   const [txNo, setTxNo] = useState('');
@@ -300,9 +307,11 @@ export function MobilePos({
       : selected
         ? [{ payment_type: selected, amount: singlePaid }]
         : [];
-    const ok = await onSubmit(payments);
+    const ok = await onSubmit(payments, { sellerId: seller?.id ?? undefined, comment: note || undefined });
     if (ok) {
       resetPayment();
+      setNote('');
+      setSeller({ id: null, fullName: cashierName });
       setScreen('cart');
     }
   }
@@ -507,10 +516,20 @@ export function MobilePos({
               title={t('pm_customer')}
               value={customer?.fullName}
               actionLabel={t('pm_add')}
-              onClick={() => setSheet('customer')}
+              onClick={() => setPage('customer')}
               onClear={() => onCustomer(null)}
             />
-            <DetailRow icon={<CashRegisterIcon />} title={t('pm_seller')} value={cashierName} actionLabel="" />
+            <DetailRow
+              icon={<CashRegisterIcon />}
+              title={t('pm_seller')}
+              value={seller?.fullName}
+              actionLabel={t('pm_add')}
+              onClick={() => {
+                setPage('seller');
+                if (sellers === null) listPosSellersAction().then(setSellers).catch(() => setSellers([]));
+              }}
+              onClear={() => setSeller(null)}
+            />
             <DetailRow
               icon={<Percent size={24} strokeWidth={2.6} />}
               title={t('pm_discount')}
@@ -522,11 +541,7 @@ export function MobilePos({
                   : null
               }
               actionLabel={t('pm_add')}
-              onClick={() => {
-                setDraftMode(discountMode);
-                setDraft(discountValue);
-                setSheet('discount');
-              }}
+              onClick={() => setPage('discount')}
               onClear={() => onDiscount(discountMode, '')}
             />
             <DetailRow
@@ -534,11 +549,16 @@ export function MobilePos({
               title={t('pm_promo')}
               value={promoCode || null}
               actionLabel={t('pm_add')}
-              onClick={() => {
-                setDraft(promoCode);
-                setSheet('promo');
-              }}
+              onClick={() => setPage('promo')}
               onClear={() => onPromo('')}
+            />
+            <DetailRow
+              icon={<StickyNote size={24} fill="currentColor" stroke="white" />}
+              title={t('pm_note')}
+              value={note || null}
+              actionLabel={t('pm_add')}
+              onClick={() => setPage('note')}
+              onClear={() => setNote('')}
             />
             {customer && bonusBalance > 0 && (
               <DetailRow
@@ -798,79 +818,8 @@ export function MobilePos({
         </div>
       </Modal>
 
-      <Modal isOpen={sheet === 'customer'} onClose={() => setSheet(null)} title={t('pm_customer')} size="sm">
-        <CustomerPicker
-          selected={customer}
-          onSelect={(c) => {
-            onCustomer(c);
-            setSheet(null);
-          }}
-          onClear={() => onCustomer(null)}
-        />
-      </Modal>
 
-      <Modal isOpen={sheet === 'discount'} onClose={() => setSheet(null)} title={t('pm_discount')} size="sm">
-        <div className="space-y-3">
-          <div className="grid grid-cols-2 rounded-full bg-ink/[0.06] p-1">
-            {(['percent', 'amount'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setDraftMode(m)}
-                className={`h-10 rounded-full text-[15px] font-medium ${draftMode === m ? 'bg-surface text-ink shadow' : 'text-warm-gray'}`}
-              >
-                {m === 'percent' ? `${t('pm_percent')} %` : `${t('pm_amount')} ${UZS}`}
-              </button>
-            ))}
-          </div>
-          <input
-            autoFocus
-            inputMode="decimal"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value.replace(/[^\d.]/g, ''))}
-            className="h-14 w-full rounded-2xl bg-ink/[0.06] px-4 text-[22px] font-semibold text-ink outline-none focus:ring-2 focus:ring-rose/40"
-          />
-          {draftMode === 'percent' && (
-            <div className="grid grid-cols-4 gap-2">
-              {[3, 5, 10, 15].map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setDraft(String(p))}
-                  className={`h-11 rounded-xl text-[15px] font-semibold ${draft === String(p) ? 'bg-rose text-white' : 'bg-ink/[0.06] text-ink'}`}
-                >
-                  {p}%
-                </button>
-              ))}
-            </div>
-          )}
-          <SheetButton
-            label={t('pm_apply')}
-            onClick={() => {
-              onDiscount(draftMode, draft);
-              setSheet(null);
-            }}
-          />
-        </div>
-      </Modal>
 
-      <Modal isOpen={sheet === 'promo'} onClose={() => setSheet(null)} title={t('pm_promo')} size="sm">
-        <div className="space-y-3">
-          <input
-            autoFocus
-            value={draft}
-            onChange={(e) => setDraft(e.target.value.toUpperCase())}
-            className="h-14 w-full rounded-2xl bg-ink/[0.06] px-4 text-[20px] font-semibold uppercase tracking-wide text-ink outline-none focus:ring-2 focus:ring-rose/40"
-          />
-          <SheetButton
-            label={t('pm_apply')}
-            onClick={() => {
-              onPromo(draft.trim());
-              setSheet(null);
-            }}
-          />
-        </div>
-      </Modal>
 
       <Modal isOpen={sheet === 'bonus'} onClose={() => setSheet(null)} title={t('pm_bonus')} size="sm">
         <div className="space-y-3">
@@ -923,6 +872,57 @@ export function MobilePos({
       {cartScreen}
       {screen === 'checkout' && checkoutScreen}
       {sheets}
+      {page === 'customer' && (
+        <CustomerPage
+          onBack={() => setPage(null)}
+          onPick={(c) => {
+            onCustomer(c);
+            setPage(null);
+          }}
+        />
+      )}
+      {page === 'seller' && (
+        <SellerPage
+          sellers={sellers}
+          selectedId={seller?.id ?? null}
+          onBack={() => setPage(null)}
+          onPick={(x) => {
+            setSeller(x);
+            setPage(null);
+          }}
+        />
+      )}
+      {page === 'discount' && (
+        <DiscountPage
+          initialMode={discountMode}
+          initialValue={discountValue}
+          onBack={() => setPage(null)}
+          onApply={(m, v) => {
+            onDiscount(m, v);
+            setPage(null);
+          }}
+        />
+      )}
+      {page === 'note' && (
+        <NotePage
+          initial={note}
+          onBack={() => setPage(null)}
+          onApply={(v) => {
+            setNote(v);
+            setPage(null);
+          }}
+        />
+      )}
+      {page === 'promo' && (
+        <PromoSheet
+          initial={promoCode}
+          onClose={() => setPage(null)}
+          onApply={(v) => {
+            onPromo(v);
+            setPage(null);
+          }}
+        />
+      )}
     </div>
   );
 }

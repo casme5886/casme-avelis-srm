@@ -37,4 +37,12 @@ export const APP_MIGRATIONS: { id: string; sql: string }[] = [
     id: '2026-11-28-04-branch-online-orders',
     sql: `alter table branches add column if not exists online_orders boolean not null default false;`,
   },
+  {
+    id: '2026-11-29-01-pos-seller-note-customer-extra',
+    sql: `
+      alter table customers add column if not exists birth_date date;
+      alter table customers add column if not exists extra_phones text[] not null default '{}';
+      alter table orders add column if not exists seller_id uuid references profiles(id);
+    `,
+  },
 ];

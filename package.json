@@ -25,6 +25,7 @@
     "@zxing/library": "^0.23.0",
     "clsx": "^2.1.1",
     "jsbarcode": "^3.12.3",
+    "libphonenumber-js": "^1.13.17",
     "lucide-react": "^0.436.0",
     "next": "^14.2.5",
     "qrcode": "^1.5.4",

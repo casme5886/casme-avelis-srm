@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { requireRole, requireAuth } from '@/lib/auth/require-role';
 import { revalidatePath } from 'next/cache';
 import { safeNotify, notifyManagers } from '@/lib/telegram/notify';
@@ -22,6 +23,9 @@ type CreatePosSaleInput = {
   giftCardAmount?: number;
   /** ✅ YANGI: mijoz bonus balansidan ishlatiladigan summa */
   bonusRedeemAmount?: number;
+  /** Sotuvchi (kassirdan boshqa bo'lishi mumkin) va sotuv izohi */
+  sellerId?: string;
+  comment?: string;
   /** Offline queue'dan sinxronlashda frontend generatsiya qilgan barqaror ID */
   clientGeneratedId?: string;
 };
@@ -62,6 +66,17 @@ export async function createPosSaleAction(input: CreatePosSaleInput) {
     // qoldiq yo'q...") to'g'ridan-to'g'ri foydalanuvchiga tushunarli —
     // shuning uchun qayta formatlanmasdan uzatiladi.
     throw new Error(error.message);
+  }
+
+  // Sotuvchi va izoh — RPC qabul qilmaydi, shuning uchun sotuvdan keyin
+  // yoziladi (faqat shu kassir hozir yaratgan buyurtmaga).
+  const row = data?.[0];
+  if (row?.out_order_id && (input.sellerId || input.comment)) {
+    const admin = createAdminClient();
+    const patch: Record<string, unknown> = {};
+    if (input.sellerId) patch.seller_id = input.sellerId;
+    if (input.comment) patch.comment = input.comment.slice(0, 500);
+    await admin.from('orders').update(patch).eq('id', row.out_order_id).eq('cashier_id', user.id);
   }
 
   revalidatePath('/pos');
@@ -207,4 +222,17 @@ export async function getFrequentlySoldProductIdsAction(limit = 8) {
   if (error) throw new Error(error.message);
 
   return (data ?? []).map((row: any) => row.product_id as string);
+}
+
+/** Kassada "Sotuvchi" tanlash uchun — faol xodimlar (faqat ism). */
+export async function listPosSellersAction(): Promise<{ id: string; fullName: string }[]> {
+  await requireRole(['admin', 'menejer', 'kassir']);
+  const admin = createAdminClient();
+  const { data } = await admin
+    .from('profiles')
+    .select('id, full_name, role, is_active')
+    .eq('is_active', true)
+    .in('role', ['admin', 'menejer', 'kassir'])
+    .order('full_name');
+  return ((data ?? []) as any[]).map((p) => ({ id: p.id, fullName: p.full_name }));
 }

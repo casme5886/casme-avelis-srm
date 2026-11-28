@@ -33,6 +33,8 @@ const createCustomerSchema = z.object({
   source: z.enum(['casme', 'avelis', 'offline', 'online', 'boshqa']).optional(),
   // ✅ YANGI: ixtiyoriy, faqat POS'dan mijoz yaratishda ishlatiladi.
   gender: z.enum(['erkak', 'ayol']).optional(),
+  birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  extraPhones: z.array(z.string().regex(phoneRegex, 'qo\'shimcha raqam noto\'g\'ri')).max(5).optional(),
 });
 
 const updateCustomerSchema = z.object({
@@ -154,6 +156,8 @@ export async function createCustomerAction(input: z.input<typeof createCustomerS
       address: data.address ?? null,
       source: data.source ?? null,
       gender: data.gender ?? null,
+      ...(data.birthDate ? { birth_date: data.birthDate } : {}),
+      ...(data.extraPhones?.length ? { extra_phones: data.extraPhones } : {}),
     })
     .select()
     .single();

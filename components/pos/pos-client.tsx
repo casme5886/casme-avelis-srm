@@ -16,7 +16,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { CustomerPicker } from '@/components/pos/customer-picker';
 import { PosReceipt } from '@/components/pos/pos-receipt';
 import { formatNumber } from '@/lib/utils/format';
-import { MobilePos, type MobilePayment } from '@/components/pos/mobile-pos';
+import { MobilePos, type MobilePayment, type MobileSaleExtras } from '@/components/pos/mobile-pos';
 
 type Product = {
   id: string;
@@ -485,7 +485,7 @@ export function PosClient({
   }
 
   // Telefon oqimi uchun: to'lovlar tayyor holda keladi (Tranzaksiya oynasidan).
-  async function submitMobileSale(payments: MobilePayment[]): Promise<boolean> {
+  async function submitMobileSale(payments: MobilePayment[], extras: MobileSaleExtras = {}): Promise<boolean> {
     if (!shift || cart.length === 0) return false;
     const paidSum = payments.reduce((sum, p) => sum + p.amount, 0);
     if (total - paidSum > 0.01 && !customer) {
@@ -510,6 +510,8 @@ export function PosClient({
         discountAmount: discountMode === 'amount' && discountAmountFixed > 0 ? discountAmountFixed : undefined,
         bonusRedeemAmount: bonusUsed > 0 ? bonusUsed : undefined,
         promoCode: promoCode || undefined,
+        sellerId: extras.sellerId,
+        comment: extras.comment,
       });
       setReceipt({
         orderNumber: result.out_order_number,
