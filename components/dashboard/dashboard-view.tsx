@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BarChart3, Wallet, List, Award, CalendarDays } from 'lucide-react';
+import { BarChart3, List, CalendarDays, Banknote, Store, Package } from 'lucide-react';
+import { LearnCard, StatCard, StatRow, MetricPicker } from '@/components/dashboard/home-cards';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { KpiCard } from '@/components/dashboard/kpi-card';
@@ -107,6 +108,8 @@ export function DashboardView({
     itemsCount: number;
     returnsCount: number;
     chartData: { label: string; revenue: number }[];
+    topSellers?: { name: string; amount: number; count: number }[];
+    topProducts?: { name: string; revenue: number; profit: number; qty: number }[];
   } | null>(
     summary
       ? {
@@ -119,6 +122,9 @@ export function DashboardView({
         }
       : null
   );
+
+  const [sellerMetric, setSellerMetric] = useState<'amount' | 'count'>('amount');
+  const [productMetric, setProductMetric] = useState<'revenue' | 'profit' | 'qty'>('revenue');
 
   async function handleSelectRange(range: DateRangeKey) {
     setIsDatePickerOpen(false);
@@ -153,13 +159,18 @@ export function DashboardView({
       </div>
 
       {summary && dailyStats && (
+        <div className={`grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 ${isLoadingDaily ? 'opacity-50' : ''} transition-opacity`}>
+          <div className="md:col-span-2">
+            <LearnCard />
+          </div>
+
         <div
-          className={`overflow-hidden rounded-3xl border border-ink/10 bg-surface shadow-sm transition-opacity ${isLoadingDaily ? 'opacity-50' : ''}`}
+          className={`overflow-hidden rounded-3xl bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-opacity md:col-span-2 ${isLoadingDaily ? 'opacity-50' : ''}`}
         >
           <div className="flex items-start justify-between gap-3 p-5 pb-3">
             <div className="min-w-0">
-              <p className="text-xl font-semibold text-ink">{t('dashboard_sales_card')}</p>
-              <p className="mt-0.5 truncate font-data text-3xl font-bold text-rose">
+              <p className="text-[22px] font-bold tracking-tight text-ink">{t('dashboard_sales_card')}</p>
+              <p className="mt-0.5 truncate text-[26px] font-bold tabular-nums text-rose">
                 {formatNumber(Math.round(dailyStats.revenue))}{' '}
                 <span className="text-lg font-semibold text-warm-gray">UZS</span>
               </p>
@@ -180,7 +191,7 @@ export function DashboardView({
               <Link
                 href="/reports/sales"
                 aria-label={t('dashboard_sales_card')}
-                className="flex h-14 w-14 items-center justify-center rounded-full bg-rose-soft text-rose transition-colors hover:bg-rose-soft/70"
+                className="flex h-14 w-14 items-center justify-center rounded-full bg-rose/[0.1] text-rose"
               >
                 <BarChart3 size={22} />
               </Link>
@@ -190,109 +201,109 @@ export function DashboardView({
             <SalesChart data={dailyStats.chartData} language={language} height={240} />
           </div>
         </div>
+
+          <StatCard
+            title={t('dashboard_payments_card')}
+            value={Object.values(dailyStats.paymentBreakdown).reduce((s: number, v: any) => s + Number(v), 0)}
+            unit="UZS"
+            icon={<Banknote size={24} />}
+          >
+            {Object.keys(dailyStats.paymentBreakdown).length === 0 && (
+              <p className="border-t border-ink/[0.06] px-5 py-4 text-[15px] text-warm-gray">{t('no_data')}</p>
+            )}
+            {Object.entries(dailyStats.paymentBreakdown)
+              .sort((x: any, y: any) => y[1] - x[1])
+              .map(([code, amount]: any) => (
+                <StatRow
+                  key={code}
+                  label={paymentMethods.find((pm) => pm.code === code)?.display_name ?? code}
+                  value={amount}
+                  unit="UZS"
+                />
+              ))}
+          </StatCard>
+
+          <StatCard
+            title={t('nav_transactions')}
+            value={dailyStats.ordersCount}
+            unit={t('unit_short')}
+            icon={<List size={24} />}
+            iconHref={selectedRange ? `/transactions?from=${selectedRange.from}&to=${selectedRange.to}` : '/transactions'}
+          >
+            <StatRow label={t('tx_items')} value={dailyStats.itemsCount} unit={t('unit_short')} />
+            <StatRow label={t('tx_returns')} value={dailyStats.returnsCount} unit={t('unit_short')} />
+          </StatCard>
+
+          <StatCard
+            title={t('dashboard_top_sellers_card')}
+            icon={<Store size={24} />}
+            subtitle={
+              <MetricPicker
+                value={sellerMetric}
+                onChange={setSellerMetric}
+                options={[
+                  { id: 'amount', label: t('home_by_amount') },
+                  { id: 'count', label: t('home_by_count') },
+                ]}
+              />
+            }
+          >
+            {(dailyStats.topSellers ?? []).length === 0 && (
+              <p className="border-t border-ink/[0.06] px-5 py-4 text-[15px] text-warm-gray">{t('no_data')}</p>
+            )}
+            {[...(dailyStats.topSellers ?? [])]
+              .sort((x, y) => (sellerMetric === 'amount' ? y.amount - x.amount : y.count - x.count))
+              .map((s, i) => (
+                <StatRow
+                  key={s.name}
+                  rank={i + 1}
+                  label={s.name}
+                  value={sellerMetric === 'amount' ? s.amount : s.count}
+                  unit={sellerMetric === 'amount' ? 'UZS' : t('unit_short')}
+                />
+              ))}
+          </StatCard>
+
+          <StatCard
+            title={t('top_products')}
+            icon={<Package size={24} />}
+            subtitle={
+              <MetricPicker
+                value={productMetric}
+                onChange={setProductMetric}
+                options={[
+                  { id: 'revenue', label: t('home_revenue') },
+                  { id: 'profit', label: t('home_profit') },
+                  { id: 'qty', label: t('home_quantity') },
+                ]}
+              />
+            }
+          >
+            {(dailyStats.topProducts ?? []).length === 0 && (
+              <p className="border-t border-ink/[0.06] px-5 py-4 text-[15px] text-warm-gray">{t('no_data')}</p>
+            )}
+            {[...(dailyStats.topProducts ?? [])]
+              .sort((x, y) => y[productMetric] - x[productMetric])
+              .slice(0, 10)
+              .map((p, i) => (
+                <StatRow
+                  key={`${p.name}-${i}`}
+                  rank={i + 1}
+                  label={p.name}
+                  value={p[productMetric]}
+                  unit={productMetric === 'qty' ? t('unit_short') : 'UZS'}
+                />
+              ))}
+          </StatCard>
+        </div>
       )}
 
       {summary && (
         <>
-          {/* ✅ YANGI: mobil Bosh sahifa (Billz uslubida) — "Sotuvlar",
-              "To'lovlar", "Tranzaksiyalar" va "Top sotuvchilar" kartalari,
-              desktopdagi KPI panjaralar o'rniga (pastda hidden md:block). */}
-          <div
-            className={`space-y-4 transition-opacity md:hidden ${isLoadingDaily ? 'opacity-50' : ''}`}
-          >
-            {dailyStats && (
-              <>
-            <div className="rounded-2xl border border-ink/10 bg-surface p-4 shadow-sm">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-base font-semibold text-ink">{t('dashboard_payments_card')}</p>
-                  <p className="font-data text-lg font-semibold text-rose">
-                    {formatNumber(dailyStats.revenue)}{' '}
-                    <span className="text-xs font-normal text-warm-gray">UZS</span>
-                  </p>
-                </div>
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sage-soft text-sage">
-                  <Wallet size={18} />
-                </span>
-              </div>
-              <div className="mt-2 divide-y divide-ink/5">
-                {Object.keys(dailyStats.paymentBreakdown).length === 0 && (
-                  <p className="py-3 text-sm text-warm-gray">{t('no_data')}</p>
-                )}
-                {Object.entries(dailyStats.paymentBreakdown)
-                  .sort((a: any, b: any) => b[1] - a[1])
-                  .map(([code, amount]: any) => (
-                    <div key={code} className="flex items-center justify-between py-2.5 text-sm">
-                      <span className="text-ink/70">
-                        {paymentMethods.find((pm) => pm.code === code)?.display_name ?? code}
-                      </span>
-                      <span className="font-data font-medium text-rose">{formatNumber(amount)} UZS</span>
-                    </div>
-                  ))}
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-ink/10 bg-surface p-4 shadow-sm">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-base font-semibold text-ink">{t('dashboard_transactions_card')}</p>
-                  <p className="font-data text-lg font-semibold text-rose">
-                    {formatNumber(dailyStats.ordersCount)}{' '}
-                    <span className="text-xs font-normal text-warm-gray">{t('unit_short')}</span>
-                  </p>
-                </div>
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-soft text-amber">
-                  <List size={18} />
-                </span>
-              </div>
-              <div className="mt-2 divide-y divide-ink/5 text-sm">
-                <div className="flex items-center justify-between py-2.5">
-                  <span className="text-ink/70">{t('dashboard_items_sold')}</span>
-                  <span className="font-data font-medium">
-                    {formatNumber(dailyStats.itemsCount)} {t('unit_short')}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between py-2.5">
-                  <span className="text-ink/70">{t('dashboard_returns')}</span>
-                  <span className="font-data font-medium">
-                    {formatNumber(dailyStats.returnsCount)} {t('unit_short')}
-                  </span>
-                </div>
-              </div>
-            </div>
-              </>
-            )}
-
-            <div className="rounded-2xl border border-ink/10 bg-surface p-4 shadow-sm">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-base font-semibold text-ink">{t('dashboard_top_sellers_card')}</p>
-                  <p className="text-xs text-rose">{t('dashboard_by_sales_amount')}</p>
-                </div>
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-soft text-rose">
-                  <Award size={18} />
-                </span>
-              </div>
-              <div className="mt-2 divide-y divide-ink/5">
-                {summary.employeeKpi.length === 0 && <p className="py-3 text-sm text-warm-gray">{t('no_data')}</p>}
-                {summary.employeeKpi.map((e: any, i: number) => (
-                  <div key={i} className="flex items-center justify-between py-2.5 text-sm">
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-rose-soft text-xs font-medium text-rose">
-                        {i + 1}
-                      </span>
-                      <span className="truncate">{e.name}</span>
-                    </div>
-                    <span className="font-data font-medium text-rose">{formatNumber(e.totalSales)} UZS</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
           {/* ✅ Desktop (md+): avvalgi KPI panjaralar va diagrammalar
               o'zgarishsiz qoladi. */}
           <div className="hidden space-y-6 md:block">
+          <h2 className="pt-2 font-display text-xl font-semibold text-ink">{t('home_more_stats')}</h2>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <KpiCard label={t('today_sales')} value={summary.todayRevenue} tone="rose" icon={<SalesIcon />} />
             <KpiCard label={t('today_profit')} value={summary.todayProfit} tone="sage" icon={<ProfitIcon />} />
@@ -382,7 +393,7 @@ export function DashboardView({
         </>
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="hidden grid-cols-1 gap-4 md:grid lg:grid-cols-2">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>{t('recent_orders')}</CardTitle>
@@ -440,7 +451,7 @@ export function DashboardView({
       </div>
 
       {summary && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="hidden grid-cols-1 gap-4 md:grid lg:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle>{t('top_products')}</CardTitle>

@@ -204,25 +204,28 @@ export async function getDashboardRangeStatsAction(fromDate: string, toDate: str
   const { fromDate: from, toDate: to } = parsed.data;
   const isSingleDay = from === to;
 
+  // Do'kon vaqti (Toshkent, UTC+5) bo'yicha kun chegaralari.
+  const TZ = '+05:00';
+  const TZ_MS = 5 * 3600 * 1000;
+  const start = `${from}T00:00:00${TZ}`;
+  const end = `${to}T23:59:59.999${TZ}`;
+  const localKey = (iso: string) => new Date(new Date(iso).getTime() + TZ_MS).toISOString();
+
   const supabase = await createClient();
 
   const [salesRes, ordersDetailRes, returnsRes, paymentsRes] = await Promise.all([
-    supabase
-      .from('v_order_profit')
-      .select('revenue, profit, created_at')
-      .gte('created_at', from)
-      .lte('created_at', endOfDay(to)),
+    supabase.from('v_order_profit').select('revenue, profit, created_at').gte('created_at', start).lte('created_at', end),
     supabase
       .from('orders')
-      .select('id, order_items(quantity)')
-      .gte('created_at', from)
-      .lte('created_at', endOfDay(to)),
-    supabase
-      .from('returns')
-      .select('id', { count: 'exact', head: true })
-      .gte('created_at', from)
-      .lte('created_at', endOfDay(to)),
-    supabase.from('payments').select('payment_type, amount').gte('paid_at', from).lte('paid_at', endOfDay(to)),
+      .select(
+        'id, total_amount, cashier:profiles!orders_cashier_id_fkey(full_name), ' +
+          'order_items(quantity, subtotal, cost_price, product_id, products(name_i18n))'
+      )
+      .neq('status', 'cancelled')
+      .gte('created_at', start)
+      .lte('created_at', end),
+    supabase.from('returns').select('id', { count: 'exact', head: true }).gte('created_at', start).lte('created_at', end),
+    supabase.from('payments').select('payment_type, amount').gte('paid_at', start).lte('paid_at', end),
   ]);
 
   const revenue = (salesRes.data ?? []).reduce((s, r) => s + Number(r.revenue), 0);
@@ -232,11 +235,41 @@ export async function getDashboardRangeStatsAction(fromDate: string, toDate: str
     paymentBreakdown[p.payment_type] = (paymentBreakdown[p.payment_type] ?? 0) + Number(p.amount);
   });
 
-  const ordersCount = (ordersDetailRes.data ?? []).length;
-  const itemsCount = (ordersDetailRes.data ?? []).reduce(
-    (s: number, o: any) => s + (o.order_items ?? []).reduce((s2: number, oi: any) => s2 + Number(oi.quantity), 0),
-    0
-  );
+  const orders = (ordersDetailRes.data ?? []) as any[];
+  const ordersCount = orders.length;
+  let itemsCount = 0;
+  const sellers = new Map<string, { name: string; amount: number; count: number }>();
+  const productsMap = new Map<string, { name: string; revenue: number; profit: number; qty: number }>();
+  orders.forEach((o) => {
+    const sellerName = o.cashier?.full_name ?? '—';
+    const sv = sellers.get(sellerName) ?? { name: sellerName, amount: 0, count: 0 };
+    sv.amount += Number(o.total_amount);
+    sv.count += 1;
+    sellers.set(sellerName, sv);
+    (o.order_items ?? []).forEach((it: any) => {
+      const q = Number(it.quantity);
+      itemsCount += q;
+      const pv = productsMap.get(it.product_id) ?? {
+        name: it.products?.name_i18n?.uz ?? it.products?.name_i18n?.ru ?? '—',
+        revenue: 0,
+        profit: 0,
+        qty: 0,
+      };
+      pv.revenue += Number(it.subtotal);
+      pv.profit += Number(it.subtotal) - Number(it.cost_price) * q;
+      pv.qty += q;
+      productsMap.set(it.product_id, pv);
+    });
+  });
+  const round = (n: number) => Math.round(n);
+  const topSellers = Array.from(sellers.values())
+    .map((v) => ({ ...v, amount: round(v.amount) }))
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, 10);
+  const topProducts = Array.from(productsMap.values())
+    .map((v) => ({ ...v, revenue: round(v.revenue), profit: round(v.profit) }))
+    .sort((a, b) => b.revenue - a.revenue)
+    .slice(0, 30);
   const returnsCount = returnsRes.count ?? 0;
 
   let chartData: { label: string; revenue: number; date?: string }[];
@@ -249,13 +282,12 @@ export async function getDashboardRangeStatsAction(fromDate: string, toDate: str
     }));
     (salesRes.data ?? []).forEach((r: any) => {
       if (!r.created_at) return;
-      const bucketIndex = Math.floor(new Date(r.created_at).getUTCHours() / HOUR_BUCKET_SIZE);
-      buckets[bucketIndex].revenue += Number(r.revenue);
+      const hour = Number(localKey(r.created_at).slice(11, 13));
+      buckets[Math.floor(hour / HOUR_BUCKET_SIZE)].revenue += Number(r.revenue);
     });
     chartData = buckets;
   } else {
-    // ✅ Kunlik bo'laklar — oraliqdagi HAR bir kun (savdosi bo'lmasa ham
-    // 0 bilan) ko'rinishi uchun avval bo'sh xarita bilan boshlaymiz.
+    // Oraliqdagi HAR bir kun (savdosi bo'lmasa ham 0 bilan) ko'rinsin.
     const dayMap = new Map<string, number>();
     const cursor = new Date(`${from}T00:00:00.000Z`);
     const endDate = new Date(`${to}T00:00:00.000Z`);
@@ -265,7 +297,7 @@ export async function getDashboardRangeStatsAction(fromDate: string, toDate: str
     }
     (salesRes.data ?? []).forEach((r: any) => {
       if (!r.created_at) return;
-      const key = new Date(r.created_at).toISOString().slice(0, 10);
+      const key = localKey(r.created_at).slice(0, 10);
       dayMap.set(key, (dayMap.get(key) ?? 0) + Number(r.revenue));
     });
     chartData = Array.from(dayMap.entries()).map(([day, rev]) => ({
@@ -279,7 +311,17 @@ export async function getDashboardRangeStatsAction(fromDate: string, toDate: str
     b.revenue = Math.round(b.revenue);
   });
 
-  return { revenue, paymentBreakdown, ordersCount, itemsCount, returnsCount, chartData, isSingleDay };
+  return {
+    revenue,
+    paymentBreakdown,
+    ordersCount,
+    itemsCount,
+    returnsCount,
+    chartData,
+    isSingleDay,
+    topSellers,
+    topProducts,
+  };
 }
 
 // =====================================================================

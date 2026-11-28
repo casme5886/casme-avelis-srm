@@ -1,4 +1,5 @@
-import { Bell } from 'lucide-react';
+import Link from 'next/link';
+import { Bell, Settings } from 'lucide-react';
 import { listNotificationsAction } from '@/lib/actions/operations';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { Badge } from '@/components/ui/badge';
@@ -21,8 +22,15 @@ export async function Topbar() {
   }
 
   return (
-    <header className="sticky top-0 z-40 flex h-16 items-center justify-between gap-3 border-b border-ink/10 bg-surface/80 px-4 backdrop-blur-sm print:hidden sm:px-6">
+    <header className="sticky top-0 z-40 flex h-16 items-center justify-between gap-3 border-b border-ink/[0.07] bg-surface/90 px-4 backdrop-blur-sm print:hidden sm:px-6">
       <div className="flex flex-1 items-center gap-2">
+        {/* Telefonda: chapda tizim belgisi (Billz'dagi kabi) */}
+        <Link href="/dashboard" className="flex items-center gap-2.5 sm:hidden" aria-label="Bosh sahifa">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose text-[17px] font-bold text-white">
+            S
+          </span>
+          <span className="text-[19px] font-bold tracking-[0.18em] text-ink">SRM</span>
+        </Link>
         <TopbarSearch />
       </div>
 
@@ -50,6 +58,16 @@ export async function Topbar() {
             bitta tugma ostiga yig'iladi — eksport tugmalaridagi bilan
             bir xil uslub (joy tejash uchun). */}
         <TopbarMobileMenu unreadCount={unreadCount} />
+
+        {user?.role === 'admin' && (
+          <Link
+            href="/settings"
+            aria-label="Sozlamalar"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-ink/[0.06] text-rose sm:hidden"
+          >
+            <Settings size={20} />
+          </Link>
+        )}
 
         <div className="mx-1 h-6 w-px bg-ink/10" aria-hidden="true" />
 
