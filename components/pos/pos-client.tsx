@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { CustomerPicker } from '@/components/pos/customer-picker';
 import { PosReceipt } from '@/components/pos/pos-receipt';
 import { formatNumber } from '@/lib/utils/format';
+import { MobilePos, type MobilePayment } from '@/components/pos/mobile-pos';
 
 type Product = {
   id: string;
@@ -112,6 +113,8 @@ export function PosClient({
   const [discountMode, setDiscountMode] = useState<'percent' | 'amount'>('percent');
   const [discountValue, setDiscountValue] = useState('');
   const [bonusToUse, setBonusToUse] = useState('');
+  const [promoCode, setPromoCode] = useState('');
+  const [mobilePending, setMobilePending] = useState(false);
 
   const [splitMode, setSplitMode] = useState(false);
   const [splits, setSplits] = useState<{ type: string; amount: string }[]>([]);
@@ -481,6 +484,79 @@ export function PosClient({
     });
   }
 
+  // Telefon oqimi uchun: to'lovlar tayyor holda keladi (Tranzaksiya oynasidan).
+  async function submitMobileSale(payments: MobilePayment[]): Promise<boolean> {
+    if (!shift || cart.length === 0) return false;
+    const paidSum = payments.reduce((sum, p) => sum + p.amount, 0);
+    if (total - paidSum > 0.01 && !customer) {
+      setError(t('debt_requires_customer'));
+      return false;
+    }
+    setError(null);
+    setMobilePending(true);
+    try {
+      const result = await createPosSaleAction({
+        tillId,
+        shiftId: shift.id,
+        items: cart.map((l) => ({
+          product_id: l.productId,
+          quantity: l.quantity,
+          price: l.price !== l.originalPrice || l.isWholesale ? l.price : undefined,
+          note: l.note || undefined,
+        })),
+        payments,
+        customerId: customer?.id,
+        discountPercent: discountMode === 'percent' && discountPercent > 0 ? discountPercent : undefined,
+        discountAmount: discountMode === 'amount' && discountAmountFixed > 0 ? discountAmountFixed : undefined,
+        bonusRedeemAmount: bonusUsed > 0 ? bonusUsed : undefined,
+        promoCode: promoCode || undefined,
+      });
+      setReceipt({
+        orderNumber: result.out_order_number,
+        createdAt: new Date().toISOString(),
+        customerName: customer?.fullName,
+        items: cart.map((l) => ({ name: l.name, quantity: l.quantity, price: l.price, subtotal: l.price * l.quantity })),
+        subtotal,
+        discount: discountAmount + bonusUsed,
+        total: result.out_total_amount,
+        payments: payments.map((p) => ({
+          label: paymentMethods.find((pm) => pm.code === p.payment_type)?.display_name ?? p.payment_type,
+          code: p.payment_type,
+          amount: p.amount,
+        })),
+      });
+      setCart([]);
+      setCustomer(null);
+      setDiscountValue('');
+      setBonusToUse('');
+      setPromoCode('');
+      showToast(`${t('pos_receipt_label')} №${result.out_order_number} ${t('pos_receipt_created')}`, 'success');
+      router.refresh();
+      return true;
+    } catch (e) {
+      const message = e instanceof Error ? e.message : t('pos_sale_error');
+      setError(message);
+      showToast(message, 'error');
+      return false;
+    } finally {
+      setMobilePending(false);
+    }
+  }
+
+  async function closeShiftWithCash(cash: number) {
+    if (!shift) return;
+    try {
+      const result: any = await closeShiftAction({ shiftId: shift.id, closingCash: cash });
+      setCloseShiftResult({ expectedCash: Number(result.out_expected_cash), difference: Number(result.out_difference) });
+      showToast(t('shift_closed_success'), 'success');
+      setShift(null);
+      setCart([]);
+      router.refresh();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : t('error_occurred'), 'error');
+    }
+  }
+
   async function handleCloseShift() {
     if (!shift) return;
     setCloseShiftError(null);
@@ -561,7 +637,56 @@ export function PosClient({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 animate-fade-in">
+    <>
+    <MobilePos
+      cart={cart.map((l) => {
+        const p = products.find((x) => x.id === l.productId);
+        return { ...l, barcode: p?.barcode ?? null, sku: p?.sku };
+      })}
+      products={products}
+      wholesale={isWholesaleMode}
+      search={search}
+      onSearch={setSearch}
+      onAdd={(p) => addToCart(p as Product)}
+      onQty={updateQuantity}
+      onClearCart={() => setCart([])}
+      onOpenScanner={() => setIsCameraScannerOpen(true)}
+      paymentMethods={paymentMethods}
+      cashierName={cashierName}
+      customer={customer}
+      onCustomer={(c) => {
+        setCustomer(c);
+        setBonusToUse('');
+      }}
+      discountMode={discountMode}
+      discountValue={discountValue}
+      onDiscount={(mode, value) => {
+        setDiscountMode(mode);
+        setDiscountValue(value);
+      }}
+      discountAmount={discountAmount}
+      bonusBalance={customer?.bonusBalance ?? 0}
+      bonusUsed={bonusUsed}
+      bonusToUse={bonusToUse}
+      onBonus={setBonusToUse}
+      promoCode={promoCode}
+      onPromo={setPromoCode}
+      subtotal={subtotal}
+      total={total}
+      isPending={mobilePending}
+      error={error}
+      onSubmit={submitMobileSale}
+      heldSales={heldSales.map((h) => ({
+        id: h.id,
+        count: h.cart.reduce((sum, l) => sum + l.quantity, 0),
+        label: h.customer?.fullName ?? h.cart[0]?.name ?? t('pos_cart'),
+      }))}
+      onHold={handleHoldSale}
+      onRestoreHeld={handleRestoreHeldSale}
+      onToggleWholesale={toggleWholesaleMode}
+      onCloseShift={closeShiftWithCash}
+    />
+    <div className="hidden grid-cols-1 gap-6 animate-fade-in md:grid lg:grid-cols-3">
       <div className="space-y-4 lg:col-span-2">
         <div className="relative">
           <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-warm-gray" />
@@ -1264,6 +1389,7 @@ export function PosClient({
         </Card>
       </div>
 
+    </div>
       {receipt && (
         <PosReceipt
           company={company}
@@ -1280,17 +1406,6 @@ export function PosClient({
         />
       )}
 
-      {/* ✅ YANGI: mobil "Skaner" tugmasi — qurilma kamerasi orqali
-          shtrix-kod/QR-kodni o'qib, mos mahsulotni to'g'ridan-to'g'ri
-          savatga qo'shadi (fizik USB skaner ham parallel ishlayveradi). */}
-      <button
-        onClick={() => setIsCameraScannerOpen(true)}
-        className="fixed inset-x-0 z-30 mx-auto flex w-fit items-center gap-2 rounded-full bg-rose px-5 py-3 text-sm font-medium text-white shadow-lg transition-transform active:scale-95 md:hidden"
-        style={{ bottom: 'calc(5.5rem + env(safe-area-inset-bottom))' }}
-      >
-        <Barcode size={16} />
-        {t('pos_scan_button')}
-      </button>
 
       <BarcodeScannerModal
         open={isCameraScannerOpen}
@@ -1298,6 +1413,6 @@ export function PosClient({
         onDetected={handleCameraScan}
         continuous
       />
-    </div>
+    </>
   );
 }
