@@ -70,7 +70,7 @@ export function ConfirmHost() {
           <button
             type="button"
             onClick={() => answer(false)}
-            className="h-12 border-r border-ink/[0.12] text-[17px] text-rose active:bg-ink/[0.06]"
+            className="h-12 border-r border-ink/[0.12] text-[17px] text-rose outline-none active:bg-ink/[0.06]"
           >
             {req.cancelText ?? t('cancel')}
           </button>
@@ -78,7 +78,7 @@ export function ConfirmHost() {
             type="button"
             autoFocus
             onClick={() => answer(true)}
-            className={`h-12 text-[17px] font-semibold active:bg-ink/[0.06] ${req.destructive ? 'text-danger' : 'text-rose'}`}
+            className={`h-12 text-[17px] font-semibold outline-none active:bg-ink/[0.06] ${req.destructive ? 'text-danger' : 'text-rose'}`}
           >
             {req.confirmText ?? t('confirm_yes')}
           </button>
