@@ -717,4 +717,24 @@ end $$;
       grant select, insert, update, delete on public.lead_notes to service_role;
     `,
   },
+  {
+    // Inventarizatsiya: sanash davomida bo'lgan sotuv/kirim ikki marta
+    // hisoblanmasin. Farq endi "ochilgandagi" qoldiqdan emas, balki
+    // sanalgan son + sanashdan KEYINGI harakatlar − hozirgi qoldiq bo'yicha.
+    id: '2026-11-29-19-inventory-count-live-diff',
+    sql: String.raw`
+      do $$
+      declare def text;
+      begin
+        def := pg_get_functiondef('public.close_inventory_count(uuid,uuid)'::regprocedure);
+        if position('v_diff := item.counted_quantity - item.expected_quantity;' in def) > 0 then
+          def := replace(def,
+            'v_diff := item.counted_quantity - item.expected_quantity;',
+            'v_diff := greatest(item.counted_quantity + coalesce((select sum(case when sm.type in (''kirim'',''transfer_in'') then sm.quantity else -sm.quantity end) from stock_movements sm where sm.product_id = item.product_id and sm.warehouse_id = cnt.warehouse_id and sm.created_at > coalesce(item.counted_at, now()) and sm.reason <> ''inventarizatsiya''), 0), 0)
+              - coalesce((select ws.total_quantity from warehouse_stock ws where ws.product_id = item.product_id and ws.warehouse_id = cnt.warehouse_id for update), 0);');
+          execute def;
+        end if;
+      end $$;
+    `,
+  },
 ];
