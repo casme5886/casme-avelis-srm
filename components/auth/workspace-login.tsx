@@ -132,7 +132,9 @@ export function WorkspaceLogin({ baseDomain, supportPhone, supportTelegram }: { 
   const tg = supportTelegram ? `https://t.me/${supportTelegram.replace(/^@/, '')}` : null;
 
   return (
-    <div className="relative flex min-h-[100dvh] items-center justify-center bg-[#12122A] px-4 py-16">
+    <div className="ws-auth relative flex min-h-[100dvh] items-center justify-center bg-[#12122A] px-4 py-16">
+      {/* Brauzer avto-to'ldirgan maydonlar oq/kulrang bo'lib qolmasin */}
+      <style>{`.ws-auth input:-webkit-autofill,.ws-auth input:-webkit-autofill:hover,.ws-auth input:-webkit-autofill:focus{-webkit-text-fill-color:#fff;caret-color:#fff;-webkit-box-shadow:0 0 0 1000px #2A2A4A inset;transition:background-color 9999s ease-in-out 0s}`}</style>
       <div className="absolute right-4 top-4 sm:right-8 sm:top-8">
         <LangPicker />
       </div>
