@@ -300,4 +300,21 @@ end $$;
       create index if not exists idx_products_parent on products(parent_id) where parent_id is not null;
     `,
   },
+  {
+    id: '2026-11-29-06-customer-telegram',
+    sql: `
+      create table if not exists public.customer_telegram (
+        id uuid primary key default gen_random_uuid(),
+        tenant_id uuid not null references public.tenants(id) on delete cascade,
+        customer_id uuid not null references public.customers(id) on delete cascade,
+        chat_id bigint not null,
+        username text,
+        linked_at timestamptz not null default now(),
+        unique (customer_id, chat_id)
+      );
+      create index if not exists idx_customer_telegram_chat on public.customer_telegram(chat_id);
+      alter table public.customer_telegram enable row level security;
+      grant select, insert, update, delete on public.customer_telegram to service_role;
+    `,
+  },
 ];

@@ -40,7 +40,12 @@ export async function POST(request: NextRequest) {
 
     // Hozircha faqat oddiy MATNLI xabarlar qo'llab-quvvatlanadi
     // (callback_query — inline tugmalar — keyingi bosqichda).
-    if (message?.text && message.chat?.id) {
+    // Mijoz telefon raqamini yubordi (kontakt tugmasi)
+    const anyMsg = message as any;
+    if (anyMsg?.contact && message?.chat?.id) {
+      const { handleContact } = await import('@/lib/telegram/customers');
+      await handleContact(message.chat.id, anyMsg.contact, anyMsg.from?.id, anyMsg.from?.username);
+    } else if (message?.text && message.chat?.id) {
       await handleTelegramUpdate({
         chatId: message.chat.id,
         text: message.text,

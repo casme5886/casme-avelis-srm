@@ -81,7 +81,7 @@ async function fetchWithTimeout(
  * 429 rate-limit qo'llab-quvvatlash va xato normalizatsiyasi shu
  * yerda, DRY.
  */
-async function callTelegramApi<T>(
+export async function callTelegramApi<T>(
   method: string,
   body: Record<string, unknown>,
   attempt = 1

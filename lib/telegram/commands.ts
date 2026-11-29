@@ -1,5 +1,6 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { handleCustomerButton, startCustomerFlow, setMenuButton } from './customers';
 import { sendTelegramMessage } from './client';
 import {
   lowStockTemplate,
@@ -370,6 +371,28 @@ export async function dispatchTelegramCommand(input: {
 }
 
 /** Webhook route uchun qulay wrapper — buyruqni bajaradi VA javobni yuboradi. */
+/** Xodim uchun Mini App manzili: o'z do'koni domeni + /tg (avtomatik kirish). */
+async function staffMiniAppUrl(chatId: number): Promise<string | null> {
+  const db = createAdminClient();
+  const { data } = await db
+    .from('telegram_users')
+    .select('profiles!inner(tenant_id)')
+    .eq('chat_id', chatId)
+    .eq('is_active', true)
+    .maybeSingle();
+  const tenantId = (data as any)?.profiles?.tenant_id;
+  if (!tenantId) return null;
+  const { data: t } = await db.from('tenants').select('slug, domains').eq('id', tenantId).maybeSingle();
+  if (!t) return null;
+  const host = (t as any).domains?.[0] || `${(t as any).slug}.${process.env.APP_BASE_DOMAIN || 'merko.uz'}`;
+  return `https://${host}/tg`;
+}
+
+async function setStaffMenu(chatId: number) {
+  const url = await staffMiniAppUrl(chatId);
+  if (url) await setMenuButton(chatId, 'Merko', url);
+}
+
 export async function handleTelegramUpdate(input: {
   chatId: number;
   text: string;
@@ -377,8 +400,29 @@ export async function handleTelegramUpdate(input: {
   firstName?: string;
   lastName?: string;
 }): Promise<void> {
+  const text = input.text.trim();
+
+  // Mijoz tugmalari (Bonuslarim / Xaridlarim / Qarzim)
+  if (await handleCustomerButton(input.chatId, text)) return;
+
+  // Havolasiz /start: xodim bo'lmasa — mijoz oqimi.
+  if (text === '/start') {
+    const auth = await resolveTelegramUser(input.chatId);
+    if (!auth.linked) {
+      await startCustomerFlow(input.chatId);
+      return;
+    }
+    await setStaffMenu(input.chatId);
+    await sendTelegramMessage(input.chatId, "Xush kelibsiz! Pastdagi «Merko» tugmasi orqali tizimni Telegram ichida ochishingiz mumkin.\n\nBuyruqlar: /help");
+    return;
+  }
+
   const replyText = await dispatchTelegramCommand(input);
   if (replyText) {
     await sendTelegramMessage(input.chatId, replyText);
+  }
+  // Xodim havola orqali bog'langach — Mini App tugmasi.
+  if (text.startsWith('/start ') && replyText.startsWith('✅')) {
+    await setStaffMenu(input.chatId);
   }
 }

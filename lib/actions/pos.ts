@@ -84,6 +84,30 @@ export async function createPosSaleAction(input: CreatePosSaleInput) {
       .eq('tenant_id', user.tenantId ?? '');
   }
 
+  // Mijoz botga ulangan bo'lsa — chekni Telegramga yuboramiz (xato sotuvga ta'sir qilmaydi).
+  if (input.customerId && row?.out_order_number) {
+    try {
+      const { data: names } = await supabase
+        .from('products')
+        .select('id, name_i18n, sale_price')
+        .in('id', input.items.map((i) => i.product_id));
+      const byId = new Map(((names ?? []) as any[]).map((p) => [p.id, p]));
+      const { sendReceiptToCustomer } = await import('@/lib/telegram/customers');
+      await sendReceiptToCustomer({
+        customerId: input.customerId,
+        orderNumber: String(row.out_order_number),
+        total: Number(row.out_total_amount),
+        items: input.items.map((i) => ({
+          name: byId.get(i.product_id)?.name_i18n?.uz ?? '—',
+          quantity: i.quantity,
+          price: i.price ?? Number(byId.get(i.product_id)?.sale_price ?? 0),
+        })),
+      });
+    } catch (e) {
+      console.error('[receipt→telegram]', e instanceof Error ? e.message : e);
+    }
+  }
+
   revalidatePath('/pos');
   revalidatePath('/warehouse/stock');
 
