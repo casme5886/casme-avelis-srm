@@ -162,6 +162,21 @@ export function NewTenantForm({ baseDomain, prefill = {} }: { baseDomain: string
                 />
               </Field>
             </div>
+            {!trial && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[13px] text-warm-gray">Muddat:</span>
+                {(period === 'yearly' ? ['1', '2', '3'] : ['1', '3', '6', '12']).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setMonths(m)}
+                    className={`h-9 rounded-full px-4 text-[14px] font-semibold ${months === m ? 'bg-rose text-white' : 'bg-ink/[0.06] text-ink/70'}`}
+                  >
+                    {m} {period === 'yearly' ? 'yil' : 'oy'}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="flex items-center justify-between gap-3 rounded-xl bg-ink/[0.04] px-4 py-3">
               <span>
                 <span className="block text-[16px] text-ink">{TRIAL_DAYS} kunlik bepul sinov</span>
