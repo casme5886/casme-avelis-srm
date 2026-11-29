@@ -50,7 +50,10 @@ export async function validateWebhookUrl(raw: string): Promise<string | null> {
   const host = u.hostname.replace(/^\[|\]$/g, '');
   if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) return 'Ichki manzilga yuborib bo\'lmaydi';
   try {
-    const ips = isIP(host) ? [host] : (await lookup(host, { all: true })).map((r) => r.address);
+    // IPv4 va IPv6 alohida: konteynerda IPv6 DNS ishlamasa ham IPv4 yetarli.
+    const resolve = async (family: 4 | 6) => (await lookup(host, { all: true, family }).catch(() => [])).map((r) => r.address);
+    const ips = isIP(host) ? [host] : [...(await resolve(4)), ...(await resolve(6))];
+    if (!ips.length) await lookup(host); // aniq xato kodini olish uchun
     if (!ips.length || ips.some(privateIp)) return "Ichki manzilga yuborib bo'lmaydi";
   } catch (e) {
     const code = (e as { code?: string })?.code;
