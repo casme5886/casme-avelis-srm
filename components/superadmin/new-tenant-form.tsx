@@ -80,10 +80,12 @@ export function NewTenantForm({ baseDomain }: { baseDomain: string }) {
       <Section title="Tarif va obuna">
         <Segmented
           value={plan}
-          options={PLANS.map((p) => ({ value: p.name, label: `${p.name} · ${p.maxStores}` }))}
+          options={PLANS.map((p) => ({ value: p.name, label: p.name }))}
           onChange={(v) => {
             setPlan(v);
-            setMaxStores(PLANS.find((p) => p.name === v)?.maxStores ?? 1);
+            const pl = PLANS.find((p) => p.name === v);
+            setMaxStores(pl?.maxStores ?? 1);
+            if (pl) setPrice(String(pl.price));
           }}
         />
         <div className="grid grid-cols-3 gap-2.5">

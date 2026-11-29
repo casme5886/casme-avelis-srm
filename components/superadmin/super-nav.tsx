@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Building2, PlayCircle, ArrowUpRight } from 'lucide-react';
+import { Building2, PlayCircle, ArrowUpRight, Inbox } from 'lucide-react';
 
 const LINKS = [
   { href: '/superadmin', label: 'Mijozlar', icon: Building2, exact: true },
+  { href: '/superadmin/leads', label: 'Arizalar', icon: Inbox },
   { href: '/superadmin/videos', label: 'Videolar', icon: PlayCircle },
 ];
 

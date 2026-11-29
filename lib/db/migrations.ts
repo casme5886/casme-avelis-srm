@@ -572,4 +572,26 @@ begin
 end $$;
     `,
   },
+  {
+    // merko.uz saytidan kelgan arizalar ("Bepul sinab ko'rish").
+    id: '2026-11-29-12-leads',
+    sql: `
+      create table if not exists public.leads (
+        id uuid primary key default gen_random_uuid(),
+        name text not null,
+        phone text not null,
+        business text,
+        business_type text,
+        stores text,
+        plan text,
+        source text,
+        status text not null default 'new' check (status in ('new', 'contacted', 'won', 'lost')),
+        note text,
+        created_at timestamptz not null default now()
+      );
+      create index if not exists idx_leads_created on public.leads(created_at desc);
+      alter table public.leads enable row level security;
+      grant select, insert, update, delete on public.leads to service_role;
+    `,
+  },
 ];
