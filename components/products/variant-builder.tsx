@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, X, Layers, Wand2 } from 'lucide-react';
+import { Plus, X, Layers, Check, RotateCcw } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n/language-context';
+import type { Language } from '@/lib/i18n/translations';
 
 /**
  * Mahsulot variantlari quruvchisi (rang × o'lcham × ...).
@@ -21,16 +23,59 @@ export type VariantRow = {
   enabled: boolean;
 };
 
-const PRESETS: { name: string; values: string[] }[] = [
-  { name: 'Rang', values: ['Qora', 'Oq', 'Kulrang', "Ko'k", 'Qizil', 'Bej'] },
-  { name: "O'lcham", values: ['XS', 'S', 'M', 'L', 'XL', 'XXL'] },
-  { name: 'Hajm', values: ['30 ml', '50 ml', '100 ml'] },
+type Preset = { id: string; name: Record<Language, string>; values: Record<Language, string[]> };
+
+/** Tayyor xususiyatlar — tanlangan tilda. */
+const PRESETS: Preset[] = [
+  {
+    id: 'color',
+    name: { uz: 'Rang', ru: 'Цвет', en: 'Color' },
+    values: {
+      uz: ['Qora', 'Oq', 'Kulrang', "Ko'k", 'Qizil', 'Yashil', 'Sariq', 'Pushti', 'Bej', 'Jigarrang', 'Binafsha'],
+      ru: ['Чёрный', 'Белый', 'Серый', 'Синий', 'Красный', 'Зелёный', 'Жёлтый', 'Розовый', 'Бежевый', 'Коричневый', 'Фиолетовый'],
+      en: ['Black', 'White', 'Grey', 'Blue', 'Red', 'Green', 'Yellow', 'Pink', 'Beige', 'Brown', 'Purple'],
+    },
+  },
+  {
+    id: 'size',
+    name: { uz: "O'lcham", ru: 'Размер', en: 'Size' },
+    values: { uz: ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'], ru: ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'], en: ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'] },
+  },
+  {
+    id: 'shoe',
+    name: { uz: 'Poyabzal o‘lchami', ru: 'Размер обуви', en: 'Shoe size' },
+    values: {
+      uz: ['36', '37', '38', '39', '40', '41', '42', '43', '44', '45'],
+      ru: ['36', '37', '38', '39', '40', '41', '42', '43', '44', '45'],
+      en: ['36', '37', '38', '39', '40', '41', '42', '43', '44', '45'],
+    },
+  },
+  {
+    id: 'volume',
+    name: { uz: 'Hajm', ru: 'Объём', en: 'Volume' },
+    values: {
+      uz: ['15 ml', '30 ml', '50 ml', '100 ml', '150 ml', '200 ml', '500 ml'],
+      ru: ['15 мл', '30 мл', '50 мл', '100 мл', '150 мл', '200 мл', '500 мл'],
+      en: ['15 ml', '30 ml', '50 ml', '100 ml', '150 ml', '200 ml', '500 ml'],
+    },
+  },
+  {
+    id: 'weight',
+    name: { uz: "Og'irlik", ru: 'Вес', en: 'Weight' },
+    values: {
+      uz: ['100 g', '250 g', '500 g', '1 kg', '2 kg', '5 kg'],
+      ru: ['100 г', '250 г', '500 г', '1 кг', '2 кг', '5 кг'],
+      en: ['100 g', '250 g', '500 g', '1 kg', '2 kg', '5 kg'],
+    },
+  },
 ];
+
+const MAX_OPTIONS = 3;
 
 function translit(s: string) {
   return s
     .toUpperCase()
-    .replace(/[ʻʼ'`]/g, '')
+    .replace(/[ʻʼ'`‘]/g, '')
     .replace(/\s+/g, '')
     .replace(/[^A-Z0-9А-ЯЁ]/g, '')
     .slice(0, 6);
@@ -39,10 +84,12 @@ function translit(s: string) {
 function combos(options: VariantOption[]): Record<string, string>[] {
   const valid = options.filter((o) => o.name.trim() && o.values.length > 0);
   if (valid.length === 0) return [];
-  return valid.reduce<Record<string, string>[]>(
-    (acc, o) => acc.flatMap((a) => o.values.map((v) => ({ ...a, [o.name.trim()]: v }))),
-    [{}]
-  );
+  return valid.reduce<Record<string, string>[]>((acc, o) => acc.flatMap((a) => o.values.map((v) => ({ ...a, [o.name.trim()]: v }))), [{}]);
+}
+
+function presetFor(name: string): Preset | undefined {
+  const n = name.trim().toLowerCase();
+  return PRESETS.find((p) => Object.values(p.name).some((x) => x.toLowerCase() === n));
 }
 
 export function VariantBuilder({
@@ -56,11 +103,19 @@ export function VariantBuilder({
   baseCost: string;
   onChange: (data: { options: VariantOption[]; rows: VariantRow[] }) => void;
 }) {
-  const [options, setOptions] = useState<VariantOption[]>([{ name: 'Rang', values: [] }]);
+  const { t, language } = useTranslation();
+  const [options, setOptions] = useState<VariantOption[]>(() => [{ name: PRESETS[0].name[language] ?? 'Rang', values: [] }]);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [rows, setRows] = useState<VariantRow[]>([]);
   const [bulkPrice, setBulkPrice] = useState('');
   const [bulkQty, setBulkQty] = useState('');
+
+  // Til mount'dan keyin yuklanadi — hali qiymat tanlanmagan bo'lsa, birinchi xususiyat nomini moslaymiz.
+  useEffect(() => {
+    setOptions((o) =>
+      o.length === 1 && o[0].values.length === 0 && presetFor(o[0].name)?.id === 'color' ? [{ name: PRESETS[0].name[language], values: [] }] : o
+    );
+  }, [language]);
 
   // Kombinatsiyalar o'zgarsa — qatorlarni qayta quramiz (kiritilganlarni saqlab).
   const combinations = useMemo(() => combos(options), [options]);
@@ -93,172 +148,231 @@ export function VariantBuilder({
     onChange({ options, rows });
   }, [options, rows, onChange]);
 
-  function addValue(i: number, raw: string) {
+  const setValues = (i: number, fn: (vals: string[]) => string[]) => setOptions((o) => o.map((op, j) => (j === i ? { ...op, values: fn(op.values) } : op)));
+
+  function addValues(i: number, raw: string) {
     const vals = raw
       .split(',')
       .map((v) => v.trim())
       .filter(Boolean);
-    if (!vals.length) return;
-    setOptions((o) => o.map((op, j) => (j === i ? { ...op, values: [...new Set([...op.values, ...vals])] } : op)));
+    if (vals.length) setValues(i, (cur) => [...new Set([...cur, ...vals])]);
     setDrafts((d) => ({ ...d, [i]: '' }));
   }
 
+  const toggleValue = (i: number, v: string) => setValues(i, (cur) => (cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v]));
+
   const patch = (key: string, p: Partial<VariantRow>) => setRows((r) => r.map((x) => (x.key === key ? { ...x, ...p } : x)));
   const active = rows.filter((r) => r.enabled);
+  const usedPresetIds = new Set(options.map((o) => presetFor(o.name)?.id).filter(Boolean));
+  const formula = options.filter((o) => o.name.trim() && o.values.length).map((o) => `${o.values.length} ${o.name.trim().toLowerCase()}`);
+
+  const field = 'h-10 w-full rounded-xl bg-ink/[0.05] px-3 text-[15px] text-ink outline-none focus:ring-2 focus:ring-rose/40';
 
   return (
-    <div className="space-y-4">
-      {options.map((op, i) => (
-        <div key={i} className="rounded-2xl border border-ink/10 bg-ink/[0.02] p-3.5">
-          <div className="flex items-center gap-2">
-            <input
-              value={op.name}
-              onChange={(e) => setOptions((o) => o.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
-              placeholder="Xususiyat (masalan: Rang)"
-              className="h-10 min-w-0 flex-1 rounded-xl bg-surface px-3 text-[15px] font-semibold text-ink outline-none ring-1 ring-ink/10 focus:ring-rose/50"
-            />
-            {options.length > 1 && (
-              <button
-                type="button"
-                onClick={() => setOptions((o) => o.filter((_, j) => j !== i))}
-                className="flex h-10 w-10 items-center justify-center rounded-xl text-warm-gray hover:bg-ink/[0.05]"
-                aria-label="O'chirish"
-              >
-                <X size={18} />
-              </button>
-            )}
-          </div>
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {op.values.map((v) => (
-              <span key={v} className="flex items-center gap-1 rounded-full bg-rose/[0.1] py-1 pl-3 pr-1.5 text-[14px] font-medium text-rose">
-                {v}
-                <button
-                  type="button"
-                  onClick={() => setOptions((o) => o.map((x, j) => (j === i ? { ...x, values: x.values.filter((y) => y !== v) } : x)))}
-                  className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-rose/20"
-                  aria-label="×"
-                >
-                  <X size={12} />
-                </button>
-              </span>
-            ))}
-            <input
-              value={drafts[i] ?? ''}
-              onChange={(e) => {
-                const v = e.target.value;
-                if (v.endsWith(',')) addValue(i, v);
-                else setDrafts((d) => ({ ...d, [i]: v }));
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  addValue(i, drafts[i] ?? '');
-                }
-              }}
-              onBlur={() => addValue(i, drafts[i] ?? '')}
-              placeholder={op.values.length ? "+ qiymat" : 'Qiymatlar: Qora, Oq… (Enter)'}
-              className="h-8 min-w-[140px] flex-1 rounded-full bg-transparent px-2 text-[14px] text-ink outline-none placeholder:text-warm-gray"
-            />
-          </div>
-          {op.values.length === 0 && (
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {(PRESETS.find((p) => p.name.toLowerCase() === op.name.trim().toLowerCase())?.values ?? []).map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  onClick={() => addValue(i, v)}
-                  className="rounded-full border border-dashed border-ink/20 px-2.5 py-1 text-[13px] text-ink/60 hover:border-rose hover:text-rose"
-                >
-                  + {v}
-                </button>
-              ))}
-            </div>
-          )}
+    <div className="space-y-5">
+      {/* 1. Xususiyatlar */}
+      <section className="space-y-3">
+        <div>
+          <p className="text-[16px] font-semibold text-ink">1. {t('vb_step1')}</p>
+          <p className="text-[13px] leading-snug text-warm-gray">{t('vb_step1_hint')}</p>
         </div>
-      ))}
 
-      {options.length < 3 && (
-        <div className="flex flex-wrap gap-2">
-          {PRESETS.filter((p) => !options.some((o) => o.name.trim().toLowerCase() === p.name.toLowerCase())).map((p) => (
+        {options.map((op, i) => {
+          const preset = presetFor(op.name);
+          const suggestions = preset ? preset.values[language] : [];
+          const custom = op.values.filter((v) => !suggestions.includes(v));
+          return (
+            <div key={i} className="rounded-2xl bg-ink/[0.03] p-3.5 ring-1 ring-ink/[0.08]">
+              <div className="flex items-center gap-2">
+                <input
+                  value={op.name}
+                  onChange={(e) => setOptions((o) => o.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
+                  placeholder={t('vb_attr_ph')}
+                  className="h-10 min-w-0 flex-1 rounded-xl bg-surface px-3 text-[15px] font-semibold text-ink outline-none ring-1 ring-ink/10 focus:ring-rose/50"
+                />
+                {op.values.length > 0 && <span className="shrink-0 text-[13px] font-medium text-rose">{op.values.length}</span>}
+                {options.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setOptions((o) => o.filter((_, j) => j !== i))}
+                    className="flex h-10 w-10 items-center justify-center rounded-xl text-warm-gray hover:bg-ink/[0.05]"
+                    aria-label={t('vb_remove')}
+                  >
+                    <X size={18} />
+                  </button>
+                )}
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {suggestions.map((v) => {
+                  const on = op.values.includes(v);
+                  return (
+                    <button
+                      key={v}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => toggleValue(i, v)}
+                      className={`flex h-9 items-center gap-1 rounded-full px-3.5 text-[14px] font-medium transition ${
+                        on ? 'bg-rose text-white' : 'bg-surface text-ink/75 ring-1 ring-ink/10 hover:ring-rose/40'
+                      }`}
+                    >
+                      {on && <Check size={14} strokeWidth={3} />}
+                      {v}
+                    </button>
+                  );
+                })}
+                {custom.map((v) => (
+                  <span key={v} className="flex h-9 items-center gap-1 rounded-full bg-rose pl-3.5 pr-1.5 text-[14px] font-medium text-white">
+                    {v}
+                    <button
+                      type="button"
+                      onClick={() => toggleValue(i, v)}
+                      className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-white/20"
+                      aria-label={t('vb_remove')}
+                    >
+                      <X size={13} />
+                    </button>
+                  </span>
+                ))}
+                <input
+                  value={drafts[i] ?? ''}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v.endsWith(',')) addValues(i, v);
+                    else setDrafts((d) => ({ ...d, [i]: v }));
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addValues(i, drafts[i] ?? '');
+                    }
+                  }}
+                  onBlur={() => addValues(i, drafts[i] ?? '')}
+                  placeholder={t('vb_value_ph')}
+                  className="h-9 min-w-[150px] flex-1 rounded-full bg-surface px-3.5 text-[14px] text-ink outline-none ring-1 ring-ink/15 placeholder:text-warm-gray focus:ring-rose/50"
+                />
+              </div>
+            </div>
+          );
+        })}
+
+        {options.length < MAX_OPTIONS && (
+          <div className="flex flex-wrap gap-2">
+            {PRESETS.filter((p) => !usedPresetIds.has(p.id)).map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setOptions((o) => [...o, { name: p.name[language], values: [] }])}
+                className="flex h-9 items-center gap-1.5 rounded-full bg-ink/[0.05] px-3.5 text-[14px] font-medium text-ink/70 hover:bg-ink/[0.08]"
+              >
+                <Plus size={15} /> {p.name[language]}
+              </button>
+            ))}
             <button
-              key={p.name}
               type="button"
-              onClick={() => setOptions((o) => [...o, { name: p.name, values: [] }])}
+              onClick={() => setOptions((o) => [...o, { name: '', values: [] }])}
               className="flex h-9 items-center gap-1.5 rounded-full bg-ink/[0.05] px-3.5 text-[14px] font-medium text-ink/70 hover:bg-ink/[0.08]"
             >
-              <Plus size={15} /> {p.name}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => setOptions((o) => [...o, { name: '', values: [] }])}
-            className="flex h-9 items-center gap-1.5 rounded-full bg-ink/[0.05] px-3.5 text-[14px] font-medium text-ink/70 hover:bg-ink/[0.08]"
-          >
-            <Plus size={15} /> Boshqa xususiyat
-          </button>
-        </div>
-      )}
-
-      {rows.length > 0 && (
-        <div className="rounded-2xl border border-ink/10">
-          <div className="flex flex-wrap items-center gap-2 border-b border-ink/10 bg-ink/[0.02] px-3.5 py-3">
-            <Layers size={17} className="text-rose" />
-            <span className="mr-auto text-[14px] font-semibold text-ink">
-              {active.length} ta variant
-            </span>
-            <input
-              value={bulkPrice}
-              onChange={(e) => setBulkPrice(e.target.value.replace(/\D/g, ''))}
-              placeholder="Narx hammasiga"
-              inputMode="numeric"
-              className="h-9 w-[130px] rounded-lg bg-surface px-2.5 text-[14px] outline-none ring-1 ring-ink/10"
-            />
-            <input
-              value={bulkQty}
-              onChange={(e) => setBulkQty(e.target.value.replace(/[^\d.]/g, ''))}
-              placeholder="Qoldiq hammasiga"
-              inputMode="decimal"
-              className="h-9 w-[130px] rounded-lg bg-surface px-2.5 text-[14px] outline-none ring-1 ring-ink/10"
-            />
-            <button
-              type="button"
-              onClick={() =>
-                setRows((r) =>
-                  r.map((x) => ({ ...x, ...(bulkPrice ? { salePrice: bulkPrice } : {}), ...(bulkQty ? { quantity: bulkQty } : {}) }))
-                )
-              }
-              className="flex h-9 items-center gap-1.5 rounded-lg bg-rose px-3 text-[14px] font-semibold text-white"
-            >
-              <Wand2 size={15} /> Qo'llash
+              <Plus size={15} /> {t('vb_add_attr')}
             </button>
           </div>
-          <div className="max-h-[420px] divide-y divide-ink/[0.06] overflow-y-auto">
-            {rows.map((r) => (
-              <div key={r.key} className={`grid grid-cols-2 gap-2 px-3.5 py-3 sm:grid-cols-[1.4fr_1fr_1fr_0.8fr_0.7fr_auto] sm:items-center ${r.enabled ? '' : 'opacity-40'}`}>
-                <div className="col-span-2 flex flex-wrap gap-1 sm:col-span-1">
-                  {Object.values(r.attributes).map((v) => (
-                    <span key={v} className="rounded-md bg-ink/[0.06] px-2 py-0.5 text-[13px] font-semibold text-ink">
-                      {v}
-                    </span>
-                  ))}
-                </div>
-                <input value={r.sku} onChange={(e) => patch(r.key, { sku: e.target.value })} placeholder="SKU (avto)" className="h-9 rounded-lg bg-ink/[0.04] px-2.5 text-[13px] outline-none focus:ring-1 focus:ring-rose/50" />
-                <input value={r.barcode} onChange={(e) => patch(r.key, { barcode: e.target.value })} placeholder="Shtrix-kod" className="h-9 rounded-lg bg-ink/[0.04] px-2.5 text-[13px] outline-none focus:ring-1 focus:ring-rose/50" />
-                <input value={r.salePrice} onChange={(e) => patch(r.key, { salePrice: e.target.value.replace(/\D/g, '') })} inputMode="numeric" placeholder="Narx" className="h-9 rounded-lg bg-ink/[0.04] px-2.5 text-[13px] outline-none focus:ring-1 focus:ring-rose/50" />
-                <input value={r.quantity} onChange={(e) => patch(r.key, { quantity: e.target.value.replace(/[^\d.]/g, '') })} inputMode="decimal" placeholder="Qoldiq" className="h-9 rounded-lg bg-ink/[0.04] px-2.5 text-[13px] outline-none focus:ring-1 focus:ring-rose/50" />
+        )}
+      </section>
+
+      {/* 2. Variantlar */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <p className="text-[16px] font-semibold text-ink">2. {t('vb_step2')}</p>
+          {rows.length > 0 && (
+            <p className="text-[13px] text-warm-gray">
+              {formula.join(' × ')} = <b className="text-ink">{t('vb_count').replace('{n}', String(active.length))}</b>
+            </p>
+          )}
+        </div>
+
+        {rows.length === 0 ? (
+          <p className="rounded-2xl bg-ink/[0.03] px-4 py-6 text-center text-[14px] text-warm-gray ring-1 ring-ink/[0.06]">{t('vb_empty')}</p>
+        ) : (
+          <div className="overflow-hidden rounded-2xl ring-1 ring-ink/10">
+            <div className="space-y-2 border-b border-ink/10 bg-rose/[0.05] px-3.5 py-3">
+              <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink/70">
+                <Layers size={15} className="text-rose" /> {t('vb_bulk')}
+              </p>
+              <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
+                <input
+                  value={bulkPrice}
+                  onChange={(e) => setBulkPrice(e.target.value.replace(/\D/g, ''))}
+                  placeholder={t('vb_price')}
+                  inputMode="numeric"
+                  className="h-10 min-w-0 rounded-xl bg-surface px-3 text-[15px] outline-none ring-1 ring-ink/10 focus:ring-rose/50"
+                />
+                <input
+                  value={bulkQty}
+                  onChange={(e) => setBulkQty(e.target.value.replace(/[^\d.]/g, ''))}
+                  placeholder={t('vb_qty')}
+                  inputMode="decimal"
+                  className="h-10 min-w-0 rounded-xl bg-surface px-3 text-[15px] outline-none ring-1 ring-ink/10 focus:ring-rose/50"
+                />
                 <button
                   type="button"
-                  onClick={() => patch(r.key, { enabled: !r.enabled })}
-                  className="h-9 rounded-lg px-2 text-[13px] font-medium text-ink/60 hover:bg-ink/[0.05]"
-                  title={r.enabled ? 'Bu kombinatsiyani chiqarib tashlash' : 'Qaytarish'}
+                  disabled={!bulkPrice && !bulkQty}
+                  onClick={() =>
+                    setRows((r) =>
+                      r.map((x) => (x.enabled ? { ...x, ...(bulkPrice ? { salePrice: bulkPrice } : {}), ...(bulkQty ? { quantity: bulkQty } : {}) } : x))
+                    )
+                  }
+                  className="h-10 rounded-xl bg-rose px-4 text-[14px] font-semibold text-white disabled:opacity-40"
                 >
-                  {r.enabled ? <X size={16} /> : <Plus size={16} />}
+                  {t('vb_apply')}
                 </button>
               </div>
-            ))}
+            </div>
+
+            <div className="max-h-[520px] divide-y divide-ink/[0.06] overflow-y-auto">
+              {rows.map((r) => (
+                <div key={r.key} className={`px-3.5 py-3 ${r.enabled ? '' : 'bg-ink/[0.02]'}`}>
+                  <div className="flex items-center gap-2">
+                    <p className={`min-w-0 flex-1 truncate text-[15px] font-semibold ${r.enabled ? 'text-ink' : 'text-ink/35 line-through'}`}>
+                      {Object.values(r.attributes).join(' · ')}
+                    </p>
+                    {!r.enabled && <span className="text-[12px] text-warm-gray">{t('vb_excluded')}</span>}
+                    <button
+                      type="button"
+                      onClick={() => patch(r.key, { enabled: !r.enabled })}
+                      className="flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[13px] font-medium text-ink/55 hover:bg-ink/[0.05]"
+                    >
+                      {r.enabled ? <X size={14} /> : <RotateCcw size={14} />}
+                      {r.enabled ? t('vb_exclude') : t('vb_include')}
+                    </button>
+                  </div>
+                  {r.enabled && (
+                    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      <label className="block">
+                        <span className="mb-0.5 block px-1 text-[11px] text-warm-gray">{t('vb_price')}</span>
+                        <input value={r.salePrice} onChange={(e) => patch(r.key, { salePrice: e.target.value.replace(/\D/g, '') })} inputMode="numeric" className={field} />
+                      </label>
+                      <label className="block">
+                        <span className="mb-0.5 block px-1 text-[11px] text-warm-gray">{t('vb_qty')}</span>
+                        <input value={r.quantity} onChange={(e) => patch(r.key, { quantity: e.target.value.replace(/[^\d.]/g, '') })} inputMode="decimal" placeholder="0" className={field} />
+                      </label>
+                      <label className="block">
+                        <span className="mb-0.5 block px-1 text-[11px] text-warm-gray">{t('vb_barcode')}</span>
+                        <input value={r.barcode} onChange={(e) => patch(r.key, { barcode: e.target.value })} className={field} />
+                      </label>
+                      <label className="block">
+                        <span className="mb-0.5 block px-1 text-[11px] text-warm-gray">
+                          {t('vb_sku')} <span className="opacity-60">({t('vb_sku_auto')})</span>
+                        </span>
+                        <input value={r.sku} onChange={(e) => patch(r.key, { sku: e.target.value })} className={field} />
+                      </label>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </section>
     </div>
   );
 }

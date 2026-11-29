@@ -292,7 +292,7 @@ export function ProductCreateForm({
 
     const activeVariants = variantData.rows.filter((r) => r.enabled);
     if (variantsOn && activeVariants.length === 0) {
-      setSubmitError("Variantlar uchun xususiyat qiymatlarini kiriting (masalan: Rang — Qora, Oq)");
+      setSubmitError(t('vb_err_empty'));
       return;
     }
 
@@ -583,8 +583,8 @@ export function ProductCreateForm({
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-warm-gray">Variantlar</h2>
-                <p className="mt-1 text-[13px] text-warm-gray">Bitta mahsulotning rang, o'lcham kabi turlari bo'lsa yoqing — har biri alohida qoldiq va narx bilan.</p>
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-warm-gray">{t('vb_title')}</h2>
+                <p className="mt-1 text-[13px] text-warm-gray">{t('vb_hint')}</p>
               </div>
               <button
                 type="button"

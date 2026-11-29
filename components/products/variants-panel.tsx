@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslation } from '@/lib/i18n/language-context';
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -27,6 +28,7 @@ export function VariantsPanel({
 }) {
   const router = useRouter();
   const { showToast } = useToast();
+  const { t } = useTranslation();
   const [pending, start] = useTransition();
   const [adding, setAdding] = useState(false);
   const optionNames = options.length ? options.map((o) => o.name) : [...new Set(variants.flatMap((v) => Object.keys(v.attributes)))];
@@ -42,9 +44,9 @@ export function VariantsPanel({
           <Layers size={20} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[17px] font-semibold text-ink">Variantlar · {variants.length}</p>
+          <p className="text-[17px] font-semibold text-ink">{t('vb_title')} · {variants.length}</p>
           <p className="text-[13px] text-warm-gray">
-            Jami qoldiq: {formatNumber(total)} · {optionNames.join(' × ')}
+            {t('vb_total_stock')}: {formatNumber(total)} · {optionNames.join(' × ')}
           </p>
         </div>
         {canManage && (
@@ -53,7 +55,7 @@ export function VariantsPanel({
             onClick={() => setAdding((v) => !v)}
             className="flex h-10 items-center gap-1.5 rounded-full bg-rose px-4 text-[14px] font-semibold text-white"
           >
-            <Plus size={17} /> Variant
+            <Plus size={17} /> {t('vb_add_one')}
           </button>
         )}
       </div>
@@ -81,11 +83,11 @@ export function VariantsPanel({
               );
             })}
             <label className="block">
-              <span className="mb-1 block text-[12px] font-medium uppercase tracking-wide text-warm-gray">Narx</span>
+              <span className="mb-1 block text-[12px] font-medium uppercase tracking-wide text-warm-gray">{t('vb_price')}</span>
               <input value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} inputMode="numeric" className="h-11 w-full rounded-xl bg-surface px-3 text-[15px] outline-none ring-1 ring-ink/10 focus:ring-rose/50" />
             </label>
             <label className="block">
-              <span className="mb-1 block text-[12px] font-medium uppercase tracking-wide text-warm-gray">Shtrix-kod</span>
+              <span className="mb-1 block text-[12px] font-medium uppercase tracking-wide text-warm-gray">{t('vb_barcode')}</span>
               <input value={barcode} onChange={(e) => setBarcode(e.target.value)} className="h-11 w-full rounded-xl bg-surface px-3 text-[15px] outline-none ring-1 ring-ink/10 focus:ring-rose/50" />
             </label>
           </div>
@@ -97,7 +99,7 @@ export function VariantsPanel({
                 const r = await addVariantAction({ parentId, attributes: attrs, barcode, salePrice: Number(price) || basePrice });
                 if (r.error) showToast(r.error, 'error');
                 else {
-                  showToast("Variant qo'shildi", 'success');
+                  showToast(t('vb_added'), 'success');
                   setAttrs({});
                   setBarcode('');
                   setAdding(false);
@@ -107,9 +109,9 @@ export function VariantsPanel({
             }
             className="h-11 w-full rounded-xl bg-rose text-[15px] font-semibold text-white disabled:opacity-40"
           >
-            Qo'shish
+            {t('vb_add')}
           </button>
-          <p className="text-[12px] text-warm-gray">Qoldiq kirim orqali qo'shiladi (Ombor → Kirim qilish).</p>
+          <p className="text-[12px] text-warm-gray">{t('vb_stock_note')}</p>
         </div>
       )}
 
