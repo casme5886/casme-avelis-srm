@@ -65,7 +65,7 @@ function appUrl() {
 
 /** Xabar ostidagi yagona tugma — mijoz kabinetini (Mini App) ochadi. */
 export function customerKeyboard() {
-  return { inline_keyboard: [[{ text: '👤 Kabinetga kirish', web_app: { url: `${appUrl()}/c` } }]] };
+  return { inline_keyboard: [[{ text: '🎁 Bonuslarim va xaridlarim', web_app: { url: `${appUrl()}/c` } }]] };
 }
 
 const MENU_BY_CB: Record<string, string> = { 'cm:bonus': BTN_BONUS, 'cm:buy': BTN_PURCHASES, 'cm:debt': BTN_DEBT, 'cm:qr': BTN_QR };
@@ -190,7 +190,7 @@ export async function startCustomerFlow(chatId: number) {
   const p = await getProfile(chatId);
   if (p && p.step === 'done') {
     await saveProfile(chatId, { kb_v2: true } as any);
-    await setMenuButton(chatId, 'Kabinet', `${appUrl()}/c`);
+    await setMenuButton(chatId, 'Bonuslarim', `${appUrl()}/c`);
     await sendMyQr(chatId, p);
     return;
   }
@@ -292,7 +292,7 @@ async function finishRegistration(chatId: number, p: TgProfile, birth: string | 
     `✅ Ro'yxatdan o'tdingiz!` + (linked ? `\n\nSiz allaqachon ${linked} ta do'kon mijozisiz — bonus va xaridlaringiz shu yerda.` : ''),
     { replyMarkup: { remove_keyboard: true } }
   );
-  await setMenuButton(chatId, 'Kabinet', `${appUrl()}/c`);
+  await setMenuButton(chatId, 'Bonuslarim', `${appUrl()}/c`);
   await sendMyQr(chatId, { ...p, birth_date: birth, step: 'done', qr_token: token });
 }
 
