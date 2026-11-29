@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Users, CreditCard, AlertCircle, Plus, Search } from 'lucide-react';
 import { KpiCard } from '@/components/dashboard/kpi-card';
+import { formatNumber } from '@/lib/utils/format';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/lib/i18n/language-context';
 
@@ -38,7 +39,27 @@ export function CustomersHeader({
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      {/* Telefonda: bitta ixcham kartochka (3 ustun) */}
+      <div className="grid grid-cols-3 divide-x divide-ink/[0.06] rounded-[22px] bg-surface py-3.5 sm:hidden">
+        <div className="px-3 text-center">
+          <p className="text-[20px] font-bold text-rose">{formatNumber(totalCustomers)}</p>
+          <p className="text-[12px] text-warm-gray">{t('total_customers')}</p>
+        </div>
+        {isManager && (
+          <>
+            <div className="px-3 text-center">
+              <p className="text-[20px] font-bold text-amber">{formatNumber(debtorsCount)}</p>
+              <p className="text-[12px] text-warm-gray">{t('debtors')}</p>
+            </div>
+            <div className="px-3 text-center">
+              <p className="truncate text-[20px] font-bold text-amber">{formatNumber(totalDebt)}</p>
+              <p className="text-[12px] text-warm-gray">{t('total_debt')}</p>
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="hidden grid-cols-1 gap-4 sm:grid sm:grid-cols-3">
         <KpiCard label={t('total_customers')} value={totalCustomers} suffix={t('unit_pieces')} tone="rose" icon={<Users size={20} />} />
         {isManager && (
           <>
