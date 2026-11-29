@@ -2,8 +2,9 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { ExternalLink, Lock, Unlock, Plus } from 'lucide-react';
-import { updateTenantAction, addTenantPaymentAction } from '@/lib/actions/superadmin';
+import { ExternalLink, Lock, Unlock, Plus, KeyRound } from 'lucide-react';
+import { updateTenantAction, addTenantPaymentAction, resetTenantUserPasswordAction } from '@/lib/actions/superadmin';
+import { Modal } from '@/components/ui/modal';
 import { PLANS, MODULES } from '@/lib/tenant/plans';
 import { useToast } from '@/lib/hooks/use-toast';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
@@ -53,6 +54,9 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
   const [payAmount, setPayAmount] = useState(String(Math.round(Number(t.monthly_price || 0))));
   const [payMonths, setPayMonths] = useState('1');
   const [payNote, setPayNote] = useState('');
+
+  const [pwFor, setPwFor] = useState<{ id: string; name: string } | null>(null);
+  const [newPw, setNewPw] = useState('');
 
   const url = `https://${t.slug}.${baseDomain}`;
   const activeStores = data.stores.filter((s) => s.is_active).length;
@@ -231,7 +235,20 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
                 <p className={`truncate text-[15px] ${u.is_active ? 'text-ink' : 'text-warm-gray line-through'}`}>{u.full_name}</p>
                 <p className="text-[13px] text-warm-gray">{u.phone}</p>
               </div>
-              <span className="text-[13px] font-medium text-ink/60">{ROLE[u.role] ?? u.role}</span>
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-medium text-ink/60">{ROLE[u.role] ?? u.role}</span>
+                <button
+                  type="button"
+                  title="Parolni yangilash"
+                  onClick={() => {
+                    setNewPw('');
+                    setPwFor({ id: u.id, name: u.full_name });
+                  }}
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-rose/[0.1] text-rose"
+                >
+                  <KeyRound size={16} />
+                </button>
+              </div>
             </div>
           ))}
         </div>
@@ -246,6 +263,32 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
           ))}
         </div>
       </Section>
+      <Modal isOpen={!!pwFor} onClose={() => setPwFor(null)} title="Yangi parol" size="sm">
+        <div className="space-y-3">
+          <p className="text-[15px] text-warm-gray">{pwFor?.name}</p>
+          <input
+            type="text"
+            autoComplete="off"
+            value={newPw}
+            onChange={(e) => setNewPw(e.target.value)}
+            placeholder="Kamida 6 belgi"
+            className={fieldCls}
+          />
+          <button
+            type="button"
+            disabled={pending || newPw.length < 6}
+            onClick={() => {
+              const target = pwFor;
+              if (!target) return;
+              run(() => resetTenantUserPasswordAction({ userId: target.id, password: newPw }), 'Parol yangilandi');
+              setPwFor(null);
+            }}
+            className="h-12 w-full rounded-xl bg-rose text-[16px] font-semibold text-white disabled:opacity-40"
+          >
+            Saqlash
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

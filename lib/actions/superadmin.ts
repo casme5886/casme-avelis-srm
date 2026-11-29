@@ -291,3 +291,12 @@ export async function deleteLearnVideoAction(id: string): Promise<{ error?: stri
   revalidatePath('/learn');
   return {};
 }
+
+/** Mijoz xodimining parolini yangilash (bosh admin o'zi kiritadi). */
+export async function resetTenantUserPasswordAction(input: { userId: string; password: string }): Promise<{ error?: string }> {
+  await requireSuper();
+  if (!/^[0-9a-f-]{36}$/.test(input.userId)) return { error: "Ma'lumot noto'g'ri" };
+  if ((input.password ?? '').length < 6) return { error: 'Parol kamida 6 belgi' };
+  const { error } = await createAdminClient().auth.admin.updateUserById(input.userId, { password: input.password });
+  return error ? { error: error.message } : {};
+}
