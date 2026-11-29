@@ -340,4 +340,24 @@ end $$;
       grant select, insert, update, delete on public.tg_profiles to service_role;
     `,
   },
+  {
+    // Smena kassaga tegishli: shu kassada ochiq smena bo'lsa, istalgan
+    // xodim (admin/menejer/kassir) sotuv qila oladi — sotuvda kim sotgani
+    // baribir cashier_id sifatida yoziladi.
+    id: '2026-11-29-08-pos-shift-any-cashier',
+    sql: String.raw`
+      do $$
+      declare r record; def text;
+      begin
+        for r in select p.oid from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                 where n.nspname = 'public' and p.proname = 'create_pos_sale' loop
+          def := pg_get_functiondef(r.oid);
+          if position('or v_shift.cashier_id <> p_cashier_id' in def) > 0 then
+            def := replace(def, ' or v_shift.cashier_id <> p_cashier_id', '');
+            execute def;
+          end if;
+        end loop;
+      end $$;
+    `,
+  },
 ];

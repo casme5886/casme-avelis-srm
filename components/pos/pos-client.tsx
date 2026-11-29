@@ -478,6 +478,7 @@ export function PosClient({
           discountAmount: discountMode === 'amount' && discountAmountFixed > 0 ? discountAmountFixed : undefined,
           bonusRedeemAmount: bonusUsed > 0 ? bonusUsed : undefined,
         });
+        if ('error' in result) throw new Error(result.error);
         setReceipt({
           orderNumber: result.out_order_number,
           createdAt: new Date().toISOString(),
@@ -545,6 +546,7 @@ export function PosClient({
         sellerId: extras.sellerId,
         comment: extras.comment,
       });
+      if ('error' in result) throw new Error(result.error);
       setReceipt({
         orderNumber: result.out_order_number,
         createdAt: new Date().toISOString(),

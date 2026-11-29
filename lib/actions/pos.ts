@@ -65,7 +65,8 @@ export async function createPosSaleAction(input: CreatePosSaleInput) {
     // PostgreSQL'dan kelgan xato xabari (masalan "Omborda yetarli
     // qoldiq yo'q...") to'g'ridan-to'g'ri foydalanuvchiga tushunarli —
     // shuning uchun qayta formatlanmasdan uzatiladi.
-    throw new Error(error.message);
+    // Ishlab chiqarishda tashlangan xato matni yashiriladi — shuning uchun qaytaramiz.
+    return { error: error.message } as const;
   }
 
   // Sotuvchi va izoh — RPC qabul qilmaydi, shuning uchun sotuvdan keyin
