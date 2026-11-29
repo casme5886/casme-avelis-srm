@@ -1,5 +1,5 @@
 import { createHmac, randomBytes } from 'crypto';
-import { lookup } from 'dns/promises';
+import { lookup, resolve4, resolve6 } from 'dns/promises';
 import { isIP } from 'net';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ORDER_SELECT, PRODUCT_SELECT, STOCK_SELECT, shapeOrder, shapeProduct, shapeStock } from '@/lib/api/shape';
@@ -50,10 +50,15 @@ export async function validateWebhookUrl(raw: string): Promise<string | null> {
   const host = u.hostname.replace(/^\[|\]$/g, '');
   if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) return 'Ichki manzilga yuborib bo\'lmaydi';
   try {
-    // IPv4 va IPv6 alohida: konteynerda IPv6 DNS ishlamasa ham IPv4 yetarli.
-    const resolve = async (family: 4 | 6) => (await lookup(host, { all: true, family }).catch(() => [])).map((r) => r.address);
-    const ips = isIP(host) ? [host] : [...(await resolve(4)), ...(await resolve(6))];
-    if (!ips.length) await lookup(host); // aniq xato kodini olish uchun
+    // DNS serveridan to'g'ridan-to'g'ri (resolve4/6), bo'lmasa tizim orqali (lookup) — 5 soniya cheklov bilan.
+    const within = <T,>(p: Promise<T>) => Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('timeout')), 5000))]);
+    let ips: string[] = [];
+    if (isIP(host)) ips = [host];
+    else {
+      const [a, b] = await Promise.allSettled([within(resolve4(host)), within(resolve6(host))]);
+      ips = [...(a.status === 'fulfilled' ? a.value : []), ...(b.status === 'fulfilled' ? b.value : [])];
+      if (!ips.length) ips = (await within(lookup(host, { all: true, family: 4 }))).map((r) => r.address);
+    }
     if (!ips.length || ips.some(privateIp)) return "Ichki manzilga yuborib bo'lmaydi";
   } catch (e) {
     const code = (e as { code?: string })?.code;
