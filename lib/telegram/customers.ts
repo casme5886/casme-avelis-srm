@@ -144,7 +144,7 @@ function askPhone(chatId: number, again = false) {
     chatId,
     again
       ? "Raqam noto'g'ri ko'rinadi. Pastdagi tugmani bosing yoki raqamni shunday yozing: <b>90 123 45 67</b>"
-      : `Assalomu alaykum! 👋\n\nMerko — do'konlardagi bonuslaringiz, xaridlaringiz va cheklaringiz bir joyda.\n\nBir marta ro'yxatdan o'ting — keyin istalgan Merko do'konida QR kodingizni ko'rsatsangiz bas.\n\n<b>1/4.</b> Telefon raqamingizni yuboring (tugma orqali yoki yozib):`,
+      : `Assalomu alaykum! 👋\n\nMerko ishlatuvchi do'konlardan xarid qilib, bonuslaringizni oling! 🎁\n\nBir marta ro'yxatdan o'ting — keyin kassada QR kodingizni ko'rsatsangiz, bonuslar va cheklar shu yerga keladi.\n\n<b>1/4.</b> Telefon raqamingizni yuboring (tugma orqali yoki yozib):`,
     { replyMarkup: { keyboard: [[{ text: BTN_CONTACT, request_contact: true }]], resize_keyboard: true, one_time_keyboard: true } }
   );
 }
