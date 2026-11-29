@@ -112,7 +112,7 @@ function PhoneMock() {
       </div>
 
       {/* Bitta orkestrlangan lahza: chek mijozning Telegramiga "chiqib" keladi */}
-      <div className="landing-receipt absolute -right-6 top-[42%] w-[230px] sm:-right-24">
+      <div className="landing-receipt absolute -right-4 top-[46%] w-[230px] sm:-right-36">
         <div className="rounded-[20px] rounded-bl-[6px] bg-white p-3.5 text-[12px] leading-[1.45] text-[#15153A] shadow-[0_24px_50px_-20px_rgba(21,21,58,0.45)] ring-1 ring-[#15153A]/[0.06]">
           <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-[#229ED9]">
             <Send size={12} /> merko_bot
@@ -498,7 +498,7 @@ export function Landing({ supportPhone, supportTelegram }: { supportPhone: strin
               <div className="mt-3 flex h-10 items-center justify-center rounded-xl bg-[#4745DB] text-[14px] font-semibold">🎁 Bonuslarim va xaridlarim</div>
             </div>
             <div className="rounded-[18px] rounded-bl-[6px] bg-white/[0.08] p-4">
-              <p className="text-[14px] text-white/65">Sodiqlik kartasi · Casme</p>
+              <p className="text-[14px] text-white/65">Sodiqlik kartasi</p>
               <div className="mt-2 flex gap-1.5">
                 {[1, 2, 3, 4, 5, 6].map((i) => (
                   <span
