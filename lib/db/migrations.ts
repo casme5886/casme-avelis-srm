@@ -360,4 +360,8 @@ end $$;
       end $$;
     `,
   },
+  {
+    id: '2026-11-29-09-tg-profiles-kb',
+    sql: `alter table public.tg_profiles add column if not exists kb_v2 boolean not null default false;`,
+  },
 ];

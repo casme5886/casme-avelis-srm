@@ -128,5 +128,11 @@ export function startScheduler() {
     if (d.getUTCMinutes() % 5 === 0) void monitorTick();
   }, 20_000);
   void ensureTelegramWebhook();
+  // Migratsiyalar tugashini kutib, eski mijoz tugmalarini olib tashlaymiz.
+  setTimeout(() => {
+    import('@/lib/telegram/customers')
+      .then((m) => m.migrateCustomerKeyboards())
+      .catch((e) => console.error('[telegram] keyboard migrate:', e instanceof Error ? e.message : e));
+  }, 30_000);
   console.log('[scheduler] ishga tushdi:', JOBS.length, 'ta vazifa + kuzatuv');
 }

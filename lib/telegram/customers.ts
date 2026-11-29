@@ -201,6 +201,7 @@ export async function startCustomerFlow(chatId: number) {
   const p = await getProfile(chatId);
   if (p && p.step === 'done') {
     await sendTelegramMessage(chatId, `Xush kelibsiz, ${p.full_name ?? ''}! 👋`, { replyMarkup: { remove_keyboard: true } });
+    await saveProfile(chatId, { kb_v2: true } as any);
     await sendTelegramMessage(chatId, "Bonus, xarid va qarzlaringizni ko'ring:", { replyMarkup: customerKeyboard() });
     await setMenuButton(chatId, 'Kabinet', `${appUrl()}/c`);
     return;
@@ -296,7 +297,7 @@ async function applyGender(chatId: number, g: 'erkak' | 'ayol') {
 
 async function finishRegistration(chatId: number, p: TgProfile, birth: string | null, username?: string | null) {
   const token = p.qr_token ?? newToken();
-  await saveProfile(chatId, { birth_date: birth, step: 'done', qr_token: token });
+  await saveProfile(chatId, { birth_date: birth, step: 'done', qr_token: token, kb_v2: true } as any);
   const linked = p.phone ? await linkExistingByPhone(chatId, p.phone, username) : 0;
   await sendTelegramMessage(
     chatId,
@@ -460,5 +461,20 @@ export async function sendReceiptToCustomer(input: {
     `\n\nXaridingiz uchun rahmat!`;
   for (const l of links as { chat_id: number }[]) {
     await sendTelegramMessage(l.chat_id, text, { replyMarkup: customerKeyboard() });
+  }
+}
+
+/**
+ * Bir martalik: eski pastki (katta) tugmalarni ro'yxatdan o'tgan
+ * mijozlardan olib tashlaydi — menyu endi xabar ostida.
+ */
+export async function migrateCustomerKeyboards() {
+  if (!process.env.TELEGRAM_BOT_TOKEN) return;
+  const db = createAdminClient();
+  const { data } = await db.from('tg_profiles').select('chat_id').eq('step', 'done').eq('kb_v2', false).limit(500);
+  for (const r of (data ?? []) as { chat_id: number }[]) {
+    await sendTelegramMessage(r.chat_id, 'Menyu yangilandi 👇', { replyMarkup: { remove_keyboard: true } });
+    await sendTelegramMessage(r.chat_id, "Bonus, xarid va qarzlaringizni ko'ring:", { replyMarkup: customerKeyboard() });
+    await db.from('tg_profiles').update({ kb_v2: true }).eq('chat_id', r.chat_id);
   }
 }
