@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getTenantById, tenantAccess, type Tenant } from '@/lib/tenant/server';
-import { moduleInPlan, TRIAL_PLAN } from '@/lib/tenant/plans';
+import { moduleOn } from '@/lib/tenant/plans';
 
 /**
  * Ochiq API (v1) uchun kalit tekshiruvi.
@@ -42,11 +42,9 @@ export function apiError(status: number, code: string, message: string, headers?
   return NextResponse.json({ error: { code, message } }, { status, headers });
 }
 
-/** API moduli yoqilganmi: tenant sozlamasi bo'lsa o'sha, bo'lmasa tarif bo'yicha. */
-export function apiModuleOn(t: Pick<Tenant, 'modules' | 'plan_name'>) {
-  const v = t.modules?.api;
-  if (typeof v === 'boolean') return v;
-  return t.plan_name === TRIAL_PLAN || moduleInPlan('api', t.plan_name);
+/** API moduli yoqilganmi — boshqa modullar kabi (admin paneldagi holat bilan bir xil). */
+export function apiModuleOn(t: Pick<Tenant, 'modules'>) {
+  return moduleOn(t.modules, 'api');
 }
 
 export function clientIp(req: NextRequest) {
