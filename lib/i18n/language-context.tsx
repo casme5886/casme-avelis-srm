@@ -12,7 +12,10 @@ type LanguageContextValue = {
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 const STORAGE_KEY = 'app-language';
-const DEFAULT_LANGUAGE: Language = 'uz';
+// Birinchi marta kirganda — rus tili; tanlangan til brauzerda saqlanadi.
+const DEFAULT_LANGUAGE: Language = 'ru';
+// Tarjima topilmasa — o'zbekcha (eng to'liq lug'at).
+const FALLBACK_LANGUAGE: Language = 'uz';
 
 /**
  * Butun ilova uchun bitta til-provayder — `app/(dashboard)/layout.tsx`
@@ -40,7 +43,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   }
 
   function t(key: TranslationKey): string {
-    return translations[language][key] ?? translations[DEFAULT_LANGUAGE][key] ?? key;
+    return (translations[language] as Record<string, string>)[key] ?? (translations[FALLBACK_LANGUAGE] as Record<string, string>)[key] ?? key;
   }
 
   return (

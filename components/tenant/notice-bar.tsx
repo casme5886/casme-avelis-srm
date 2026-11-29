@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Info, CheckCircle2, AlertTriangle, X, CalendarClock } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n/language-context';
 
 export type Announcement = {
   id: string;
@@ -31,6 +32,7 @@ export function NoticeBar({
   supportPhone: string;
 }) {
   const [hidden, setHidden] = useState<string[]>([]);
+  const { t } = useTranslation();
   useEffect(() => {
     try {
       setHidden(JSON.parse(localStorage.getItem(KEY) || '[]'));
@@ -59,13 +61,13 @@ export function NoticeBar({
           <CalendarClock size={22} className="shrink-0 text-amber" />
           <p className="min-w-0 flex-1 text-[15px] text-ink">
             <b className="font-semibold">
-              {subscription.trial ? 'Bepul sinov' : 'Obuna'}{' '}
-              {subscription.daysLeft <= 0 ? 'bugun tugaydi' : `tugashiga ${subscription.daysLeft} kun qoldi`}
+              {subscription.trial ? t('notice_trial') : t('notice_subscription')}{' '}
+              {subscription.daysLeft <= 0 ? t('notice_ends_today') : t('notice_days_left').replace('{n}', String(subscription.daysLeft))}
             </b>{' '}
-            <span className="text-ink/65">({subscription.expires.split('-').reverse().join('.')}). Ishni to&apos;xtatmaslik uchun to&apos;lov qiling.</span>
+            <span className="text-ink/65">({subscription.expires.split('-').reverse().join('.')}). {t('notice_pay')}</span>
           </p>
           <a href={`tel:${supportPhone.replace(/[^\d+]/g, '')}`} className="shrink-0 rounded-full bg-amber px-3.5 py-1.5 text-[14px] font-semibold text-white">
-            Bog&apos;lanish
+            {t('notice_contact')}
           </a>
         </div>
       )}
@@ -80,11 +82,11 @@ export function NoticeBar({
               {a.body && <p className="mt-0.5 whitespace-pre-line text-[14px] text-ink/70">{a.body}</p>}
               {a.link_url && (
                 <a href={a.link_url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[14px] font-semibold text-rose underline">
-                  {a.link_text || 'Batafsil'}
+                  {a.link_text || t('notice_more')}
                 </a>
               )}
             </div>
-            <button type="button" onClick={() => dismiss(a.id)} aria-label="Yopish" className="shrink-0 rounded-full p-1 text-ink/40 hover:text-ink">
+            <button type="button" onClick={() => dismiss(a.id)} aria-label={t('close')} className="shrink-0 rounded-full p-1 text-ink/40 hover:text-ink">
               <X size={18} />
             </button>
           </div>

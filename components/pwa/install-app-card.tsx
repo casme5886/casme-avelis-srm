@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Download, Share, PlusSquare, X } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n/language-context';
 
 const KEY = 'merko-install-dismissed';
 
@@ -23,6 +24,7 @@ function detect(): Mode {
 export function InstallAppCard({ className = '' }: { className?: string }) {
   const [mode, setMode] = useState<Mode>(null);
   const [sheet, setSheet] = useState(false);
+  const { t } = useTranslation();
 
   useEffect(() => {
     try {
@@ -71,13 +73,13 @@ export function InstallAppCard({ className = '' }: { className?: string }) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/icon-192.png" alt="" className="h-12 w-12 shrink-0 rounded-[13px] ring-1 ring-ink/[0.08]" />
         <div className="min-w-0 flex-1">
-          <p className="text-[16px] font-semibold text-ink">Merko&apos;ni telefonga o&apos;rnating</p>
-          <p className="text-[14px] leading-snug text-warm-gray">Bosh ekrandan bir bosishda ochiladi, ilovadek ishlaydi</p>
+          <p className="text-[16px] font-semibold text-ink">{t('pwa_title')}</p>
+          <p className="text-[14px] leading-snug text-warm-gray">{t('pwa_sub')}</p>
         </div>
         <button type="button" onClick={install} className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-rose px-4 text-[15px] font-semibold text-white">
-          <Download size={16} /> O&apos;rnatish
+          <Download size={16} /> {t('pwa_install')}
         </button>
-        <button type="button" onClick={dismiss} aria-label="Yopish" className="-mr-1 shrink-0 rounded-full p-1 text-ink/35 hover:text-ink">
+        <button type="button" onClick={dismiss} aria-label={t('close')} className="-mr-1 shrink-0 rounded-full p-1 text-ink/35 hover:text-ink">
           <X size={18} />
         </button>
       </div>
@@ -86,18 +88,15 @@ export function InstallAppCard({ className = '' }: { className?: string }) {
         <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/40" onClick={() => setSheet(false)}>
           <div className="w-full max-w-md rounded-t-[28px] bg-surface px-5 pb-10 pt-3" onClick={(e) => e.stopPropagation()}>
             <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-ink/15" />
-            <p className="text-center text-[20px] font-bold text-ink">iPhone&apos;ga o&apos;rnatish</p>
+            <p className="text-center text-[20px] font-bold text-ink">{t('pwa_ios_title')}</p>
             {mode === 'ios-other' ? (
-              <p className="mt-3 text-center text-[16px] leading-relaxed text-ink/70">
-                iPhone&apos;da ilovani faqat <b>Safari</b> orqali o&apos;rnatish mumkin. Shu sahifani Safari&apos;da oching va «O&apos;rnatish» tugmasini qayta
-                bosing.
-              </p>
+              <p className="mt-3 text-center text-[16px] leading-relaxed text-ink/70">{t('pwa_ios_safari')}</p>
             ) : (
               <ol className="mt-5 space-y-4">
                 {[
-                  { icon: <Share size={22} />, t: <>Pastdagi <b>Ulashish</b> belgisini bosing</> },
-                  { icon: <PlusSquare size={22} />, t: <>Ro&apos;yxatdan <b>«Bosh ekranga qo&apos;shish»</b>ni tanlang</> },
-                  { icon: <span className="text-[15px] font-bold">Qo&apos;shish</span>, t: <>Yuqori o&apos;ngdagi <b>«Qo&apos;shish»</b>ni bosing</> },
+                  { icon: <Share size={22} />, t: t('pwa_step1') },
+                  { icon: <PlusSquare size={22} />, t: t('pwa_step2') },
+                  { icon: <span className="text-[15px] font-bold">{t('pwa_add')}</span>, t: t('pwa_step3') },
                 ].map((s, i) => (
                   <li key={i} className="flex items-center gap-3.5">
                     <span className="flex h-11 min-w-11 items-center justify-center rounded-xl bg-rose/[0.1] px-2 text-rose">{s.icon}</span>
@@ -107,7 +106,7 @@ export function InstallAppCard({ className = '' }: { className?: string }) {
               </ol>
             )}
             <button type="button" onClick={() => setSheet(false)} className="mt-7 h-12 w-full rounded-full bg-ink/[0.06] text-[16px] font-semibold text-ink">
-              Tushunarli
+              {t('pwa_ok')}
             </button>
           </div>
         </div>
