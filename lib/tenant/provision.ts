@@ -12,6 +12,7 @@ export type ProvisionInput = {
   monthlyPrice: number;
   months: number;
   trial?: boolean;
+  billingPeriod?: 'monthly' | 'yearly';
   adminName: string;
   adminPhone: string;
   adminPassword: string;
@@ -42,6 +43,7 @@ export async function provisionTenant(d: ProvisionInput): Promise<{ id: string; 
       monthly_price: d.monthlyPrice,
       expires_at: d.trial || d.months > 0 ? expires.toISOString().slice(0, 10) : null,
       is_trial: !!d.trial,
+      billing_period: d.billingPeriod ?? 'monthly',
       contact_name: d.adminName,
       contact_phone: d.contactPhone || d.adminPhone,
       modules: d.modules ?? {},

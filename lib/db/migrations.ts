@@ -693,4 +693,8 @@ end $$;
       end $$;
     `,
   },
+  {
+    id: '2026-11-29-17-billing-period',
+    sql: `alter table public.tenants add column if not exists billing_period text not null default 'monthly' check (billing_period in ('monthly', 'yearly'));`,
+  },
 ];

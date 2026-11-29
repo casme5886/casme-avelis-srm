@@ -89,7 +89,7 @@ export default async function SuperadminHome() {
                   )}
                 </div>
                 <p className="truncate text-[14px] text-warm-gray">
-                  {t.slug}.{BASE_DOMAIN} · {t.plan_name}
+                  {t.slug}.{BASE_DOMAIN} · {t.plan_name}{(t as any).billing_period === 'yearly' ? ' (yillik)' : ''}
                   {(() => { const n = MODULES.filter((m) => t.modules?.[m.key] === true && !moduleInPlan(m.key, t.plan_name)).length; return n ? ` + ${n} qo'shimcha` : ''; })()} · {t.stores}/{t.max_stores} do'kon · {t.users} xodim
                 </p>
                 <p className="truncate text-[13px] text-warm-gray/80">

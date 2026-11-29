@@ -4,7 +4,7 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
 import { createTenantAction } from '@/lib/actions/superadmin';
-import { PLANS, TRIAL_DAYS, planModules, suggestedPrice } from '@/lib/tenant/plans';
+import { PLANS, TRIAL_DAYS, TRIAL_PLAN, TRIAL_MAX_STORES, YEARLY_PAID_MONTHS, planModules, suggestedPrice } from '@/lib/tenant/plans';
 import { ModulesPicker } from './modules-picker';
 import { useToast } from '@/lib/hooks/use-toast';
 import { Section, Field, Toggle, Segmented, fieldCls, slugify } from './tenant-form-bits';
@@ -36,6 +36,18 @@ export function NewTenantForm({ baseDomain, prefill = {} }: { baseDomain: string
   const [showPw, setShowPw] = useState(false);
   const [modules, setModules] = useState<Record<string, boolean>>(() => planModules(initialPlan.name));
   const [priceTouched, setPriceTouched] = useState(false);
+  const [period, setPeriod] = useState<'monthly' | 'yearly'>('monthly');
+  const noPlan = plan === TRIAL_PLAN;
+
+  function applyPlan(v: string, per: 'monthly' | 'yearly') {
+    setPlan(v);
+    setMaxStores(v === TRIAL_PLAN ? TRIAL_MAX_STORES : (PLANS.find((p) => p.name === v)?.maxStores ?? 1));
+    const mods = planModules(v);
+    setModules(mods);
+    setPrice(String(suggestedPrice(v, mods, per)));
+    setPriceTouched(false);
+    if (v === TRIAL_PLAN) setTrial(true);
+  }
   const [error, setError] = useState<string | null>(null);
 
   const finalSlug = slugTouched ? slug : slugify(name);
@@ -48,9 +60,10 @@ export function NewTenantForm({ baseDomain, prefill = {} }: { baseDomain: string
         slug: finalSlug,
         plan,
         maxStores,
-        monthlyPrice: Number(price.replace(/\D/g, '')) || 0,
-        months: Number(months) || 0,
-        trial,
+        monthlyPrice: noPlan ? 0 : period === 'yearly' ? Math.round((Number(price) || 0) / 12) : Number(price) || 0,
+        months: (Number(months) || 0) * (period === 'yearly' ? 12 : 1),
+        trial: trial || noPlan,
+        billingPeriod: period,
         leadId: prefill.leadId,
         adminName,
         adminPhone: adminPhone.replace(/[^\d+]/g, ''),
@@ -95,55 +108,69 @@ export function NewTenantForm({ baseDomain, prefill = {} }: { baseDomain: string
       <Section title="Tarif va obuna">
         <Segmented
           value={plan}
-          options={PLANS.map((p) => ({ value: p.name, label: p.name }))}
-          onChange={(v) => {
-            setPlan(v);
-            const pl = PLANS.find((p) => p.name === v);
-            setMaxStores(pl?.maxStores ?? 1);
-            const mods = planModules(v);
-            setModules(mods);
-            setPrice(String(suggestedPrice(v, mods)));
-            setPriceTouched(false);
-          }}
+          options={[{ value: TRIAL_PLAN, label: 'Tarifsiz sinov' }, ...PLANS.map((p) => ({ value: p.name, label: p.name }))]}
+          onChange={(v) => applyPlan(v, period)}
         />
-        <div className="grid grid-cols-3 gap-2.5">
-          <Field label="Do'konlar">
-            <input
-              inputMode="numeric"
-              value={maxStores}
-              onChange={(e) => setMaxStores(Math.max(1, Number(e.target.value.replace(/\D/g, '')) || 1))}
-              className={fieldCls}
-            />
-          </Field>
-          <Field label="Oylik narx">
-            <input
-              inputMode="numeric"
-              value={price}
-              onChange={(e) => {
-                setPrice(e.target.value.replace(/\D/g, ''));
-                setPriceTouched(true);
+        {noPlan ? (
+          <p className="rounded-xl bg-rose/[0.08] px-4 py-3 text-[14px] text-ink/75">
+            {TRIAL_DAYS} kun hamma imkoniyat ochiq, {TRIAL_MAX_STORES} tagacha do&apos;kon. Mijoz tarifni tanlab to&apos;lagach, shu sahifada tarifini
+            belgilaysiz.
+          </p>
+        ) : (
+          <>
+            <Segmented
+              value={period}
+              options={[
+                { value: 'monthly', label: 'Oylik' },
+                { value: 'yearly', label: `Yillik (${12 - YEARLY_PAID_MONTHS} oy bepul)` },
+              ]}
+              onChange={(v) => {
+                const per = v as 'monthly' | 'yearly';
+                setPeriod(per);
+                setPrice(String(suggestedPrice(plan, modules, per)));
+                setPriceTouched(false);
               }}
-              placeholder="so'm"
-              className={fieldCls}
             />
-          </Field>
-          <Field label="Necha oy">
-            <input
-              inputMode="numeric"
-              value={months}
-              disabled={trial}
-              onChange={(e) => setMonths(e.target.value.replace(/\D/g, ''))}
-              className={`${fieldCls} disabled:opacity-40`}
-            />
-          </Field>
-        </div>
-        <div className="flex items-center justify-between gap-3 rounded-xl bg-ink/[0.04] px-4 py-3">
-          <span>
-            <span className="block text-[16px] text-ink">{TRIAL_DAYS} kunlik bepul sinov</span>
-            <span className="text-[13px] text-warm-gray">Birinchi to'lov kiritilganda oddiy obunaga o'tadi</span>
-          </span>
-          <Toggle checked={trial} onChange={setTrial} />
-        </div>
+            <div className="grid grid-cols-3 gap-2.5">
+              <Field label="Do'konlar">
+                <input
+                  inputMode="numeric"
+                  value={maxStores}
+                  onChange={(e) => setMaxStores(Math.max(1, Number(e.target.value.replace(/\D/g, '')) || 1))}
+                  className={fieldCls}
+                />
+              </Field>
+              <Field label={period === 'yearly' ? 'Yillik narx' : 'Oylik narx'}>
+                <input
+                  inputMode="numeric"
+                  value={price}
+                  onChange={(e) => {
+                    setPrice(e.target.value.replace(/\D/g, ''));
+                    setPriceTouched(true);
+                  }}
+                  placeholder="so'm"
+                  className={fieldCls}
+                />
+              </Field>
+              <Field label={period === 'yearly' ? 'Necha yil' : 'Necha oy'}>
+                <input
+                  inputMode="numeric"
+                  value={months}
+                  disabled={trial}
+                  onChange={(e) => setMonths(e.target.value.replace(/\D/g, ''))}
+                  className={`${fieldCls} disabled:opacity-40`}
+                />
+              </Field>
+            </div>
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-ink/[0.04] px-4 py-3">
+              <span>
+                <span className="block text-[16px] text-ink">{TRIAL_DAYS} kunlik bepul sinov</span>
+                <span className="text-[13px] text-warm-gray">Tanlangan tarif bilan; birinchi to&apos;lov kiritilganda oddiy obunaga o&apos;tadi</span>
+              </span>
+              <Toggle checked={trial} onChange={setTrial} />
+            </div>
+          </>
+        )}
       </Section>
 
       <Section title="Bosh administrator">
@@ -175,24 +202,26 @@ export function NewTenantForm({ baseDomain, prefill = {} }: { baseDomain: string
           modules={modules}
           onChange={(m) => {
             setModules(m);
-            if (!priceTouched) setPrice(String(suggestedPrice(plan, m)));
+            if (!priceTouched) setPrice(String(suggestedPrice(plan, m, period)));
           }}
         />
-        <p className="px-1 text-[13px] text-warm-gray">
-          Tavsiya etilgan narx: {suggestedPrice(plan, modules).toLocaleString('ru-RU')} so&apos;m / oy
-          {Number(price) !== suggestedPrice(plan, modules) && (
-            <button
-              type="button"
-              onClick={() => {
-                setPrice(String(suggestedPrice(plan, modules)));
-                setPriceTouched(false);
-              }}
-              className="ml-2 font-semibold text-rose"
-            >
-              Qo&apos;llash
-            </button>
-          )}
-        </p>
+        {!noPlan && (
+          <p className="px-1 text-[13px] text-warm-gray">
+            Tavsiya etilgan narx: {suggestedPrice(plan, modules, period).toLocaleString('ru-RU')} so&apos;m / {period === 'yearly' ? 'yil' : 'oy'}
+            {Number(price) !== suggestedPrice(plan, modules, period) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPrice(String(suggestedPrice(plan, modules, period)));
+                  setPriceTouched(false);
+                }}
+                className="ml-2 font-semibold text-rose"
+              >
+                Qo&apos;llash
+              </button>
+            )}
+          </p>
+        )}
       </Section>
 
       {error && <p className="text-center text-[15px] text-danger">{error}</p>}

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { ExternalLink, Lock, Unlock, Plus, KeyRound } from 'lucide-react';
 import { updateTenantAction, addTenantPaymentAction, resetTenantUserPasswordAction } from '@/lib/actions/superadmin';
 import { Modal } from '@/components/ui/modal';
-import { PLANS, planModules, suggestedPrice } from '@/lib/tenant/plans';
+import { PLANS, TRIAL_PLAN, TRIAL_MAX_STORES, TRIAL_DAYS, YEARLY_PAID_MONTHS, planModules, suggestedPrice } from '@/lib/tenant/plans';
 import { ModulesPicker } from './modules-picker';
 import { useToast } from '@/lib/hooks/use-toast';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
@@ -27,6 +27,8 @@ type Detail = {
     contact_name: string | null;
     contact_phone: string | null;
     note: string | null;
+    billing_period?: 'monthly' | 'yearly';
+    is_trial?: boolean;
   };
   payments: {
     id: string;
@@ -62,7 +64,10 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
   const [name, setName] = useState(t.name);
   const [plan, setPlan] = useState(t.plan_name);
   const [maxStores, setMaxStores] = useState(t.max_stores);
-  const [price, setPrice] = useState(String(Math.round(Number(t.monthly_price || 0))));
+  const [period, setPeriod] = useState<'monthly' | 'yearly'>(t.billing_period ?? 'monthly');
+  const monthly0 = Math.round(Number(t.monthly_price || 0));
+  const [price, setPrice] = useState(String(period === 'yearly' ? monthly0 * 12 : monthly0));
+
   const [expires, setExpires] = useState(t.expires_at ?? '');
   const [modules, setModules] = useState<Record<string, boolean>>(t.modules ?? {});
   const [domains, setDomains] = useState((t.domains ?? []).join(', '));
@@ -70,8 +75,8 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
   const [contactPhone, setContactPhone] = useState(t.contact_phone ?? '');
   const [note, setNote] = useState(t.note ?? '');
 
-  const [payAmount, setPayAmount] = useState(String(Math.round(Number(t.monthly_price || 0))));
-  const [payMonths, setPayMonths] = useState('1');
+  const [payAmount, setPayAmount] = useState(String((t.billing_period ?? 'monthly') === 'yearly' ? monthly0 * 12 : monthly0));
+  const [payMonths, setPayMonths] = useState((t.billing_period ?? 'monthly') === 'yearly' ? '12' : '1');
   const [payNote, setPayNote] = useState('');
 
   const [pwFor, setPwFor] = useState<{ id: string; name: string } | null>(null);
@@ -99,7 +104,8 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
           name,
           plan,
           maxStores,
-          monthlyPrice: Number(price) || 0,
+          monthlyPrice: plan === TRIAL_PLAN ? 0 : period === 'yearly' ? Math.round((Number(price) || 0) / 12) : Number(price) || 0,
+          billingPeriod: period,
           expiresAt: expires || null,
           modules,
           domains: domains
@@ -225,15 +231,34 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
         </Field>
         <Segmented
           value={plan}
-          options={PLANS.map((p) => ({ value: p.name, label: p.name }))}
+          options={[{ value: TRIAL_PLAN, label: 'Tarifsiz sinov' }, ...PLANS.map((p) => ({ value: p.name, label: p.name }))]}
           onChange={(v) => {
             setPlan(v);
-            setMaxStores(PLANS.find((p) => p.name === v)?.maxStores ?? maxStores);
+            setMaxStores(v === TRIAL_PLAN ? TRIAL_MAX_STORES : (PLANS.find((p) => p.name === v)?.maxStores ?? maxStores));
             const mods = planModules(v);
             setModules(mods);
-            setPrice(String(suggestedPrice(v, mods)));
+            setPrice(String(suggestedPrice(v, mods, period)));
           }}
         />
+        {plan === TRIAL_PLAN ? (
+          <p className="rounded-xl bg-rose/[0.08] px-4 py-3 text-[14px] text-ink/75">
+            Tarifsiz sinov: hamma imkoniyat ochiq. To&apos;lov kelgach tarifni tanlang — sinov muddati {TRIAL_DAYS} kun.
+          </p>
+        ) : (
+          <Segmented
+            value={period}
+            options={[
+              { value: 'monthly', label: 'Oylik' },
+              { value: 'yearly', label: `Yillik (${12 - YEARLY_PAID_MONTHS} oy bepul)` },
+            ]}
+            onChange={(v) => {
+              const per = v as 'monthly' | 'yearly';
+              setPeriod(per);
+              setPrice(String(suggestedPrice(plan, modules, per)));
+              setPayMonths(per === 'yearly' ? '12' : '1');
+            }}
+          />
+        )}
         <div className="grid grid-cols-3 gap-2.5">
           <Field label={`Do'kon (${activeStores} faol)`}>
             <input
@@ -243,8 +268,14 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
               className={fieldCls}
             />
           </Field>
-          <Field label="Oylik narx">
-            <input inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} className={fieldCls} />
+          <Field label={period === 'yearly' ? 'Yillik narx' : 'Oylik narx'}>
+            <input
+              inputMode="numeric"
+              value={price}
+              disabled={plan === TRIAL_PLAN}
+              onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))}
+              className={`${fieldCls} disabled:opacity-40`}
+            />
           </Field>
           <Field label="Muddati">
             <input type="date" value={expires} onChange={(e) => setExpires(e.target.value)} className={fieldCls} />
@@ -266,9 +297,9 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
         </Field>
         <ModulesPicker plan={plan} modules={modules} onChange={setModules} />
         <p className="px-1 text-[13px] text-warm-gray">
-          Tavsiya etilgan narx: {formatNumber(suggestedPrice(plan, modules))} so&apos;m / oy
-          {Number(price) !== suggestedPrice(plan, modules) && (
-            <button type="button" onClick={() => setPrice(String(suggestedPrice(plan, modules)))} className="ml-2 font-semibold text-rose">
+          Tavsiya etilgan narx: {formatNumber(suggestedPrice(plan, modules, period))} so&apos;m / {period === 'yearly' ? 'yil' : 'oy'}
+          {Number(price) !== suggestedPrice(plan, modules, period) && (
+            <button type="button" onClick={() => setPrice(String(suggestedPrice(plan, modules, period)))} className="ml-2 font-semibold text-rose">
               Narxga qo&apos;llash
             </button>
           )}

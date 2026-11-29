@@ -16,6 +16,7 @@ type T = {
   status: string;
   modules?: Record<string, boolean>;
   is_trial?: boolean;
+  billing_period?: 'monthly' | 'yearly';
 };
 
 function daysLeft(d: string | null) {
@@ -49,12 +50,14 @@ export function SubscriptionView({
           </span>
           <div>
             <p className="text-[13px] text-warm-gray">Tarif</p>
-            <p className="text-[22px] font-bold text-ink">{tenant?.plan_name ?? '—'}</p>
+            <p className="text-[22px] font-bold text-ink">
+              {tenant?.is_trial ? (tenant.plan_name === 'Sinov' ? 'Bepul sinov' : `${tenant.plan_name} · sinov`) : (tenant?.plan_name ?? '—')}
+            </p>
           </div>
           {tenant && tenant.monthly_price > 0 && (
             <p className="ml-auto text-right text-[15px] font-semibold text-ink">
-              {formatNumber(tenant.monthly_price)}
-              <span className="block text-[12px] font-normal text-warm-gray">so'm / oy</span>
+              {formatNumber(tenant.billing_period === 'yearly' ? tenant.monthly_price * 12 : tenant.monthly_price)}
+              <span className="block text-[12px] font-normal text-warm-gray">so'm / {tenant.billing_period === 'yearly' ? 'yil' : 'oy'}</span>
             </p>
           )}
         </div>

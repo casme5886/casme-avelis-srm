@@ -78,6 +78,7 @@ const createSchema = z.object({
   monthlyPrice: z.number().min(0),
   months: z.number().int().min(0).max(36),
   trial: z.boolean().optional(),
+  billingPeriod: z.enum(['monthly', 'yearly']).optional(),
   leadId: z.string().uuid().optional(),
   adminName: z.string().trim().min(2, 'Admin ismi kerak'),
   adminPhone: z.string().trim(),
@@ -110,6 +111,7 @@ const updateSchema = z.object({
   plan: z.string().min(1).optional(),
   maxStores: z.number().int().min(1).max(100).optional(),
   monthlyPrice: z.number().min(0).optional(),
+  billingPeriod: z.enum(['monthly', 'yearly']).optional(),
   expiresAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   modules: z.record(z.boolean()).optional(),
   domains: z.array(z.string().trim().toLowerCase()).optional(),
@@ -129,6 +131,7 @@ export async function updateTenantAction(input: z.input<typeof updateSchema>): P
   if (d.plan !== undefined) patch.plan_name = d.plan;
   if (d.maxStores !== undefined) patch.max_stores = d.maxStores;
   if (d.monthlyPrice !== undefined) patch.monthly_price = d.monthlyPrice;
+  if (d.billingPeriod !== undefined) patch.billing_period = d.billingPeriod;
   if (d.expiresAt !== undefined) patch.expires_at = d.expiresAt;
   if (d.modules !== undefined) patch.modules = d.modules;
   if (d.domains !== undefined) patch.domains = d.domains.filter(Boolean);

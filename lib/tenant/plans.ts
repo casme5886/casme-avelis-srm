@@ -6,6 +6,10 @@ export const PLANS = [
   { name: 'Pro', maxStores: 10, maxTills: null, maxUsers: null, price: 549_000 },
 ] as const;
 
+/** Tarif tanlanmagan bepul sinov: hamma imkoniyat ochiq, narx yo'q. */
+export const TRIAL_PLAN = 'Sinov';
+export const TRIAL_MAX_STORES = 3;
+
 /** Tarif limitidan ortiq har bir do'kon uchun oylik to'lov. */
 export const EXTRA_STORE_PRICE = 99_000;
 /** Bepul sinov muddati (kun). */
@@ -34,11 +38,13 @@ export const MODULES: { key: string; label: string; plans: PlanName[]; addon: nu
 ];
 
 export function moduleInPlan(key: string, plan: string): boolean {
+  if (plan === TRIAL_PLAN) return true;
   return !!MODULES.find((m) => m.key === key)?.plans.includes(plan as PlanName);
 }
 
 /** Tarif tanlanganda modullarning boshlang'ich holati. */
 export function planModules(plan: string): Record<string, boolean> {
+  if (plan === TRIAL_PLAN) return Object.fromEntries(MODULES.map((m) => [m.key, true]));
   return Object.fromEntries(MODULES.map((m) => [m.key, m.plans.includes(plan as PlanName)]));
 }
 
@@ -48,7 +54,13 @@ export function moduleOn(modules: Record<string, boolean> | null | undefined, ke
 }
 
 /** Tavsiya etilgan oylik narx: tarif + tarifdan tashqari yoqilgan qo'shimchalar. */
-export function suggestedPrice(plan: string, modules: Record<string, boolean>): number {
+export function suggestedPrice(plan: string, modules: Record<string, boolean>, period: 'monthly' | 'yearly' = 'monthly'): number {
+  if (plan === TRIAL_PLAN) return 0;
+  const monthly = suggestedMonthly(plan, modules);
+  return period === 'yearly' ? monthly * YEARLY_PAID_MONTHS : monthly;
+}
+
+function suggestedMonthly(plan: string, modules: Record<string, boolean>): number {
   const base = PLANS.find((p) => p.name === plan)?.price ?? 0;
   return base + MODULES.filter((m) => moduleOn(modules, m.key) && !m.plans.includes(plan as PlanName)).reduce((s, m) => s + m.addon, 0);
 }
