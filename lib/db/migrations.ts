@@ -512,4 +512,64 @@ end;
 $fn$;
     `,
   },
+  {
+    // BIR MARTALIK: Casme hisobini "yangidek" qilish (egasi so'rovi bilan,
+    // oldin to'liq zaxira nusxa olingan 2026-11-29 12:23 UTC). Faqat
+    // superadmin, sozlamalar, to'lov usullari, chegirma limitlari,
+    // integratsiyalar va bonus/sodiqlik sozlamalari qoladi. Boshqa
+    // mijozlar (tenant) ga tegilmaydi.
+    id: '2026-11-29-11-wipe-casme',
+    sql: String.raw`
+do $$
+declare
+  tid uuid := (select id from public.tenants where slug = 'casme');
+  keep_users uuid[];
+  drop_users uuid[];
+  t text;
+  b uuid;
+begin
+  if tid is null then
+    raise notice 'casme tenant topilmadi — o''tkazib yuborildi';
+    return;
+  end if;
+  select array_agg(id) into keep_users from public.profiles where tenant_id = tid and is_superadmin;
+  if keep_users is null then
+    raise exception 'casme: superadmin topilmadi — tozalash bekor qilindi';
+  end if;
+  select coalesce(array_agg(id), '{}') into drop_users from public.profiles where tenant_id = tid and not (id = any(keep_users));
+
+  set local session_replication_role = replica;
+
+  for t in
+    select c.relname from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' and not a.attisdropped
+    where n.nspname = 'public' and c.relkind = 'r'
+      and c.relname not in ('_app_migrations', 'tenants', 'tenant_payments', 'learn_videos', 'currencies', 'exchange_rates',
+                            'company_settings', 'payment_methods', 'role_discount_limits', 'integration_configs',
+                            'loyalty_tiers', 'loyalty_cards', 'expense_categories', 'profiles', 'telegram_users')
+  loop
+    execute format('delete from public.%I where tenant_id = %L', t, tid);
+  end loop;
+
+  delete from public.telegram_users where tenant_id = tid and not (employee_id = any(keep_users));
+  delete from public.profiles where tenant_id = tid and not (id = any(keep_users));
+  update public.profiles set branch_id = null, till_id = null where id = any(keep_users);
+
+  set local session_replication_role = origin;
+  delete from auth.users where id = any(drop_users);
+
+  -- Yangi boshlang'ich do'kon, ombor va kassa
+  insert into public.branches (tenant_id, name, is_active)
+  values (tid, (select name from public.tenants where id = tid), true)
+  returning id into b;
+  insert into public.warehouses (tenant_id, name, branch_id, is_active)
+  values (tid, (select name from public.tenants where id = tid), b, true);
+  insert into public.tills (tenant_id, name, branch_id, is_active)
+  values (tid, 'Kassa-1', b, true);
+
+  raise notice 'casme tozalandi: % xodim o''chirildi', coalesce(array_length(drop_users, 1), 0);
+end $$;
+    `,
+  },
 ];
