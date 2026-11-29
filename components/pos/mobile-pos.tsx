@@ -20,6 +20,8 @@ import {
   Check,
   StickyNote,
   X,
+  ArrowLeftRight,
+  Clock3,
 } from 'lucide-react';
 import { AccountSheet } from '@/components/account/account-sheet';
 import { CustomerPage, SellerPage, DiscountPage, NotePage, PromoSheet, PayAmountSheet } from '@/components/pos/mobile-pos-pages';
@@ -227,7 +229,7 @@ export function MobilePos({
   const { t } = useTranslation();
   const [screen, setScreen] = useState<'cart' | 'checkout'>('cart');
   const [tab, setTab] = useState<'details' | 'payment'>('details');
-  const [sheet, setSheet] = useState<null | 'more' | 'bonus' | 'close'>(null);
+  const [sheet, setSheet] = useState<null | 'more' | 'held' | 'bonus' | 'close'>(null);
   const [page, setPage] = useState<null | 'customer' | 'seller' | 'discount' | 'promo' | 'note'>(null);
   const [sellers, setSellers] = useState<{ id: string; fullName: string }[] | null>(null);
   const [seller, setSeller] = useState<{ id: string | null; fullName: string } | null>({ id: null, fullName: cashierName });
@@ -357,6 +359,15 @@ export function MobilePos({
             className="h-[52px] w-full rounded-2xl bg-ink/[0.06] pl-12 pr-4 text-[17px] text-ink outline-none placeholder:text-warm-gray/80 focus:bg-ink/[0.08]"
           />
         </div>
+        {wholesale && (
+          <button
+            type="button"
+            onClick={onToggleWholesale}
+            className="mt-3 flex h-10 w-full items-center justify-center rounded-full bg-violet-500 text-[15px] font-medium text-white"
+          >
+            {t('pm_wholesale_on')}
+          </button>
+        )}
       </header>
 
       <div className="flex-1 space-y-3 px-3 pb-40 pt-3">
@@ -708,41 +719,68 @@ export function MobilePos({
   // ------------------------------------------------------------ OYNALAR
   const sheets = (
     <>
-      <Modal isOpen={sheet === 'more'} onClose={() => setSheet(null)} title={t('pm_cart')} size="sm">
-        <div className="space-y-2">
-          {heldSales.length > 0 && (
-            <div className="overflow-hidden rounded-2xl bg-ink/[0.04]">
-              <p className="px-4 pt-3 text-[13px] font-semibold uppercase tracking-wide text-warm-gray">{t('pm_held')}</p>
-              {heldSales.map((h) => (
-                <button
-                  key={h.id}
-                  type="button"
-                  onClick={() => {
-                    onRestoreHeld(h.id);
-                    setSheet(null);
-                  }}
-                  className="flex w-full items-center justify-between px-4 py-3 text-left text-[16px] text-ink"
-                >
-                  <span className="truncate">{h.label}</span>
-                  <span className="text-warm-gray">{h.count}</span>
-                </button>
-              ))}
-            </div>
-          )}
+      {sheet === 'more' && (
+        <ActionSheet title={t('pm_more_actions')} onClose={() => setSheet(null)} backLabel={t('pm_return')}>
+          <a
+            href="/returns"
+            className="flex h-[60px] w-full items-center gap-3.5 rounded-2xl bg-ink/[0.05] px-5 text-[17px] font-medium text-ink/80"
+          >
+            <ArrowLeftRight size={22} className="text-rose" />
+            {t('pm_returns_exchanges')}
+          </a>
+          <button
+            type="button"
+            onClick={() => setSheet('held')}
+            className="flex h-[60px] w-full items-center gap-3.5 rounded-2xl bg-ink/[0.05] px-5 text-[17px] font-medium text-ink/80"
+          >
+            <Clock3 size={22} className="text-rose" fill="currentColor" stroke="white" />
+            <span className="flex-1 text-left">{t('pm_drafts')}</span>
+            {heldSales.length > 0 && (
+              <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-rose px-2 text-[13px] font-semibold text-white">
+                {heldSales.length}
+              </span>
+            )}
+          </button>
+          <div className="flex h-[60px] w-full items-center gap-3.5 rounded-2xl bg-ink/[0.05] px-5 text-[17px] font-medium text-ink/80">
+            <Banknote size={22} className="text-rose" fill="currentColor" stroke="white" />
+            <span className="flex-1">{t('pm_wholesale_prices')}</span>
+            <Toggle checked={wholesale} onChange={() => onToggleWholesale()} />
+          </div>
           <button
             type="button"
             onClick={() => {
-              onToggleWholesale();
-              setSheet(null);
+              setDraft('');
+              setSheet('close');
             }}
-            className="flex h-14 w-full items-center justify-between rounded-2xl bg-ink/[0.04] px-4 text-[16px] text-ink"
+            className="flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl text-[15px] font-medium text-danger"
           >
-            <span className="flex items-center gap-3">
-              <Percent size={20} className="text-rose" />
-              {t('pm_wholesale')}
-            </span>
-            {wholesale && <Check size={20} className="text-rose" />}
+            <LogOut size={18} />
+            {t('pm_close_shift')}
           </button>
+        </ActionSheet>
+      )}
+
+      {sheet === 'held' && (
+        <ActionSheet title={t('pm_drafts')} onClose={() => setSheet('more')} backLabel={t('pm_return')}>
+          {heldSales.length === 0 ? (
+            <p className="py-6 text-center text-[16px] text-warm-gray">{t('pm_no_drafts')}</p>
+          ) : (
+            heldSales.map((h) => (
+              <button
+                key={h.id}
+                type="button"
+                onClick={() => {
+                  onRestoreHeld(h.id);
+                  setSheet(null);
+                }}
+                className="flex h-[60px] w-full items-center gap-3.5 rounded-2xl bg-ink/[0.05] px-5 text-left text-[17px] text-ink/80"
+              >
+                <PauseCircle size={22} className="shrink-0 text-rose" />
+                <span className="flex-1 truncate">{h.label}</span>
+                <span className="text-[15px] text-warm-gray">{h.count} ta</span>
+              </button>
+            ))
+          )}
           {count > 0 && (
             <button
               type="button"
@@ -750,28 +788,13 @@ export function MobilePos({
                 onHold();
                 setSheet(null);
               }}
-              className="flex h-14 w-full items-center gap-3 rounded-2xl bg-ink/[0.04] px-4 text-[16px] text-ink"
+              className="flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl text-[16px] font-medium text-rose"
             >
-              <PauseCircle size={20} className="text-rose" />
-              {t('pm_hold')}
+              {t('pm_hold_current')}
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              setDraft('');
-              setSheet('close');
-            }}
-            className="flex h-14 w-full items-center gap-3 rounded-2xl bg-danger/[0.08] px-4 text-[16px] font-medium text-danger"
-          >
-            <LogOut size={20} />
-            {t('pm_close_shift')}
-          </button>
-        </div>
-      </Modal>
-
-
-
+        </ActionSheet>
+      )}
 
       <Modal isOpen={sheet === 'bonus'} onClose={() => setSheet(null)} title={t('pm_bonus')} size="sm">
         <div className="space-y-3">
@@ -975,5 +998,38 @@ function BarcodeArt() {
         return rect;
       })}
     </svg>
+  );
+}
+
+/** Billz uslubidagi pastdan chiqadigan amallar varag'i. */
+function ActionSheet({
+  title,
+  onClose,
+  backLabel,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  backLabel: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="fixed inset-0 z-[55] flex flex-col justify-end">
+      <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={onClose} aria-hidden="true" />
+      <div
+        className="relative rounded-t-[32px] bg-surface px-4 pt-7 animate-slide-up"
+        style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1.25rem)' }}
+      >
+        <h3 className="mb-5 text-center text-[22px] font-bold text-ink">{title}</h3>
+        <div className="space-y-3">{children}</div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-5 h-[58px] w-full rounded-2xl bg-ink/[0.05] text-[17px] font-semibold text-ink/70"
+        >
+          {backLabel}
+        </button>
+      </div>
+    </div>
   );
 }
