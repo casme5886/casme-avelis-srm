@@ -323,7 +323,7 @@ export async function getRevenueAction() {
   const daysTo = (d: string | null) => (d ? Math.round((Date.parse(d) - Date.parse(today)) / 86400000) : null);
   const list = ((tenants ?? []) as any[]).map((t) => ({ ...t, monthly_price: Number(t.monthly_price || 0), days: daysTo(t.expires_at) }));
   const isActive = (t: any) => t.status === 'active' && (t.days === null || t.days >= 0);
-  const paying = list.filter((t) => isActive(t) && !t.is_trial);
+  const paying = list.filter((t) => isActive(t) && !t.is_trial && t.monthly_price > 0);
 
   const months: { key: string; label: string; total: number }[] = [];
   const MN = ['Yan', 'Fev', 'Mar', 'Apr', 'May', 'Iyun', 'Iyul', 'Avg', 'Sen', 'Okt', 'Noy', 'Dek'];

@@ -7,6 +7,9 @@ import { formatNumber } from '@/lib/utils/format';
 export function RevenueChart({ months }: { months: { key: string; label: string; total: number }[] }) {
   const [hover, setHover] = useState<number | null>(null);
   const max = Math.max(...months.map((m) => m.total), 1);
+  if (months.every((m) => m.total === 0)) {
+    return <p className="py-10 text-center text-[15px] text-warm-gray">Hali to&apos;lov kiritilmagan. Mijoz sahifasida «To&apos;lov qo&apos;shish» orqali kiritilgan to&apos;lovlar shu yerda ko&apos;rinadi.</p>;
+  }
   const nice = (() => {
     const p = Math.pow(10, Math.floor(Math.log10(max)));
     return Math.ceil(max / p) * p;
