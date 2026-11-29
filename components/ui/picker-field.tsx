@@ -147,7 +147,7 @@ export function PickerField({
                 {filtered.map((o) => (
                   <Row key={o.id} label={o.name} active={o.id === selected} onClick={() => pick(o.id)} />
                 ))}
-                {filtered.length === 0 && !(onCreate && q.trim()) && <p className="px-3 py-6 text-center text-[15px] text-warm-gray">{t('pk_empty')}</p>}
+                {filtered.length === 0 && !!term && !onCreate && <p className="px-3 py-6 text-center text-[15px] text-warm-gray">{t('pk_empty')}</p>}
               </div>
             </div>
           </div>,
