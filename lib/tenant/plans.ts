@@ -8,7 +8,7 @@ export const PLANS = [
 
 /** Tarif tanlanmagan bepul sinov: hamma imkoniyat ochiq, narx yo'q. */
 export const TRIAL_PLAN = 'Sinov';
-export const TRIAL_MAX_STORES = 3;
+export const TRIAL_MAX_STORES = 10; // Pro tarifidek
 
 /** Tarif limitidan ortiq har bir do'kon uchun oylik to'lov. */
 export const EXTRA_STORE_PRICE = 99_000;

@@ -113,7 +113,7 @@ export function NewTenantForm({ baseDomain, prefill = {} }: { baseDomain: string
         />
         {noPlan ? (
           <p className="rounded-xl bg-rose/[0.08] px-4 py-3 text-[14px] text-ink/75">
-            {TRIAL_DAYS} kun hamma imkoniyat ochiq, {TRIAL_MAX_STORES} tagacha do&apos;kon. Mijoz tarifni tanlab to&apos;lagach, shu sahifada tarifini
+            {TRIAL_DAYS} kun Pro tarifidagi barcha imkoniyatlar ochiq, {TRIAL_MAX_STORES} tagacha do&apos;kon, kassa va xodim cheklanmagan. Mijoz tarifni tanlab to&apos;lagach, shu sahifada tarifini
             belgilaysiz.
           </p>
         ) : (

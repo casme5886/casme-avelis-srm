@@ -242,7 +242,7 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
         />
         {plan === TRIAL_PLAN ? (
           <p className="rounded-xl bg-rose/[0.08] px-4 py-3 text-[14px] text-ink/75">
-            Tarifsiz sinov: hamma imkoniyat ochiq. To&apos;lov kelgach tarifni tanlang — sinov muddati {TRIAL_DAYS} kun.
+            Tarifsiz sinov: Pro tarifidagi barcha imkoniyatlar ochiq. To&apos;lov kelgach tarifni tanlang — sinov muddati {TRIAL_DAYS} kun.
           </p>
         ) : (
           <Segmented
