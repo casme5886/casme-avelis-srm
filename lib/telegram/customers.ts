@@ -390,7 +390,7 @@ export async function getCustomerSummary(chatId: number) {
     debt: Number(c.total_debt || 0),
     orders: ((orders ?? []) as any[])
       .filter((o) => o.customer_id === c.id)
-      .map((o) => ({ number: o.order_number as string, total: Number(o.total_amount), date: o.created_at as string })),
+      .map((o) => ({ id: o.id as string, number: o.order_number as string, total: Number(o.total_amount), date: o.created_at as string })),
   }));
 }
 
@@ -477,4 +477,39 @@ export async function migrateCustomerKeyboards() {
     await sendTelegramMessage(r.chat_id, "Bonus, xarid va qarzlaringizni ko'ring:", { replyMarkup: customerKeyboard() });
     await db.from('tg_profiles').update({ kb_v2: true }).eq('chat_id', r.chat_id);
   }
+}
+
+/** Bitta xarid cheki (faqat shu chatga bog'langan mijozniki bo'lsa). */
+export async function getCustomerReceipt(chatId: number, orderId: string) {
+  const links = await getLinks(chatId);
+  if (!links.length) return null;
+  const db = createAdminClient();
+  const { data: o } = await db
+    .from('orders')
+    .select('id, tenant_id, customer_id, order_number, created_at, total_amount, discount_amount, paid_amount, debt_amount')
+    .eq('id', orderId)
+    .maybeSingle();
+  if (!o || !links.some((l) => l.customer_id === (o as any).customer_id)) return null;
+  const order = o as any;
+  const [{ data: items }, { data: pays }, { data: methods }, { data: t }] = await Promise.all([
+    db.from('order_items').select('quantity, price, products(name_i18n)').eq('order_id', orderId),
+    db.from('payments').select('amount, payment_type').eq('order_id', orderId),
+    db.from('payment_methods').select('code, display_name').eq('tenant_id', order.tenant_id),
+    db.from('tenants').select('name').eq('id', order.tenant_id).maybeSingle(),
+  ]);
+  const label = (code: string) => ((methods ?? []) as any[]).find((m) => m.code === code)?.display_name ?? code;
+  return {
+    store: (t as any)?.name ?? '',
+    number: order.order_number as string,
+    date: order.created_at as string,
+    total: Number(order.total_amount),
+    discount: Number(order.discount_amount || 0),
+    debt: Number(order.debt_amount || 0),
+    items: ((items ?? []) as any[]).map((i) => ({
+      name: i.products?.name_i18n?.uz ?? '—',
+      quantity: Number(i.quantity),
+      price: Number(i.price),
+    })),
+    payments: ((pays ?? []) as any[]).map((p) => ({ label: label(p.payment_type), amount: Number(p.amount) })),
+  };
 }

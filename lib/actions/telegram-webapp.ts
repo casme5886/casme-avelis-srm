@@ -2,7 +2,7 @@
 
 import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyInitData } from '@/lib/telegram/webapp';
-import { getCustomerSummary, getMyQrDataUrl } from '@/lib/telegram/customers';
+import { getCustomerSummary, getMyQrDataUrl, getCustomerReceipt } from '@/lib/telegram/customers';
 
 /**
  * Telegram Mini App orqali xodimni parolsiz tizimga kiritish:
@@ -37,4 +37,11 @@ export async function tgCustomerPortalAction(initData: string) {
     return { error: "Telegram ma'lumoti tasdiqlanmadi", stores: [] as Awaited<ReturnType<typeof getCustomerSummary>>, name: '', qr: null as Awaited<ReturnType<typeof getMyQrDataUrl>> };
   const [stores, qr] = await Promise.all([getCustomerSummary(tgUser.id), getMyQrDataUrl(tgUser.id)]);
   return { stores, name: qr?.name || tgUser.first_name || '', qr };
+}
+
+/** Mijoz kabineti: bitta xarid cheki. */
+export async function tgCustomerReceiptAction(initData: string, orderId: string) {
+  const tgUser = verifyInitData(initData);
+  if (!tgUser) return null;
+  return getCustomerReceipt(tgUser.id, orderId);
 }
