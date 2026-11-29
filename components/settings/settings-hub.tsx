@@ -16,6 +16,7 @@ import {
   ReceiptText,
   Send,
   Gift,
+  KeyRound,
 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { SubpageHeader, SettingsGroup, SettingsRow, initialsOf } from '@/components/settings/ios-list';
@@ -74,6 +75,7 @@ export function SettingsHub({
           <SettingsRow href="/settings/loyalty" icon={<Gift size={24} />} title={t('set_loyalty')} subtitle={t('set_loyalty_sub')} />
           <SettingsRow href="/settings/integrations" icon={<Blocks size={24} />} title={t('set_apps')} subtitle={t('set_apps_sub')} />
           <SettingsRow href="/settings/fiscal" icon={<ReceiptText size={24} />} title={t('set_fiscal')} subtitle={t('set_fiscal_sub')} />
+          {globalAdmin && <SettingsRow href="/settings/api" icon={<KeyRound size={24} />} title={t('set_api')} subtitle={t('set_api_sub')} />}
           {globalAdmin && (
             <SettingsRow href="/settings/subscription" icon={<CreditCard size={24} />} title={t('set_subscription')} subtitle={t('set_subscription_sub')} />
           )}

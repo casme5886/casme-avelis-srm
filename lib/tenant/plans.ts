@@ -34,6 +34,7 @@ export const MODULES: { key: string; label: string; plans: PlanName[]; addon: nu
   { key: 'daily_reports', label: 'Kunlik hisobot Telegramga', plans: ['Biznes', 'Pro'], addon: 19_000 },
   { key: 'accounting', label: 'Buxgalteriya, xarajatlar', plans: ['Pro'], addon: 59_000 },
   { key: 'fiscal', label: 'Fiskal (onlayn-NKM) ulanishi', plans: ['Pro'], addon: 79_000 },
+  { key: 'api', label: 'API (tashqi tizimlarga ulanish)', plans: ['Pro'], addon: 49_000 },
   { key: 'priority_support', label: 'Ustuvor yordam', plans: ['Pro'], addon: 49_000 },
 ];
 

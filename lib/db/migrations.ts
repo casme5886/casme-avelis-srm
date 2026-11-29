@@ -737,4 +737,25 @@ end $$;
       end $$;
     `,
   },
+  {
+    // Ochiq API: har biznesning o'z kalitlari (faqat xesh saqlanadi).
+    id: '2026-11-29-20-api-keys',
+    sql: `
+      create table if not exists public.api_keys (
+        id uuid primary key default gen_random_uuid(),
+        tenant_id uuid not null references public.tenants(id) on delete cascade,
+        name text not null,
+        prefix text not null,
+        key_hash text not null unique,
+        scopes text[] not null default array['read'],
+        created_by uuid,
+        created_at timestamptz not null default now(),
+        last_used_at timestamptz,
+        revoked_at timestamptz
+      );
+      create index if not exists idx_api_keys_tenant on public.api_keys(tenant_id);
+      alter table public.api_keys enable row level security;
+      grant select, insert, update, delete on public.api_keys to service_role;
+    `,
+  },
 ];
