@@ -1,10 +1,11 @@
 import { THEME_INIT_SCRIPT } from '@/lib/theme/theme';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Inter, IBM_Plex_Mono } from 'next/font/google';
 import './globals.css';
 import { LanguageProvider } from '@/lib/i18n/language-context';
 import { ScrollLockWatcher } from '@/components/ui/scroll-lock-watcher';
 import { ConfirmHost } from '@/components/ui/confirm-dialog';
+import { PwaRegister } from '@/components/pwa/pwa-register';
 
 // iOS uslubi: asosiy shrift — qurilmaning tizim shrifti (iPhone/Mac'da SF Pro).
 // Inter faqat SF yo'q qurilmalar (Windows/Android) uchun zaxira.
@@ -33,6 +34,13 @@ export const metadata: Metadata = {
   appleWebApp: { title: 'Merko', capable: true, statusBarStyle: 'default' },
 };
 
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#FFFFFF' },
+    { media: '(prefers-color-scheme: dark)', color: '#000000' },
+  ],
+};
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="uz" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
@@ -57,6 +65,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {children}
           <ConfirmHost />
         <ScrollLockWatcher />
+        <PwaRegister />
         </LanguageProvider>
       </body>
     </html>

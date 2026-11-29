@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#F2F2F7" />
+<title>Internet yo'q — Merko</title>
+<style>
+  html,body{margin:0;height:100%;background:#F2F2F7;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#000}
+  main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
+  img{width:72px;height:72px;border-radius:18px}
+  h1{font-size:22px;margin:20px 0 6px}
+  p{font-size:16px;color:#6b6b70;max-width:300px;line-height:1.5;margin:0}
+  button{margin-top:24px;height:50px;padding:0 28px;border:0;border-radius:999px;background:#4745DB;color:#fff;font-size:17px;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <img src="/brand/icon-192.png" alt="Merko" />
+  <h1>Internet aloqasi yo'q</h1>
+  <p>Merko'ni ochish uchun internet kerak. Wi-Fi yoki mobil internetni tekshirib, qayta urinib ko'ring.</p>
+  <button onclick="location.reload()">Qayta urinish</button>
+</main>
+<script>addEventListener('online',()=>location.reload())</script>
+</body>
+</html>
