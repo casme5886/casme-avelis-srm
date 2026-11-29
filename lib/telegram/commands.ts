@@ -384,8 +384,10 @@ async function staffMiniAppUrl(chatId: number): Promise<string | null> {
   if (!tenantId) return null;
   const { data: t } = await db.from('tenants').select('slug, domains').eq('id', tenantId).maybeSingle();
   if (!t) return null;
-  const host = (t as any).domains?.[0] || `${(t as any).slug}.${process.env.APP_BASE_DOMAIN || 'merko.uz'}`;
-  return `https://${host}/tg`;
+  // O'z domeni bo'lsa — o'sha; aks holda umumiy ilova manzili (subdomenlar DNS'ga bog'liq).
+  const own = (t as any).domains?.[0];
+  if (own) return `https://${own}/tg`;
+  return `${(process.env.APP_URL || 'https://srm.casme.uz').replace(/\/$/, '')}/tg`;
 }
 
 async function setStaffMenu(chatId: number) {
@@ -406,6 +408,13 @@ export async function handleTelegramUpdate(input: {
   if (await handleCustomerButton(input.chatId, text)) return;
   // Mijoz ro'yxatdan o'tish bosqichlari (raqam / ism / jins / sana)
   if (await handleCustomerText(input.chatId, text, input.username)) return;
+
+  // Saytdan ro'yxatdan o'tish: /start su_<token>
+  if (text.startsWith('/start su_')) {
+    const { startSignupFlow } = await import('./signup');
+    await startSignupFlow(input.chatId, text.slice('/start su_'.length).trim());
+    return;
+  }
 
   // Havolasiz /start: xodim bo'lmasa — mijoz oqimi.
   if (text === '/start') {

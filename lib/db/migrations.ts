@@ -653,4 +653,27 @@ begin
 end $$;
     `,
   },
+  {
+    // Saytdan o'zi ro'yxatdan o'tish: Telegram orqali raqam tasdiqlanadi.
+    id: '2026-11-29-15-signups',
+    sql: `
+      create table if not exists public.signups (
+        id uuid primary key default gen_random_uuid(),
+        token text not null unique,
+        name text not null,
+        phone text not null,
+        business text not null,
+        business_type text,
+        plan text,
+        chat_id bigint,
+        status text not null default 'pending' check (status in ('pending', 'done', 'failed')),
+        tenant_id uuid,
+        error text,
+        created_at timestamptz not null default now()
+      );
+      create index if not exists idx_signups_chat on public.signups(chat_id) where status = 'pending';
+      alter table public.signups enable row level security;
+      grant select, insert, update, delete on public.signups to service_role;
+    `,
+  },
 ];

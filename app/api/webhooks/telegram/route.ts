@@ -54,8 +54,12 @@ export async function POST(request: NextRequest) {
         username: cq.from?.username,
       });
     } else if (anyMsg?.contact && message?.chat?.id) {
-      const { handleContact } = await import('@/lib/telegram/customers');
-      await handleContact(message.chat.id, anyMsg.contact, anyMsg.from?.id, anyMsg.from?.username);
+      const { handleSignupContact } = await import('@/lib/telegram/signup');
+      const done = await handleSignupContact(message.chat.id, anyMsg.contact, anyMsg.from?.id, anyMsg.from?.username);
+      if (!done) {
+        const { handleContact } = await import('@/lib/telegram/customers');
+        await handleContact(message.chat.id, anyMsg.contact, anyMsg.from?.id, anyMsg.from?.username);
+      }
     } else if (message?.text && message.chat?.id) {
       await handleTelegramUpdate({
         chatId: message.chat.id,
