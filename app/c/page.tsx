@@ -31,12 +31,24 @@ export default function CustomerPortal() {
           {data?.name && <span className="text-[15px] text-warm-gray">Salom, {data.name}!</span>}
         </div>
 
+        {data?.qr && (
+          <div className="rounded-[24px] bg-surface p-5 text-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={data.qr.qr} alt="QR" className="mx-auto h-56 w-56" />
+            <p className="mt-2 text-[17px] font-semibold text-ink">{data.qr.name}</p>
+            <p className="text-[14px] text-warm-gray">{data.qr.phone}</p>
+            <p className="mt-3 text-[14px] leading-snug text-warm-gray">Istalgan Merko do'konida kassirga shu QR kodni ko'rsating — sizni bir zumda mijozlar ro'yxatiga qo'shadi.</p>
+          </div>
+        )}
+
         {!data && <p className="pt-20 text-center text-warm-gray">Yuklanmoqda…</p>}
         {data && 'error' in data && data.error && <p className="rounded-2xl bg-danger/[0.08] p-4 text-center text-danger">{data.error}</p>}
         {data && data.stores.length === 0 && !('error' in data && data.error) && (
           <div className="rounded-[24px] bg-surface p-6 text-center">
-            <p className="text-[17px] font-semibold text-ink">Raqamingiz hali ulanmagan</p>
-            <p className="mt-1 text-[15px] text-warm-gray">Botga qayting va «📱 Raqamni yuborish» tugmasini bosing.</p>
+            <p className="text-[17px] font-semibold text-ink">{data.qr ? "Hali birorta do'kon mijozi emassiz" : "Ro'yxatdan o'tilmagan"}</p>
+            <p className="mt-1 text-[15px] text-warm-gray">
+              {data.qr ? "Xarid qilganda kassirga yuqoridagi QR kodni ko'rsating." : 'Botga qayting va /start bosib, ro\'yxatdan o\'ting.'}
+            </p>
           </div>
         )}
 

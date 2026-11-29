@@ -6,6 +6,8 @@ import { KpiCard } from '@/components/dashboard/kpi-card';
 import { formatNumber } from '@/lib/utils/format';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/lib/i18n/language-context';
+import { useRouter } from 'next/navigation';
+import { CustomerQrScan, QrIcon } from './customer-qr-scan';
 
 export function CustomersHeader({
   totalCustomers,
@@ -23,6 +25,7 @@ export function CustomersHeader({
   sourceFilter?: string;
 }) {
   const { t } = useTranslation();
+  const router = useRouter();
 
   return (
     <>
@@ -31,12 +34,23 @@ export function CustomersHeader({
           <h1 className="font-display text-2xl font-medium text-ink">{t('customers_title')}</h1>
           <p className="text-sm text-warm-gray">{t('customers_subtitle')}</p>
         </div>
-        <Link href="/customers/new">
-          <Button>
-            <Plus size={16} className="mr-1.5" />
-            {t('new_customer')}
-          </Button>
-        </Link>
+        <div className="flex gap-2">
+          <CustomerQrScan
+            onAdded={(c) => router.push(`/customers/${c.id}`)}
+            render={(open, busy) => (
+              <Button variant="secondary" onClick={open} disabled={busy}>
+                <QrIcon size={16} />
+                <span className="ml-1.5">QR orqali</span>
+              </Button>
+            )}
+          />
+          <Link href="/customers/new">
+            <Button>
+              <Plus size={16} className="mr-1.5" />
+              {t('new_customer')}
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {/* Telefonda: bitta ixcham kartochka (3 ustun) */}

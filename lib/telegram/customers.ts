@@ -11,9 +11,16 @@ import { callTelegramApi, sendTelegramMessage } from './client';
 export const BTN_BONUS = '🎁 Bonuslarim';
 export const BTN_PURCHASES = '🧾 Xaridlarim';
 export const BTN_DEBT = '💳 Qarzim';
+export const BTN_QR = '🔳 QR kodim';
 const BTN_CONTACT = '📱 Raqamni yuborish';
+const BTN_MALE = '👨 Erkak';
+const BTN_FEMALE = '👩 Ayol';
+const BTN_SKIP = "⏭ O'tkazib yuborish";
 
-const fmt = (n: number) => Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ');
+/** QR ichidagi matn: do'kon skaneri shu prefiksni taniydi. */
+export const CUSTOMER_QR_PREFIX = 'MERKO-C:';
+
+const fmt = (n: number) => Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ');
 
 function appUrl() {
   return (process.env.APP_URL || 'https://srm.casme.uz').replace(/\/$/, '');
@@ -21,7 +28,7 @@ function appUrl() {
 
 export function customerKeyboard() {
   return {
-    keyboard: [[{ text: BTN_BONUS }, { text: BTN_PURCHASES }], [{ text: BTN_DEBT }]],
+    keyboard: [[{ text: BTN_BONUS }, { text: BTN_PURCHASES }], [{ text: BTN_DEBT }, { text: BTN_QR }]],
     resize_keyboard: true,
     is_persistent: true,
   };
@@ -35,68 +42,245 @@ export async function setMenuButton(chatId: number, text: string, url: string) {
   });
 }
 
-function normalizePhone(raw: string): string {
+/** Raqamni +998XXXXXXXXX ko'rinishiga keltiradi; noto'g'ri bo'lsa null. */
+export function normalizePhone(raw: string): string | null {
   const d = raw.replace(/\D/g, '');
   if (d.length === 9) return '+998' + d;
-  return '+' + d;
+  if (d.length >= 10 && d.length <= 15) return '+' + d;
+  return null;
+}
+
+/** Bazadagi turli yozilishlarni (+998…, 998…, 90…) solishtirish uchun oxirgi 9 raqam. */
+export function phoneTail(phone: string) {
+  return phone.replace(/\D/g, '').slice(-9);
+}
+
+type TgProfile = {
+  chat_id: number;
+  phone: string | null;
+  full_name: string | null;
+  gender: string | null;
+  birth_date: string | null;
+  step: string;
+  qr_token: string | null;
+};
+
+async function getProfile(chatId: number): Promise<TgProfile | null> {
+  const { data } = await createAdminClient().from('tg_profiles').select('*').eq('chat_id', chatId).maybeSingle();
+  return (data as TgProfile) ?? null;
+}
+
+async function saveProfile(chatId: number, patch: Partial<TgProfile> & { username?: string | null }) {
+  await createAdminClient()
+    .from('tg_profiles')
+    .upsert({ chat_id: chatId, ...patch, updated_at: new Date().toISOString() }, { onConflict: 'chat_id' });
+}
+
+function newToken() {
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  return Array.from(bytes, (b) => abc[b % abc.length]).join('');
+}
+
+/** QR rasm (PNG) — Mini App va bot uchun. */
+export async function customerQrPng(token: string): Promise<Buffer> {
+  const QRCode = (await import('qrcode')).default;
+  return QRCode.toBuffer(CUSTOMER_QR_PREFIX + token, { width: 600, margin: 2, color: { dark: '#1C1C1E', light: '#FFFFFF' } });
+}
+
+export async function customerQrDataUrl(token: string): Promise<string> {
+  const QRCode = (await import('qrcode')).default;
+  return QRCode.toDataURL(CUSTOMER_QR_PREFIX + token, { width: 600, margin: 2 });
+}
+
+async function sendPhoto(chatId: number, png: Buffer, caption: string, replyMarkup?: unknown) {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) return;
+  const form = new FormData();
+  form.append('chat_id', String(chatId));
+  form.append('caption', caption);
+  form.append('parse_mode', 'HTML');
+  if (replyMarkup) form.append('reply_markup', JSON.stringify(replyMarkup));
+  form.append('photo', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'merko-qr.png');
+  try {
+    await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, { method: 'POST', body: form });
+  } catch (e) {
+    console.error('[telegram sendPhoto]', e instanceof Error ? e.message : e);
+  }
+}
+
+async function sendMyQr(chatId: number, p: TgProfile) {
+  let token = p.qr_token;
+  if (!token) {
+    token = newToken();
+    await saveProfile(chatId, { qr_token: token });
+  }
+  await sendPhoto(
+    chatId,
+    await customerQrPng(token),
+    `🔳 <b>Sizning Merko QR kodingiz</b>\n\n${p.full_name ?? ''} · ${p.phone ?? ''}\n\nIstalgan Merko do'koniga borganingizda kassirga shu QR kodni ko'rsating — sizni mijozlar ro'yxatiga bir zumda qo'shadi, bonuslar va cheklar shu botga keladi.`,
+    customerKeyboard()
+  );
+}
+
+/** Raqam bo'yicha barcha do'konlardagi mavjud mijozlarni shu chatga bog'laydi. */
+async function linkExistingByPhone(chatId: number, phone: string, username?: string | null) {
+  const db = createAdminClient();
+  const { data: customers } = await db
+    .from('customers')
+    .select('id, tenant_id')
+    .like('phone', `%${phoneTail(phone)}`)
+    .is('deleted_at', null);
+  for (const c of (customers ?? []) as { id: string; tenant_id: string }[]) {
+    await db
+      .from('customer_telegram')
+      .upsert({ tenant_id: c.tenant_id, customer_id: c.id, chat_id: chatId, username: username ?? null }, { onConflict: 'customer_id,chat_id' });
+  }
+  return (customers ?? []).length;
+}
+
+function askPhone(chatId: number, again = false) {
+  return sendTelegramMessage(
+    chatId,
+    again
+      ? "Raqam noto'g'ri ko'rinadi. Pastdagi tugmani bosing yoki raqamni shunday yozing: <b>90 123 45 67</b>"
+      : `Assalomu alaykum! 👋\n\nMerko — do'konlardagi bonuslaringiz, xaridlaringiz va cheklaringiz bir joyda.\n\nBir marta ro'yxatdan o'ting — keyin istalgan Merko do'konida QR kodingizni ko'rsatsangiz bas.\n\n<b>1/4.</b> Telefon raqamingizni yuboring (tugma orqali yoki yozib):`,
+    { replyMarkup: { keyboard: [[{ text: BTN_CONTACT, request_contact: true }]], resize_keyboard: true, one_time_keyboard: true } }
+  );
 }
 
 /** /start (havolasiz) — xodim bo'lmagan foydalanuvchi uchun. */
 export async function startCustomerFlow(chatId: number) {
-  const links = await getLinks(chatId);
-  if (links.length) {
-    await sendTelegramMessage(chatId, `Xush kelibsiz! 👋\nQuyidagi tugmalar orqali bonus, xarid va qarzlaringizni ko'ring.`, {
+  const p = await getProfile(chatId);
+  if (p && p.step === 'done') {
+    await sendTelegramMessage(chatId, `Xush kelibsiz, ${p.full_name ?? ''}! 👋\nPastdagi tugmalar orqali bonus, xarid va qarzlaringizni ko'ring.`, {
       replyMarkup: customerKeyboard(),
     });
     await setMenuButton(chatId, 'Kabinet', `${appUrl()}/c`);
     return;
   }
-  await sendTelegramMessage(
-    chatId,
-    `Assalomu alaykum! 👋\n\nMerko do'konlaridagi bonuslaringiz, xaridlaringiz va cheklaringizni shu yerda ko'rishingiz mumkin.\n\nBoshlash uchun pastdagi tugma orqali telefon raqamingizni yuboring.`,
-    {
-      replyMarkup: {
-        keyboard: [[{ text: BTN_CONTACT, request_contact: true }]],
-        resize_keyboard: true,
-        one_time_keyboard: true,
-      },
-    }
-  );
+  await saveProfile(chatId, { step: 'phone' });
+  await askPhone(chatId);
 }
 
-/** Kontakt yuborilganda — shu raqamli mijozlarni barcha do'konlardan topib bog'laymiz. */
+async function acceptPhone(chatId: number, phone: string, username?: string | null) {
+  await saveProfile(chatId, { phone, step: 'name', username: username ?? null });
+  await sendTelegramMessage(chatId, '<b>2/4.</b> Ism va familiyangizni yozing:', { replyMarkup: { remove_keyboard: true } });
+}
+
+/** Kontakt tugmasi bosilganda. */
 export async function handleContact(chatId: number, contact: { phone_number: string; user_id?: number }, fromId?: number, username?: string) {
   if (!contact.user_id || contact.user_id !== fromId) {
-    await sendTelegramMessage(chatId, "Iltimos, aynan o'zingizning raqamingizni tugma orqali yuboring.");
+    await sendTelegramMessage(chatId, "Iltimos, aynan o'zingizning raqamingizni yuboring.");
     return;
   }
   const phone = normalizePhone(contact.phone_number);
-  const db = createAdminClient();
-  const { data: customers } = await db
-    .from('customers')
-    .select('id, tenant_id, full_name')
-    .eq('phone', phone)
-    .is('deleted_at', null);
-  if (!customers?.length) {
-    await sendTelegramMessage(
-      chatId,
-      `Bu raqam (${phone}) hali birorta do'konda mijoz sifatida ro'yxatdan o'tmagan.\n\nXarid qilganingizda kassirga raqamingizni ayting — keyin bu yerda bonus va cheklaringiz ko'rinadi.`,
-      { replyMarkup: { remove_keyboard: true } }
-    );
+  if (!phone) return askPhone(chatId, true);
+  const p = await getProfile(chatId);
+  if (p?.step === 'done') {
+    await saveProfile(chatId, { phone });
+    await linkExistingByPhone(chatId, phone, username);
+    await sendTelegramMessage(chatId, '✅ Raqamingiz yangilandi.', { replyMarkup: customerKeyboard() });
     return;
   }
-  for (const c of customers as { id: string; tenant_id: string }[]) {
-    await db.from('customer_telegram').upsert(
-      { tenant_id: c.tenant_id, customer_id: c.id, chat_id: chatId, username: username ?? null },
-      { onConflict: 'customer_id,chat_id' }
-    );
+  await acceptPhone(chatId, phone, username);
+}
+
+/**
+ * Ro'yxatdan o'tish bosqichlaridagi matnli javoblar. true — xabar shu
+ * yerda qayta ishlandi (buyruqlarga uzatilmaydi).
+ */
+export async function handleCustomerText(chatId: number, text: string, username?: string): Promise<boolean> {
+  if (text.startsWith('/')) return false;
+  const p = await getProfile(chatId);
+  if (!p || p.step === 'done') return false;
+
+  if (p.step === 'phone') {
+    const phone = normalizePhone(text);
+    if (!phone) {
+      await askPhone(chatId, true);
+      return true;
+    }
+    await acceptPhone(chatId, phone, username);
+    return true;
   }
-  const { data: tenants } = await db.from('tenants').select('id, name').in('id', customers.map((c: any) => c.tenant_id));
-  const names = (tenants ?? []).map((t: any) => `• ${t.name}`).join('\n');
-  await sendTelegramMessage(chatId, `✅ Raqamingiz ulandi!\n\nSiz quyidagi do'kon(lar) mijozisiz:\n${names}\n\nEndi har xariddan keyin chekingiz shu yerga keladi.`, {
-    replyMarkup: customerKeyboard(),
-  });
-  await setMenuButton(chatId, 'Kabinet', `${appUrl()}/c`);
+
+  if (p.step === 'name') {
+    const name = text.replace(/\s+/g, ' ').trim();
+    if (name.length < 2 || name.length > 80 || /\d{3,}/.test(name)) {
+      await sendTelegramMessage(chatId, 'Iltimos, ismingizni to\'g\'ri yozing (masalan: Dilnoza Karimova):');
+      return true;
+    }
+    await saveProfile(chatId, { full_name: name, step: 'gender' });
+    await sendTelegramMessage(chatId, '<b>3/4.</b> Jinsingizni tanlang:', {
+      replyMarkup: { keyboard: [[{ text: BTN_MALE }, { text: BTN_FEMALE }]], resize_keyboard: true, one_time_keyboard: true },
+    });
+    return true;
+  }
+
+  if (p.step === 'gender') {
+    const g = text === BTN_MALE ? 'erkak' : text === BTN_FEMALE ? 'ayol' : null;
+    if (!g) {
+      await sendTelegramMessage(chatId, 'Pastdagi tugmalardan birini tanlang:', {
+        replyMarkup: { keyboard: [[{ text: BTN_MALE }, { text: BTN_FEMALE }]], resize_keyboard: true, one_time_keyboard: true },
+      });
+      return true;
+    }
+    await saveProfile(chatId, { gender: g, step: 'birth' });
+    await sendTelegramMessage(
+      chatId,
+      "<b>4/4.</b> Tug'ilgan sanangiz (ixtiyoriy) — tug'ilgan kuningizda do'konlar sovg'a bonus berishi mumkin 🎂\n\nShunday yozing: <b>15.03.1995</b>",
+      { replyMarkup: { keyboard: [[{ text: BTN_SKIP }]], resize_keyboard: true, one_time_keyboard: true } }
+    );
+    return true;
+  }
+
+  if (p.step === 'birth') {
+    let birth: string | null = null;
+    if (text !== BTN_SKIP) {
+      const m = text.trim().match(/^(\d{1,2})[./\-\s](\d{1,2})[./\-\s](\d{4})$/);
+      const d = m ? new Date(Date.UTC(+m[3], +m[2] - 1, +m[1])) : null;
+      const ok = d && d.getUTCDate() === +m![1] && +m![3] >= 1920 && d < new Date();
+      if (!ok) {
+        await sendTelegramMessage(chatId, "Sana noto'g'ri. Masalan: <b>15.03.1995</b> — yoki «O'tkazib yuborish»ni bosing.", {
+          replyMarkup: { keyboard: [[{ text: BTN_SKIP }]], resize_keyboard: true, one_time_keyboard: true },
+        });
+        return true;
+      }
+      birth = d!.toISOString().slice(0, 10);
+    }
+    const token = p.qr_token ?? newToken();
+    await saveProfile(chatId, { birth_date: birth, step: 'done', qr_token: token });
+    const linked = p.phone ? await linkExistingByPhone(chatId, p.phone, username) : 0;
+    await sendTelegramMessage(
+      chatId,
+      `✅ Ro'yxatdan o'tdingiz!` + (linked ? `\n\nSiz allaqachon ${linked} ta do'kon mijozisiz — bonus va xaridlaringiz shu yerda.` : ''),
+      { replyMarkup: customerKeyboard() }
+    );
+    await setMenuButton(chatId, 'Kabinet', `${appUrl()}/c`);
+    await sendMyQr(chatId, { ...p, birth_date: birth, step: 'done', qr_token: token });
+    return true;
+  }
+  return false;
+}
+
+/** Do'konchi QR ni skanerlaganda: profil ma'lumotlari (token bo'yicha). */
+export async function getProfileByQr(code: string) {
+  const token = code.trim().startsWith(CUSTOMER_QR_PREFIX) ? code.trim().slice(CUSTOMER_QR_PREFIX.length) : null;
+  if (!token) return null;
+  const { data } = await createAdminClient().from('tg_profiles').select('*').eq('qr_token', token).eq('step', 'done').maybeSingle();
+  return (data as TgProfile & { username: string | null }) ?? null;
+}
+
+export async function getMyQrDataUrl(chatId: number) {
+  const p = await getProfile(chatId);
+  if (!p || p.step !== 'done') return null;
+  let token = p.qr_token;
+  if (!token) {
+    token = newToken();
+    await saveProfile(chatId, { qr_token: token });
+  }
+  return { qr: await customerQrDataUrl(token), name: p.full_name ?? '', phone: p.phone ?? '' };
 }
 
 async function getLinks(chatId: number) {
@@ -135,10 +319,21 @@ export async function getCustomerSummary(chatId: number) {
 
 /** Pastki tugmalar (Bonuslarim / Xaridlarim / Qarzim). null — mijoz tugmasi emas. */
 export async function handleCustomerButton(chatId: number, text: string): Promise<boolean> {
-  if (![BTN_BONUS, BTN_PURCHASES, BTN_DEBT].includes(text)) return false;
+  if (![BTN_BONUS, BTN_PURCHASES, BTN_DEBT, BTN_QR].includes(text)) return false;
+  if (text === BTN_QR) {
+    const p = await getProfile(chatId);
+    if (!p || p.step !== 'done') await startCustomerFlow(chatId);
+    else await sendMyQr(chatId, p);
+    return true;
+  }
   const list = await getCustomerSummary(chatId);
   if (!list.length) {
-    await startCustomerFlow(chatId);
+    const p = await getProfile(chatId);
+    if (!p || p.step !== 'done') await startCustomerFlow(chatId);
+    else
+      await sendTelegramMessage(chatId, "Hali birorta do'kon mijozi emassiz. Xarid qilganda kassirga «🔳 QR kodim»ni ko'rsating.", {
+        replyMarkup: customerKeyboard(),
+      });
     return true;
   }
   let msg = '';

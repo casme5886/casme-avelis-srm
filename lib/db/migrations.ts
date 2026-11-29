@@ -317,4 +317,27 @@ end $$;
       grant select, insert, update, delete on public.customer_telegram to service_role;
     `,
   },
+  {
+    // Mijozning umumiy Merko profili (bot orqali bir marta to'ldiriladi,
+    // barcha do'konlar uchun). Do'konchi QR kodni skanerlab mijozni o'z
+    // ro'yxatiga bir zumda qo'shadi.
+    id: '2026-11-29-07-tg-profiles',
+    sql: `
+      create table if not exists public.tg_profiles (
+        chat_id bigint primary key,
+        phone text,
+        full_name text,
+        gender text,
+        birth_date date,
+        username text,
+        step text not null default 'phone',
+        qr_token text unique,
+        created_at timestamptz not null default now(),
+        updated_at timestamptz not null default now()
+      );
+      create index if not exists idx_tg_profiles_phone on public.tg_profiles(phone);
+      alter table public.tg_profiles enable row level security;
+      grant select, insert, update, delete on public.tg_profiles to service_role;
+    `,
+  },
 ];

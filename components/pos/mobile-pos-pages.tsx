@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronDown, Search, Plus, Check, CalendarDays, Tag, X } from 'lucide-react';
 import { getCountries, getCountryCallingCode, AsYouType, type CountryCode } from 'libphonenumber-js/min';
 import { listCustomersAction, createCustomerAction } from '@/lib/actions/customers';
+import { CustomerQrScan, QrIcon } from '@/components/customers/customer-qr-scan';
 import { useTranslation } from '@/lib/i18n/language-context';
 
 // ---------------------------------------------------------------------
@@ -134,6 +135,20 @@ export function CustomerPage({
           <Plus size={24} />
           {t('pm_new_customer_add')}
         </button>
+        <CustomerQrScan
+          onAdded={(c) => onPick({ id: c.id, fullName: c.full_name, phone: c.phone, bonusBalance: c.bonus_balance })}
+          render={(open, busy) => (
+            <button
+              type="button"
+              onClick={open}
+              disabled={busy}
+              className="flex w-full items-center gap-3 border-t border-ink/[0.06] px-5 py-4 text-[17px] font-medium text-rose"
+            >
+              <QrIcon size={24} />
+              Mijoz QR kodini skanerlash
+            </button>
+          )}
+        />
         {rows.map((c) => (
           <button
             key={c.id}

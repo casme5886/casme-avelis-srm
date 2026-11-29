@@ -403,3 +403,82 @@ export async function getCustomerPurchaseStatsAction(customerIds: string[]) {
 
   return stats;
 }
+
+/**
+ * Mijozning Merko QR kodi (botdan) skanerlanganda: shu do'konda bo'lsa
+ * topadi, bo'lmasa bot profilidagi ism/raqam/jins/sana bilan yaratadi va
+ * chekni botga yuborish uchun bog'laydi.
+ */
+export async function addCustomerByQrAction(code: string): Promise<
+  | { error: string }
+  | { customer: { id: string; full_name: string; phone: string; bonus_balance: number }; created: boolean }
+> {
+  const user = await requireRole(['admin', 'menejer', 'kassir', 'operator']);
+  const { getProfileByQr, phoneTail } = await import('@/lib/telegram/customers');
+  const profile = await getProfileByQr(code);
+  if (!profile?.phone) return { error: "QR kod topilmadi yoki eskirgan. Mijoz botdan «🔳 QR kodim»ni qayta ochsin." };
+
+  const supabase = await createClient();
+  const { data: found } = await supabase
+    .from('customers')
+    .select('id, full_name, phone, bonus_balance')
+    .like('phone', `%${phoneTail(profile.phone)}`)
+    .is('deleted_at', null)
+    .limit(1)
+    .maybeSingle();
+
+  let customer = found as { id: string; full_name: string; phone: string; bonus_balance: number } | null;
+  const created = !customer;
+  if (!customer) {
+    const { data: ins, error } = await supabase
+      .from('customers')
+      .insert({
+        full_name: profile.full_name || 'Mijoz',
+        phone: profile.phone,
+        gender: profile.gender === 'erkak' || profile.gender === 'ayol' ? profile.gender : null,
+        ...(profile.birth_date ? { birth_date: profile.birth_date } : {}),
+        source: 'offline',
+      })
+      .select('id, full_name, phone, bonus_balance')
+      .single();
+    if (error) return { error: error.message };
+    customer = ins as any;
+    await supabase.from('audit_logs').insert({
+      table_name: 'customers',
+      record_id: customer!.id,
+      action: 'insert',
+      new_data: { full_name: customer!.full_name, phone: customer!.phone, source: 'telegram-qr' },
+      user_id: user.id,
+    });
+  }
+
+  try {
+    const { createAdminClient } = await import('@/lib/supabase/admin');
+    const db = createAdminClient();
+    const { data: link } = await db
+      .from('customer_telegram')
+      .select('id')
+      .eq('customer_id', customer!.id)
+      .eq('chat_id', profile.chat_id)
+      .maybeSingle();
+    if (!link) {
+      await db.from('customer_telegram').insert({
+        tenant_id: user.tenantId,
+        customer_id: customer!.id,
+        chat_id: profile.chat_id,
+        username: profile.username ?? null,
+      });
+      const { data: t } = await db.from('tenants').select('name').eq('id', user.tenantId).maybeSingle();
+      const { sendTelegramMessage } = await import('@/lib/telegram/client');
+      await sendTelegramMessage(
+        profile.chat_id,
+        `✅ Siz <b>${(t as any)?.name ?? "do'kon"}</b> mijozlari ro'yxatiga qo'shildingiz!\n\nEndi bu do'kondagi bonus va cheklaringiz shu botga keladi.`
+      );
+    }
+  } catch (e) {
+    console.error('[qr→customer link]', e instanceof Error ? e.message : e);
+  }
+
+  revalidatePath('/customers');
+  return { customer: { ...customer!, bonus_balance: Number(customer!.bonus_balance) || 0 }, created };
+}

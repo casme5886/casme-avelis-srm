@@ -1,6 +1,6 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { handleCustomerButton, startCustomerFlow, setMenuButton } from './customers';
+import { handleCustomerButton, handleCustomerText, startCustomerFlow, setMenuButton } from './customers';
 import { sendTelegramMessage } from './client';
 import {
   lowStockTemplate,
@@ -404,6 +404,8 @@ export async function handleTelegramUpdate(input: {
 
   // Mijoz tugmalari (Bonuslarim / Xaridlarim / Qarzim)
   if (await handleCustomerButton(input.chatId, text)) return;
+  // Mijoz ro'yxatdan o'tish bosqichlari (raqam / ism / jins / sana)
+  if (await handleCustomerText(input.chatId, text, input.username)) return;
 
   // Havolasiz /start: xodim bo'lmasa — mijoz oqimi.
   if (text === '/start') {

@@ -2,7 +2,8 @@
 
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 
-import { useEffect, useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { addCustomerByQrAction } from '@/lib/actions/customers';
 import { useRouter } from 'next/navigation';
 import { Search, Plus, Minus, X, ShoppingCart, ImageOff, Wallet, Trash2, Layers, LogOut, Percent, PauseCircle, Gift, CreditCard, Barcode } from 'lucide-react';
 import { BarcodeScannerModal } from '@/components/products/barcode-scanner-modal';
@@ -309,8 +310,27 @@ export function PosClient({
   // nechta mahsulotni ketma-ket, tugmani qayta bosmasdan skanerlayveradi.
   // Faqat qo'lda "Yopish" bosilganda (yoki mahsulot topilmasa ham) kamera
   // ochiq qolib, keyingi skanerlashni kutadi.
+  // Mijozning Merko QR kodi (botdan) — mijozni ro'yxatga qo'shib, savdoga biriktiradi.
+  async function applyCustomerQr(code: string) {
+    const r = await addCustomerByQrAction(code);
+    if ('error' in r) {
+      showToast(r.error, 'error');
+      return;
+    }
+    setCustomer({ id: r.customer.id, fullName: r.customer.full_name, phone: r.customer.phone, bonusBalance: r.customer.bonus_balance });
+    playScanBeep();
+    showToast(r.created ? `Yangi mijoz qo'shildi: ${r.customer.full_name}` : `Mijoz: ${r.customer.full_name}`, 'success');
+  }
+
+  const applyCustomerQrRef = useRef(applyCustomerQr);
+  applyCustomerQrRef.current = applyCustomerQr;
+
   function handleCameraScan(code: string) {
     const trimmed = code.trim();
+    if (trimmed.startsWith('MERKO-C:')) {
+      void applyCustomerQr(trimmed);
+      return;
+    }
     const found = products.find((p) => p.barcode === trimmed || p.sku === trimmed);
     if (found) {
       addToCart(found);
@@ -358,6 +378,10 @@ export function PosClient({
       if (e.key === 'Enter' && buffer.length >= 4) {
         const code = buffer;
         buffer = '';
+        if (code.startsWith('MERKO-C:')) {
+          void applyCustomerQrRef.current(code);
+          return;
+        }
         const found = products.find((p) => p.barcode === code);
         if (found) {
           addToCart(found);
@@ -373,7 +397,7 @@ export function PosClient({
 
       if (now - lastTime > 60) buffer = '';
       lastTime = now;
-      if (/^[a-zA-Z0-9]$/.test(e.key)) buffer += e.key;
+      if (/^[a-zA-Z0-9:-]$/.test(e.key)) buffer += e.key;
     }
 
     window.addEventListener('keydown', handleKeyDown);
