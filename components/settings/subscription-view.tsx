@@ -94,7 +94,7 @@ export function SubscriptionView({
           <ul className="mt-3 space-y-2.5">
             {MODULES.map((m) => {
               const on = moduleOn(tenant.modules, m.key);
-              const extra = on && !moduleInPlan(m.key, tenant.plan_name);
+              const extra = tenant.modules?.[m.key] === true && !moduleInPlan(m.key, tenant.plan_name);
               return (
                 <li key={m.key} className={`flex items-center gap-2.5 text-[15px] ${on ? 'text-ink' : 'text-ink/35'}`}>
                   {on ? <Check size={18} className="shrink-0 text-sage" strokeWidth={3} /> : <Minus size={18} className="shrink-0" />}
