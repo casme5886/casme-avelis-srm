@@ -8,6 +8,12 @@ export const LANGUAGE_LABELS: Record<Language, string> = {
 
 export const translations = {
   uz: {
+    pk_none: 'Tanlanmagan',
+    pk_create: "«{q}» ni qo'shish",
+    pk_empty: 'Hech narsa topilmadi',
+    pr_name_ph: 'Nomi',
+    pr_add: "Qo'shish",
+    pr_new: 'Yangi: {label}',
     pcs_short: 'ta',
     mod_loyalty: 'Bonus va mijoz darajalari',
     mod_telegram: 'Telegram bot (chek, bonus)',
@@ -1522,6 +1528,12 @@ export const translations = {
   },
 
   ru: {
+    pk_none: 'Не выбрано',
+    pk_create: 'Добавить «{q}»',
+    pk_empty: 'Ничего не найдено',
+    pr_name_ph: 'Название',
+    pr_add: 'Добавить',
+    pr_new: 'Новое: {label}',
     pcs_short: 'шт.',
     mod_loyalty: 'Бонусы и уровни клиентов',
     mod_telegram: 'Telegram-бот (чеки, бонусы)',
@@ -2959,6 +2971,12 @@ export const translations = {
   },
 
   en: {
+    pk_none: 'Not selected',
+    pk_create: 'Add “{q}”',
+    pk_empty: 'Nothing found',
+    pr_name_ph: 'Name',
+    pr_add: 'Add',
+    pr_new: 'New: {label}',
     pcs_short: 'pcs',
     mod_loyalty: 'Bonuses and customer tiers',
     mod_telegram: 'Telegram bot (receipts, bonuses)',

@@ -3,13 +3,14 @@
 import { useState } from 'react';
 import { Plus, Loader2 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n/language-context';
+import { PickerField } from '@/components/ui/picker-field';
+import { promptDialog } from '@/components/ui/confirm-dialog';
 import type { Option } from './form-fields';
 
 /**
- * SelectField'ning kengaytirilgan varianti — yonida "+" tugmasi bilan,
- * shu joyning o'zida yangi variant (kategoriya/brend/yetkazib beruvchi)
- * yaratish imkonini beradi. Yaratilgan variant darhol ro'yxatga
- * qo'shiladi va avtomatik tanlanadi — sahifani qayta yuklash shart emas.
+ * Tanlash maydoni + yonida "+" — shu joyning o'zida yangi variant
+ * (kategoriya/brend/yetkazib beruvchi) yaratadi. Tanlash pastdan chiqadigan
+ * varaqda (qidiruv bilan), "+" esa zamonaviy kiritish oynasini ochadi.
  */
 export function QuickAddSelect({
   label,
@@ -30,16 +31,20 @@ export function QuickAddSelect({
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleQuickAdd() {
-    const name = window.prompt(t('enter_new_name'));
-    if (!name || !name.trim()) return;
+  async function createNamed(n: string) {
+    const created = await onCreate(n);
+    setOptions((prev) => [...prev, created]);
+    setSelected(created.id);
+    return created;
+  }
 
+  async function handleQuickAdd() {
+    const n = await promptDialog({ title: t('pr_new').replace('{label}', label) });
+    if (!n) return;
     setError(null);
     setIsCreating(true);
     try {
-      const created = await onCreate(name.trim());
-      setOptions((prev) => [...prev, created]);
-      setSelected(created.id);
+      await createNamed(n);
     } catch (e) {
       setError(e instanceof Error ? e.message : t('error_occurred'));
     } finally {
@@ -49,35 +54,22 @@ export function QuickAddSelect({
 
   return (
     <div>
-      <label htmlFor={name} className="mb-1 block text-sm font-medium text-ink">
-        {label}
-      </label>
-      <div className="flex gap-1.5">
-        <select
-          id={name}
-          name={name}
-          value={selected}
-          onChange={(e) => setSelected(e.target.value)}
-          className="w-full rounded-lg border border-ink/10 bg-surface px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-rose focus:ring-4 focus:ring-rose-soft/40"
-        >
-          <option value="">{t('not_selected')}</option>
-          {options.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.name}
-            </option>
-          ))}
-        </select>
+      <div className="flex items-end gap-1.5">
+        <div className="min-w-0 flex-1">
+          <PickerField label={label} name={name} options={options} value={selected} onChange={setSelected} onCreate={createNamed} />
+        </div>
         <button
           type="button"
           onClick={handleQuickAdd}
           disabled={isCreating}
           title={t('add_new')}
-          className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-lg border border-ink/10 bg-surface text-ink transition-colors hover:border-rose hover:bg-rose-soft hover:text-rose disabled:pointer-events-none disabled:opacity-50"
+          aria-label={t('add_new')}
+          className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-xl border border-ink/10 bg-surface text-rose transition-colors hover:border-rose hover:bg-rose-soft disabled:pointer-events-none disabled:opacity-50"
         >
-          {isCreating ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />}
+          {isCreating ? <Loader2 size={17} className="animate-spin" /> : <Plus size={19} />}
         </button>
       </div>
-      {error && <p className="mt-1 text-xs text-red-700">{error}</p>}
+      {error && <p className="mt-1 text-xs text-danger">{error}</p>}
     </div>
   );
 }

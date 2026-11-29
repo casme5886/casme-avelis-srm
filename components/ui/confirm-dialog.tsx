@@ -23,14 +23,71 @@ export function confirmDialog(message: string, options: Options = {}): Promise<b
   });
 }
 
+type PromptOptions = { title: string; placeholder?: string; confirmText?: string; defaultValue?: string };
+type PromptRequest = PromptOptions & { resolve: (v: string | null) => void };
+let pushPrompt: ((r: PromptRequest) => void) | null = null;
+
+/** Brauzerning eski `prompt()` oynasi o'rniga — pastdan chiqadigan zamonaviy varaq. */
+export function promptDialog(options: PromptOptions): Promise<string | null> {
+  return new Promise((resolve) => {
+    if (!pushPrompt) {
+      resolve(window.prompt(options.title, options.defaultValue ?? ''));
+      return;
+    }
+    pushPrompt({ ...options, resolve });
+  });
+}
+
+function PromptSheet({ req, onDone }: { req: PromptRequest; onDone: () => void }) {
+  const { t } = useTranslation();
+  const [v, setV] = useState(req.defaultValue ?? '');
+  const finish = (val: string | null) => {
+    req.resolve(val);
+    onDone();
+  };
+  return (
+    <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={req.title}>
+      <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={() => finish(null)} aria-hidden="true" />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (v.trim()) finish(v.trim());
+        }}
+        className="relative w-full max-w-md rounded-t-[28px] bg-surface px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 shadow-2xl animate-[sheet-up_0.32s_cubic-bezier(0.16,1,0.3,1)] sm:rounded-[28px] sm:pt-5 sm:animate-scale-in"
+      >
+        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-ink/15 sm:hidden" />
+        <p className="text-[19px] font-bold text-ink">{req.title}</p>
+        <input
+          autoFocus
+          value={v}
+          onChange={(e) => setV(e.target.value)}
+          placeholder={req.placeholder ?? t('pr_name_ph')}
+          className="mt-4 h-12 w-full rounded-xl bg-ink/[0.06] px-4 text-[16px] text-ink outline-none focus:ring-2 focus:ring-rose/40"
+        />
+        <div className="mt-4 grid grid-cols-2 gap-2.5">
+          <button type="button" onClick={() => finish(null)} className="h-12 rounded-full bg-ink/[0.06] text-[16px] font-semibold text-ink/70">
+            {t('cancel')}
+          </button>
+          <button type="submit" disabled={!v.trim()} className="h-12 rounded-full bg-rose text-[16px] font-semibold text-white disabled:opacity-40">
+            {req.confirmText ?? t('pr_add')}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 export function ConfirmHost() {
   const { t } = useTranslation();
   const [req, setReq] = useState<Request | null>(null);
+  const [preq, setPreq] = useState<PromptRequest | null>(null);
 
   useEffect(() => {
     push = (r) => setReq(r);
+    pushPrompt = (r) => setPreq(r);
     return () => {
       push = null;
+      pushPrompt = null;
     };
   }, []);
 
@@ -50,6 +107,7 @@ export function ConfirmHost() {
     setReq(null);
   }
 
+  if (preq) return <PromptSheet req={preq} onDone={() => setPreq(null)} />;
   if (!req) return null;
 
   return (

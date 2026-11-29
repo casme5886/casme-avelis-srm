@@ -1,5 +1,6 @@
 'use client';
 
+import { PickerField } from '@/components/ui/picker-field';
 import { useTranslation } from '@/lib/i18n/language-context';
 
 export type Option = { id: string; name: string };
@@ -65,26 +66,5 @@ export function SelectField({
   options: Option[];
   defaultValue?: string;
 }) {
-  const { t } = useTranslation();
-
-  return (
-    <div>
-      <label htmlFor={name} className="mb-1 block text-sm font-medium text-ink">
-        {label}
-      </label>
-      <select
-        id={name}
-        name={name}
-        defaultValue={defaultValue ?? ''}
-        className="w-full rounded-lg border border-ink/10 bg-surface px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-rose focus:ring-4 focus:ring-rose-soft/40"
-      >
-        <option value="">{t('not_selected')}</option>
-        {options.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.name}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
+  return <PickerField label={label} name={name} options={options} defaultValue={defaultValue} />;
 }
