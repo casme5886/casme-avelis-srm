@@ -2,13 +2,16 @@
 
 import { createAdminClient } from '@/lib/supabase/admin';
 import { BASE_DOMAIN } from '@/lib/tenant/server';
+import { getCurrentUser } from '@/lib/auth/get-current-user';
 
 /**
  * Kirish havolasi bo'yicha biznesni topish (Billz uslubidagi kirish).
  * Masalan "lola" → https://lola.merko.uz/login. Biznesning o'z domeni
  * bo'lsa — o'sha manzilga yo'naltiriladi.
  */
-export async function findWorkspaceAction(raw: string): Promise<{ url: string; name: string } | { error: 'not_found' | 'blocked' | 'empty' }> {
+export async function findWorkspaceAction(
+  raw: string
+): Promise<{ url: string; name: string; slug: string; id: string } | { error: 'not_found' | 'blocked' | 'empty' }> {
   const input = raw
     .trim()
     .toLowerCase()
@@ -17,22 +20,29 @@ export async function findWorkspaceAction(raw: string): Promise<{ url: string; n
   if (!input) return { error: 'empty' };
 
   const db = createAdminClient();
-  type Row = { slug: string; name: string; status: string; domains: string[] | null };
+  type Row = { id: string; slug: string; name: string; status: string; domains: string[] | null };
   let tenant = null as Row | null;
 
   const suffix = `.${BASE_DOMAIN}`;
   const slug = input.endsWith(suffix) ? input.slice(0, -suffix.length) : input;
   if (/^[a-z0-9-]{2,40}$/.test(slug)) {
-    const { data } = await db.from('tenants').select('slug, name, status, domains').eq('slug', slug).maybeSingle();
+    const { data } = await db.from('tenants').select('id, slug, name, status, domains').eq('slug', slug).maybeSingle();
     tenant = (data as Row | null) ?? null;
   }
   if (!tenant && input.includes('.')) {
-    const { data } = await db.from('tenants').select('slug, name, status, domains').contains('domains', [input]).maybeSingle();
+    const { data } = await db.from('tenants').select('id, slug, name, status, domains').contains('domains', [input]).maybeSingle();
     tenant = (data as Row | null) ?? null;
   }
   if (!tenant) return { error: 'not_found' };
   if (tenant.status === 'blocked') return { error: 'blocked' };
 
   const host = tenant.domains?.find(Boolean) || `${tenant.slug}.${BASE_DOMAIN}`;
-  return { url: `https://${host}/login`, name: tenant.name };
+  return { url: `https://${host}/login`, name: tenant.name, slug: tenant.slug, id: tenant.id };
+}
+
+/** Kirgandan keyin: xodim haqiqatan tanlangan biznesga tegishlimi. */
+export async function checkWorkspaceMemberAction(tenantId: string): Promise<{ ok: boolean }> {
+  const user = await getCurrentUser();
+  if (!user) return { ok: false };
+  return { ok: user.isSuperadmin || user.tenantId === tenantId };
 }
