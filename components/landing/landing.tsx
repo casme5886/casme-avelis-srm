@@ -18,7 +18,7 @@ import {
   ChevronDown,
   Layers,
 } from 'lucide-react';
-import { startSignupAction } from '@/lib/actions/signup';
+import { submitLeadAction } from '@/lib/actions/leads';
 import { PLANS, EXTRA_STORE_PRICE, TRIAL_DAYS, YEARLY_PAID_MONTHS } from '@/lib/tenant/plans';
 
 const onest = Onest({ subsets: ['latin', 'cyrillic'], weight: ['400', '500', '600', '700', '800'], display: 'swap' });
@@ -205,8 +205,7 @@ function Receipt({
 
 function LeadForm() {
   const [plan, setPlan] = useState('Biznes');
-  const [state, setState] = useState<'idle' | 'busy'>('idle');
-  const [link, setLink] = useState<string | null>(null);
+  const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
@@ -220,59 +219,60 @@ function LeadForm() {
     const fd = new FormData(e.currentTarget);
     setState('busy');
     setErr(null);
-    const r = await startSignupAction({
+    const r = await submitLeadAction({
       name: String(fd.get('name') || ''),
       phone: String(fd.get('phone') || ''),
       business: String(fd.get('business') || ''),
       businessType: String(fd.get('type') || ''),
+      stores: String(fd.get('stores') || ''),
       plan,
       website: String(fd.get('website') || ''),
     });
-    setState('idle');
-    if (r.error || !r.link) {
-      setErr(r.error ?? 'Xato');
-      return;
-    }
-    setLink(r.link);
-    window.location.href = r.link;
+    if (r.error) {
+      setErr(r.error);
+      setState('idle');
+    } else setState('done');
   }
 
   const input =
     'h-[52px] w-full rounded-2xl border border-[#15153A]/10 bg-[#F6F6FB] px-4 text-[16px] text-[#15153A] outline-none placeholder:text-[#9A9AB3] focus:border-[#4745DB] focus:bg-white';
 
-  if (link) {
+  if (state === 'done') {
     return (
       <div className="rounded-[28px] bg-white p-8 text-center text-[#15153A]">
-        <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#229ED9]/[0.12] text-[#229ED9]">
-          <Send size={30} />
+        <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#12B886]/15 text-[#12B886]">
+          <Check size={32} strokeWidth={3} />
         </span>
-        <p className="mt-4 text-[22px] font-bold">Telegram&apos;da tasdiqlang</p>
-        <p className="mt-2 text-[16px] leading-relaxed text-[#55557A]">
-          @merko_bot ochiladi. «Start» va «📱 Raqamni tasdiqlash» tugmalarini bosing — hisobingiz shu zahoti ochiladi, kirish ma&apos;lumotlari botga keladi.
-        </p>
-        <a href={link} className="mt-6 flex h-14 items-center justify-center gap-2 rounded-full bg-[#229ED9] text-[17px] font-semibold text-white hover:bg-[#1b8cc2]">
-          <Send size={18} /> Telegram&apos;ni ochish
-        </a>
-        <p className="mt-4 text-[13px] text-[#8A8AA3]">Telegram ochilmadimi? Tugmani qayta bosing yoki biz bilan bog&apos;laning.</p>
+        <p className="mt-4 text-[22px] font-bold">Ariza qabul qilindi</p>
+        <p className="mt-2 text-[16px] text-[#55557A]">Bugun ish vaqtida qo&apos;ng&apos;iroq qilamiz va hisobingizni birga ochamiz.</p>
       </div>
     );
   }
 
   return (
     <form onSubmit={submit} className="space-y-3 rounded-[28px] bg-white p-6 text-[#15153A] sm:p-8">
-      <p className="text-[22px] font-bold">{TRIAL_DAYS} kun bepul boshlang</p>
-      <p className="pb-2 text-[15px] text-[#55557A]">Raqamingizni Telegram orqali tasdiqlaysiz — hisob bir daqiqada ochiladi. Karta kerak emas.</p>
+      <p className="text-[22px] font-bold">Bepul sinashni boshlang</p>
+      <p className="pb-2 text-[15px] text-[#55557A]">Qo&apos;ng&apos;iroq qilib, hisobingizni ochamiz va mahsulotlaringizni yuklashga yordam beramiz.</p>
       <input name="name" required autoComplete="name" placeholder="Ismingiz" className={input} />
       <input name="phone" required inputMode="tel" autoComplete="tel" placeholder="Telefon: 90 123 45 67" className={input} />
-      <input name="business" required placeholder="Do'kon nomi" className={input} />
-      <select name="type" defaultValue="" className={input}>
-        <option value="" disabled>
-          Faoliyat turi
-        </option>
-        {['Kosmetika', 'Kiyim va poyabzal', 'Oziq-ovqat', 'Telefon va aksessuar', 'Qurilish mollari', 'Bolalar mollari', 'Boshqa'].map((x) => (
-          <option key={x}>{x}</option>
-        ))}
-      </select>
+      <input name="business" placeholder="Do'kon nomi" className={input} />
+      <div className="grid grid-cols-2 gap-3">
+        <select name="type" defaultValue="" className={input}>
+          <option value="" disabled>
+            Faoliyat turi
+          </option>
+          {['Kosmetika', 'Kiyim va poyabzal', 'Oziq-ovqat', 'Telefon va aksessuar', "Qurilish mollari", "Bolalar mollari", 'Boshqa'].map((x) => (
+            <option key={x}>{x}</option>
+          ))}
+        </select>
+        <select name="stores" defaultValue="1" className={input}>
+          {['1', '2–3', '4–10', '10+'].map((x) => (
+            <option key={x} value={x}>
+              {x} do&apos;kon
+            </option>
+          ))}
+        </select>
+      </div>
       <div className="flex gap-2 pt-1">
         {PLANS.map((p) => (
           <button
@@ -293,12 +293,12 @@ function LeadForm() {
       <button
         type="submit"
         disabled={state === 'busy'}
-        className="mt-2 flex h-14 w-full items-center justify-center gap-2 rounded-full bg-[#4745DB] text-[17px] font-semibold text-white transition hover:bg-[#3a38c4] disabled:opacity-60"
+        className="mt-2 h-14 w-full rounded-full bg-[#4745DB] text-[17px] font-semibold text-white transition hover:bg-[#3a38c4] disabled:opacity-60"
       >
-        <Send size={18} /> {state === 'busy' ? 'Tayyorlanmoqda…' : 'Telegram orqali boshlash'}
+        {state === 'busy' ? 'Yuborilmoqda…' : 'Ariza qoldirish'}
       </button>
       <p className="text-center text-[12px] text-[#8A8AA3]">
-        Davom etib, <Link href="/oferta" className="underline">oferta</Link> va <Link href="/privacy" className="underline">maxfiylik siyosati</Link>ga rozilik bildirasiz.
+        Ariza qoldirib, <Link href="/privacy" className="underline">maxfiylik siyosati</Link>ga rozilik bildirasiz.
       </p>
     </form>
   );
@@ -373,7 +373,7 @@ export function Landing({ supportPhone, supportTelegram }: { supportPhone: strin
               <Phone size={18} /> {phonePretty}
             </a>
           </div>
-          <p className="mt-5 text-[14px] text-[#6B6B8A]">Ro&apos;yxatdan o&apos;tish 1 daqiqa, Telegram orqali. Karta talab qilinmaydi.</p>
+          <p className="mt-5 text-[14px] text-[#6B6B8A]">Karta talab qilinmaydi. Mahsulotlaringizni Excel&apos;dan o&apos;zimiz yuklab beramiz.</p>
         </div>
         <PhoneMock />
       </section>
@@ -522,7 +522,7 @@ export function Landing({ supportPhone, supportTelegram }: { supportPhone: strin
         <h2 className="text-[34px] font-extrabold leading-[1.1] tracking-[-0.02em] sm:text-[44px]">Bir kunda ishga tushadi</h2>
         <ol className="mt-12 grid gap-8 md:grid-cols-3">
           {[
-            ['Ro\'yxatdan o\'ting', "Saytda do'kon nomini yozing va raqamingizni Telegram'da tasdiqlang — hisob darhol ochiladi."],
+            ['Ariza qoldiring', "Qo'ng'iroq qilib, ehtiyojingizni so'raymiz va hisobingizni ochamiz."],
             ['Mahsulotlarni yuklang', "Excel ro'yxatingizni yuboring — o'zimiz kiritib beramiz. Xodimlarni qo'shasiz."],
             ['Sotishni boshlang', "Telefonda kassani oching. Birinchi oy davomida savollaringizga tezkor javob beramiz."],
           ].map(([t, d], i) => (
@@ -583,7 +583,7 @@ export function Landing({ supportPhone, supportTelegram }: { supportPhone: strin
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-24 lg:grid-cols-2">
           <div className="text-white">
             <Shirt size={30} className="opacity-80" />
-            <h2 className="mt-6 text-[34px] font-extrabold leading-[1.1] tracking-[-0.02em] sm:text-[44px]">Bugun boshlang — birinchi sotuvni bugunoq Merko&apos;da qiling</h2>
+            <h2 className="mt-6 text-[34px] font-extrabold leading-[1.1] tracking-[-0.02em] sm:text-[44px]">Bugun ariza qoldiring, ertaga sotuvni Merko&apos;da qiling</h2>
             <p className="mt-5 max-w-[30rem] text-[17px] leading-[1.6] text-white/80">
               {TRIAL_DAYS} kun hamma imkoniyat ochiq. Yoqmasa — hech narsa to&apos;lamaysiz.
             </p>
