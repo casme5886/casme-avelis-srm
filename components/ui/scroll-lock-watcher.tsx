@@ -21,7 +21,7 @@ export function ScrollLockWatcher() {
       if (!raf) raf = requestAnimationFrame(check);
     };
     const mo = new MutationObserver(schedule);
-    mo.observe(document.body, { childList: true, subtree: true });
+    mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
     check();
     return () => {
       mo.disconnect();
