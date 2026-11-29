@@ -10,10 +10,52 @@ import { checkWorkspaceMemberAction, findWorkspaceAction } from '@/lib/actions/w
 import { createClient } from '@/lib/supabase/client';
 import { loginInputToAuthEmail } from '@/lib/utils/phone-auth';
 
-const LANGS: { code: Language; label: string; flag: string }[] = [
-  { code: 'uz', label: 'UZ', flag: '🇺🇿' },
-  { code: 'ru', label: 'RU', flag: '🇷🇺' },
-  { code: 'en', label: 'EN', flag: '🇬🇧' },
+// Bayroqlar SVG — Windows'da emoji-bayroqlar harf bo'lib ko'rinadi.
+function Flag({ code }: { code: Language }) {
+  const common = { width: 24, height: 16, viewBox: '0 0 24 16', className: 'shrink-0 rounded-[3px] ring-1 ring-white/15', 'aria-hidden': true } as const;
+  if (code === 'uz')
+    return (
+      <svg {...common}>
+        <rect width="24" height="16" fill="#fff" />
+        <rect width="24" height="5.2" fill="#0099B5" />
+        <rect y="10.8" width="24" height="5.2" fill="#1EB53A" />
+        <rect y="5.2" width="24" height="0.5" fill="#CE1126" />
+        <rect y="10.3" width="24" height="0.5" fill="#CE1126" />
+        <circle cx="4.2" cy="2.6" r="1.8" fill="#fff" />
+        <circle cx="4.9" cy="2.6" r="1.6" fill="#0099B5" />
+        <g fill="#fff">
+          <circle cx="7.6" cy="1.6" r="0.35" />
+          <circle cx="8.8" cy="1.6" r="0.35" />
+          <circle cx="10" cy="1.6" r="0.35" />
+          <circle cx="8.8" cy="2.7" r="0.35" />
+          <circle cx="10" cy="2.7" r="0.35" />
+          <circle cx="10" cy="3.8" r="0.35" />
+        </g>
+      </svg>
+    );
+  if (code === 'ru')
+    return (
+      <svg {...common}>
+        <rect width="24" height="16" fill="#fff" />
+        <rect y="5.33" width="24" height="5.34" fill="#0039A6" />
+        <rect y="10.67" width="24" height="5.33" fill="#D52B1E" />
+      </svg>
+    );
+  return (
+    <svg {...common}>
+      <rect width="24" height="16" fill="#012169" />
+      <path d="M0 0 24 16M24 0 0 16" stroke="#fff" strokeWidth="3.2" />
+      <path d="M0 0 24 16M24 0 0 16" stroke="#C8102E" strokeWidth="1.2" />
+      <path d="M12 0v16M0 8h24" stroke="#fff" strokeWidth="5" />
+      <path d="M12 0v16M0 8h24" stroke="#C8102E" strokeWidth="3" />
+    </svg>
+  );
+}
+
+const LANGS: { code: Language; label: string; name: string }[] = [
+  { code: 'uz', label: 'UZ', name: "O'zbekcha" },
+  { code: 'ru', label: 'RU', name: 'Русский' },
+  { code: 'en', label: 'EN', name: 'English' },
 ];
 
 function LangPicker() {
@@ -25,14 +67,14 @@ function LangPicker() {
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="flex h-12 items-center gap-2 rounded-2xl bg-[#1E1E38] px-4 text-[15px] font-semibold text-white"
+        className="flex h-16 items-center gap-2.5 rounded-2xl bg-[#1E1E38] px-5 text-[17px] font-semibold text-white"
       >
-        <span>{cur.flag}</span>
+        <Flag code={cur.code} />
         {cur.label}
         <ChevronDown size={16} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div className="absolute right-0 top-14 z-10 w-36 overflow-hidden rounded-2xl bg-[#1E1E38] py-1 shadow-xl">
+        <div className="absolute right-0 top-16 z-10 w-48 overflow-hidden rounded-2xl bg-[#1E1E38] py-1.5 shadow-xl">
           {LANGS.map((l) => (
             <button
               key={l.code}
@@ -41,10 +83,10 @@ function LangPicker() {
                 setLanguage(l.code);
                 setOpen(false);
               }}
-              className={`flex w-full items-center gap-2 px-4 py-2.5 text-left text-[15px] ${l.code === language ? 'text-white' : 'text-white/60 hover:text-white'}`}
+              className={`flex w-full items-center gap-3 px-4 py-3 text-left text-[16px] ${l.code === language ? 'bg-white/[0.06] text-white' : 'text-white/65 hover:text-white'}`}
             >
-              <span>{l.flag}</span>
-              {l.label}
+              <Flag code={l.code} />
+              {l.name}
             </button>
           ))}
         </div>
@@ -140,16 +182,16 @@ export function WorkspaceLogin({ baseDomain, supportPhone, supportTelegram }: { 
       </div>
 
       {!ws ? (
-        <form onSubmit={submit} className="w-full max-w-[540px] rounded-[48px] bg-[#1B1B36] px-7 py-12 sm:px-[88px] sm:py-[72px]">
+        <form onSubmit={submit} className="w-full max-w-[620px] rounded-[52px] bg-[#1B1B36] px-7 py-12 sm:px-[96px] sm:py-[80px]">
           <a href="/" className="inline-flex items-center gap-2.5" aria-label="Merko">
-            <MerkoMark height={30} />
-            <img src="/brand/merko-word-light.png" alt="" aria-hidden="true" style={{ height: 22, width: 'auto' }} draggable={false} />
+            <MerkoMark height={44} />
+            <img src="/brand/merko-word-light.png" alt="" aria-hidden="true" style={{ height: 33, width: 'auto' }} draggable={false} />
           </a>
 
-          <h1 className="mt-9 text-[34px] font-bold leading-tight tracking-[-0.01em] text-white">{t('ws_title')}</h1>
+          <h1 className="mt-10 text-[40px] font-bold sm:text-[46px] leading-tight tracking-[-0.01em] text-white">{t('ws_title')}</h1>
 
           <div className="mt-9 flex items-center justify-between gap-3">
-            <label htmlFor="ws" className="flex items-center gap-2 text-[16px] font-semibold text-white">
+            <label htmlFor="ws" className="flex items-center gap-2 text-[18px] font-semibold text-white">
               {t('ws_label')}
               <button
                 type="button"
@@ -157,20 +199,20 @@ export function WorkspaceLogin({ baseDomain, supportPhone, supportTelegram }: { 
                 className="text-white/70 hover:text-white"
                 aria-label={t('ws_what')}
               >
-                <CircleHelp size={18} />
+                <CircleHelp size={20} />
               </button>
             </label>
             <button
               type="button"
               onClick={() => setHelp(help === 'forgot' ? null : 'forgot')}
-              className="text-[16px] font-medium text-[#8C8BFF] hover:text-white"
+              className="text-[18px] font-medium text-[#8C8BFF] hover:text-white"
             >
               {t('ws_forgot')}
             </button>
           </div>
 
           <div
-            className={`mt-3 flex h-14 items-center rounded-2xl bg-[#2A2A4A] pr-5 transition-shadow focus-within:ring-2 focus-within:ring-[#4745DB] ${error ? 'ring-2 ring-[#FF6B6B]' : ''}`}
+            className={`mt-3 flex h-16 items-center rounded-2xl bg-[#2A2A4A] pr-5 transition-shadow focus-within:ring-2 focus-within:ring-[#4745DB] ${error ? 'ring-2 ring-[#FF6B6B]' : ''}`}
           >
             <input
               id="ws"
@@ -185,15 +227,15 @@ export function WorkspaceLogin({ baseDomain, supportPhone, supportTelegram }: { 
               autoCorrect="off"
               spellCheck={false}
               autoComplete="organization"
-              className="h-full min-w-0 flex-1 bg-transparent pl-5 text-[17px] font-medium text-white outline-none placeholder:text-white/45"
+              className="h-full min-w-0 flex-1 bg-transparent pl-5 text-[19px] font-medium text-white outline-none placeholder:text-white/45"
             />
-            <span className="shrink-0 text-[17px] font-medium text-white/80">.{baseDomain}</span>
+            <span className="shrink-0 text-[19px] font-medium text-white/80">.{baseDomain}</span>
           </div>
-          {error && <p className="mt-2.5 text-[14px] text-[#FF8A8A]">{error}</p>}
+          {error && <p className="mt-2.5 text-[15px] text-[#FF8A8A]">{error}</p>}
 
-          {help === 'what' && <p className="mt-3 rounded-2xl bg-white/[0.06] px-4 py-3 text-[14px] leading-snug text-white/75">{t('ws_what_text')}</p>}
+          {help === 'what' && <p className="mt-3 rounded-2xl bg-white/[0.06] px-4 py-3 text-[15px] leading-snug text-white/75">{t('ws_what_text')}</p>}
           {help === 'forgot' && (
-            <div className="mt-3 rounded-2xl bg-white/[0.06] px-4 py-3 text-[14px] leading-snug text-white/75">
+            <div className="mt-3 rounded-2xl bg-white/[0.06] px-4 py-3 text-[15px] leading-snug text-white/75">
               <p>{t('ws_forgot_text')}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <a href={`tel:${supportPhone.replace(/\s/g, '')}`} className="flex h-10 items-center gap-2 rounded-xl bg-white/10 px-3 font-medium text-white">
@@ -211,19 +253,19 @@ export function WorkspaceLogin({ baseDomain, supportPhone, supportTelegram }: { 
           <button
             type="submit"
             disabled={pending}
-            className="mt-12 h-16 w-full rounded-[20px] bg-[#4745DB] text-[17px] font-semibold text-white transition-colors hover:bg-[#3D3BC9] disabled:opacity-60"
+            className="mt-12 h-[68px] w-full rounded-[22px] bg-[#4745DB] text-[19px] font-semibold text-white transition-colors hover:bg-[#3D3BC9] disabled:opacity-60"
           >
             {pending ? t('ws_checking') : t('ws_next')}
           </button>
         </form>
       ) : (
-        <form onSubmit={signIn} className="w-full max-w-[540px] rounded-[48px] bg-[#1B1B36] px-7 py-12 sm:px-[88px] sm:py-[72px]">
+        <form onSubmit={signIn} className="w-full max-w-[620px] rounded-[52px] bg-[#1B1B36] px-7 py-12 sm:px-[96px] sm:py-[80px]">
           <a href="/" className="inline-flex items-center gap-2.5" aria-label="Merko">
-            <MerkoMark height={30} />
-            <img src="/brand/merko-word-light.png" alt="" aria-hidden="true" style={{ height: 22, width: 'auto' }} draggable={false} />
+            <MerkoMark height={44} />
+            <img src="/brand/merko-word-light.png" alt="" aria-hidden="true" style={{ height: 33, width: 'auto' }} draggable={false} />
           </a>
 
-          <h1 className="mt-9 text-[34px] font-bold leading-tight tracking-[-0.01em] text-white">{t('ws_title')}</h1>
+          <h1 className="mt-10 text-[40px] font-bold sm:text-[46px] leading-tight tracking-[-0.01em] text-white">{t('ws_title')}</h1>
           <button
             type="button"
             onClick={() => {
@@ -231,7 +273,7 @@ export function WorkspaceLogin({ baseDomain, supportPhone, supportTelegram }: { 
               setError(null);
               setPassword('');
             }}
-            className="mt-3 flex max-w-full items-center gap-2 rounded-xl bg-white/[0.06] px-3 py-2 text-left text-[15px] text-white/80 hover:text-white"
+            className="mt-3 flex max-w-full items-center gap-2 rounded-xl bg-white/[0.06] px-3.5 py-2.5 text-left text-[16px] text-white/80 hover:text-white"
           >
             <ArrowLeft size={16} className="shrink-0" />
             <span className="truncate">
@@ -239,11 +281,11 @@ export function WorkspaceLogin({ baseDomain, supportPhone, supportTelegram }: { 
             </span>
           </button>
 
-          <label htmlFor="ph" className="mt-8 block text-[16px] font-semibold text-white">
+          <label htmlFor="ph" className="mt-8 block text-[18px] font-semibold text-white">
             {t('login_identifier_label')}
           </label>
-          <div className="mt-3 flex h-14 items-center rounded-2xl bg-[#2A2A4A] px-5 focus-within:ring-2 focus-within:ring-[#4745DB]">
-            <span className="mr-2 text-[17px] font-medium text-white/80">+998</span>
+          <div className="mt-3 flex h-16 items-center rounded-2xl bg-[#2A2A4A] px-5 focus-within:ring-2 focus-within:ring-[#4745DB]">
+            <span className="mr-2 text-[19px] font-medium text-white/80">+998</span>
             <input
               id="ph"
               ref={phoneRef}
@@ -255,14 +297,14 @@ export function WorkspaceLogin({ baseDomain, supportPhone, supportTelegram }: { 
               inputMode="tel"
               autoComplete="username"
               placeholder="90 123 45 67"
-              className="h-full min-w-0 flex-1 bg-transparent text-[17px] font-medium text-white outline-none placeholder:text-white/45"
+              className="h-full min-w-0 flex-1 bg-transparent text-[19px] font-medium text-white outline-none placeholder:text-white/45"
             />
           </div>
 
-          <label htmlFor="pw" className="mt-6 block text-[16px] font-semibold text-white">
+          <label htmlFor="pw" className="mt-6 block text-[18px] font-semibold text-white">
             {t('password')}
           </label>
-          <div className="mt-3 flex h-14 items-center rounded-2xl bg-[#2A2A4A] pr-3 focus-within:ring-2 focus-within:ring-[#4745DB]">
+          <div className="mt-3 flex h-16 items-center rounded-2xl bg-[#2A2A4A] pr-3 focus-within:ring-2 focus-within:ring-[#4745DB]">
             <input
               id="pw"
               type={showPw ? 'text' : 'password'}
@@ -273,18 +315,18 @@ export function WorkspaceLogin({ baseDomain, supportPhone, supportTelegram }: { 
               }}
               autoComplete="current-password"
               placeholder="••••••••"
-              className="h-full min-w-0 flex-1 bg-transparent pl-5 text-[17px] font-medium text-white outline-none placeholder:text-white/45"
+              className="h-full min-w-0 flex-1 bg-transparent pl-5 text-[19px] font-medium text-white outline-none placeholder:text-white/45"
             />
             <button type="button" onClick={() => setShowPw(!showPw)} className="p-2 text-white/60 hover:text-white" aria-label={t('password')}>
               {showPw ? <EyeOff size={20} /> : <Eye size={20} />}
             </button>
           </div>
-          {error && <p className="mt-2.5 text-[14px] text-[#FF8A8A]">{error}</p>}
+          {error && <p className="mt-2.5 text-[15px] text-[#FF8A8A]">{error}</p>}
 
           <button
             type="submit"
             disabled={pending}
-            className="mt-12 h-16 w-full rounded-[20px] bg-[#4745DB] text-[17px] font-semibold text-white transition-colors hover:bg-[#3D3BC9] disabled:opacity-60"
+            className="mt-12 h-[68px] w-full rounded-[22px] bg-[#4745DB] text-[19px] font-semibold text-white transition-colors hover:bg-[#3D3BC9] disabled:opacity-60"
           >
             {pending ? t('ws_checking') : t('login_button')}
           </button>
