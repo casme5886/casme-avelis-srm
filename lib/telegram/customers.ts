@@ -63,20 +63,9 @@ function appUrl() {
   return (process.env.APP_URL || 'https://srm.casme.uz').replace(/\/$/, '');
 }
 
-/** Mijoz menyusi — xabar ostidagi (inline) tugmalar. */
+/** Xabar ostidagi yagona tugma — mijoz kabinetini (Mini App) ochadi. */
 export function customerKeyboard() {
-  return {
-    inline_keyboard: [
-      [
-        { text: BTN_BONUS, callback_data: 'cm:bonus' },
-        { text: BTN_PURCHASES, callback_data: 'cm:buy' },
-      ],
-      [
-        { text: BTN_DEBT, callback_data: 'cm:debt' },
-        { text: BTN_QR, callback_data: 'cm:qr' },
-      ],
-    ],
-  };
+  return { inline_keyboard: [[{ text: '👤 Kabinetga kirish', web_app: { url: `${appUrl()}/c` } }]] };
 }
 
 const MENU_BY_CB: Record<string, string> = { 'cm:bonus': BTN_BONUS, 'cm:buy': BTN_PURCHASES, 'cm:debt': BTN_DEBT, 'cm:qr': BTN_QR };
@@ -200,10 +189,9 @@ function askPhone(chatId: number, again = false) {
 export async function startCustomerFlow(chatId: number) {
   const p = await getProfile(chatId);
   if (p && p.step === 'done') {
-    await sendTelegramMessage(chatId, `Xush kelibsiz, ${p.full_name ?? ''}! 👋`, { replyMarkup: { remove_keyboard: true } });
     await saveProfile(chatId, { kb_v2: true } as any);
-    await sendTelegramMessage(chatId, "Bonus, xarid va qarzlaringizni ko'ring:", { replyMarkup: customerKeyboard() });
     await setMenuButton(chatId, 'Kabinet', `${appUrl()}/c`);
+    await sendMyQr(chatId, p);
     return;
   }
   await saveProfile(chatId, { step: 'phone' });
@@ -399,43 +387,11 @@ export async function getCustomerSummary(chatId: number) {
 /** Pastki tugmalar (Bonuslarim / Xaridlarim / Qarzim). null — mijoz tugmasi emas. */
 export async function handleCustomerButton(chatId: number, text: string, fromInline = false): Promise<boolean> {
   if (![BTN_BONUS, BTN_PURCHASES, BTN_DEBT, BTN_QR].includes(text)) return false;
-  if (!fromInline) {
-    // Eski pastki klaviaturani olib tashlaymiz — menyu endi xabar ostida.
-    await sendTelegramMessage(chatId, '👇', { replyMarkup: { remove_keyboard: true } });
-  }
-  if (text === BTN_QR) {
-    const p = await getProfile(chatId);
-    if (!p || p.step !== 'done') await startCustomerFlow(chatId);
-    else await sendMyQr(chatId, p);
-    return true;
-  }
-  const list = await getCustomerSummary(chatId);
-  if (!list.length) {
-    const p = await getProfile(chatId);
-    if (!p || p.step !== 'done') await startCustomerFlow(chatId);
-    else
-      await sendTelegramMessage(chatId, "Hali birorta do'kon mijozi emassiz. Xarid qilganda kassirga «🔳 QR kodim»ni ko'rsating.", {
-        replyMarkup: customerKeyboard(),
-      });
-    return true;
-  }
-  let msg = '';
-  if (text === BTN_BONUS) {
-    msg = '🎁 <b>Bonuslaringiz</b>\n\n' + list.map((c) => `${c.storeName}: <b>${fmt(c.bonus)}</b> so'm`).join('\n');
-  } else if (text === BTN_DEBT) {
-    msg = '💳 <b>Qarzlaringiz</b>\n\n' + list.map((c) => `${c.storeName}: ${c.debt > 0 ? `<b>${fmt(c.debt)}</b> so'm` : "qarz yo'q ✅"}`).join('\n');
-  } else {
-    const rows = list.flatMap((c) => c.orders.slice(0, 10).map((o) => ({ ...o, store: c.storeName })));
-    rows.sort((a, b) => b.date.localeCompare(a.date));
-    msg = rows.length
-      ? '🧾 <b>So\'nggi xaridlar</b>\n\n' +
-        rows
-          .slice(0, 10)
-          .map((o) => `${new Date(o.date).toLocaleDateString('ru-RU')} · ${o.store} · ${fmt(o.total)} so'm`)
-          .join('\n')
-      : "Hali xarid yo'q.";
-  }
-  await sendTelegramMessage(chatId, msg, { replyMarkup: customerKeyboard() });
+  // Eski menyu tugmalari: endi hammasi kabinetda — QR va «Kabinetga kirish» tugmasi.
+  if (!fromInline) await sendTelegramMessage(chatId, '👇', { replyMarkup: { remove_keyboard: true } });
+  const p = await getProfile(chatId);
+  if (!p || p.step !== 'done') await startCustomerFlow(chatId);
+  else await sendMyQr(chatId, p);
   return true;
 }
 
@@ -523,8 +479,6 @@ export async function migrateCustomerKeyboards() {
   const db = createAdminClient();
   const { data } = await db.from('tg_profiles').select('chat_id').eq('step', 'done').eq('kb_v2', false).limit(500);
   for (const r of (data ?? []) as { chat_id: number }[]) {
-    await sendTelegramMessage(r.chat_id, 'Menyu yangilandi 👇', { replyMarkup: { remove_keyboard: true } });
-    await sendTelegramMessage(r.chat_id, "Bonus, xarid va qarzlaringizni ko'ring:", { replyMarkup: customerKeyboard() });
     await db.from('tg_profiles').update({ kb_v2: true }).eq('chat_id', r.chat_id);
   }
 }
