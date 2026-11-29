@@ -93,3 +93,9 @@ export async function setLeadStatusAction(id: string, status: 'new' | 'contacted
   await createAdminClient().from('leads').update({ status }).eq('id', id);
   revalidatePath('/superadmin/leads');
 }
+
+export async function getLeadAction(id: string) {
+  await requireSuper();
+  const { data } = await createAdminClient().from('leads').select('*').eq('id', id).maybeSingle();
+  return data as { id: string; name: string; phone: string; business: string | null; plan: string | null } | null;
+}

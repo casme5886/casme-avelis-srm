@@ -8,6 +8,8 @@ import { checkTenantGate } from '@/lib/tenant/gate';
 import { AccessBlocked } from '@/components/tenant/access-blocked';
 import { ToastProvider } from '@/lib/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
+import { NoticeBar, type Announcement } from '@/components/tenant/notice-bar';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
@@ -31,13 +33,38 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   const modules = await getNavModules();
 
+  // Obuna ogohlantirishi (faqat adminga) va Merko e'lonlari.
+  let subscription: { daysLeft: number; trial: boolean; expires: string } | null = null;
+  const t = gate.tenant;
+  if (t?.expires_at && user.role === 'admin') {
+    const todayTk = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
+    const daysLeft = Math.round((Date.parse(t.expires_at) - Date.parse(todayTk)) / 86400000);
+    if (daysLeft <= 7) subscription = { daysLeft: Math.max(daysLeft, 0), trial: !!t.is_trial, expires: t.expires_at };
+  }
+  let announcements: Announcement[] = [];
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const { data } = await createAdminClient()
+      .from('announcements')
+      .select('id, title, body, level, link_url, link_text, ends_at')
+      .eq('is_active', true)
+      .order('created_at', { ascending: false })
+      .limit(5);
+    announcements = ((data ?? []) as any[]).filter((a) => !a.ends_at || a.ends_at >= today);
+  } catch {
+    /* e'lonlar ixtiyoriy */
+  }
+
   return (
     <ToastProvider>
       <div className="flex min-h-screen">
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <Topbar />
-          <main className="flex-1 overflow-y-auto p-4 pb-28 sm:p-6 md:pb-6">{children}</main>
+          <main className="flex-1 overflow-y-auto p-4 pb-28 sm:p-6 md:pb-6">
+            <NoticeBar subscription={subscription} announcements={announcements} supportPhone={process.env.SUPPORT_PHONE || '+998979494499'} />
+            {children}
+          </main>
         </div>
       </div>
       <BottomNav role={user.role} modules={modules} />

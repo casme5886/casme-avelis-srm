@@ -594,4 +594,28 @@ end $$;
       grant select, insert, update, delete on public.leads to service_role;
     `,
   },
+  {
+    // Bosh admin: sinov muddati va barcha mijozlarga e'lonlar.
+    id: '2026-11-29-13-trial-announcements',
+    sql: `
+      alter table public.tenants add column if not exists is_trial boolean not null default false;
+
+      create table if not exists public.announcements (
+        id uuid primary key default gen_random_uuid(),
+        title text not null,
+        body text,
+        level text not null default 'info' check (level in ('info', 'success', 'warning')),
+        link_url text,
+        link_text text,
+        ends_at date,
+        is_active boolean not null default true,
+        created_at timestamptz not null default now()
+      );
+      alter table public.announcements enable row level security;
+      drop policy if exists announcements_read on public.announcements;
+      create policy announcements_read on public.announcements for select to authenticated using (is_active);
+      grant select on public.announcements to authenticated;
+      grant select, insert, update, delete on public.announcements to service_role;
+    `,
+  },
 ];

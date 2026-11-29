@@ -29,7 +29,7 @@ export default async function SuperadminHome() {
     const d = daysLeft(t.expires_at);
     return d !== null && d >= 0 && d <= 7;
   });
-  const mrr = active.reduce((s, t) => s + Number(t.monthly_price || 0), 0);
+  const mrr = active.filter((t) => !t.is_trial).reduce((s, t) => s + Number(t.monthly_price || 0), 0);
 
   return (
     <div className="space-y-5">
@@ -65,7 +65,9 @@ export default async function SuperadminHome() {
               ? { txt: 'Bloklangan', cls: 'bg-danger/[0.12] text-danger' }
               : access === 'expired'
                 ? { txt: 'Muddati o\'tgan', cls: 'bg-danger/[0.12] text-danger' }
-                : d !== null && d <= 7
+                : t.is_trial
+                  ? { txt: `Sinov${d !== null ? `, ${d} kun` : ''}`, cls: 'bg-rose/[0.12] text-rose' }
+                  : d !== null && d <= 7
                   ? { txt: `${d} kun qoldi`, cls: 'bg-amber/[0.15] text-amber' }
                   : { txt: 'Faol', cls: 'bg-sage/[0.12] text-sage' };
           return (

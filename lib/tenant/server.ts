@@ -20,6 +20,7 @@ export type Tenant = {
   contact_name: string | null;
   contact_phone: string | null;
   note: string | null;
+  is_trial?: boolean;
   created_at: string;
 };
 

@@ -1,7 +1,8 @@
 'use client';
 
 import { useTransition } from 'react';
-import { Phone } from 'lucide-react';
+import Link from 'next/link';
+import { Phone, UserPlus } from 'lucide-react';
 import { setLeadStatusAction } from '@/lib/actions/leads';
 
 type Lead = Awaited<ReturnType<typeof import('@/lib/actions/leads').listLeadsAction>>[number];
@@ -39,6 +40,11 @@ export function LeadsList({ leads }: { leads: Lead[] }) {
                 </p>
               </div>
               <div className="flex flex-wrap gap-1.5">
+                {l.status !== 'won' && (
+                  <Link href={`/superadmin/new?lead=${l.id}`} className="flex h-8 items-center gap-1.5 rounded-full bg-rose px-3 text-[13px] font-semibold text-white">
+                    <UserPlus size={14} /> Mijoz ochish
+                  </Link>
+                )}
                 {STATUS.map((s) => (
                   <button
                     key={s.v}

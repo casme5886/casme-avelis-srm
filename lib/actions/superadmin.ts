@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { phoneToAuthEmail, isValidLoginPhone } from '@/lib/utils/phone-auth';
 import { clearTenantCache, type Tenant } from '@/lib/tenant/server';
+import { TRIAL_DAYS } from '@/lib/tenant/plans';
 
 // =====================================================================
 // MERKO BOSH ADMIN PANELI — mijozlarni (tenant) boshqarish.
@@ -76,6 +77,8 @@ const createSchema = z.object({
   maxStores: z.number().int().min(1).max(100),
   monthlyPrice: z.number().min(0),
   months: z.number().int().min(0).max(36),
+  trial: z.boolean().optional(),
+  leadId: z.string().uuid().optional(),
   adminName: z.string().trim().min(2, 'Admin ismi kerak'),
   adminPhone: z.string().trim(),
   adminPassword: z.string().min(6, 'Parol kamida 6 belgi'),
@@ -96,7 +99,8 @@ export async function createTenantAction(input: z.input<typeof createSchema>): P
   if (exists) return { error: 'Bu manzil (subdomen) band' };
 
   const expires = new Date();
-  expires.setMonth(expires.getMonth() + d.months);
+  if (d.trial) expires.setDate(expires.getDate() + TRIAL_DAYS);
+  else expires.setMonth(expires.getMonth() + d.months);
   const { data: tenant, error: tErr } = await db
     .from('tenants')
     .insert({
@@ -105,7 +109,8 @@ export async function createTenantAction(input: z.input<typeof createSchema>): P
       plan_name: d.plan,
       max_stores: d.maxStores,
       monthly_price: d.monthlyPrice,
-      expires_at: d.months > 0 ? expires.toISOString().slice(0, 10) : null,
+      expires_at: d.trial || d.months > 0 ? expires.toISOString().slice(0, 10) : null,
+      is_trial: !!d.trial,
       contact_name: d.adminName,
       contact_phone: d.contactPhone || d.adminPhone,
       modules: d.modules ?? {},
@@ -166,6 +171,8 @@ export async function createTenantAction(input: z.input<typeof createSchema>): P
     await db.auth.admin.deleteUser(authUser.user.id);
     return fail(`Admin profili: ${pr.error.message}`);
   }
+
+  if (d.leadId) await db.from('leads').update({ status: 'won', note: `Mijoz: ${d.slug}` }).eq('id', d.leadId);
 
   clearTenantCache();
   revalidatePath('/superadmin');
@@ -233,7 +240,7 @@ export async function addTenantPaymentAction(input: z.input<typeof paymentSchema
 
   const ins = await db.from('tenant_payments').insert({ tenant_id: d.tenantId, amount: d.amount, months: d.months, note: d.note || null });
   if (ins.error) return { error: ins.error.message };
-  const up = await db.from('tenants').update({ expires_at: expiresAt, status: 'active' }).eq('id', d.tenantId);
+  const up = await db.from('tenants').update({ expires_at: expiresAt, status: 'active', is_trial: false }).eq('id', d.tenantId);
   if (up.error) return { error: up.error.message };
   clearTenantCache();
   revalidatePath(`/superadmin/${d.tenantId}`);
@@ -299,4 +306,172 @@ export async function resetTenantUserPasswordAction(input: { userId: string; pas
   if ((input.password ?? '').length < 6) return { error: 'Parol kamida 6 belgi' };
   const { error } = await createAdminClient().auth.admin.updateUserById(input.userId, { password: input.password });
   return error ? { error: error.message } : {};
+}
+
+// ------------------------------------------------------------ daromad
+export async function getRevenueAction() {
+  await requireSuper();
+  const db = createAdminClient();
+  const from = new Date();
+  from.setMonth(from.getMonth() - 11, 1);
+  const fromStr = from.toISOString().slice(0, 10);
+  const [{ data: tenants }, { data: pays }] = await Promise.all([
+    db.from('tenants').select('id, name, slug, status, plan_name, monthly_price, expires_at, is_trial, contact_phone, created_at'),
+    db.from('tenant_payments').select('tenant_id, amount, months, paid_at').gte('paid_at', fromStr).order('paid_at'),
+  ]);
+  const today = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
+  const daysTo = (d: string | null) => (d ? Math.round((Date.parse(d) - Date.parse(today)) / 86400000) : null);
+  const list = ((tenants ?? []) as any[]).map((t) => ({ ...t, monthly_price: Number(t.monthly_price || 0), days: daysTo(t.expires_at) }));
+  const isActive = (t: any) => t.status === 'active' && (t.days === null || t.days >= 0);
+  const paying = list.filter((t) => isActive(t) && !t.is_trial);
+
+  const months: { key: string; label: string; total: number }[] = [];
+  const MN = ['Yan', 'Fev', 'Mar', 'Apr', 'May', 'Iyun', 'Iyul', 'Avg', 'Sen', 'Okt', 'Noy', 'Dek'];
+  for (let i = 0; i < 12; i++) {
+    const d = new Date(from.getFullYear(), from.getMonth() + i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    months.push({ key, label: `${MN[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`, total: 0 });
+  }
+  for (const p of (pays ?? []) as any[]) {
+    const m = months.find((x) => x.key === String(p.paid_at).slice(0, 7));
+    if (m) m.total += Number(p.amount);
+  }
+
+  const plans = new Map<string, { count: number; mrr: number }>();
+  for (const t of paying) {
+    const e = plans.get(t.plan_name) ?? { count: 0, mrr: 0 };
+    e.count += 1;
+    e.mrr += t.monthly_price;
+    plans.set(t.plan_name, e);
+  }
+  const mrr = paying.reduce((s, t) => s + t.monthly_price, 0);
+  return {
+    mrr,
+    arpu: paying.length ? Math.round(mrr / paying.length) : 0,
+    paying: paying.length,
+    trials: list.filter((t) => isActive(t) && t.is_trial).length,
+    months,
+    yearTotal: months.reduce((s, m) => s + m.total, 0),
+    plans: [...plans.entries()].map(([name, v]) => ({ name, ...v })),
+    expiring: list.filter((t) => t.status === 'active' && t.days !== null && t.days >= 0 && t.days <= 7).sort((a, b) => a.days - b.days),
+    expired: list.filter((t) => t.status === 'active' && t.days !== null && t.days < 0).sort((a, b) => b.days - a.days),
+  };
+}
+
+// ------------------------------------------------------------ faollik
+export type ActivityRow = {
+  id: string;
+  name: string;
+  plan_name: string;
+  is_trial: boolean;
+  contact_phone: string | null;
+  products: number;
+  customers: number;
+  staff: number;
+  orders7: number;
+  orders30: number;
+  lastLogin: string | null;
+  lastOrderAt: string | null;
+  idleDays: number | null;
+  health: 'never' | 'active' | 'slow' | 'stopped';
+};
+export async function getActivityAction() {
+  await requireSuper();
+  const db = createAdminClient();
+  const since30 = new Date(Date.now() - 30 * 86400000).toISOString();
+  const since7 = new Date(Date.now() - 7 * 86400000).toISOString();
+  const { data: tenants } = await db.from('tenants').select('id, name, slug, status, plan_name, is_trial, contact_phone, created_at').order('created_at');
+  const [{ data: orders }, { data: profiles }, users] = await Promise.all([
+    db.from('orders').select('tenant_id, created_at').gte('created_at', since30).eq('status', 'completed'),
+    db.from('profiles').select('id, tenant_id').eq('is_active', true),
+    db.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+  ]);
+  const lastSign = new Map<string, string>();
+  for (const u of users.data?.users ?? []) if (u.last_sign_in_at) lastSign.set(u.id, u.last_sign_in_at);
+
+  const rows = await Promise.all(
+    ((tenants ?? []) as any[]).map(async (t): Promise<ActivityRow> => {
+      const [p, c, lastOrder] = await Promise.all([
+        db.from('products').select('id', { count: 'exact', head: true }).eq('tenant_id', t.id),
+        db.from('customers').select('id', { count: 'exact', head: true }).eq('tenant_id', t.id).is('deleted_at', null),
+        db.from('orders').select('created_at').eq('tenant_id', t.id).eq('status', 'completed').order('created_at', { ascending: false }).limit(1),
+      ]);
+      const o = ((orders ?? []) as any[]).filter((r) => r.tenant_id === t.id);
+      const staff = ((profiles ?? []) as any[]).filter((r) => r.tenant_id === t.id);
+      const lastLogin = staff.map((s) => lastSign.get(s.id)).filter(Boolean).sort().pop() ?? null;
+      const lastOrderAt = (lastOrder.data?.[0] as any)?.created_at ?? null;
+      const lastActive = [lastLogin, lastOrderAt].filter(Boolean).sort().pop() ?? null;
+      const idleDays = lastActive ? Math.floor((Date.now() - Date.parse(lastActive)) / 86400000) : null;
+      return {
+        products: p.count ?? 0,
+        customers: c.count ?? 0,
+        staff: staff.length,
+        orders7: o.filter((r) => r.created_at >= since7).length,
+        orders30: o.length,
+        lastLogin,
+        lastOrderAt,
+        idleDays,
+        health: (idleDays === null ? 'never' : idleDays <= 3 ? 'active' : idleDays <= 13 ? 'slow' : 'stopped') as 'never' | 'active' | 'slow' | 'stopped',
+        id: t.id as string,
+        name: t.name as string,
+        plan_name: t.plan_name as string,
+        is_trial: !!t.is_trial,
+        contact_phone: (t.contact_phone as string | null) ?? null,
+      };
+    })
+  );
+  return rows;
+}
+
+// ------------------------------------------------------------ e'lonlar
+export async function listAnnouncementsAction() {
+  await requireSuper();
+  const { data } = await createAdminClient().from('announcements').select('*').order('created_at', { ascending: false }).limit(50);
+  return (data ?? []) as {
+    id: string;
+    title: string;
+    body: string | null;
+    level: 'info' | 'success' | 'warning';
+    link_url: string | null;
+    link_text: string | null;
+    ends_at: string | null;
+    is_active: boolean;
+    created_at: string;
+  }[];
+}
+
+export async function saveAnnouncementAction(input: {
+  id?: string;
+  title: string;
+  body?: string;
+  level: 'info' | 'success' | 'warning';
+  linkUrl?: string;
+  linkText?: string;
+  endsAt?: string;
+  isActive: boolean;
+}): Promise<{ error?: string }> {
+  await requireSuper();
+  const title = input.title.trim();
+  if (title.length < 3) return { error: 'Sarlavha yozing' };
+  if (input.linkUrl && !/^https?:\/\//.test(input.linkUrl)) return { error: 'Havola https:// bilan boshlansin' };
+  const row = {
+    title: title.slice(0, 120),
+    body: input.body?.trim().slice(0, 600) || null,
+    level: input.level,
+    link_url: input.linkUrl?.trim() || null,
+    link_text: input.linkText?.trim().slice(0, 40) || null,
+    ends_at: input.endsAt || null,
+    is_active: input.isActive,
+  };
+  const db = createAdminClient();
+  const { error } = input.id ? await db.from('announcements').update(row).eq('id', input.id) : await db.from('announcements').insert(row);
+  if (error) return { error: error.message };
+  revalidatePath('/superadmin/announcements');
+  return {};
+}
+
+export async function deleteAnnouncementAction(id: string) {
+  await requireSuper();
+  await createAdminClient().from('announcements').delete().eq('id', id);
+  revalidatePath('/superadmin/announcements');
 }

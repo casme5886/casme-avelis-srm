@@ -4,23 +4,27 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
 import { createTenantAction } from '@/lib/actions/superadmin';
-import { PLANS, MODULES } from '@/lib/tenant/plans';
+import { PLANS, MODULES, TRIAL_DAYS } from '@/lib/tenant/plans';
 import { useToast } from '@/lib/hooks/use-toast';
 import { Section, Field, Toggle, Segmented, fieldCls, slugify } from './tenant-form-bits';
 
-export function NewTenantForm({ baseDomain }: { baseDomain: string }) {
+export type NewTenantPrefill = { business?: string; name?: string; phone?: string; plan?: string; leadId?: string };
+
+export function NewTenantForm({ baseDomain, prefill = {} }: { baseDomain: string; prefill?: NewTenantPrefill }) {
+  const initialPlan = PLANS.find((p) => p.name === prefill.plan) ?? PLANS[0];
   const router = useRouter();
   const { showToast } = useToast();
   const [pending, start] = useTransition();
-  const [name, setName] = useState('');
+  const [name, setName] = useState(prefill.business ?? '');
+  const [trial, setTrial] = useState(true);
   const [slug, setSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
-  const [plan, setPlan] = useState<string>('Start');
-  const [maxStores, setMaxStores] = useState(1);
-  const [price, setPrice] = useState('');
+  const [plan, setPlan] = useState<string>(initialPlan.name);
+  const [maxStores, setMaxStores] = useState<number>(initialPlan.maxStores);
+  const [price, setPrice] = useState(String(initialPlan.price));
   const [months, setMonths] = useState('1');
-  const [adminName, setAdminName] = useState('');
-  const [adminPhone, setAdminPhone] = useState('+998');
+  const [adminName, setAdminName] = useState(prefill.name ?? '');
+  const [adminPhone, setAdminPhone] = useState(prefill.phone || '+998');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [modules, setModules] = useState<Record<string, boolean>>({});
@@ -38,6 +42,8 @@ export function NewTenantForm({ baseDomain }: { baseDomain: string }) {
         maxStores,
         monthlyPrice: Number(price.replace(/\D/g, '')) || 0,
         months: Number(months) || 0,
+        trial,
+        leadId: prefill.leadId,
         adminName,
         adminPhone: adminPhone.replace(/[^\d+]/g, ''),
         adminPassword: password,
@@ -57,6 +63,7 @@ export function NewTenantForm({ baseDomain }: { baseDomain: string }) {
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <h1 className="text-[28px] font-bold tracking-tight text-ink">Yangi mijoz</h1>
+      {prefill.leadId && <p className="text-[14px] text-warm-gray">Arizadan to'ldirildi — saqlangach ariza «Mijoz bo'ldi» deb belgilanadi.</p>}
 
       <Section title="Biznes">
         <Field label="Nomi">
@@ -96,8 +103,15 @@ export function NewTenantForm({ baseDomain }: { baseDomain: string }) {
             <input inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} placeholder="so'm" className={fieldCls} />
           </Field>
           <Field label="Necha oy">
-            <input inputMode="numeric" value={months} onChange={(e) => setMonths(e.target.value.replace(/\D/g, ''))} className={fieldCls} />
+            <input inputMode="numeric" value={months} disabled={trial} onChange={(e) => setMonths(e.target.value.replace(/\D/g, ''))} className={`${fieldCls} disabled:opacity-40`} />
           </Field>
+        </div>
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-ink/[0.04] px-4 py-3">
+          <span>
+            <span className="block text-[16px] text-ink">{TRIAL_DAYS} kunlik bepul sinov</span>
+            <span className="text-[13px] text-warm-gray">Birinchi to'lov kiritilganda oddiy obunaga o'tadi</span>
+          </span>
+          <Toggle checked={trial} onChange={setTrial} />
         </div>
       </Section>
 
