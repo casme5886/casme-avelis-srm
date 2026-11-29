@@ -4,11 +4,18 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
 import { createTenantAction } from '@/lib/actions/superadmin';
-import { PLANS, MODULES, TRIAL_DAYS } from '@/lib/tenant/plans';
+import { PLANS, TRIAL_DAYS, planModules, suggestedPrice } from '@/lib/tenant/plans';
+import { ModulesPicker } from './modules-picker';
 import { useToast } from '@/lib/hooks/use-toast';
 import { Section, Field, Toggle, Segmented, fieldCls, slugify } from './tenant-form-bits';
 
-export type NewTenantPrefill = { business?: string; name?: string; phone?: string; plan?: string; leadId?: string };
+export type NewTenantPrefill = {
+  business?: string;
+  name?: string;
+  phone?: string;
+  plan?: string;
+  leadId?: string;
+};
 
 export function NewTenantForm({ baseDomain, prefill = {} }: { baseDomain: string; prefill?: NewTenantPrefill }) {
   const initialPlan = PLANS.find((p) => p.name === prefill.plan) ?? PLANS[0];
@@ -27,7 +34,8 @@ export function NewTenantForm({ baseDomain, prefill = {} }: { baseDomain: string
   const [adminPhone, setAdminPhone] = useState(prefill.phone || '+998');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
-  const [modules, setModules] = useState<Record<string, boolean>>({});
+  const [modules, setModules] = useState<Record<string, boolean>>(() => planModules(initialPlan.name));
+  const [priceTouched, setPriceTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const finalSlug = slugTouched ? slug : slugify(name);
@@ -92,18 +100,41 @@ export function NewTenantForm({ baseDomain, prefill = {} }: { baseDomain: string
             setPlan(v);
             const pl = PLANS.find((p) => p.name === v);
             setMaxStores(pl?.maxStores ?? 1);
-            if (pl) setPrice(String(pl.price));
+            const mods = planModules(v);
+            setModules(mods);
+            setPrice(String(suggestedPrice(v, mods)));
+            setPriceTouched(false);
           }}
         />
         <div className="grid grid-cols-3 gap-2.5">
           <Field label="Do'konlar">
-            <input inputMode="numeric" value={maxStores} onChange={(e) => setMaxStores(Math.max(1, Number(e.target.value.replace(/\D/g, '')) || 1))} className={fieldCls} />
+            <input
+              inputMode="numeric"
+              value={maxStores}
+              onChange={(e) => setMaxStores(Math.max(1, Number(e.target.value.replace(/\D/g, '')) || 1))}
+              className={fieldCls}
+            />
           </Field>
           <Field label="Oylik narx">
-            <input inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} placeholder="so'm" className={fieldCls} />
+            <input
+              inputMode="numeric"
+              value={price}
+              onChange={(e) => {
+                setPrice(e.target.value.replace(/\D/g, ''));
+                setPriceTouched(true);
+              }}
+              placeholder="so'm"
+              className={fieldCls}
+            />
           </Field>
           <Field label="Necha oy">
-            <input inputMode="numeric" value={months} disabled={trial} onChange={(e) => setMonths(e.target.value.replace(/\D/g, ''))} className={`${fieldCls} disabled:opacity-40`} />
+            <input
+              inputMode="numeric"
+              value={months}
+              disabled={trial}
+              onChange={(e) => setMonths(e.target.value.replace(/\D/g, ''))}
+              className={`${fieldCls} disabled:opacity-40`}
+            />
           </Field>
         </div>
         <div className="flex items-center justify-between gap-3 rounded-xl bg-ink/[0.04] px-4 py-3">
@@ -138,13 +169,30 @@ export function NewTenantForm({ baseDomain, prefill = {} }: { baseDomain: string
         </Field>
       </Section>
 
-      <Section title="Modullar">
-        {MODULES.map((m) => (
-          <div key={m.key} className="flex items-center justify-between gap-3 rounded-xl bg-ink/[0.04] px-4 py-3">
-            <span className="text-[16px] text-ink">{m.label}</span>
-            <Toggle checked={modules[m.key] !== false} onChange={(v) => setModules({ ...modules, [m.key]: v })} />
-          </div>
-        ))}
+      <Section title="Imkoniyatlar">
+        <ModulesPicker
+          plan={plan}
+          modules={modules}
+          onChange={(m) => {
+            setModules(m);
+            if (!priceTouched) setPrice(String(suggestedPrice(plan, m)));
+          }}
+        />
+        <p className="px-1 text-[13px] text-warm-gray">
+          Tavsiya etilgan narx: {suggestedPrice(plan, modules).toLocaleString('ru-RU')} so&apos;m / oy
+          {Number(price) !== suggestedPrice(plan, modules) && (
+            <button
+              type="button"
+              onClick={() => {
+                setPrice(String(suggestedPrice(plan, modules)));
+                setPriceTouched(false);
+              }}
+              className="ml-2 font-semibold text-rose"
+            >
+              Qo&apos;llash
+            </button>
+          )}
+        </p>
       </Section>
 
       {error && <p className="text-center text-[15px] text-danger">{error}</p>}

@@ -3,6 +3,7 @@ import { Plus, Store, Users, AlertTriangle, Wallet, ChevronRight } from 'lucide-
 import { getSuperOverviewAction } from '@/lib/actions/superadmin';
 import { BASE_DOMAIN, tenantAccess } from '@/lib/tenant/server';
 import { formatNumber } from '@/lib/utils/format';
+import { MODULES, moduleInPlan } from '@/lib/tenant/plans';
 
 export const dynamic = 'force-dynamic';
 
@@ -83,9 +84,13 @@ export default async function SuperadminHome() {
                 <div className="flex items-center gap-2">
                   <p className="truncate text-[17px] font-semibold text-ink">{t.name}</p>
                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold ${badge.cls}`}>{badge.txt}</span>
+                  {t.modules?.priority_support === true && (
+                    <span className="shrink-0 rounded-full bg-amber/[0.15] px-2 py-0.5 text-[12px] font-semibold text-amber">Ustuvor yordam</span>
+                  )}
                 </div>
                 <p className="truncate text-[14px] text-warm-gray">
-                  {t.slug}.{BASE_DOMAIN} · {t.plan_name} · {t.stores}/{t.max_stores} do'kon · {t.users} xodim
+                  {t.slug}.{BASE_DOMAIN} · {t.plan_name}
+                  {(() => { const n = MODULES.filter((m) => t.modules?.[m.key] === true && !moduleInPlan(m.key, t.plan_name)).length; return n ? ` + ${n} qo'shimcha` : ''; })()} · {t.stores}/{t.max_stores} do'kon · {t.users} xodim
                 </p>
                 <p className="truncate text-[13px] text-warm-gray/80">
                   30 kun: {t.orders30} ta savdo · {formatNumber(t.revenue30)} so'm

@@ -13,13 +13,42 @@ export const TRIAL_DAYS = 14;
 /** Yillik to'lovda necha oy to'lanadi (12 o'rniga). */
 export const YEARLY_PAID_MONTHS = 10;
 
-/** Yoqib/o'chirsa bo'ladigan modullar (yo'q bo'lsa — yoqilgan hisoblanadi). */
-export const MODULES = [
-  { key: 'promotions', label: 'Promo va aksiyalar' },
-  { key: 'gift_cards', label: 'Sovg\'a kartalari' },
-  { key: 'loyalty', label: 'Bonus va mijoz darajalari' },
-  { key: 'accounting', label: 'Buxgalteriya' },
-  { key: 'online_orders', label: 'Onlayn buyurtmalar' },
-  { key: 'telegram', label: 'Telegram bot' },
-] as const;
+type PlanName = (typeof PLANS)[number]['name'];
 
+/**
+ * Yoqib/o'chiriladigan modullar. `plans` — qaysi tariflarga kiradi;
+ * `addon` — tarifga kirmasa, alohida yoqilganda oylik qo'shimcha narx.
+ * Bazada yo'q kalit — yoqilgan hisoblanadi (eski mijozlar uchun).
+ */
+export const MODULES: { key: string; label: string; plans: PlanName[]; addon: number }[] = [
+  { key: 'loyalty', label: 'Bonus va mijoz darajalari', plans: ['Start', 'Biznes', 'Pro'], addon: 0 },
+  { key: 'telegram', label: 'Telegram bot (chek, bonus)', plans: ['Start', 'Biznes', 'Pro'], addon: 0 },
+  { key: 'loyalty_cards', label: 'Sodiqlik kartalari', plans: ['Biznes', 'Pro'], addon: 39_000 },
+  { key: 'promotions', label: 'Promo-kod va aksiyalar', plans: ['Biznes', 'Pro'], addon: 39_000 },
+  { key: 'gift_cards', label: "Sovg'a kartalari", plans: ['Biznes', 'Pro'], addon: 29_000 },
+  { key: 'online_orders', label: 'Onlayn buyurtmalar', plans: ['Biznes', 'Pro'], addon: 49_000 },
+  { key: 'daily_reports', label: 'Kunlik hisobot Telegramga', plans: ['Biznes', 'Pro'], addon: 19_000 },
+  { key: 'accounting', label: 'Buxgalteriya, xarajatlar', plans: ['Pro'], addon: 59_000 },
+  { key: 'fiscal', label: 'Fiskal (onlayn-NKM) ulanishi', plans: ['Pro'], addon: 79_000 },
+  { key: 'priority_support', label: 'Ustuvor yordam', plans: ['Pro'], addon: 49_000 },
+];
+
+export function moduleInPlan(key: string, plan: string): boolean {
+  return !!MODULES.find((m) => m.key === key)?.plans.includes(plan as PlanName);
+}
+
+/** Tarif tanlanganda modullarning boshlang'ich holati. */
+export function planModules(plan: string): Record<string, boolean> {
+  return Object.fromEntries(MODULES.map((m) => [m.key, m.plans.includes(plan as PlanName)]));
+}
+
+/** Modul yoqilganmi (kalit yo'q bo'lsa — yoqilgan). */
+export function moduleOn(modules: Record<string, boolean> | null | undefined, key: string): boolean {
+  return modules?.[key] !== false;
+}
+
+/** Tavsiya etilgan oylik narx: tarif + tarifdan tashqari yoqilgan qo'shimchalar. */
+export function suggestedPrice(plan: string, modules: Record<string, boolean>): number {
+  const base = PLANS.find((p) => p.name === plan)?.price ?? 0;
+  return base + MODULES.filter((m) => moduleOn(modules, m.key) && !m.plans.includes(plan as PlanName)).reduce((s, m) => s + m.addon, 0);
+}

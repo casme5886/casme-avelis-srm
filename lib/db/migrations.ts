@@ -676,4 +676,21 @@ end $$;
       grant select, insert, update, delete on public.signups to service_role;
     `,
   },
+  {
+    // Sodiqlik kartalari — tarif moduli o'chiq bo'lsa hisoblanmaydi.
+    id: '2026-11-29-16-loyalty-cards-module',
+    sql: String.raw`
+      do $$
+      declare def text;
+      begin
+        def := pg_get_functiondef('public.apply_order_completion_effects(uuid)'::regprocedure);
+        if position('modules->>''loyalty_cards''' in def) = 0 then
+          def := replace(def,
+            'where tenant_id = o.tenant_id and is_active and o.total_amount >= min_amount',
+            'where tenant_id = o.tenant_id and is_active and o.total_amount >= min_amount and coalesce((select (t.modules->>''loyalty_cards'')::boolean from tenants t where t.id = o.tenant_id), true)');
+          execute def;
+        end if;
+      end $$;
+    `,
+  },
 ];

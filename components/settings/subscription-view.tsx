@@ -3,6 +3,8 @@
 import { Crown, CalendarClock, Store, Phone, Send } from 'lucide-react';
 import { SettingsSectionPage } from '@/components/settings/settings-section-page';
 import { formatNumber } from '@/lib/utils/format';
+import { MODULES, moduleInPlan, moduleOn } from '@/lib/tenant/plans';
+import { Check, Minus } from 'lucide-react';
 
 type T = {
   name: string;
@@ -12,6 +14,8 @@ type T = {
   monthly_price: number;
   expires_at: string | null;
   status: string;
+  modules?: Record<string, boolean>;
+  is_trial?: boolean;
 };
 
 function daysLeft(d: string | null) {
@@ -83,6 +87,25 @@ export function SubscriptionView({
           </span>
         </div>
       </section>
+
+      {tenant && (
+        <section className="rounded-3xl bg-surface p-5">
+          <p className="text-[17px] font-semibold text-ink">Imkoniyatlar</p>
+          <ul className="mt-3 space-y-2.5">
+            {MODULES.map((m) => {
+              const on = moduleOn(tenant.modules, m.key);
+              const extra = on && !moduleInPlan(m.key, tenant.plan_name);
+              return (
+                <li key={m.key} className={`flex items-center gap-2.5 text-[15px] ${on ? 'text-ink' : 'text-ink/35'}`}>
+                  {on ? <Check size={18} className="shrink-0 text-sage" strokeWidth={3} /> : <Minus size={18} className="shrink-0" />}
+                  <span className="flex-1">{m.label}</span>
+                  {extra && <span className="rounded-full bg-rose/[0.1] px-2 py-0.5 text-[12px] font-semibold text-rose">qo&apos;shimcha</span>}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       <section className="rounded-3xl bg-surface p-5">
         <p className="text-[17px] font-semibold text-ink">Tarifni oshirish yoki uzaytirish</p>

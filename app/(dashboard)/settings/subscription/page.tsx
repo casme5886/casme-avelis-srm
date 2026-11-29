@@ -13,7 +13,7 @@ export default async function SubscriptionPage() {
 
   const supabase = await createClient();
   const [{ data: tenant }, { data: payments }, { count }] = await Promise.all([
-    supabase.from('tenants').select('name, slug, plan_name, max_stores, monthly_price, expires_at, status').maybeSingle(),
+    supabase.from('tenants').select('name, slug, plan_name, max_stores, monthly_price, expires_at, status, modules, is_trial').maybeSingle(),
     supabase.from('tenant_payments').select('id, amount, months, paid_at, note').order('paid_at', { ascending: false }),
     supabase.from('branches').select('id', { count: 'exact', head: true }).eq('is_active', true),
   ]);

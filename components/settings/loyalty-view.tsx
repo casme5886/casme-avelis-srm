@@ -5,15 +5,10 @@ import { useRouter } from 'next/navigation';
 import { Gift, Percent, Plus, Stamp, Trash2, X } from 'lucide-react';
 import { SettingsSectionPage, SectionCard } from '@/components/settings/settings-section-page';
 import { Toggle } from '@/components/superadmin/tenant-form-bits';
-import {
-  saveBonusSettingsAction,
-  saveLoyaltyCardAction,
-  deleteLoyaltyCardAction,
-  type LoyaltyCard,
-} from '@/lib/actions/loyalty';
+import { saveBonusSettingsAction, saveLoyaltyCardAction, deleteLoyaltyCardAction, type LoyaltyCard } from '@/lib/actions/loyalty';
 import { formatNumber } from '@/lib/utils/format';
 
-type Data = { canEdit: boolean; bonusEnabled: boolean; bonusPercent: number; cards: LoyaltyCard[] };
+type Data = { canEdit: boolean; cardsEnabled: boolean; bonusEnabled: boolean; bonusPercent: number; cards: LoyaltyCard[] };
 
 const field = 'h-12 w-full rounded-2xl bg-ink/[0.05] px-4 text-[17px] text-ink outline-none focus:ring-2 focus:ring-rose/30';
 const digits = (v: string) => Number(v.replace(/[^\d]/g, '')) || 0;
@@ -56,7 +51,7 @@ export function LoyaltyView({ data }: { data: Data }) {
     router.refresh();
   }
 
-  const example = 100000 * (Number(percent.replace(',', '.')) || 0) / 100;
+  const example = (100000 * (Number(percent.replace(',', '.')) || 0)) / 100;
 
   return (
     <SettingsSectionPage titleKey="set_loyalty">
@@ -112,53 +107,68 @@ export function LoyaltyView({ data }: { data: Data }) {
           </div>
         </div>
 
-        <div className="mt-4 space-y-3">
-          {data.cards.length === 0 && (
-            <p className="rounded-2xl bg-ink/[0.04] px-4 py-5 text-center text-[15px] text-warm-gray">Hali karta yo'q</p>
-          )}
-          {data.cards.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => data.canEdit && setEdit(c)}
-              className={`w-full rounded-2xl border border-ink/[0.06] p-4 text-left active:bg-ink/[0.03] ${c.is_active ? '' : 'opacity-50'}`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-[17px] font-semibold text-ink">{c.name}</p>
-                  <p className="text-[14px] text-warm-gray">
-                    {c.min_amount > 0 ? `${formatNumber(c.min_amount)} so'mdan` : 'Har'} xarid × {c.required_count} →{' '}
-                    {[c.reward_bonus > 0 ? `${formatNumber(c.reward_bonus)} so'm bonus` : '', c.reward_note ?? ''].filter(Boolean).join(' + ')}
+        {!data.cardsEnabled ? (
+          <p className="mt-4 rounded-2xl bg-ink/[0.04] px-4 py-5 text-center text-[15px] text-warm-gray">
+            Sodiqlik kartalari Biznes va Pro tariflarida mavjud. Ulash uchun Merko bilan bog&apos;laning.
+          </p>
+        ) : (
+          <>
+            <div className="mt-4 space-y-3">
+              {data.cards.length === 0 && <p className="rounded-2xl bg-ink/[0.04] px-4 py-5 text-center text-[15px] text-warm-gray">Hali karta yo'q</p>}
+              {data.cards.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => data.canEdit && setEdit(c)}
+                  className={`w-full rounded-2xl border border-ink/[0.06] p-4 text-left active:bg-ink/[0.03] ${c.is_active ? '' : 'opacity-50'}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-[17px] font-semibold text-ink">{c.name}</p>
+                      <p className="text-[14px] text-warm-gray">
+                        {c.min_amount > 0 ? `${formatNumber(c.min_amount)} so'mdan` : 'Har'} xarid × {c.required_count} →{' '}
+                        {[c.reward_bonus > 0 ? `${formatNumber(c.reward_bonus)} so'm bonus` : '', c.reward_note ?? ''].filter(Boolean).join(' + ')}
+                      </p>
+                    </div>
+                    {!c.is_active && <span className="rounded-full bg-ink/[0.06] px-2 py-0.5 text-[12px] text-warm-gray">O'chiq</span>}
+                  </div>
+                  <div className="mt-3">
+                    <Stamps total={c.required_count} />
+                  </div>
+                  <p className="mt-2 text-[13px] text-warm-gray">
+                    Yig'ayotgan mijozlar: {c.customers} · Sovg'a berildi: {c.rewards} marta
                   </p>
-                </div>
-                {!c.is_active && <span className="rounded-full bg-ink/[0.06] px-2 py-0.5 text-[12px] text-warm-gray">O'chiq</span>}
-              </div>
-              <div className="mt-3">
-                <Stamps total={c.required_count} />
-              </div>
-              <p className="mt-2 text-[13px] text-warm-gray">
-                Yig'ayotgan mijozlar: {c.customers} · Sovg'a berildi: {c.rewards} marta
-              </p>
-            </button>
-          ))}
-        </div>
+                </button>
+              ))}
+            </div>
 
-        {data.canEdit && (
-          <button
-            type="button"
-            onClick={() => setEdit({ name: '', min_amount: 300000, required_count: 6, reward_bonus: 50000, reward_note: '', is_active: true })}
-            className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-rose/[0.1] text-[17px] font-semibold text-rose"
-          >
-            <Plus size={20} /> Karta qo'shish
-          </button>
+            {data.canEdit && (
+              <button
+                type="button"
+                onClick={() => setEdit({ name: '', min_amount: 300000, required_count: 6, reward_bonus: 50000, reward_note: '', is_active: true })}
+                className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-rose/[0.1] text-[17px] font-semibold text-rose"
+              >
+                <Plus size={20} /> Karta qo'shish
+              </button>
+            )}
+            <p className="mt-3 text-[13px] leading-snug text-warm-gray">
+              Shart summadan katta har bir xarid mijozga bitta "muhr" beradi. Kerakli songa yetganda sovg'a bonus balansga o'zi qo'shiladi, mijozga botda xabar
+              boradi va karta yangidan boshlanadi.
+            </p>
+          </>
         )}
-        <p className="mt-3 text-[13px] leading-snug text-warm-gray">
-          Shart summadan katta har bir xarid mijozga bitta "muhr" beradi. Kerakli songa yetganda sovg'a bonus balansga o'zi qo'shiladi,
-          mijozga botda xabar boradi va karta yangidan boshlanadi.
-        </p>
       </SectionCard>
 
-      {edit && <CardEditor card={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); router.refresh(); }} />}
+      {edit && (
+        <CardEditor
+          card={edit}
+          onClose={() => setEdit(null)}
+          onSaved={() => {
+            setEdit(null);
+            router.refresh();
+          }}
+        />
+      )}
     </SettingsSectionPage>
   );
 }
@@ -203,7 +213,10 @@ function CardEditor({ card, onClose, onSaved }: { card: Partial<LoyaltyCard>; on
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
-      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-surface px-5 pb-8 pt-4 sm:rounded-[28px]" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-surface px-5 pb-8 pt-4 sm:rounded-[28px]"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="mb-4 flex items-center justify-between">
           <p className="text-[20px] font-bold text-ink">{card.id ? 'Kartani tahrirlash' : 'Yangi sodiqlik kartasi'}</p>
           <button type="button" onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-full bg-ink/[0.06]">
@@ -253,11 +266,21 @@ function CardEditor({ card, onClose, onSaved }: { card: Partial<LoyaltyCard>; on
             <Toggle checked={active} onChange={setActive} />
           </label>
           {err && <p className="text-center text-[14px] text-danger">{err}</p>}
-          <button type="button" onClick={save} disabled={busy} className="h-14 w-full rounded-full bg-rose text-[17px] font-semibold text-white disabled:opacity-50">
+          <button
+            type="button"
+            onClick={save}
+            disabled={busy}
+            className="h-14 w-full rounded-full bg-rose text-[17px] font-semibold text-white disabled:opacity-50"
+          >
             {busy ? 'Saqlanmoqda…' : 'Saqlash'}
           </button>
           {card.id && (
-            <button type="button" onClick={remove} disabled={busy} className="flex h-12 w-full items-center justify-center gap-2 text-[16px] font-medium text-danger">
+            <button
+              type="button"
+              onClick={remove}
+              disabled={busy}
+              className="flex h-12 w-full items-center justify-center gap-2 text-[16px] font-medium text-danger"
+            >
               <Trash2 size={18} /> O'chirish
             </button>
           )}

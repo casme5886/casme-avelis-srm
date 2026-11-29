@@ -21,7 +21,8 @@ export type LoyaltyCard = {
 export async function getLoyaltySettingsAction() {
   const user = await requireRole(['admin', 'menejer']);
   const db = createAdminClient(user.tenantId ?? undefined);
-  const [{ data: set }, { data: cards }, { data: prog }, { data: rew }] = await Promise.all([
+  const [{ data: tn }, { data: set }, { data: cards }, { data: prog }, { data: rew }] = await Promise.all([
+    db.from('tenants').select('modules').eq('id', user.tenantId).maybeSingle(),
     db.from('company_settings').select('bonus_enabled, bonus_percent').eq('tenant_id', user.tenantId).maybeSingle(),
     db.from('loyalty_cards').select('*').eq('tenant_id', user.tenantId).order('created_at'),
     db.from('loyalty_card_progress').select('card_id').eq('tenant_id', user.tenantId).gt('stamps', 0),
@@ -30,6 +31,7 @@ export async function getLoyaltySettingsAction() {
   const count = (rows: any[] | null, id: string) => (rows ?? []).filter((r) => r.card_id === id).length;
   return {
     canEdit: user.role === 'admin',
+    cardsEnabled: ((tn as any)?.modules ?? {}).loyalty_cards !== false,
     bonusEnabled: (set as any)?.bonus_enabled ?? true,
     bonusPercent: Number((set as any)?.bonus_percent ?? 1),
     cards: ((cards ?? []) as any[]).map(

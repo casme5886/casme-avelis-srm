@@ -13,6 +13,8 @@ export async function GET(request: NextRequest) {
 
   const today = new Date().toISOString().slice(0, 10);
   for (const t of await listActiveTenants()) {
+    // Kunlik hisobot — tarif moduli (Biznes/Pro yoki qo'shimcha).
+    if (t.modules?.daily_reports === false) continue;
     const supabase = createAdminClient(t.id);
     const { data, error } = await supabase
       .from('v_order_profit')

@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { ExternalLink, Lock, Unlock, Plus, KeyRound } from 'lucide-react';
 import { updateTenantAction, addTenantPaymentAction, resetTenantUserPasswordAction } from '@/lib/actions/superadmin';
 import { Modal } from '@/components/ui/modal';
-import { PLANS, MODULES } from '@/lib/tenant/plans';
+import { PLANS, planModules, suggestedPrice } from '@/lib/tenant/plans';
+import { ModulesPicker } from './modules-picker';
 import { useToast } from '@/lib/hooks/use-toast';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { formatNumber } from '@/lib/utils/format';
@@ -27,12 +28,30 @@ type Detail = {
     contact_phone: string | null;
     note: string | null;
   };
-  payments: { id: string; amount: number; months: number; paid_at: string; note: string | null }[];
-  users: { id: string; full_name: string; phone: string | null; role: string; is_active: boolean }[];
+  payments: {
+    id: string;
+    amount: number;
+    months: number;
+    paid_at: string;
+    note: string | null;
+  }[];
+  users: {
+    id: string;
+    full_name: string;
+    phone: string | null;
+    role: string;
+    is_active: boolean;
+  }[];
   stores: { id: string; name: string; is_active: boolean }[];
 };
 
-const ROLE: Record<string, string> = { admin: 'Admin', menejer: 'Menejer', kassir: 'Kassir', omborchi: 'Omborchi', operator: 'Operator' };
+const ROLE: Record<string, string> = {
+  admin: 'Admin',
+  menejer: 'Menejer',
+  kassir: 'Kassir',
+  omborchi: 'Omborchi',
+  operator: 'Operator',
+};
 
 export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: string }) {
   const router = useRouter();
@@ -83,22 +102,34 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
           monthlyPrice: Number(price) || 0,
           expiresAt: expires || null,
           modules,
-          domains: domains.split(',').map((d) => d.trim()).filter(Boolean),
+          domains: domains
+            .split(',')
+            .map((d) => d.trim())
+            .filter(Boolean),
           contactName,
           contactPhone,
           note,
         }),
-      'Saqlandi'
+      'Saqlandi',
     );
   }
 
   async function toggleBlock() {
     const blocking = t.status === 'active';
-    const ok = await confirmDialog(
-      blocking ? `"${t.name}" bloklansinmi? Uning xodimlari tizimga kira olmaydi.` : `"${t.name}" qayta yoqilsinmi?`,
-      { title: blocking ? 'Bloklash' : 'Yoqish', confirmText: blocking ? 'Bloklash' : 'Yoqish', destructive: blocking }
-    );
-    if (ok) run(() => updateTenantAction({ id: t.id, status: blocking ? 'blocked' : 'active' }), blocking ? 'Bloklandi' : 'Yoqildi');
+    const ok = await confirmDialog(blocking ? `"${t.name}" bloklansinmi? Uning xodimlari tizimga kira olmaydi.` : `"${t.name}" qayta yoqilsinmi?`, {
+      title: blocking ? 'Bloklash' : 'Yoqish',
+      confirmText: blocking ? 'Bloklash' : 'Yoqish',
+      destructive: blocking,
+    });
+    if (ok)
+      run(
+        () =>
+          updateTenantAction({
+            id: t.id,
+            status: blocking ? 'blocked' : 'active',
+          }),
+        blocking ? 'Bloklandi' : 'Yoqildi',
+      );
   }
 
   return (
@@ -125,8 +156,8 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
 
       <Section title="Obuna — to'lov qo'shish">
         <p className="px-1 text-[14px] text-warm-gray">
-          Hozirgi muddat: <b className="text-ink">{t.expires_at ? t.expires_at.split('-').reverse().join('.') : 'cheksiz'}</b>. To'lov
-          qo'shilsa, muddat shuncha oyga uzayadi va mijoz faollashadi.
+          Hozirgi muddat: <b className="text-ink">{t.expires_at ? t.expires_at.split('-').reverse().join('.') : 'cheksiz'}</b>. To'lov qo'shilsa, muddat shuncha
+          oyga uzayadi va mijoz faollashadi.
         </p>
         <div className="grid grid-cols-3 gap-2.5">
           <Field label="Summa">
@@ -144,8 +175,14 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
           disabled={pending || !(Number(payMonths) > 0)}
           onClick={() =>
             run(
-              () => addTenantPaymentAction({ tenantId: t.id, amount: Number(payAmount) || 0, months: Number(payMonths) || 1, note: payNote }),
-              "To'lov qo'shildi"
+              () =>
+                addTenantPaymentAction({
+                  tenantId: t.id,
+                  amount: Number(payAmount) || 0,
+                  months: Number(payMonths) || 1,
+                  note: payNote,
+                }),
+              "To'lov qo'shildi",
             )
           }
           className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-rose text-[16px] font-semibold text-white disabled:opacity-40"
@@ -158,7 +195,8 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
             {data.payments.map((p, i) => (
               <div key={p.id} className={`flex items-center justify-between px-4 py-2.5 text-[15px] ${i ? 'border-t border-ink/[0.06]' : ''}`}>
                 <span className="text-ink/80">
-                  {p.paid_at.split('-').reverse().join('.')} · {p.months} oy{p.note ? ` · ${p.note}` : ''}
+                  {p.paid_at.split('-').reverse().join('.')} · {p.months} oy
+                  {p.note ? ` · ${p.note}` : ''}
                 </span>
                 <span className="font-semibold text-ink">{formatNumber(p.amount)}</span>
               </div>
@@ -191,11 +229,19 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
           onChange={(v) => {
             setPlan(v);
             setMaxStores(PLANS.find((p) => p.name === v)?.maxStores ?? maxStores);
+            const mods = planModules(v);
+            setModules(mods);
+            setPrice(String(suggestedPrice(v, mods)));
           }}
         />
         <div className="grid grid-cols-3 gap-2.5">
           <Field label={`Do'kon (${activeStores} faol)`}>
-            <input inputMode="numeric" value={maxStores} onChange={(e) => setMaxStores(Math.max(1, Number(e.target.value.replace(/\D/g, '')) || 1))} className={fieldCls} />
+            <input
+              inputMode="numeric"
+              value={maxStores}
+              onChange={(e) => setMaxStores(Math.max(1, Number(e.target.value.replace(/\D/g, '')) || 1))}
+              className={fieldCls}
+            />
           </Field>
           <Field label="Oylik narx">
             <input inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} className={fieldCls} />
@@ -218,13 +264,16 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
         <Field label="Izoh">
           <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className={`${fieldCls} h-auto py-3`} />
         </Field>
-        <p className="px-1 pt-1 text-[13px] font-medium uppercase tracking-wide text-warm-gray">Modullar</p>
-        {MODULES.map((m) => (
-          <div key={m.key} className="flex items-center justify-between gap-3 rounded-xl bg-ink/[0.04] px-4 py-3">
-            <span className="text-[16px] text-ink">{m.label}</span>
-            <Toggle checked={modules[m.key] !== false} onChange={(v) => setModules({ ...modules, [m.key]: v })} />
-          </div>
-        ))}
+        <ModulesPicker plan={plan} modules={modules} onChange={setModules} />
+        <p className="px-1 text-[13px] text-warm-gray">
+          Tavsiya etilgan narx: {formatNumber(suggestedPrice(plan, modules))} so&apos;m / oy
+          {Number(price) !== suggestedPrice(plan, modules) && (
+            <button type="button" onClick={() => setPrice(String(suggestedPrice(plan, modules)))} className="ml-2 font-semibold text-rose">
+              Narxga qo&apos;llash
+            </button>
+          )}
+          <span className="block">O&apos;zgarishlar «Saqlash» bosilganda kuchga kiradi.</span>
+        </p>
       </Section>
 
       <Section title={`Xodimlar (${data.users.length})`}>
@@ -266,21 +315,21 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
       <Modal isOpen={!!pwFor} onClose={() => setPwFor(null)} title="Yangi parol" size="sm">
         <div className="space-y-3">
           <p className="text-[15px] text-warm-gray">{pwFor?.name}</p>
-          <input
-            type="text"
-            autoComplete="off"
-            value={newPw}
-            onChange={(e) => setNewPw(e.target.value)}
-            placeholder="Kamida 6 belgi"
-            className={fieldCls}
-          />
+          <input type="text" autoComplete="off" value={newPw} onChange={(e) => setNewPw(e.target.value)} placeholder="Kamida 6 belgi" className={fieldCls} />
           <button
             type="button"
             disabled={pending || newPw.length < 6}
             onClick={() => {
               const target = pwFor;
               if (!target) return;
-              run(() => resetTenantUserPasswordAction({ userId: target.id, password: newPw }), 'Parol yangilandi');
+              run(
+                () =>
+                  resetTenantUserPasswordAction({
+                    userId: target.id,
+                    password: newPw,
+                  }),
+                'Parol yangilandi',
+              );
               setPwFor(null);
             }}
             className="h-12 w-full rounded-xl bg-rose text-[16px] font-semibold text-white disabled:opacity-40"
