@@ -618,4 +618,39 @@ end $$;
       grant select, insert, update, delete on public.announcements to service_role;
     `,
   },
+  {
+    // BIR MARTALIK (egasi so'rovi, zaxira 2026-11-29 12:56 UTC): "Casme & Avelis"
+    // biznesi butunlay o'chiriladi, bosh admin hisobi "Merko Demo" ga o'tkaziladi.
+    id: '2026-11-29-14-drop-casme-tenant',
+    sql: String.raw`
+do $$
+declare
+  cid uuid := (select id from public.tenants where slug = 'casme');
+  did uuid := (select id from public.tenants where slug = 'demo');
+  keep uuid[];
+  t text;
+begin
+  if cid is null then return; end if;
+  if did is null then raise exception 'demo biznesi topilmadi — bekor qilindi'; end if;
+  select array_agg(id) into keep from public.profiles where tenant_id = cid and is_superadmin;
+  if keep is null then raise exception 'casme: superadmin topilmadi — bekor qilindi'; end if;
+
+  set local session_replication_role = replica;
+
+  -- Bosh admin va uning Telegram bog'lanishi Demo'ga o'tadi
+  update public.profiles set tenant_id = did, branch_id = null, till_id = null where id = any(keep);
+  update public.telegram_users set tenant_id = did where tenant_id = cid and employee_id = any(keep);
+
+  for t in
+    select c.relname from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' and not a.attisdropped
+    where n.nspname = 'public' and c.relkind = 'r' and c.relname <> 'tenants'
+  loop
+    execute format('delete from public.%I where tenant_id = %L', t, cid);
+  end loop;
+  delete from public.tenants where id = cid;
+end $$;
+    `,
+  },
 ];
