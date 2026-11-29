@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Script from 'next/script';
-import { Gift, Wallet, Receipt, ChevronRight, Store, X } from 'lucide-react';
+import { Gift, Wallet, Receipt, ChevronRight, Store, X, Stamp } from 'lucide-react';
 import { tgCustomerPortalAction, tgCustomerReceiptAction } from '@/lib/actions/telegram-webapp';
 import { MerkoLogo } from '@/components/brand/merko-logo';
 
@@ -56,6 +56,8 @@ export default function CustomerPortal() {
     () => stores.flatMap((c) => c.orders.map((o) => ({ ...o, store: c.storeName }))).sort((a, b) => b.date.localeCompare(a.date)),
     [stores]
   );
+
+  const loyaltyCards = useMemo(() => stores.flatMap((c) => (c.loyalty ?? []).map((k) => ({ ...k, store: c.storeName }))), [stores]);
 
   async function openReceipt(id: string) {
     setReceipt('loading');
@@ -116,6 +118,41 @@ export default function CustomerPortal() {
                 <p className={`text-[24px] font-bold ${totalDebt > 0 ? 'text-danger' : 'text-ink'}`}>{fmt(totalDebt)}</p>
               </button>
             </div>
+
+            {loyaltyCards.length > 0 && (
+              <div className="space-y-3 rounded-[22px] bg-surface p-4">
+                <p className="flex items-center gap-2 text-[16px] font-semibold text-ink">
+                  <Stamp size={18} className="text-rose" /> Sodiqlik kartalari
+                </p>
+                {loyaltyCards.map((k) => {
+                  const n = Math.min(k.required, 12);
+                  const filled = Math.min(Math.round((k.stamps / k.required) * n), n);
+                  return (
+                    <div key={k.id} className="rounded-2xl bg-ink/[0.04] p-3.5">
+                      <p className="text-[13px] text-warm-gray">{k.store}</p>
+                      <p className="text-[16px] font-semibold text-ink">{k.name}</p>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {Array.from({ length: n }).map((_, i) => (
+                          <span
+                            key={i}
+                            className={`flex h-7 w-7 items-center justify-center rounded-full text-[12px] font-bold ${
+                              i < filled ? 'bg-rose text-white' : i === n - 1 ? 'bg-amber/[0.15] text-amber' : 'bg-rose/[0.1] text-rose/60'
+                            }`}
+                          >
+                            {i === n - 1 && i >= filled ? <Gift size={14} /> : i + 1}
+                          </span>
+                        ))}
+                      </div>
+                      <p className="mt-2 text-[14px] text-warm-gray">
+                        {k.stamps}/{k.required} · sovg'agacha {Math.max(k.required - k.stamps, 0)} ta xarid
+                        {k.minAmount > 0 ? ` (${fmt(k.minAmount)} so'mdan)` : ''} →{' '}
+                        <b className="text-ink">{[k.rewardBonus > 0 ? `${fmt(k.rewardBonus)} so'm bonus` : '', k.rewardNote ?? ''].filter(Boolean).join(' + ')}</b>
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
 
             <div className="overflow-hidden rounded-[22px] bg-surface">
               <p className="flex items-center gap-2 border-b border-ink/[0.06] px-4 py-3 text-[16px] font-semibold text-ink">

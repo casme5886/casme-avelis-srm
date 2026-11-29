@@ -508,6 +508,9 @@ export function PosClient({
         setAllowDebt(false);
         setPaidAmount('');
         showToast(`${t('pos_receipt_label')} №${result.out_order_number} ${t('pos_receipt_created')}`, 'success');
+        for (const r of result.loyaltyRewards ?? []) {
+          showToast(`🎉 ${r.name}: mijoz sovg'a oldi${r.bonus > 0 ? ` (+${formatNumber(r.bonus)} bonus)` : ''}${r.note ? ` — ${r.note}` : ''}`, 'success');
+        }
         router.refresh();
       } catch (e) {
         const message = e instanceof Error ? e.message : t('pos_sale_error');
@@ -567,6 +570,9 @@ export function PosClient({
       setBonusToUse('');
       setPromoCode('');
       showToast(`${t('pos_receipt_label')} №${result.out_order_number} ${t('pos_receipt_created')}`, 'success');
+      for (const r of result.loyaltyRewards ?? []) {
+        showToast(`🎉 ${r.name}: mijoz sovg'a oldi${r.bonus > 0 ? ` (+${formatNumber(r.bonus)} bonus)` : ''}${r.note ? ` — ${r.note}` : ''}`, 'success');
+      }
       router.refresh();
       return true;
     } catch (e) {

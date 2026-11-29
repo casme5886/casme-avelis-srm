@@ -382,7 +382,9 @@ export async function getCustomerSummary(chatId: number) {
       .order('created_at', { ascending: false })
       .limit(30),
   ]);
-  return ((customers ?? []) as any[]).map((c) => ({
+  const loyalty = await Promise.all(((customers ?? []) as any[]).map((c) => getLoyaltyStatus(c.id).then((l) => l.cards)));
+  return ((customers ?? []) as any[]).map((c, idx) => ({
+    loyalty: loyalty[idx],
     customerId: c.id as string,
     storeName: ((tenants ?? []) as any[]).find((t) => t.id === c.tenant_id)?.name ?? '',
     fullName: c.full_name as string,
@@ -438,8 +440,46 @@ export async function handleCustomerButton(chatId: number, text: string, fromInl
 }
 
 /** Sotuvdan keyin mijozga chek (agar u botga ulangan bo'lsa). */
+/** Mijozning sodiqlik kartalari holati va (berilgan bo'lsa) shu xariddagi sovg'alar. */
+export async function getLoyaltyStatus(customerId: string, orderId?: string) {
+  const db = createAdminClient();
+  const { data: cust } = await db.from('customers').select('tenant_id').eq('id', customerId).maybeSingle();
+  if (!cust) return { cards: [], rewards: [], earned: 0 };
+  const tenantId = (cust as any).tenant_id;
+  const [{ data: cards }, { data: prog }, { data: rew }, { data: hist }] = await Promise.all([
+    db.from('loyalty_cards').select('id, name, min_amount, required_count, reward_bonus, reward_note').eq('tenant_id', tenantId).eq('is_active', true),
+    db.from('loyalty_card_progress').select('card_id, stamps').eq('customer_id', customerId),
+    orderId ? db.from('loyalty_rewards').select('card_id, reward_bonus, reward_note').eq('order_id', orderId) : Promise.resolve({ data: [] as any[] }),
+    orderId ? db.from('customer_bonus_history').select('amount, type').eq('order_id', orderId).in('type', ['earn', 'cashback']) : Promise.resolve({ data: [] as any[] }),
+  ]);
+  const cardList = ((cards ?? []) as any[]).map((c) => ({
+    id: c.id as string,
+    name: c.name as string,
+    minAmount: Number(c.min_amount),
+    stamps: Number(((prog ?? []) as any[]).find((p) => p.card_id === c.id)?.stamps ?? 0),
+    required: Number(c.required_count),
+    rewardBonus: Number(c.reward_bonus),
+    rewardNote: (c.reward_note as string | null) ?? null,
+  }));
+  const rewards = ((rew ?? []) as any[]).map((r) => ({
+    name: cardList.find((c) => c.id === r.card_id)?.name ?? "Sodiqlik sovg'asi",
+    bonus: Number(r.reward_bonus),
+    note: (r.reward_note as string | null) ?? null,
+  }));
+  const rewardSum = rewards.reduce((a, r) => a + r.bonus, 0);
+  const earned = ((hist ?? []) as any[]).reduce((a, h) => a + Number(h.amount), 0) - rewardSum;
+  return { cards: cardList, rewards, earned: Math.max(earned, 0) };
+}
+
+function stampLine(stamps: number, required: number) {
+  const n = Math.min(required, 12);
+  const f = Math.min(Math.round((stamps / required) * n), n);
+  return '●'.repeat(f) + '○'.repeat(n - f);
+}
+
 export async function sendReceiptToCustomer(input: {
   customerId: string;
+  orderId?: string;
   orderNumber: string;
   total: number;
   items: { name: string; quantity: number; price: number }[];
@@ -454,10 +494,20 @@ export async function sendReceiptToCustomer(input: {
     .slice(0, 25)
     .map((i) => `${i.name}\n   ${i.quantity} × ${fmt(i.price)} = ${fmt(i.quantity * i.price)}`)
     .join('\n');
+  const loy = await getLoyaltyStatus(input.customerId, input.orderId);
+  const loyText =
+    loy.rewards
+      .map((r) => `\n\n🎉 <b>Tabriklaymiz!</b> «${r.name}» kartasini to'ldirdingiz` + (r.bonus > 0 ? `\n+${fmt(r.bonus)} so'm bonus balansingizga qo'shildi` : '') + (r.note ? `\n🎁 Sovg'a: ${r.note}` : ''))
+      .join('') +
+    loy.cards
+      .map((k) => `\n\n🎫 ${k.name}\n${stampLine(k.stamps, k.required)}  ${k.stamps}/${k.required}` + (k.required - k.stamps > 0 ? ` — sovg'agacha ${k.required - k.stamps} ta xarid` : ''))
+      .join('');
   const text =
     `🧾 <b>${(t as any)?.name ?? 'Chek'}</b> · №${input.orderNumber}\n\n${lines}\n\n` +
     `<b>Jami: ${fmt(input.total)} so'm</b>` +
+    (loy.earned > 0 ? `\n➕ Bonus: +${fmt(loy.earned)} so'm` : '') +
     (c ? `\n🎁 Bonus balansingiz: ${fmt(Number((c as any).bonus_balance || 0))} so'm` : '') +
+    loyText +
     `\n\nXaridingiz uchun rahmat!`;
   for (const l of links as { chat_id: number }[]) {
     await sendTelegramMessage(l.chat_id, text, { replyMarkup: customerKeyboard() });

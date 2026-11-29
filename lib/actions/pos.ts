@@ -96,6 +96,7 @@ export async function createPosSaleAction(input: CreatePosSaleInput) {
       const { sendReceiptToCustomer } = await import('@/lib/telegram/customers');
       await sendReceiptToCustomer({
         customerId: input.customerId,
+        orderId: row.out_order_id,
         orderNumber: String(row.out_order_number),
         total: Number(row.out_total_amount),
         items: input.items.map((i) => ({
@@ -109,10 +110,20 @@ export async function createPosSaleAction(input: CreatePosSaleInput) {
     }
   }
 
+  let loyaltyRewards: { name: string; bonus: number; note: string | null }[] = [];
+  if (input.customerId && row?.out_order_id) {
+    try {
+      const { getLoyaltyStatus } = await import('@/lib/telegram/customers');
+      loyaltyRewards = (await getLoyaltyStatus(input.customerId, row.out_order_id)).rewards;
+    } catch {
+      /* sodiqlik ma'lumoti ixtiyoriy */
+    }
+  }
+
   revalidatePath('/pos');
   revalidatePath('/warehouse/stock');
 
-  return data[0];
+  return { ...data[0], loyaltyRewards };
 }
 
 /**

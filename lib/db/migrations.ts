@@ -364,4 +364,152 @@ end $$;
     id: '2026-11-29-09-tg-profiles-kb',
     sql: `alter table public.tg_profiles add column if not exists kb_v2 boolean not null default false;`,
   },
+  {
+    // Bonus foizi do'kon sozlamasidan + sodiqlik kartalari ("6 ta xarid —
+    // sovg'a bonus"). Har do'kon (tenant) o'zi sozlaydi.
+    id: '2026-11-29-10-loyalty-cards',
+    sql: String.raw`
+alter table public.company_settings add column if not exists bonus_enabled boolean not null default true;
+alter table public.company_settings add column if not exists bonus_percent numeric(5,2) not null default 1;
+
+create table if not exists public.loyalty_cards (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null default public.current_tenant_id() references public.tenants(id) on delete cascade,
+  name text not null,
+  min_amount numeric(12,2) not null default 0 check (min_amount >= 0),
+  required_count integer not null check (required_count between 2 and 100),
+  reward_bonus numeric(12,2) not null default 0 check (reward_bonus >= 0),
+  reward_note text,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_loyalty_cards_tenant on public.loyalty_cards(tenant_id);
+
+create table if not exists public.loyalty_card_progress (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null default public.current_tenant_id() references public.tenants(id) on delete cascade,
+  card_id uuid not null references public.loyalty_cards(id) on delete cascade,
+  customer_id uuid not null references public.customers(id) on delete cascade,
+  stamps integer not null default 0,
+  completed integer not null default 0,
+  updated_at timestamptz not null default now(),
+  unique (card_id, customer_id)
+);
+create index if not exists idx_loyalty_progress_customer on public.loyalty_card_progress(customer_id);
+
+create table if not exists public.loyalty_rewards (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null default public.current_tenant_id() references public.tenants(id) on delete cascade,
+  card_id uuid not null references public.loyalty_cards(id) on delete cascade,
+  customer_id uuid not null references public.customers(id) on delete cascade,
+  order_id uuid references public.orders(id) on delete set null,
+  reward_bonus numeric(12,2) not null default 0,
+  reward_note text,
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_loyalty_rewards_order on public.loyalty_rewards(order_id);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['loyalty_cards','loyalty_card_progress','loyalty_rewards'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists tenant_isolation on public.%I', t);
+    execute format('create policy tenant_isolation on public.%I as restrictive for all to authenticated, anon using (tenant_id = public.current_tenant_id()) with check (tenant_id = public.current_tenant_id())', t);
+    execute format('drop policy if exists tenant_read on public.%I', t);
+    execute format('create policy tenant_read on public.%I for select to authenticated using (true)', t);
+    execute format('grant select on public.%I to authenticated', t);
+    execute format('grant select, insert, update, delete on public.%I to service_role', t);
+  end loop;
+end $$;
+
+create or replace function public.apply_order_completion_effects(p_order_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $fn$
+declare
+  o record;
+  v_tier record;
+  v_set record;
+  v_card record;
+  v_prog record;
+  v_bonus_earned numeric(12,2) := 0;
+  v_cashback     numeric(12,2) := 0;
+  v_new_tier_id  uuid;
+begin
+  select * into o from orders where id = p_order_id;
+  if o.customer_id is null then
+    return;
+  end if;
+
+  select lt.* into v_tier
+  from customers c
+  left join loyalty_tiers lt on lt.id = c.tier_id
+  where c.id = o.customer_id;
+
+  select bonus_enabled, bonus_percent into v_set from company_settings where tenant_id = o.tenant_id limit 1;
+
+  if coalesce(v_set.bonus_enabled, true) then
+    v_bonus_earned := round(o.total_amount * coalesce(v_set.bonus_percent, 1) / 100 * coalesce(v_tier.bonus_multiplier, 1), 2);
+  end if;
+  v_cashback := round(o.total_amount * coalesce(v_tier.cashback_percent, 0) / 100, 2);
+
+  if v_bonus_earned > 0 then
+    update customers set bonus_balance = bonus_balance + v_bonus_earned where id = o.customer_id;
+    insert into customer_bonus_history (customer_id, type, amount, order_id)
+    values (o.customer_id, 'earn', v_bonus_earned, p_order_id);
+  end if;
+
+  if v_cashback > 0 then
+    update customers set bonus_balance = bonus_balance + v_cashback where id = o.customer_id;
+    insert into customer_bonus_history (customer_id, type, amount, order_id)
+    values (o.customer_id, 'cashback', v_cashback, p_order_id);
+  end if;
+
+  -- Sodiqlik kartalari: shart summadan katta xarid — bitta "muhr".
+  for v_card in
+    select * from loyalty_cards
+    where tenant_id = o.tenant_id and is_active and o.total_amount >= min_amount
+  loop
+    insert into loyalty_card_progress (tenant_id, card_id, customer_id, stamps)
+    values (o.tenant_id, v_card.id, o.customer_id, 1)
+    on conflict (card_id, customer_id)
+    do update set stamps = loyalty_card_progress.stamps + 1, updated_at = now()
+    returning * into v_prog;
+
+    if v_prog.stamps >= v_card.required_count then
+      update loyalty_card_progress set stamps = 0, completed = completed + 1, updated_at = now() where id = v_prog.id;
+      insert into loyalty_rewards (tenant_id, card_id, customer_id, order_id, reward_bonus, reward_note)
+      values (o.tenant_id, v_card.id, o.customer_id, p_order_id, v_card.reward_bonus, v_card.reward_note);
+      if v_card.reward_bonus > 0 then
+        update customers set bonus_balance = bonus_balance + v_card.reward_bonus where id = o.customer_id;
+        insert into customer_bonus_history (customer_id, type, amount, order_id)
+        values (o.customer_id, 'earn', v_card.reward_bonus, p_order_id);
+      end if;
+    end if;
+  end loop;
+
+  select id into v_new_tier_id
+  from loyalty_tiers
+  where tenant_id = o.tenant_id and min_spend <= (
+    select coalesce(sum(total_amount), 0) from orders
+    where customer_id = o.customer_id and status = 'completed'
+  )
+  order by min_spend desc
+  limit 1;
+
+  if v_new_tier_id is not null then
+    update customers set tier_id = v_new_tier_id
+    where id = o.customer_id and tier_id is distinct from v_new_tier_id;
+  end if;
+
+  insert into audit_logs (table_name, record_id, action, new_data, user_id)
+  values ('orders', p_order_id, 'complete_effects',
+    jsonb_build_object('bonus_earned', v_bonus_earned, 'cashback', v_cashback), o.created_by);
+end;
+$fn$;
+    `,
+  },
 ];
