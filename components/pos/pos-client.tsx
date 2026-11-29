@@ -118,6 +118,12 @@ export function PosClient({
   const [bonusToUse, setBonusToUse] = useState('');
   const [promoCode, setPromoCode] = useState('');
   const [mobilePending, setMobilePending] = useState(false);
+  // Bitta savdo uchun bitta kalit: tugma ikki marta bosilsa yoki internet
+  // uzilib qayta yuborilsa ham baza sotuvni IKKINCHI marta yozmaydi
+  // (mahsulot ikki marta kamayib ketmasligi uchun). Muvaffaqiyatdan keyin yangilanadi.
+  const saleKeyRef = useRef<string | null>(null);
+  const saleKey = () => (saleKeyRef.current ??= crypto.randomUUID());
+  const saleInFlight = useRef(false);
   const [freePriceFor, setFreePriceFor] = useState<Product | null>(null);
 
   const [splitMode, setSplitMode] = useState(false);
@@ -446,7 +452,7 @@ export function PosClient({
   }
 
   function handleCheckout() {
-    if (!shift || cart.length === 0) return;
+    if (!shift || cart.length === 0 || isPending || saleInFlight.current) return;
     // ✅ Qarzga qoldirish yoqilgan bo'lsa, qoldiq summaga (split
     // rejimida) checkout bloklanmaydi — lekin mijoz TANLANGAN
     // bo'lishi SHART (backend ham buni qayta tekshiradi).
@@ -464,6 +470,7 @@ export function PosClient({
     startTransition(async () => {
       try {
         const result = await createPosSaleAction({
+          clientGeneratedId: saleKey(),
           tillId,
           shiftId: shift.id,
           items: cart.map((l) => ({
@@ -498,6 +505,7 @@ export function PosClient({
             amount: p.amount,
           })),
         });
+        saleKeyRef.current = null;
         setCart([]);
         setCustomer(null);
         setSplits([]);
@@ -528,10 +536,13 @@ export function PosClient({
       setError(t('debt_requires_customer'));
       return false;
     }
+    if (saleInFlight.current) return false;
+    saleInFlight.current = true;
     setError(null);
     setMobilePending(true);
     try {
       const result = await createPosSaleAction({
+        clientGeneratedId: saleKey(),
         tillId,
         shiftId: shift.id,
         items: cart.map((l) => ({
@@ -564,6 +575,7 @@ export function PosClient({
           amount: p.amount,
         })),
       });
+      saleKeyRef.current = null;
       setCart([]);
       setCustomer(null);
       setDiscountValue('');
@@ -582,6 +594,7 @@ export function PosClient({
       return false;
     } finally {
       setMobilePending(false);
+      saleInFlight.current = false;
     }
   }
 
