@@ -345,7 +345,7 @@ export function Landing({ supportPhone, supportTelegram }: { supportPhone: strin
             <a href="#savollar" className="hover:text-[#15153A]">Savollar</a>
           </nav>
           <div className="flex items-center gap-2">
-            <Link href="/login" className="hidden h-10 items-center rounded-full px-4 text-[15px] font-medium text-[#15153A] hover:bg-[#15153A]/[0.05] sm:flex">
+            <Link href="/kirish" className="flex h-10 items-center rounded-full px-3 text-[15px] font-medium text-[#15153A] hover:bg-[#15153A]/[0.05] sm:px-4">
               Kirish
             </Link>
             <a href="#ariza" className="flex h-10 items-center rounded-full bg-[#4745DB] px-5 text-[15px] font-semibold text-white hover:bg-[#3a38c4]">
@@ -612,7 +612,7 @@ export function Landing({ supportPhone, supportTelegram }: { supportPhone: strin
             <Link href="/privacy" className="hover:text-white">
               Maxfiylik siyosati
             </Link>
-            <Link href="/login" className="hover:text-white">
+            <Link href="/kirish" className="hover:text-white">
               Tizimga kirish
             </Link>
           </div>
