@@ -23,7 +23,7 @@ export function NewTenantForm({ baseDomain, prefill = {} }: { baseDomain: string
   const { showToast } = useToast();
   const [pending, start] = useTransition();
   const [name, setName] = useState(prefill.business ?? '');
-  const [trial, setTrial] = useState(true);
+  const [trial, setTrial] = useState(false);
   const [slug, setSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
   const [plan, setPlan] = useState<string>(initialPlan.name);
@@ -46,7 +46,7 @@ export function NewTenantForm({ baseDomain, prefill = {} }: { baseDomain: string
     setModules(mods);
     setPrice(String(suggestedPrice(v, mods, per)));
     setPriceTouched(false);
-    if (v === TRIAL_PLAN) setTrial(true);
+    setTrial(v === TRIAL_PLAN);
   }
   const [error, setError] = useState<string | null>(null);
 
@@ -165,7 +165,11 @@ export function NewTenantForm({ baseDomain, prefill = {} }: { baseDomain: string
             <div className="flex items-center justify-between gap-3 rounded-xl bg-ink/[0.04] px-4 py-3">
               <span>
                 <span className="block text-[16px] text-ink">{TRIAL_DAYS} kunlik bepul sinov</span>
-                <span className="text-[13px] text-warm-gray">Tanlangan tarif bilan; birinchi to&apos;lov kiritilganda oddiy obunaga o&apos;tadi</span>
+                <span className="text-[13px] text-warm-gray">
+                  {trial
+                    ? `Yoqilgan: muddat ${TRIAL_DAYS} kun, «Necha oy» hisobga olinmaydi`
+                    : "Yoqilsa, tanlangan tarif bilan avval " + TRIAL_DAYS + " kun bepul beriladi"}
+                </span>
               </span>
               <Toggle checked={trial} onChange={setTrial} />
             </div>
