@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { phoneToAuthEmail, isValidLoginPhone } from '@/lib/utils/phone-auth';
-import { clearTenantCache, type Tenant } from '@/lib/tenant/server';
+import { clearTenantCache, SYSTEM_TENANT_SLUG, type Tenant } from '@/lib/tenant/server';
 import { provisionTenant } from '@/lib/tenant/provision';
 
 // =====================================================================
@@ -41,7 +41,7 @@ export async function getSuperOverviewAction(): Promise<{
   monthStart.setDate(1);
 
   const [tenants, branches, profiles, orders, payments] = await Promise.all([
-    db.from('tenants').select('*').order('created_at'),
+    db.from('tenants').select('*').neq('slug', SYSTEM_TENANT_SLUG).order('created_at'),
     db.from('branches').select('tenant_id').eq('is_active', true),
     db.from('profiles').select('tenant_id').eq('is_active', true),
     db.from('orders').select('tenant_id, total_amount, created_at').gte('created_at', since).eq('status', 'completed'),
@@ -68,7 +68,7 @@ export async function getSuperOverviewAction(): Promise<{
 }
 
 const slugRe = /^[a-z0-9][a-z0-9-]{1,30}$/;
-const RESERVED = ['admin', 'www', 'api', 'app', 'merko', 'mail', 'support', 'help', 'static'];
+const RESERVED = ['admin', 'www', 'api', 'app', 'merko', 'mail', 'support', 'help', 'static', 'system'];
 
 const createSchema = z.object({
   name: z.string().trim().min(2, 'Nomi kamida 2 harf'),
@@ -243,7 +243,7 @@ export async function getRevenueAction() {
   from.setMonth(from.getMonth() - 11, 1);
   const fromStr = from.toISOString().slice(0, 10);
   const [{ data: tenants }, { data: pays }] = await Promise.all([
-    db.from('tenants').select('id, name, slug, status, plan_name, monthly_price, expires_at, is_trial, contact_phone, created_at'),
+    db.from('tenants').select('id, name, slug, status, plan_name, monthly_price, expires_at, is_trial, contact_phone, created_at').neq('slug', SYSTEM_TENANT_SLUG),
     db.from('tenant_payments').select('tenant_id, amount, months, paid_at').gte('paid_at', fromStr).order('paid_at'),
   ]);
   const today = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
@@ -307,7 +307,7 @@ export async function getActivityAction() {
   const db = createAdminClient();
   const since30 = new Date(Date.now() - 30 * 86400000).toISOString();
   const since7 = new Date(Date.now() - 7 * 86400000).toISOString();
-  const { data: tenants } = await db.from('tenants').select('id, name, slug, status, plan_name, is_trial, contact_phone, created_at').order('created_at');
+  const { data: tenants } = await db.from('tenants').select('id, name, slug, status, plan_name, is_trial, contact_phone, created_at').neq('slug', SYSTEM_TENANT_SLUG).order('created_at');
   const [{ data: orders }, { data: profiles }, users] = await Promise.all([
     db.from('orders').select('tenant_id, created_at').gte('created_at', since30).eq('status', 'completed'),
     db.from('profiles').select('id, tenant_id').eq('is_active', true),

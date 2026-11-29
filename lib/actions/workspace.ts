@@ -1,7 +1,7 @@
 'use server';
 
 import { createAdminClient } from '@/lib/supabase/admin';
-import { BASE_DOMAIN } from '@/lib/tenant/server';
+import { BASE_DOMAIN, SYSTEM_TENANT_SLUG } from '@/lib/tenant/server';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
 
 /**
@@ -33,7 +33,7 @@ export async function findWorkspaceAction(
     const { data } = await db.from('tenants').select('id, slug, name, status, domains').contains('domains', [input]).maybeSingle();
     tenant = (data as Row | null) ?? null;
   }
-  if (!tenant) return { error: 'not_found' };
+  if (!tenant || tenant.slug === SYSTEM_TENANT_SLUG) return { error: 'not_found' };
   if (tenant.status === 'blocked') return { error: 'blocked' };
 
   const host = tenant.domains?.find(Boolean) || `${tenant.slug}.${BASE_DOMAIN}`;

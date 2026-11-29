@@ -2,7 +2,9 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Building2, PlayCircle, ArrowUpRight, Inbox, Wallet, Activity, Megaphone } from 'lucide-react';
+import { Building2, PlayCircle, Inbox, Wallet, Activity, Megaphone, LogOut } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { createClient } from '@/lib/supabase/client';
 
 const LINKS = [
   { href: '/superadmin', label: 'Mijozlar', icon: Building2, exact: true },
@@ -15,6 +17,12 @@ const LINKS = [
 
 export function SuperNav() {
   const path = usePathname();
+  const router = useRouter();
+  async function logout() {
+    await createClient().auth.signOut();
+    router.push('/login');
+    router.refresh();
+  }
   return (
     <nav className="flex items-center gap-1">
       {LINKS.map((l) => {
@@ -33,14 +41,15 @@ export function SuperNav() {
           </Link>
         );
       })}
-      <Link
-        href="/dashboard"
+      <button
+        type="button"
+        onClick={logout}
         className="ml-1 flex h-10 items-center gap-1 rounded-full px-3 text-[14px] font-medium text-ink/60 hover:bg-ink/[0.05]"
-        title="SRM'ga qaytish"
+        title="Chiqish"
       >
-        <ArrowUpRight size={17} />
-        <span className="hidden sm:inline">SRM</span>
-      </Link>
+        <LogOut size={17} />
+        <span className="hidden sm:inline">Chiqish</span>
+      </button>
     </nav>
   );
 }

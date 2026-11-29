@@ -6,7 +6,7 @@ import { provisionTenant } from '@/lib/tenant/provision';
 import { PLANS } from '@/lib/tenant/plans';
 import { slugify } from '@/lib/utils/slug';
 
-const RESERVED = ['admin', 'www', 'api', 'app', 'merko', 'mail', 'support', 'help', 'static', 'demo', 'srm'];
+const RESERVED = ['admin', 'www', 'api', 'app', 'merko', 'mail', 'support', 'help', 'static', 'demo', 'srm', 'system'];
 const esc = (s: string) => s.replace(/[<>&]/g, '');
 
 function appUrl() {

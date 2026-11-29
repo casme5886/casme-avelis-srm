@@ -5,6 +5,7 @@ import { Topbar } from '@/components/layout/topbar';
 import { BottomNav } from '@/components/layout/bottom-nav';
 import { getNavModules } from '@/lib/auth/get-nav-modules';
 import { checkTenantGate } from '@/lib/tenant/gate';
+import { SYSTEM_TENANT_SLUG } from '@/lib/tenant/server';
 import { AccessBlocked } from '@/components/tenant/access-blocked';
 import { ToastProvider } from '@/lib/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
@@ -20,6 +21,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   // Ko'p mijozli tizim: manzil va obuna tekshiruvi.
   const gate = await checkTenantGate(user);
+  // Bosh admin o'z do'koniga ega emas — to'g'ridan-to'g'ri admin paneliga.
+  if (user.isSuperadmin && gate.tenant?.slug === SYSTEM_TENANT_SLUG) redirect('/superadmin');
   if (!gate.ok) {
     return (
       <AccessBlocked

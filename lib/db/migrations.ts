@@ -993,4 +993,37 @@ begin
 end $$;
     `,
   },
+  {
+    // BIR MARTALIK (egasi so'rovi): "Merko Demo" biznesi olib tashlanadi. Bosh admin
+    // profili bazada biror biznesga bog'langan bo'lishi shart, shuning uchun u yashirin
+    // tizim hisobiga ("system") aylantiriladi: do'kon/ombor/kassa va barcha
+    // ma'lumotlari o'chadi, mijozlar ro'yxati va hisobotlarda ko'rinmaydi.
+    id: '2026-11-29-24-demo-to-system',
+    sql: String.raw`
+do $$
+declare
+  did uuid := (select id from public.tenants where slug = 'demo');
+  t text;
+begin
+  if did is null then return; end if;
+  set local session_replication_role = replica;
+  for t in
+    select c.relname from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' and not a.attisdropped
+    where n.nspname = 'public' and c.relkind = 'r'
+      and c.relname not in ('_app_migrations', 'tenants', 'learn_videos', 'currencies', 'exchange_rates',
+                            'company_settings', 'payment_methods', 'role_discount_limits', 'integration_configs',
+                            'loyalty_tiers', 'expense_categories', 'profiles', 'telegram_users')
+  loop
+    execute format('delete from public.%I where tenant_id = %L', t, did);
+  end loop;
+  update public.profiles set branch_id = null, till_id = null where tenant_id = did;
+  set local session_replication_role = origin;
+  update public.tenants
+    set slug = 'system', name = 'Merko (tizim)', domains = '{}', contact_name = null, contact_phone = null, note = 'Bosh admin uchun yashirin tizim hisobi'
+    where id = did;
+end $$;
+    `,
+  },
 ];

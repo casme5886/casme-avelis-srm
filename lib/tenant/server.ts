@@ -24,6 +24,13 @@ export type Tenant = {
   created_at: string;
 };
 
+/**
+ * Tizim hisobi: bosh admin(lar) profili shu yashirin biznesga bog'langan
+ * (bazada har bir profil biror biznesga tegishli bo'lishi shart). U mijozlar
+ * ro'yxati, hisobotlar, cron va kirish sahifasida ko'rinmaydi.
+ */
+export const SYSTEM_TENANT_SLUG = 'system';
+
 /** Asosiy domen (subdomenlar shu ostida): merko.uz */
 export const BASE_DOMAIN = (process.env.APP_BASE_DOMAIN || 'merko.uz').toLowerCase();
 /** Bosh admin paneli subdomeni */
@@ -69,7 +76,7 @@ export async function getTenantById(id: string): Promise<Tenant | null> {
 
 /** Cron va bot uchun: faol mijozlar. */
 export async function listActiveTenants(): Promise<Tenant[]> {
-  const { data } = await createAdminClient().from('tenants').select('*').eq('status', 'active');
+  const { data } = await createAdminClient().from('tenants').select('*').eq('status', 'active').neq('slug', SYSTEM_TENANT_SLUG);
   return (data ?? []) as Tenant[];
 }
 
