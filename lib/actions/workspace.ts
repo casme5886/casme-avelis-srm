@@ -23,6 +23,11 @@ export async function findWorkspaceAction(
   type Row = { id: string; slug: string; name: string; status: string; domains: string[] | null };
   let tenant = null as Row | null;
 
+  // Merko bosh admini ham shu sahifadan kiradi: havola — "admin".
+  if (input === 'admin' || input === `admin.${BASE_DOMAIN}`) {
+    return { url: '/superadmin', name: 'Merko Admin', slug: 'admin', id: 'admin' };
+  }
+
   const suffix = `.${BASE_DOMAIN}`;
   const slug = input.endsWith(suffix) ? input.slice(0, -suffix.length) : input;
   if (/^[a-z0-9-]{2,40}$/.test(slug)) {
@@ -44,5 +49,6 @@ export async function findWorkspaceAction(
 export async function checkWorkspaceMemberAction(tenantId: string): Promise<{ ok: boolean }> {
   const user = await getCurrentUser();
   if (!user) return { ok: false };
+  if (tenantId === 'admin') return { ok: user.isSuperadmin };
   return { ok: user.isSuperadmin || user.tenantId === tenantId };
 }

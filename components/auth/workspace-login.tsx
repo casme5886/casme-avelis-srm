@@ -167,7 +167,7 @@ export function WorkspaceLogin({ baseDomain, supportPhone, supportTelegram }: { 
         setError(t('ws_err_not_member'));
         return;
       }
-      window.location.href = '/dashboard';
+      window.location.href = ws.id === 'admin' ? '/superadmin' : '/dashboard';
     });
   }
 
