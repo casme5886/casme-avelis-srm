@@ -914,4 +914,83 @@ end $$;
       end $$;
     `,
   },
+  {
+    // BIR MARTALIK (egasi so'rovi, zaxira 2026-11-29 18:14 UTC): merko.uz'ga o'tishdan oldin
+    // toza boshlash — "avelis" biznesi butunlay o'chadi, "Merko Demo" bo'shatiladi
+    // (bosh admin hisobi va bo'sh do'kon/ombor/kassa qoladi), admin paneldagi
+    // arizalar, to'lovlar va e'lonlar ham tozalanadi.
+    id: '2026-11-29-23-fresh-start',
+    sql: String.raw`
+do $$
+declare
+  did uuid := (select id from public.tenants where slug = 'demo');
+  keep uuid[];
+  drop_users uuid[];
+  t text;
+  b uuid;
+  r record;
+begin
+  if did is null then raise exception 'demo biznesi topilmadi — bekor qilindi'; end if;
+  select array_agg(id) into keep from public.profiles where is_superadmin;
+  if keep is null then raise exception 'superadmin topilmadi — bekor qilindi'; end if;
+
+  -- Bosh admin(lar) Demo'da bo'lishi shart
+  update public.profiles set tenant_id = did where id = any(keep) and tenant_id is distinct from did;
+
+  select coalesce(array_agg(id), '{}') into drop_users from public.profiles where not (id = any(keep));
+
+  set local session_replication_role = replica;
+
+  -- 1) Demo'dan boshqa barcha bizneslar butunlay
+  for r in select id from public.tenants where id <> did loop
+    for t in
+      select c.relname from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+      join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' and not a.attisdropped
+      where n.nspname = 'public' and c.relkind = 'r' and c.relname <> 'tenants'
+    loop
+      execute format('delete from public.%I where tenant_id = %L', t, r.id);
+    end loop;
+    delete from public.tenants where id = r.id;
+  end loop;
+
+  -- 2) Demo ichidagi ma'lumotlar (sozlamalar qoladi)
+  for t in
+    select c.relname from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' and not a.attisdropped
+    where n.nspname = 'public' and c.relkind = 'r'
+      and c.relname not in ('_app_migrations', 'tenants', 'learn_videos', 'currencies', 'exchange_rates',
+                            'company_settings', 'payment_methods', 'role_discount_limits', 'integration_configs',
+                            'loyalty_tiers', 'expense_categories', 'profiles', 'telegram_users')
+  loop
+    execute format('delete from public.%I where tenant_id = %L', t, did);
+  end loop;
+  delete from public.telegram_users where tenant_id = did and not (employee_id = any(keep));
+  delete from public.profiles where not (id = any(keep));
+  update public.profiles set branch_id = null, till_id = null where id = any(keep);
+
+  -- 3) Admin paneli ma'lumotlari
+  if to_regclass('public.lead_notes') is not null then execute 'delete from public.lead_notes'; end if;
+  delete from public.leads;
+  delete from public.announcements;
+  if to_regclass('public.signups') is not null then execute 'delete from public.signups'; end if;
+  if to_regclass('public.tenant_payments') is not null then execute 'delete from public.tenant_payments'; end if;
+
+  set local session_replication_role = origin;
+  delete from auth.users where id = any(drop_users);
+
+  -- 4) Demo uchun bo'sh boshlang'ich do'kon, ombor va kassa
+  insert into public.branches (tenant_id, name, is_active)
+  values (did, (select name from public.tenants where id = did), true)
+  returning id into b;
+  insert into public.warehouses (tenant_id, name, branch_id, is_active)
+  values (did, (select name from public.tenants where id = did), b, true);
+  insert into public.tills (tenant_id, name, branch_id, is_active)
+  values (did, 'Kassa-1', b, true);
+
+  raise notice 'toza boshlash: % xodim o''chirildi', coalesce(array_length(drop_users, 1), 0);
+end $$;
+    `,
+  },
 ];
