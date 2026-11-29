@@ -63,13 +63,23 @@ function appUrl() {
   return (process.env.APP_URL || 'https://srm.casme.uz').replace(/\/$/, '');
 }
 
+/** Mijoz menyusi — xabar ostidagi (inline) tugmalar. */
 export function customerKeyboard() {
   return {
-    keyboard: [[{ text: BTN_BONUS }, { text: BTN_PURCHASES }], [{ text: BTN_DEBT }, { text: BTN_QR }]],
-    resize_keyboard: true,
-    is_persistent: true,
+    inline_keyboard: [
+      [
+        { text: BTN_BONUS, callback_data: 'cm:bonus' },
+        { text: BTN_PURCHASES, callback_data: 'cm:buy' },
+      ],
+      [
+        { text: BTN_DEBT, callback_data: 'cm:debt' },
+        { text: BTN_QR, callback_data: 'cm:qr' },
+      ],
+    ],
   };
 }
+
+const MENU_BY_CB: Record<string, string> = { 'cm:bonus': BTN_BONUS, 'cm:buy': BTN_PURCHASES, 'cm:debt': BTN_DEBT, 'cm:qr': BTN_QR };
 
 /** Pastdagi "menu" tugmasi — Mini App (mijoz kabineti yoki xodim uchun SRM). */
 export async function setMenuButton(chatId: number, text: string, url: string) {
@@ -190,9 +200,8 @@ function askPhone(chatId: number, again = false) {
 export async function startCustomerFlow(chatId: number) {
   const p = await getProfile(chatId);
   if (p && p.step === 'done') {
-    await sendTelegramMessage(chatId, `Xush kelibsiz, ${p.full_name ?? ''}! 👋\nPastdagi tugmalar orqali bonus, xarid va qarzlaringizni ko'ring.`, {
-      replyMarkup: customerKeyboard(),
-    });
+    await sendTelegramMessage(chatId, `Xush kelibsiz, ${p.full_name ?? ''}! 👋`, { replyMarkup: { remove_keyboard: true } });
+    await sendTelegramMessage(chatId, "Bonus, xarid va qarzlaringizni ko'ring:", { replyMarkup: customerKeyboard() });
     await setMenuButton(chatId, 'Kabinet', `${appUrl()}/c`);
     return;
   }
@@ -292,7 +301,7 @@ async function finishRegistration(chatId: number, p: TgProfile, birth: string | 
   await sendTelegramMessage(
     chatId,
     `✅ Ro'yxatdan o'tdingiz!` + (linked ? `\n\nSiz allaqachon ${linked} ta do'kon mijozisiz — bonus va xaridlaringiz shu yerda.` : ''),
-    { replyMarkup: customerKeyboard() }
+    { replyMarkup: { remove_keyboard: true } }
   );
   await setMenuButton(chatId, 'Kabinet', `${appUrl()}/c`);
   await sendMyQr(chatId, { ...p, birth_date: birth, step: 'done', qr_token: token });
@@ -300,6 +309,11 @@ async function finishRegistration(chatId: number, p: TgProfile, birth: string | 
 
 /** Xabar ostidagi (inline) tugmalar: jins tanlash va sanani o'tkazib yuborish. */
 export async function handleCustomerCallback(q: { id: string; data?: string; chatId: number; messageId?: number; messageText?: string; username?: string }) {
+  if (q.data && MENU_BY_CB[q.data]) {
+    await answerCallbackQuery(q.id);
+    await handleCustomerButton(q.chatId, MENU_BY_CB[q.data], true);
+    return true;
+  }
   if (!q.data?.startsWith('cg:') && !q.data?.startsWith('bd:') && q.data !== 'cb:skip') return false;
   await answerCallbackQuery(q.id);
   const p = await getProfile(q.chatId);
@@ -380,8 +394,12 @@ export async function getCustomerSummary(chatId: number) {
 }
 
 /** Pastki tugmalar (Bonuslarim / Xaridlarim / Qarzim). null — mijoz tugmasi emas. */
-export async function handleCustomerButton(chatId: number, text: string): Promise<boolean> {
+export async function handleCustomerButton(chatId: number, text: string, fromInline = false): Promise<boolean> {
   if (![BTN_BONUS, BTN_PURCHASES, BTN_DEBT, BTN_QR].includes(text)) return false;
+  if (!fromInline) {
+    // Eski pastki klaviaturani olib tashlaymiz — menyu endi xabar ostida.
+    await sendTelegramMessage(chatId, '👇', { replyMarkup: { remove_keyboard: true } });
+  }
   if (text === BTN_QR) {
     const p = await getProfile(chatId);
     if (!p || p.step !== 'done') await startCustomerFlow(chatId);
@@ -441,6 +459,6 @@ export async function sendReceiptToCustomer(input: {
     (c ? `\n🎁 Bonus balansingiz: ${fmt(Number((c as any).bonus_balance || 0))} so'm` : '') +
     `\n\nXaridingiz uchun rahmat!`;
   for (const l of links as { chat_id: number }[]) {
-    await sendTelegramMessage(l.chat_id, text);
+    await sendTelegramMessage(l.chat_id, text, { replyMarkup: customerKeyboard() });
   }
 }
