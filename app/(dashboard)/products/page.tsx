@@ -45,19 +45,34 @@ export default async function ProductsPage() {
   // ✅ YANGI: kam qoldiqli mahsulotlar ID'lari — ro'yxatda belgi
   // ko'rsatish uchun (mavjud `lowStock` ma'lumotidan, qo'shimcha
   // so'rovsiz).
+  // Variantlar: ro'yxatda asosiy mahsulot ostida jamlanadi (qoldig'i yig'iladi).
+  const variantCounts: Record<string, number> = {};
+  (products as any[]).forEach((p) => {
+    if (p.parent_id) {
+      variantCounts[p.parent_id] = (variantCounts[p.parent_id] ?? 0) + 1;
+      stockByProduct[p.parent_id] = (stockByProduct[p.parent_id] ?? 0) + (stockByProduct[p.id] ?? 0);
+    }
+  });
+  const variantSearch: Record<string, string> = {};
+  (products as any[]).forEach((p) => {
+    if (p.parent_id) variantSearch[p.parent_id] = `${variantSearch[p.parent_id] ?? ''} ${p.sku} ${p.barcode ?? ''}`.toLowerCase();
+  });
+  const listProducts = (products as any[]).filter((p) => !p.parent_id).map((p) => (variantSearch[p.id] ? { ...p, variantSearch: variantSearch[p.id] } : p));
+
   const lowStockProductIds = Array.from(new Set((lowStock as any[]).map((row) => row.product_id)));
 
   return (
     <div className="space-y-6 animate-fade-in">
       <ProductsHeader
-        totalCount={products.length}
+        totalCount={listProducts.length}
         lowStockCount={lowStock.length}
         expiringCount={expiring.length}
         archivedCount={archivedCount}
       />
 
       <ProductExplorer
-        products={products as any}
+        products={listProducts as any}
+        variantCounts={variantCounts}
         categories={categories}
         brands={brands}
         coverImages={coverImages}

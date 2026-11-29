@@ -47,6 +47,8 @@ type Product = {
   wholesale_price?: number;
   barcode: string | null;
   coverImageUrl?: string | null;
+  parent_id?: string | null;
+  variant_attributes?: Record<string, string> | null;
 };
 
 export type MobileCartLine = {
@@ -246,18 +248,38 @@ export function MobilePos({
 
   const count = cart.reduce((s, l) => s + l.quantity, 0);
 
-  const results = useMemo(() => {
+  // Qidiruv: bitta mahsulotning variantlari bitta qatorga jamlanadi.
+  type Hit = { kind: 'product'; p: Product } | { kind: 'group'; parentId: string; name: string; items: Product[]; cover?: string | null };
+  const results = useMemo<Hit[]>(() => {
     const q = search.trim().toLowerCase();
     if (!q) return [];
-    return products
-      .filter(
-        (p) =>
-          p.sku.toLowerCase().includes(q) ||
-          (p.barcode ?? '').toLowerCase().includes(q) ||
-          p.name_i18n.uz?.toLowerCase().includes(q)
-      )
-      .slice(0, 12);
+    const matched = products.filter(
+      (p) =>
+        p.sku.toLowerCase().includes(q) ||
+        (p.barcode ?? '').toLowerCase().includes(q) ||
+        p.name_i18n.uz?.toLowerCase().includes(q)
+    );
+    // Shtrix-kod/SKU aniq mos kelsa — to'g'ridan-to'g'ri variant.
+    const exact = matched.filter((p) => p.barcode?.toLowerCase() === q || p.sku.toLowerCase() === q);
+    const hits: Hit[] = [];
+    const groups = new Map<string, Hit & { kind: 'group' }>();
+    for (const p of exact.length ? exact : matched) {
+      if (p.parent_id && !exact.length) {
+        let g = groups.get(p.parent_id);
+        if (!g) {
+          const suffix = ' / ' + Object.values(p.variant_attributes ?? {}).join(' / ');
+          const name = p.name_i18n.uz.endsWith(suffix) ? p.name_i18n.uz.slice(0, -suffix.length) : p.name_i18n.uz;
+          const siblings = products.filter((x) => x.parent_id === p.parent_id);
+          g = { kind: 'group', parentId: p.parent_id, name, items: siblings, cover: p.coverImageUrl };
+          groups.set(p.parent_id, g);
+          hits.push(g);
+        }
+      } else hits.push({ kind: 'product', p });
+      if (hits.length >= 12) break;
+    }
+    return hits;
   }, [products, search]);
+  const [variantGroup, setVariantGroup] = useState<{ name: string; items: Product[] } | null>(null);
 
   const paid = Object.values(amounts).reduce((sum, v) => sum + v, 0);
   const due = Math.round((total - paid) * 100) / 100;
@@ -377,7 +399,26 @@ export function MobilePos({
               <p className="px-5 py-8 text-center text-[15px] text-warm-gray">{t('pm_not_found')}</p>
             ) : (
               <ul className="divide-y divide-ink/[0.06]">
-                {results.map((p) => {
+                {results.map((h) => {
+                  if (h.kind === 'group') {
+                    return (
+                      <li key={h.parentId}>
+                        <button
+                          type="button"
+                          onClick={() => setVariantGroup({ name: h.name, items: h.items })}
+                          className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-ink/[0.04]"
+                        >
+                          <Thumb url={h.cover} alt={h.name} size={48} />
+                          <div className="min-w-0 flex-1">
+                            <p className="line-clamp-2 text-[15px] font-semibold leading-snug text-ink">{h.name}</p>
+                            <p className="text-[13px] font-medium text-rose">{h.items.length} ta variant — tanlang</p>
+                          </div>
+                          <ChevronRight size={20} className="shrink-0 text-ink/30" />
+                        </button>
+                      </li>
+                    );
+                  }
+                  const p = h.p;
                   const price = wholesale && Number(p.wholesale_price) > 0 ? Number(p.wholesale_price) : Number(p.sale_price);
                   return (
                     <li key={p.id}>
@@ -846,6 +887,19 @@ export function MobilePos({
     <div className="md:hidden">
       {cartScreen}
       {screen === 'checkout' && checkoutScreen}
+      {variantGroup && (
+        <VariantPickerSheet
+          name={variantGroup.name}
+          items={variantGroup.items}
+          wholesale={wholesale}
+          onClose={() => setVariantGroup(null)}
+          onPick={(p) => {
+            onAdd(p);
+            setVariantGroup(null);
+            onSearch('');
+          }}
+        />
+      )}
       {payFor && (
         <PayAmountSheet
           title={paymentMethods.find((m) => m.code === payFor)?.display_name ?? payFor}
@@ -1029,6 +1083,79 @@ function ActionSheet({
         >
           {backLabel}
         </button>
+      </div>
+    </div>
+  );
+}
+
+/** Variant tanlash: xususiyat bo'yicha chiplar (Rang → O'lcham). */
+function VariantPickerSheet({
+  name,
+  items,
+  wholesale,
+  onClose,
+  onPick,
+}: {
+  name: string;
+  items: Product[];
+  wholesale: boolean;
+  onClose: () => void;
+  onPick: (p: Product) => void;
+}) {
+  const optionNames = Array.from(new Set(items.flatMap((p) => Object.keys(p.variant_attributes ?? {}))));
+  const [sel, setSel] = useState<Record<string, string>>({});
+  const matches = (p: Product, s: Record<string, string>) => Object.entries(s).every(([k, v]) => p.variant_attributes?.[k] === v);
+  const chosen = items.find((p) => optionNames.every((n) => sel[n]) && matches(p, sel));
+  const price = (p: Product) => (wholesale && Number(p.wholesale_price) > 0 ? Number(p.wholesale_price) : Number(p.sale_price));
+
+  return (
+    <div className="fixed inset-0 z-[55] flex flex-col justify-end">
+      <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={onClose} aria-hidden="true" />
+      <div className="relative max-h-[85vh] overflow-y-auto rounded-t-[32px] bg-surface px-5 pt-7 animate-slide-up" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1.25rem)' }}>
+        <h3 className="text-center text-[21px] font-bold text-ink">{name}</h3>
+        <div className="mt-5 space-y-4">
+          {optionNames.map((n) => {
+            const values = Array.from(new Set(items.map((p) => p.variant_attributes?.[n]).filter(Boolean))) as string[];
+            return (
+              <div key={n}>
+                <p className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-warm-gray">{n}</p>
+                <div className="flex flex-wrap gap-2">
+                  {values.map((v) => {
+                    const next = { ...sel, [n]: v };
+                    const available = items.some((p) => matches(p, next));
+                    const active = sel[n] === v;
+                    return (
+                      <button
+                        key={v}
+                        type="button"
+                        disabled={!available}
+                        onClick={() => setSel(active ? Object.fromEntries(Object.entries(sel).filter(([k]) => k !== n)) : next)}
+                        className={`h-11 min-w-[52px] rounded-xl px-4 text-[16px] font-semibold transition ${
+                          active ? 'bg-rose text-white' : 'bg-ink/[0.06] text-ink/80'
+                        } disabled:opacity-30`}
+                      >
+                        {v}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div className="mt-6 grid grid-cols-2 gap-3">
+          <button type="button" onClick={onClose} className="h-[58px] rounded-full bg-ink/[0.06] text-[17px] font-semibold text-ink/75">
+            Bekor qilish
+          </button>
+          <button
+            type="button"
+            disabled={!chosen}
+            onClick={() => chosen && onPick(chosen)}
+            className="h-[58px] rounded-full bg-rose text-[17px] font-semibold text-white disabled:opacity-40"
+          >
+            {chosen ? `${formatNumber(price(chosen))} UZS` : 'Tanlang'}
+          </button>
+        </div>
       </div>
     </div>
   );

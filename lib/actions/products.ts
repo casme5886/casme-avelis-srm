@@ -545,3 +545,153 @@ export async function listArchivedProductsAction() {
   if (error) throw new Error(error.message);
   return data;
 }
+
+// =====================================================================
+// VARIANTLAR (rang × o'lcham × ...): asosiy (ota) mahsulot + har bir
+// kombinatsiya alohida sotiladigan mahsulot (o'z SKU, shtrix-kod, narx,
+// qoldiq). Kassa, ombor va hisobotlar variantlar bilan oddiy mahsulot
+// kabi ishlaydi.
+// =====================================================================
+
+type VariantInput = {
+  attributes: Record<string, string>;
+  sku?: string;
+  barcode?: string;
+  salePrice: number;
+  costPrice: number;
+  quantity?: number;
+};
+
+export async function createProductWithVariantsAction(input: {
+  base: Omit<CreateProductInput, 'minQuantity' | 'warehouseId' | 'barcode'>;
+  options: { name: string; values: string[] }[];
+  variants: VariantInput[];
+  warehouseId?: string;
+}): Promise<{ id?: string; error?: string; created?: number }> {
+  const user = await requireRole(['admin', 'menejer']);
+  const supabase = await createClient();
+  if (!input.variants.length) return { error: 'Kamida bitta variant kerak' };
+  if (input.variants.length > 300) return { error: "Variantlar soni juda ko'p (300 tagacha)" };
+
+  const baseName = input.base.nameI18n.uz;
+  const { data: parent, error } = await supabase
+    .from('products')
+    .insert({
+      sku: input.base.sku?.trim() || generateSku(),
+      name_i18n: input.base.nameI18n,
+      description_i18n: input.base.descriptionI18n ?? {},
+      category_id: input.base.categoryId ?? null,
+      brand_id: input.base.brandId ?? null,
+      unit: input.base.unit ?? 'dona',
+      cost_price: input.base.costPrice,
+      sale_price: input.base.salePrice,
+      wholesale_price: input.base.wholesalePrice ?? 0,
+      primary_supplier_id: input.base.primarySupplierId ?? null,
+      is_variant_parent: true,
+      variant_options: input.options.filter((o) => o.name.trim() && o.values.length),
+    })
+    .select('id')
+    .single();
+  if (error || !parent) return { error: error?.message ?? 'Mahsulot yaratilmadi' };
+
+  if (input.warehouseId) await assertOwnWarehouse(supabase, user, input.warehouseId);
+
+  let created = 0;
+  const problems: string[] = [];
+  for (const v of input.variants) {
+    const label = Object.values(v.attributes).join(' / ');
+    const { data: child, error: cErr } = await supabase
+      .from('products')
+      .insert({
+        sku: v.sku?.trim() || generateSku(),
+        barcode: v.barcode?.trim() || null,
+        name_i18n: { uz: `${baseName} / ${label}` },
+        description_i18n: {},
+        category_id: input.base.categoryId ?? null,
+        brand_id: input.base.brandId ?? null,
+        unit: input.base.unit ?? 'dona',
+        cost_price: v.costPrice,
+        sale_price: v.salePrice,
+        wholesale_price: input.base.wholesalePrice ?? 0,
+        primary_supplier_id: input.base.primarySupplierId ?? null,
+        parent_id: parent.id,
+        variant_attributes: v.attributes,
+      })
+      .select('id')
+      .single();
+    if (cErr || !child) {
+      problems.push(`${label}: ${cErr?.message ?? 'xato'}`);
+      continue;
+    }
+    created++;
+    if (v.quantity && v.quantity > 0 && input.warehouseId) {
+      const { error: sErr } = await supabase.rpc('receive_stock_batch', {
+        p_product_id: child.id,
+        p_warehouse_id: input.warehouseId,
+        p_quantity: v.quantity,
+        p_cost_price: v.costPrice,
+        p_created_by: user.id,
+      });
+      if (sErr) problems.push(`${label} (qoldiq): ${sErr.message}`);
+    }
+  }
+
+  revalidatePath('/products');
+  revalidatePath('/warehouse/stock');
+  return { id: parent.id, created, error: problems.length ? problems.slice(0, 3).join('; ') : undefined };
+}
+
+/** Asosiy mahsulotning variantlari (qoldig'i bilan). */
+export async function listVariantsAction(parentId: string) {
+  await requireAuth();
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from('products')
+    .select('id, sku, barcode, name_i18n, sale_price, cost_price, variant_attributes, is_active, warehouse_stock(total_quantity)')
+    .eq('parent_id', parentId)
+    .is('deleted_at', null)
+    .order('created_at');
+  return ((data ?? []) as any[]).map((p) => ({
+    id: p.id as string,
+    sku: p.sku as string,
+    barcode: (p.barcode as string) ?? null,
+    salePrice: Number(p.sale_price),
+    attributes: (p.variant_attributes ?? {}) as Record<string, string>,
+    isActive: p.is_active !== false,
+    stock: ((p.warehouse_stock ?? []) as any[]).reduce((s, w) => s + Number(w.total_quantity || 0), 0),
+  }));
+}
+
+/** Mavjud asosiy mahsulotga yangi variant qo'shish. */
+export async function addVariantAction(input: {
+  parentId: string;
+  attributes: Record<string, string>;
+  sku?: string;
+  barcode?: string;
+  salePrice: number;
+}): Promise<{ error?: string }> {
+  await requireRole(['admin', 'menejer']);
+  const supabase = await createClient();
+  const { data: parent } = await supabase.from('products').select('*').eq('id', input.parentId).single();
+  if (!parent?.is_variant_parent) return { error: 'Asosiy mahsulot topilmadi' };
+  const label = Object.values(input.attributes).filter(Boolean).join(' / ');
+  if (!label) return { error: 'Xususiyatlarni kiriting' };
+  const { error } = await supabase.from('products').insert({
+    sku: input.sku?.trim() || generateSku(),
+    barcode: input.barcode?.trim() || null,
+    name_i18n: { uz: `${parent.name_i18n?.uz ?? ''} / ${label}` },
+    description_i18n: {},
+    category_id: parent.category_id,
+    brand_id: parent.brand_id,
+    unit: parent.unit,
+    cost_price: parent.cost_price,
+    sale_price: input.salePrice,
+    wholesale_price: parent.wholesale_price ?? 0,
+    parent_id: parent.id,
+    variant_attributes: input.attributes,
+  });
+  if (error) return { error: error.message };
+  revalidatePath(`/products/${parent.id}/edit`);
+  revalidatePath('/products');
+  return {};
+}

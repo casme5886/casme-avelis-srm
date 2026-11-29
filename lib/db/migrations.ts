@@ -290,4 +290,14 @@ end $$;
       grant execute on function public.current_tenant_id() to anon, authenticated, service_role;
     `,
   },
+  {
+    id: '2026-11-29-05-product-variants',
+    sql: `
+      alter table products add column if not exists parent_id uuid references products(id);
+      alter table products add column if not exists variant_attributes jsonb not null default '{}'::jsonb;
+      alter table products add column if not exists variant_options jsonb not null default '[]'::jsonb;
+      alter table products add column if not exists is_variant_parent boolean not null default false;
+      create index if not exists idx_products_parent on products(parent_id) where parent_id is not null;
+    `,
+  },
 ];

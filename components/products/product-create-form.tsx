@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { VariantBuilder, type VariantOption, type VariantRow } from '@/components/products/variant-builder';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { AlertTriangle, Barcode as BarcodeIcon, ImagePlus, Scale, Tag, X } from 'lucide-react';
-import { createProductAction, createCategoryAction, createBrandAction, findProductByBarcodeAction } from '@/lib/actions/products';
+import { createProductWithVariantsAction, createProductAction, createCategoryAction, createBrandAction, findProductByBarcodeAction } from '@/lib/actions/products';
 import { createSupplierAction } from '@/lib/actions/suppliers';
 import { receiveStockBatchAction } from '@/lib/actions/warehouse';
 import { uploadProductImageAction } from '@/lib/actions/product-images';
@@ -151,6 +152,11 @@ export function ProductCreateForm({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<string | null>(null);
+  // Variantlar (rang, o'lcham...)
+  const [variantsOn, setVariantsOn] = useState(false);
+  const [variantData, setVariantData] = useState<{ options: VariantOption[]; rows: VariantRow[] }>({ options: [], rows: [] });
+  const [skuInput, setSkuInput] = useState('');
+  const onVariantsChange = useCallback((d: { options: VariantOption[]; rows: VariantRow[] }) => setVariantData(d), []);
 
   useEffect(() => {
     const trimmed = barcode.trim();
@@ -217,6 +223,53 @@ export function ProductCreateForm({
     setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
   }
 
+  async function uploadImagesFor(productId: string) {
+      if (selectedFiles.length > 0) {
+        for (let i = 0; i < selectedFiles.length; i++) {
+          setUploadProgress(`${i + 1}/${selectedFiles.length}`);
+          const file = selectedFiles[i];
+          try {
+            if (file.type === 'image/svg+xml') {
+              const fd = new FormData();
+              fd.set('original', file);
+              fd.set('thumbSmall', file);
+              fd.set('thumbMedium', file);
+              fd.set('thumbLarge', file);
+              const buffer = await file.arrayBuffer();
+              const hash = await crypto.subtle.digest('SHA-256', buffer);
+              const contentHash = Array.from(new Uint8Array(hash))
+                .map((b) => b.toString(16).padStart(2, '0'))
+                .join('');
+              await uploadProductImageAction(productId, fd, {
+                contentHash,
+                width: 0,
+                height: 0,
+                blurDataUrl: '',
+              });
+            } else {
+              const processed = await processImageEnterprise(file, `${Date.now()}-${i}`);
+              const fd = new FormData();
+              fd.set('original', processed.original);
+              fd.set('thumbSmall', processed.thumbSmall);
+              fd.set('thumbMedium', processed.thumbMedium);
+              fd.set('thumbLarge', processed.thumbLarge);
+              await uploadProductImageAction(productId, fd, {
+                contentHash: processed.contentHash,
+                width: processed.width,
+                height: processed.height,
+                blurDataUrl: processed.blurDataUrl,
+              });
+            }
+          } catch {
+            // Bitta rasm muvaffaqiyatsiz bo'lsa ham davom etamiz —
+            // mahsulot allaqachon yaratilgan, tahrirlash sahifasida
+            // qayta urinish mumkin.
+          }
+        }
+      }
+
+  }
+
   async function handleSubmit(formData: FormData) {
     setSubmitError(null);
     setErrors({});
@@ -237,8 +290,46 @@ export function ProductCreateForm({
       return;
     }
 
+    const activeVariants = variantData.rows.filter((r) => r.enabled);
+    if (variantsOn && activeVariants.length === 0) {
+      setSubmitError("Variantlar uchun xususiyat qiymatlarini kiriting (masalan: Rang — Qora, Oq)");
+      return;
+    }
+
     setIsSubmitting(true);
     try {
+      if (variantsOn) {
+        const res = await createProductWithVariantsAction({
+          base: {
+            sku: sku || undefined,
+            nameI18n: { uz: nameUz },
+            descriptionI18n: { uz: (formData.get('description') as string) || '' },
+            categoryId: (formData.get('categoryId') as string) || undefined,
+            brandId: (formData.get('brandId') as string) || undefined,
+            unit: (formData.get('unit') as string) || 'dona',
+            costPrice: cost,
+            salePrice: sale,
+            wholesalePrice: wholesale,
+            primarySupplierId: (formData.get('primarySupplierId') as string) || undefined,
+          },
+          options: variantData.options,
+          variants: activeVariants.map((r) => ({
+            attributes: r.attributes,
+            sku: r.sku || undefined,
+            barcode: r.barcode || undefined,
+            salePrice: Number(r.salePrice) || sale,
+            costPrice: Number(r.costPrice) || cost,
+            quantity: Number(r.quantity) || 0,
+          })),
+          warehouseId: canAddInitialStock ? warehouseId || undefined : undefined,
+        });
+        if (!res.id) throw new Error(res.error ?? t('error_occurred'));
+        if (res.error) showToast(res.error, 'error');
+        await uploadImagesFor(res.id);
+        router.push(`/products/${res.id}/edit`);
+        return;
+      }
+
       const product = await createProductAction({
         sku: sku || undefined,
         barcode: barcode.trim() || undefined,
@@ -280,49 +371,7 @@ export function ProductCreateForm({
         }
       }
 
-      if (selectedFiles.length > 0) {
-        for (let i = 0; i < selectedFiles.length; i++) {
-          setUploadProgress(`${i + 1}/${selectedFiles.length}`);
-          const file = selectedFiles[i];
-          try {
-            if (file.type === 'image/svg+xml') {
-              const fd = new FormData();
-              fd.set('original', file);
-              fd.set('thumbSmall', file);
-              fd.set('thumbMedium', file);
-              fd.set('thumbLarge', file);
-              const buffer = await file.arrayBuffer();
-              const hash = await crypto.subtle.digest('SHA-256', buffer);
-              const contentHash = Array.from(new Uint8Array(hash))
-                .map((b) => b.toString(16).padStart(2, '0'))
-                .join('');
-              await uploadProductImageAction(product.id, fd, {
-                contentHash,
-                width: 0,
-                height: 0,
-                blurDataUrl: '',
-              });
-            } else {
-              const processed = await processImageEnterprise(file, `${Date.now()}-${i}`);
-              const fd = new FormData();
-              fd.set('original', processed.original);
-              fd.set('thumbSmall', processed.thumbSmall);
-              fd.set('thumbMedium', processed.thumbMedium);
-              fd.set('thumbLarge', processed.thumbLarge);
-              await uploadProductImageAction(product.id, fd, {
-                contentHash: processed.contentHash,
-                width: processed.width,
-                height: processed.height,
-                blurDataUrl: processed.blurDataUrl,
-              });
-            }
-          } catch {
-            // Bitta rasm muvaffaqiyatsiz bo'lsa ham davom etamiz —
-            // mahsulot allaqachon yaratilgan, tahrirlash sahifasida
-            // qayta urinish mumkin.
-          }
-        }
-      }
+      await uploadImagesFor(product.id);
 
       router.push(`/products/${product.id}/edit`);
     } catch (e) {
@@ -408,7 +457,7 @@ export function ProductCreateForm({
             </h2>
             <Field label={t('product_name_simple')} name="nameUz" error={errors.nameUz} required />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field label="SKU" name="sku" error={errors.sku} hint={t('sku_optional_hint')} />
+              <Field label="SKU" name="sku" error={errors.sku} hint={t('sku_optional_hint')} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSkuInput(e.target.value)} />
               <div>
                 <label htmlFor="barcode" className="mb-1 block text-sm font-medium text-ink">
                   {t('field_barcode')}
@@ -526,6 +575,30 @@ export function ProductCreateForm({
             </div>
 
             <Field label={t('field_min_stock')} name="minQuantity" type="number" hint={t('hint_optional')} />
+          </section>
+
+          <div className="h-px bg-ink/10" />
+
+          {/* ---- VARIANTLAR: rang, o'lcham va h.k. ---- */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-warm-gray">Variantlar</h2>
+                <p className="mt-1 text-[13px] text-warm-gray">Bitta mahsulotning rang, o'lcham kabi turlari bo'lsa yoqing — har biri alohida qoldiq va narx bilan.</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={variantsOn}
+                onClick={() => setVariantsOn((v) => !v)}
+                className={`inline-flex h-[31px] w-[51px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 ${variantsOn ? 'bg-rose' : 'bg-ink/[0.16]'}`}
+              >
+                <span className={`block h-[27px] w-[27px] rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.2)] transition-transform duration-200 ${variantsOn ? 'translate-x-[20px]' : 'translate-x-0'}`} />
+              </button>
+            </div>
+            {variantsOn && (
+              <VariantBuilder baseSku={skuInput.trim()} baseSale={salePrice} baseCost={costPrice} onChange={onVariantsChange} />
+            )}
           </section>
 
           <div className="h-px bg-ink/10" />

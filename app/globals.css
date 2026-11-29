@@ -148,3 +148,22 @@
 .dark textarea.bg-white::placeholder {
   color: #9ca3af;
 }
+
+/* Oyna ochiq — orqa fon qimirlamaydi (ScrollLockWatcher) */
+html.scroll-locked,
+html.scroll-locked body {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+html.scroll-locked body {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+}
+html.scroll-locked main {
+  overflow: hidden !important;
+}
+.fixed.inset-0,
+.fixed.inset-0 * {
+  overscroll-behavior: contain;
+}

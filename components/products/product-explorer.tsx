@@ -70,6 +70,7 @@ export function ProductExplorer({
   coverImages,
   canManage,
   stockByProduct,
+  variantCounts = {},
   lowStockProductIds,
   warehouses = [],
   suppliers = [],
@@ -81,6 +82,7 @@ export function ProductExplorer({
   coverImages: Record<string, CoverImage>;
   canManage: boolean;
   stockByProduct: Record<string, number>;
+  variantCounts?: Record<string, number>;
   lowStockProductIds: string[];
   warehouses?: { id: string; name: string }[];
   suppliers?: { id: string; name: string }[];
@@ -197,7 +199,9 @@ export function ProductExplorer({
         (p) =>
           p.name_i18n?.uz?.toLowerCase().includes(q) ||
           p.sku.toLowerCase().includes(q) ||
-          p.barcode?.toLowerCase().includes(q)
+          p.barcode?.toLowerCase().includes(q) ||
+          // Variant shtrix-kodi/SKU bo'yicha ham asosiy mahsulot topiladi
+          ((p as any).variantSearch as string | undefined)?.includes(q)
       );
     }
     if (pf.category) result = result.filter((p) => p.categories?.name === pf.category);
@@ -563,6 +567,11 @@ export function ProductExplorer({
                       <td className="px-4 py-2.5 font-data text-xs text-warm-gray">{p.sku}</td>
                       <td className="px-4 py-2.5 font-medium text-ink group-hover:text-rose">
                         {p.name_i18n?.uz ?? '—'}
+                        {variantCounts[p.id] ? (
+                          <span className="ml-2 inline-flex rounded-full bg-rose/[0.1] px-2 py-0.5 text-[11px] font-semibold text-rose">
+                            {variantCounts[p.id]} variant
+                          </span>
+                        ) : null}
                       </td>
                       <td className="px-4 py-2.5 text-warm-gray">{p.categories?.name ?? '—'}</td>
                       <td className="px-4 py-2.5 text-warm-gray">{p.brands?.name ?? '—'}</td>
@@ -645,6 +654,11 @@ export function ProductExplorer({
                           {formatNumber(Number(p.sale_price))}
                         </span>
                         <span className="text-xs text-warm-gray">so'm</span>
+                        {variantCounts[p.id] ? (
+                          <span className="ml-1 inline-flex items-center rounded-full bg-rose/[0.1] px-1.5 py-0.5 text-[10px] font-semibold text-rose">
+                            {variantCounts[p.id]} variant
+                          </span>
+                        ) : null}
                         {!p.is_active && (
                           <span className="ml-1">
                             <ProductStatusBadge isActive={p.is_active} />

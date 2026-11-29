@@ -7,6 +7,9 @@ import { listSuppliersAction } from '@/lib/actions/suppliers';
 import { listProductImagesAction } from '@/lib/actions/product-images';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { ProductEditForm } from '@/components/products/product-edit-form';
+import { VariantsPanel } from '@/components/products/variants-panel';
+import { listVariantsAction } from '@/lib/actions/products';
+import Link from 'next/link';
 import { ProductEditHeader } from '@/components/products/product-edit-header';
 import { redirect } from 'next/navigation';
 
@@ -28,9 +31,29 @@ export default async function EditProductPage({
 
   if (!user) redirect('/login');
 
+  const p = product as any;
+  const variants = p.is_variant_parent ? await listVariantsAction(id) : [];
+  const canManage = user.role === 'admin' || user.role === 'menejer';
+
   return (
     <div className="max-w-2xl space-y-6">
       <ProductEditHeader name={product.name_i18n.uz} sku={product.sku} productId={id} images={images} />
+
+      {p.parent_id && (
+        <Link href={`/products/${p.parent_id}/edit`} className="inline-flex items-center gap-1.5 rounded-full bg-rose/[0.08] px-3 py-1.5 text-[13px] font-medium text-rose">
+          ← Asosiy mahsulot · {Object.values(p.variant_attributes ?? {}).join(' / ')}
+        </Link>
+      )}
+
+      {p.is_variant_parent && (
+        <VariantsPanel
+          parentId={id}
+          options={(p.variant_options ?? []) as { name: string; values: string[] }[]}
+          variants={variants}
+          basePrice={Number(p.sale_price)}
+          canManage={canManage}
+        />
+      )}
 
       <ProductEditForm
         product={product}

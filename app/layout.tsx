@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { Inter, IBM_Plex_Mono } from 'next/font/google';
 import './globals.css';
 import { LanguageProvider } from '@/lib/i18n/language-context';
+import { ScrollLockWatcher } from '@/components/ui/scroll-lock-watcher';
 import { ConfirmHost } from '@/components/ui/confirm-dialog';
 
 // iOS uslubi: asosiy shrift — qurilmaning tizim shrifti (iPhone/Mac'da SF Pro).
@@ -55,6 +56,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <LanguageProvider>
           {children}
           <ConfirmHost />
+        <ScrollLockWatcher />
         </LanguageProvider>
       </body>
     </html>

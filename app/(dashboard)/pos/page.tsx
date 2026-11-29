@@ -50,8 +50,9 @@ export default async function PosPage() {
       getFrequentlySoldProductIdsAction().catch(() => []),
     ]);
 
-  const activeProducts = products.filter((p: any) => p.is_active);
-  const coverImages = await getCoverImagesForProductsAction(activeProducts.map((p: any) => p.id));
+  const activeProducts = products.filter((p: any) => p.is_active && !p.is_variant_parent);
+  const parentIds = Array.from(new Set(activeProducts.map((p: any) => p.parent_id).filter(Boolean)));
+  const coverImages = await getCoverImagesForProductsAction([...activeProducts.map((p: any) => p.id), ...parentIds]);
 
   return (
     <PosClient
@@ -59,7 +60,7 @@ export default async function PosPage() {
       initialShift={openShift}
       products={activeProducts.map((p: any) => ({
         ...p,
-        coverImageUrl: coverImages[p.id]?.url ?? null,
+        coverImageUrl: coverImages[p.id]?.url ?? (p.parent_id ? coverImages[p.parent_id]?.url : null) ?? null,
       }))}
       paymentMethods={paymentMethods}
       cashierName={user.fullName}
