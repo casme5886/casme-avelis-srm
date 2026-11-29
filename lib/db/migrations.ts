@@ -758,4 +758,160 @@ end $$;
       grant select, insert, update, delete on public.api_keys to service_role;
     `,
   },
+  {
+    // API: 'api' sotuv kanali (alohida migratsiya — enum qiymati shu tranzaksiyada ishlatilmaydi).
+    id: '2026-11-29-21-order-channel-api',
+    sql: `alter type public.order_channel add value if not exists 'api';`,
+  },
+  {
+    // API kengaytmasi: kalit cheklovlari, so'rovlar jurnali, webhooklar,
+    // tashqi buyurtma raqami — har biznes uchun alohida.
+    id: '2026-11-29-22-api-advanced',
+    sql: String.raw`
+      alter table public.api_keys add column if not exists resources text[];
+      alter table public.api_keys add column if not exists warehouse_ids uuid[];
+      alter table public.api_keys add column if not exists expires_at timestamptz;
+      alter table public.api_keys add column if not exists allowed_ips text[];
+
+      create table if not exists public.api_request_logs (
+        id bigserial primary key,
+        tenant_id uuid not null references public.tenants(id) on delete cascade,
+        key_id uuid references public.api_keys(id) on delete cascade,
+        method text not null,
+        path text not null,
+        status int not null,
+        ms int not null default 0,
+        ip text,
+        error text,
+        created_at timestamptz not null default now()
+      );
+      create index if not exists idx_api_logs_key on public.api_request_logs(key_id, created_at desc);
+      create index if not exists idx_api_logs_created on public.api_request_logs(created_at);
+      alter table public.api_request_logs enable row level security;
+      grant select, insert, update, delete on public.api_request_logs to service_role;
+      grant usage, select on sequence public.api_request_logs_id_seq to service_role;
+
+      create table if not exists public.webhook_endpoints (
+        id uuid primary key default gen_random_uuid(),
+        tenant_id uuid not null references public.tenants(id) on delete cascade,
+        url text not null,
+        secret text not null,
+        events text[] not null,
+        is_active boolean not null default true,
+        failure_streak int not null default 0,
+        last_status int,
+        last_error text,
+        last_sent_at timestamptz,
+        created_at timestamptz not null default now()
+      );
+      create index if not exists idx_webhook_endpoints_tenant on public.webhook_endpoints(tenant_id);
+      alter table public.webhook_endpoints enable row level security;
+      grant select, insert, update, delete on public.webhook_endpoints to service_role;
+
+      create table if not exists public.webhook_deliveries (
+        id uuid primary key default gen_random_uuid(),
+        tenant_id uuid not null references public.tenants(id) on delete cascade,
+        endpoint_id uuid not null references public.webhook_endpoints(id) on delete cascade,
+        event text not null,
+        ref jsonb not null default '{}'::jsonb,
+        dedupe_key text,
+        status text not null default 'pending' check (status in ('pending', 'sent', 'failed')),
+        attempts int not null default 0,
+        next_attempt_at timestamptz not null default now(),
+        response_status int,
+        error text,
+        created_at timestamptz not null default now(),
+        sent_at timestamptz
+      );
+      create index if not exists idx_webhook_deliveries_pending on public.webhook_deliveries(next_attempt_at) where status = 'pending';
+      create index if not exists idx_webhook_deliveries_endpoint on public.webhook_deliveries(endpoint_id, created_at desc);
+      create index if not exists idx_webhook_deliveries_dedupe on public.webhook_deliveries(endpoint_id, dedupe_key) where status = 'pending';
+      alter table public.webhook_deliveries enable row level security;
+      grant select, insert, update, delete on public.webhook_deliveries to service_role;
+
+      create or replace function public.enqueue_webhook(p_tenant uuid, p_event text, p_ref jsonb, p_dedupe text)
+      returns void language plpgsql security definer set search_path = public as $f$
+      begin
+        if p_tenant is null then return; end if;
+        insert into webhook_deliveries (tenant_id, endpoint_id, event, ref, dedupe_key)
+        select e.tenant_id, e.id, p_event, p_ref, p_dedupe
+        from webhook_endpoints e
+        where e.tenant_id = p_tenant and e.is_active and p_event = any(e.events)
+          and (p_dedupe is null or not exists (
+            select 1 from webhook_deliveries d
+            where d.endpoint_id = e.id and d.dedupe_key = p_dedupe and d.status = 'pending' and d.attempts = 0));
+      end $f$;
+
+      create or replace function public.trg_webhook_orders() returns trigger
+      language plpgsql security definer set search_path = public as $f$
+      begin
+        if tg_op = 'INSERT' then
+          perform enqueue_webhook(new.tenant_id, 'order.created', jsonb_build_object('order_id', new.id), null);
+        elsif new.status is distinct from old.status or new.payment_status is distinct from old.payment_status then
+          perform enqueue_webhook(new.tenant_id, 'order.updated', jsonb_build_object('order_id', new.id), 'o:' || new.id);
+        end if;
+        return null;
+      end $f$;
+      drop trigger if exists trg_webhook_orders on public.orders;
+      create trigger trg_webhook_orders after insert or update on public.orders
+        for each row execute function public.trg_webhook_orders();
+
+      create or replace function public.trg_webhook_stock() returns trigger
+      language plpgsql security definer set search_path = public as $f$
+      begin
+        if tg_op = 'INSERT' or new.total_quantity is distinct from old.total_quantity or new.reserved_quantity is distinct from old.reserved_quantity then
+          perform enqueue_webhook(new.tenant_id, 'stock.changed',
+            jsonb_build_object('product_id', new.product_id, 'warehouse_id', new.warehouse_id),
+            's:' || new.product_id || ':' || new.warehouse_id);
+        end if;
+        return null;
+      end $f$;
+      drop trigger if exists trg_webhook_stock on public.warehouse_stock;
+      create trigger trg_webhook_stock after insert or update on public.warehouse_stock
+        for each row execute function public.trg_webhook_stock();
+
+      create or replace function public.trg_webhook_products() returns trigger
+      language plpgsql security definer set search_path = public as $f$
+      begin
+        if tg_op = 'INSERT'
+          or new.sale_price is distinct from old.sale_price or new.wholesale_price is distinct from old.wholesale_price
+          or new.name_i18n is distinct from old.name_i18n or new.is_active is distinct from old.is_active
+          or new.sku is distinct from old.sku or new.barcode is distinct from old.barcode
+          or new.deleted_at is distinct from old.deleted_at or new.image_url is distinct from old.image_url then
+          perform enqueue_webhook(new.tenant_id, 'product.updated', jsonb_build_object('product_id', new.id), 'p:' || new.id);
+        end if;
+        return null;
+      end $f$;
+      drop trigger if exists trg_webhook_products on public.products;
+      create trigger trg_webhook_products after insert or update on public.products
+        for each row execute function public.trg_webhook_products();
+
+      -- Tashqi buyurtma raqami endi har biznes ichida noyob (oldin butun tizimda edi).
+      do $$
+      declare c text;
+      begin
+        for c in select conname from pg_constraint where conrelid = 'public.external_order_map'::regclass and contype = 'u' loop
+          execute format('alter table public.external_order_map drop constraint %I', c);
+        end loop;
+      end $$;
+      create unique index if not exists uq_external_order_map_tenant on public.external_order_map(tenant_id, channel, external_order_id);
+
+      -- create_order_core: tashqi raqam bo'yicha takrorni faqat o'z biznesi ichida qidiradi;
+      -- API buyurtmasida ombor tanlash (payload.warehouse_id).
+      do $$
+      declare def text; r record;
+      begin
+        for r in select p.oid from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'create_order_core' loop
+        def := pg_get_functiondef(r.oid);
+        def := replace(def,
+          'where channel = p_channel and external_order_id = p_external_order_id;',
+          'where channel = p_channel and external_order_id = p_external_order_id and tenant_id = current_tenant_id();');
+        def := replace(def,
+          'select id into v_warehouse_id from warehouses where is_active and tenant_id = current_tenant_id() limit 1;',
+          'select id into v_warehouse_id from warehouses where is_active and tenant_id = current_tenant_id() and (p_raw_webhook_payload->>''warehouse_id'' is null or id = (p_raw_webhook_payload->>''warehouse_id'')::uuid) order by created_at limit 1;');
+        execute def;
+        end loop;
+      end $$;
+    `,
+  },
 ];

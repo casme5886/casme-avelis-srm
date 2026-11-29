@@ -5,5 +5,5 @@ export const dynamic = 'force-dynamic';
 
 export default async function ApiSettingsPage() {
   const data = await listApiKeysAction();
-  return <ApiView enabled={data.enabled} keys={data.keys} />;
+  return <ApiView data={data} />;
 }

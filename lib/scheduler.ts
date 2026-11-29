@@ -117,6 +117,13 @@ export function startScheduler() {
   if (!process.env.CRON_SECRET) process.env.CRON_SECRET = Array.from(globalThis.crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
 
   let last = '';
+  // Webhooklar: har 20 soniyada navbatdagilarni yuboramiz.
+  setInterval(() => {
+    import('@/lib/api/webhooks')
+      .then((m) => m.deliverWebhooks())
+      .catch((e) => console.error('[webhooks]', e instanceof Error ? e.message : e));
+  }, 20_000);
+
   setInterval(() => {
     const d = new Date();
     const stamp = `${d.getUTCHours()}:${d.getUTCMinutes()}`;
@@ -126,6 +133,11 @@ export function startScheduler() {
       if (j.hour === d.getUTCHours() && j.minute === d.getUTCMinutes()) void runJob(j.path);
     }
     if (d.getUTCMinutes() % 5 === 0) void monitorTick();
+    if (d.getUTCMinutes() === 15) {
+      import('@/lib/api/webhooks')
+        .then((m) => m.cleanupApiLogs())
+        .catch(() => undefined);
+    }
   }, 20_000);
   void ensureTelegramWebhook();
   // Migratsiyalar tugashini kutib, eski mijoz tugmalarini olib tashlaymiz.
