@@ -1,6 +1,6 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { callTelegramApi, sendTelegramMessage } from './client';
+import { callTelegramApi, sendTelegramMessage, answerCallbackQuery, editTelegramMessage } from './client';
 
 // =====================================================================
 // MIJOZLAR UCHUN BOT: do'konda ro'yxatga olingan xaridor telefon
@@ -16,6 +16,8 @@ const BTN_CONTACT = '📱 Raqamni yuborish';
 const BTN_MALE = '👨 Erkak';
 const BTN_FEMALE = '👩 Ayol';
 const BTN_SKIP = "⏭ O'tkazib yuborish";
+const GENDER_KB = { inline_keyboard: [[{ text: BTN_MALE, callback_data: 'cg:erkak' }, { text: BTN_FEMALE, callback_data: 'cg:ayol' }]] };
+const SKIP_KB = { inline_keyboard: [[{ text: BTN_SKIP, callback_data: 'cb:skip' }]] };
 
 /** QR ichidagi matn: do'kon skaneri shu prefiksni taniydi. */
 export const CUSTOMER_QR_PREFIX = 'MERKO-C:';
@@ -212,56 +214,73 @@ export async function handleCustomerText(chatId: number, text: string, username?
       return true;
     }
     await saveProfile(chatId, { full_name: name, step: 'gender' });
-    await sendTelegramMessage(chatId, '<b>3/4.</b> Jinsingizni tanlang:', {
-      replyMarkup: { keyboard: [[{ text: BTN_MALE }, { text: BTN_FEMALE }]], resize_keyboard: true, one_time_keyboard: true },
-    });
+    await sendTelegramMessage(chatId, '<b>3/4.</b> Jinsingizni tanlang:', { replyMarkup: GENDER_KB });
     return true;
   }
 
   if (p.step === 'gender') {
     const g = text === BTN_MALE ? 'erkak' : text === BTN_FEMALE ? 'ayol' : null;
-    if (!g) {
-      await sendTelegramMessage(chatId, 'Pastdagi tugmalardan birini tanlang:', {
-        replyMarkup: { keyboard: [[{ text: BTN_MALE }, { text: BTN_FEMALE }]], resize_keyboard: true, one_time_keyboard: true },
-      });
-      return true;
-    }
-    await saveProfile(chatId, { gender: g, step: 'birth' });
-    await sendTelegramMessage(
-      chatId,
-      "<b>4/4.</b> Tug'ilgan sanangiz (ixtiyoriy) — tug'ilgan kuningizda do'konlar sovg'a bonus berishi mumkin 🎂\n\nShunday yozing: <b>15.03.1995</b>",
-      { replyMarkup: { keyboard: [[{ text: BTN_SKIP }]], resize_keyboard: true, one_time_keyboard: true } }
-    );
+    if (!g) await sendTelegramMessage(chatId, 'Yuqoridagi tugmalardan birini tanlang:', { replyMarkup: GENDER_KB });
+    else await applyGender(chatId, g);
     return true;
   }
 
   if (p.step === 'birth') {
-    let birth: string | null = null;
-    if (text !== BTN_SKIP) {
-      const m = text.trim().match(/^(\d{1,2})[./\-\s](\d{1,2})[./\-\s](\d{4})$/);
-      const d = m ? new Date(Date.UTC(+m[3], +m[2] - 1, +m[1])) : null;
-      const ok = d && d.getUTCDate() === +m![1] && +m![3] >= 1920 && d < new Date();
-      if (!ok) {
-        await sendTelegramMessage(chatId, "Sana noto'g'ri. Masalan: <b>15.03.1995</b> — yoki «O'tkazib yuborish»ni bosing.", {
-          replyMarkup: { keyboard: [[{ text: BTN_SKIP }]], resize_keyboard: true, one_time_keyboard: true },
-        });
-        return true;
-      }
-      birth = d!.toISOString().slice(0, 10);
+    if (text === BTN_SKIP) {
+      await finishRegistration(chatId, p, null, username);
+      return true;
     }
-    const token = p.qr_token ?? newToken();
-    await saveProfile(chatId, { birth_date: birth, step: 'done', qr_token: token });
-    const linked = p.phone ? await linkExistingByPhone(chatId, p.phone, username) : 0;
-    await sendTelegramMessage(
-      chatId,
-      `✅ Ro'yxatdan o'tdingiz!` + (linked ? `\n\nSiz allaqachon ${linked} ta do'kon mijozisiz — bonus va xaridlaringiz shu yerda.` : ''),
-      { replyMarkup: customerKeyboard() }
-    );
-    await setMenuButton(chatId, 'Kabinet', `${appUrl()}/c`);
-    await sendMyQr(chatId, { ...p, birth_date: birth, step: 'done', qr_token: token });
+    const m = text.trim().match(/^(\d{1,2})[./\-\s](\d{1,2})[./\-\s](\d{4})$/);
+    const d = m ? new Date(Date.UTC(+m[3], +m[2] - 1, +m[1])) : null;
+    const ok = d && d.getUTCDate() === +m![1] && +m![3] >= 1920 && d < new Date();
+    if (!ok) {
+      await sendTelegramMessage(chatId, "Sana noto'g'ri. Masalan: <b>15.03.1995</b> — yoki «O'tkazib yuborish»ni bosing.", { replyMarkup: SKIP_KB });
+      return true;
+    }
+    await finishRegistration(chatId, p, d!.toISOString().slice(0, 10), username);
     return true;
   }
   return false;
+}
+
+async function applyGender(chatId: number, g: 'erkak' | 'ayol') {
+  await saveProfile(chatId, { gender: g, step: 'birth' });
+  await sendTelegramMessage(
+    chatId,
+    "<b>4/4.</b> Tug'ilgan sanangiz (ixtiyoriy) — tug'ilgan kuningizda do'konlar sovg'a bonus berishi mumkin 🎂\n\nShunday yozing: <b>15.03.1995</b>",
+    { replyMarkup: SKIP_KB }
+  );
+}
+
+async function finishRegistration(chatId: number, p: TgProfile, birth: string | null, username?: string | null) {
+  const token = p.qr_token ?? newToken();
+  await saveProfile(chatId, { birth_date: birth, step: 'done', qr_token: token });
+  const linked = p.phone ? await linkExistingByPhone(chatId, p.phone, username) : 0;
+  await sendTelegramMessage(
+    chatId,
+    `✅ Ro'yxatdan o'tdingiz!` + (linked ? `\n\nSiz allaqachon ${linked} ta do'kon mijozisiz — bonus va xaridlaringiz shu yerda.` : ''),
+    { replyMarkup: customerKeyboard() }
+  );
+  await setMenuButton(chatId, 'Kabinet', `${appUrl()}/c`);
+  await sendMyQr(chatId, { ...p, birth_date: birth, step: 'done', qr_token: token });
+}
+
+/** Xabar ostidagi (inline) tugmalar: jins tanlash va sanani o'tkazib yuborish. */
+export async function handleCustomerCallback(q: { id: string; data?: string; chatId: number; messageId?: number; messageText?: string; username?: string }) {
+  if (!q.data?.startsWith('cg:') && q.data !== 'cb:skip') return false;
+  await answerCallbackQuery(q.id);
+  const p = await getProfile(q.chatId);
+  const done = (label: string) =>
+    q.messageId ? editTelegramMessage(q.chatId, q.messageId, `${q.messageText ?? ''}\n\n<b>${label}</b>`, { parseMode: 'HTML' }) : null;
+  if (q.data.startsWith('cg:') && p?.step === 'gender') {
+    const g = q.data === 'cg:ayol' ? 'ayol' : 'erkak';
+    await done(g === 'ayol' ? BTN_FEMALE : BTN_MALE);
+    await applyGender(q.chatId, g);
+  } else if (q.data === 'cb:skip' && p?.step === 'birth') {
+    await done(BTN_SKIP);
+    await finishRegistration(q.chatId, p, null, q.username);
+  }
+  return true;
 }
 
 /** Do'konchi QR ni skanerlaganda: profil ma'lumotlari (token bo'yicha). */

@@ -42,7 +42,18 @@ export async function POST(request: NextRequest) {
     // (callback_query — inline tugmalar — keyingi bosqichda).
     // Mijoz telefon raqamini yubordi (kontakt tugmasi)
     const anyMsg = message as any;
-    if (anyMsg?.contact && message?.chat?.id) {
+    const cq = (update as any).callback_query;
+    if (cq?.message?.chat?.id) {
+      const { handleCustomerCallback } = await import('@/lib/telegram/customers');
+      await handleCustomerCallback({
+        id: cq.id,
+        data: cq.data,
+        chatId: cq.message.chat.id,
+        messageId: cq.message.message_id,
+        messageText: cq.message.text,
+        username: cq.from?.username,
+      });
+    } else if (anyMsg?.contact && message?.chat?.id) {
       const { handleContact } = await import('@/lib/telegram/customers');
       await handleContact(message.chat.id, anyMsg.contact, anyMsg.from?.id, anyMsg.from?.username);
     } else if (message?.text && message.chat?.id) {
