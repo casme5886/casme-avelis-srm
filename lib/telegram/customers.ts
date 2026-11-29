@@ -17,7 +17,42 @@ const BTN_MALE = '👨 Erkak';
 const BTN_FEMALE = '👩 Ayol';
 const BTN_SKIP = "⏭ O'tkazib yuborish";
 const GENDER_KB = { inline_keyboard: [[{ text: BTN_MALE, callback_data: 'cg:erkak' }, { text: BTN_FEMALE, callback_data: 'cg:ayol' }]] };
-const SKIP_KB = { inline_keyboard: [[{ text: BTN_SKIP, callback_data: 'cb:skip' }]] };
+const MONTHS = ['Yan', 'Fev', 'Mar', 'Apr', 'May', 'Iyun', 'Iyul', 'Avg', 'Sen', 'Okt', 'Noy', 'Dek'];
+const BIRTH_TEXT = "<b>4/4.</b> Tug'ilgan sanangiz (ixtiyoriy) — tug'ilgan kuningizda do'konlar sovg'a bonus berishi mumkin 🎂";
+
+type Btn = { text: string; callback_data: string };
+const chunk = (a: Btn[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
+const skipRow: Btn[] = [{ text: BTN_SKIP, callback_data: 'cb:skip' }];
+
+/** Sana tanlash tugmalari: o'n yillik → yil → oy → kun. */
+function birthKeyboard(level: 'dec' | 'year' | 'month' | 'day', v?: string) {
+  const now = new Date().getFullYear();
+  let rows: Btn[][] = [];
+  let hint = '';
+  if (level === 'dec') {
+    hint = 'Tug\'ilgan yilingiz qaysi oraliqda?';
+    const decs: Btn[] = [];
+    for (let d = 1950; d <= now - 10; d += 10) decs.push({ text: `${d}–${Math.min(d + 9, now)}`, callback_data: `bd:y:${d}` });
+    rows = chunk(decs.reverse(), 2);
+  } else if (level === 'year') {
+    const d = +v!;
+    hint = 'Yilni tanlang:';
+    const ys: Btn[] = [];
+    for (let y = d; y <= Math.min(d + 9, now); y++) ys.push({ text: String(y), callback_data: `bd:m:${y}` });
+    rows = [...chunk(ys, 5), [{ text: '⬅️ Orqaga', callback_data: 'bd:dec' }]];
+  } else if (level === 'month') {
+    hint = `${v} — oyni tanlang:`;
+    const ms = MONTHS.map((m, i) => ({ text: m, callback_data: `bd:d:${v}-${String(i + 1).padStart(2, '0')}` }));
+    rows = [...chunk(ms, 4), [{ text: '⬅️ Orqaga', callback_data: `bd:y:${Math.floor(+v! / 10) * 10}` }]];
+  } else {
+    const [y, m] = v!.split('-').map(Number);
+    hint = `${MONTHS[m - 1]} ${y} — kunni tanlang:`;
+    const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const ds = Array.from({ length: days }, (_, i) => ({ text: String(i + 1), callback_data: `bd:ok:${v}-${String(i + 1).padStart(2, '0')}` }));
+    rows = [...chunk(ds, 7), [{ text: '⬅️ Orqaga', callback_data: `bd:m:${y}` }]];
+  }
+  return { text: `${BIRTH_TEXT}\n\n${hint}`, markup: { inline_keyboard: [...rows, skipRow] } };
+}
 
 /** QR ichidagi matn: do'kon skaneri shu prefiksni taniydi. */
 export const CUSTOMER_QR_PREFIX = 'MERKO-C:';
@@ -234,7 +269,8 @@ export async function handleCustomerText(chatId: number, text: string, username?
     const d = m ? new Date(Date.UTC(+m[3], +m[2] - 1, +m[1])) : null;
     const ok = d && d.getUTCDate() === +m![1] && +m![3] >= 1920 && d < new Date();
     if (!ok) {
-      await sendTelegramMessage(chatId, "Sana noto'g'ri. Masalan: <b>15.03.1995</b> — yoki «O'tkazib yuborish»ni bosing.", { replyMarkup: SKIP_KB });
+      const kb = birthKeyboard('dec');
+      await sendTelegramMessage(chatId, "Sanani yuqoridagi tugmalardan tanlang 👇\n\n" + kb.text, { replyMarkup: kb.markup });
       return true;
     }
     await finishRegistration(chatId, p, d!.toISOString().slice(0, 10), username);
@@ -245,11 +281,8 @@ export async function handleCustomerText(chatId: number, text: string, username?
 
 async function applyGender(chatId: number, g: 'erkak' | 'ayol') {
   await saveProfile(chatId, { gender: g, step: 'birth' });
-  await sendTelegramMessage(
-    chatId,
-    "<b>4/4.</b> Tug'ilgan sanangiz (ixtiyoriy) — tug'ilgan kuningizda do'konlar sovg'a bonus berishi mumkin 🎂\n\nShunday yozing: <b>15.03.1995</b>",
-    { replyMarkup: SKIP_KB }
-  );
+  const kb = birthKeyboard('dec');
+  await sendTelegramMessage(chatId, kb.text, { replyMarkup: kb.markup });
 }
 
 async function finishRegistration(chatId: number, p: TgProfile, birth: string | null, username?: string | null) {
@@ -267,7 +300,7 @@ async function finishRegistration(chatId: number, p: TgProfile, birth: string | 
 
 /** Xabar ostidagi (inline) tugmalar: jins tanlash va sanani o'tkazib yuborish. */
 export async function handleCustomerCallback(q: { id: string; data?: string; chatId: number; messageId?: number; messageText?: string; username?: string }) {
-  if (!q.data?.startsWith('cg:') && q.data !== 'cb:skip') return false;
+  if (!q.data?.startsWith('cg:') && !q.data?.startsWith('bd:') && q.data !== 'cb:skip') return false;
   await answerCallbackQuery(q.id);
   const p = await getProfile(q.chatId);
   const done = (label: string) =>
@@ -276,8 +309,18 @@ export async function handleCustomerCallback(q: { id: string; data?: string; cha
     const g = q.data === 'cg:ayol' ? 'ayol' : 'erkak';
     await done(g === 'ayol' ? BTN_FEMALE : BTN_MALE);
     await applyGender(q.chatId, g);
+  } else if (q.data.startsWith('bd:') && p?.step === 'birth' && q.messageId) {
+    const [, lvl, val] = q.data.split(':');
+    if (lvl === 'ok') {
+      const [y, m, d] = val.split('-').map(Number);
+      await editTelegramMessage(q.chatId, q.messageId, `${BIRTH_TEXT}\n\n<b>🎂 ${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}.${y}</b>`);
+      await finishRegistration(q.chatId, p, val, q.username);
+    } else {
+      const kb = birthKeyboard(lvl === 'y' ? 'year' : lvl === 'm' ? 'month' : lvl === 'd' ? 'day' : 'dec', val);
+      await editTelegramMessage(q.chatId, q.messageId, kb.text, { replyMarkup: kb.markup });
+    }
   } else if (q.data === 'cb:skip' && p?.step === 'birth') {
-    await done(BTN_SKIP);
+    if (q.messageId) await editTelegramMessage(q.chatId, q.messageId, `${BIRTH_TEXT}\n\n<b>${BTN_SKIP}</b>`);
     await finishRegistration(q.chatId, p, null, q.username);
   }
   return true;
