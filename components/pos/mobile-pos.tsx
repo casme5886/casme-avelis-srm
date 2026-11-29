@@ -655,7 +655,12 @@ export function MobilePos({
                   <div key={pm.id} className="relative">
                     <button
                       type="button"
-                      onClick={() => setPayFor(pm.code)}
+                      onClick={() => {
+                        // Oddiy rejim: usul tanlanadi va butun summa shu usulga yoziladi.
+                        // Aralash to'lovda — summani kiritish varag'i ochiladi.
+                        if (mixed) setPayFor(pm.code);
+                        else setAmounts({ [pm.code]: total });
+                      }}
                       className={`flex min-h-[108px] w-full flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-3 transition active:scale-[0.98] ${
                         active ? 'bg-rose/[0.12]' : 'bg-ink/[0.05]'
                       }`}
