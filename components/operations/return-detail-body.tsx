@@ -49,7 +49,7 @@ export function ReturnDetailBody({ ret }: { ret: any }) {
             <>
               <Row
                 label={t('refunded_amount')}
-                value={`${formatNumber(Number(ret.refund_amount))} so'm`}
+                value={`${formatNumber(Number(ret.refund_amount))} ${t('som')}`}
                 mono
               />
               <p className="text-xs text-warm-gray">{t('refund_note')}</p>

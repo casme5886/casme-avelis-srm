@@ -6,12 +6,13 @@ import { z } from 'zod';
 import { findOrderForReturnAction } from '@/lib/actions/operations';
 import { processReturnAction } from '@/lib/actions/warehouse';
 import { useTranslation } from '@/lib/i18n/language-context';
+import type { TranslationKey } from '@/lib/i18n/translations';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 
 const returnSchema = z.object({
-  quantity: z.coerce.number().positive('miqdor musbat bo\'lishi kerak'),
-  reason: z.string().min(3, 'sabab kamida 3 belgi bo\'lishi kerak'),
+  quantity: z.coerce.number().positive('v_qty_pos'),
+  reason: z.string().min(3, 'v_reason_min3'),
   refundAmount: z.coerce.number().min(0).default(0),
 });
 
@@ -83,7 +84,7 @@ export function ReturnCreateForm() {
     const parsed = returnSchema.safeParse(raw);
     if (!parsed.success) {
       const fieldErrors: Record<string, string> = {};
-      parsed.error.errors.forEach((e) => (fieldErrors[e.path[0] as string] = e.message));
+      parsed.error.errors.forEach((e) => (fieldErrors[e.path[0] as string] = t(e.message as TranslationKey)));
       setFormErrors(fieldErrors);
       return;
     }
@@ -120,7 +121,7 @@ export function ReturnCreateForm() {
               type="text"
               value={orderNumber}
               onChange={(e) => setOrderNumber(e.target.value)}
-              placeholder="masalan POS-000123"
+              placeholder={`${t('eg_prefix')} POS-000123`}
               className="flex-1 rounded border border-ink/10 px-3 py-2 text-sm font-data outline-none focus:border-rose"
             />
             <Button variant="secondary" onClick={handleSearch} disabled={isSearching}>

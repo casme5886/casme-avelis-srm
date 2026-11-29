@@ -32,6 +32,20 @@ function autoSku(): string {
   return `SKU-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
 }
 
+const UNIT_ALIASES: Record<string, string> = {
+  dona: 'dona', 'шт': 'dona', 'шт.': 'dona', 'штука': 'dona', pcs: 'dona', pc: 'dona', piece: 'dona',
+  kg: 'kg', 'кг': 'kg', kilogram: 'kg',
+  litr: 'litr', l: 'litr', 'л': 'litr', 'литр': 'litr', liter: 'litr', litre: 'litr',
+  metr: 'metr', m: 'metr', 'м': 'metr', 'метр': 'metr', meter: 'metr',
+  quti: 'quti', 'коробка': 'quti', 'упак': 'quti', box: 'quti',
+  flakon: 'flakon', 'флакон': 'flakon', bottle: 'flakon',
+};
+/** Birlik nomini (uz/ru/en) tizim kodiga keltiradi. */
+function normUnit(u?: string): string {
+  const k = (u ?? '').trim().toLowerCase();
+  return UNIT_ALIASES[k] ?? 'dona';
+}
+
 export async function importProductsAction(input: {
   rows: ImportProductRow[];
   warehouseId: string;
@@ -101,7 +115,7 @@ export async function importProductsAction(input: {
         description_i18n: {},
         category_id: await catId(r.category),
         brand_id: await brandId(r.brand),
-        unit: r.unit || 'dona',
+        unit: normUnit(r.unit),
         cost_price: r.costPrice ?? 0,
         sale_price: r.salePrice,
         wholesale_price: r.wholesalePrice ?? 0,

@@ -202,7 +202,7 @@ export function PosReceipt({
           <div className="space-y-1 py-2">
             <div className="flex items-baseline justify-between">
               <span className="text-xs text-warm-gray">{t('total_to_pay')}</span>
-              <span className="font-display text-2xl font-bold print:text-base">{formatNumber(total)} so'm</span>
+              <span className="font-display text-2xl font-bold print:text-base">{formatNumber(total)} {t('som')}</span>
             </div>
             <div className="flex justify-between text-xs text-warm-gray">
               <span>{t('total_vat_label')}</span>

@@ -10,6 +10,7 @@ import { ProductEditForm } from '@/components/products/product-edit-form';
 import { VariantsPanel } from '@/components/products/variants-panel';
 import { listVariantsAction } from '@/lib/actions/products';
 import Link from 'next/link';
+import { T } from '@/components/i18n/t-text';
 import { ProductEditHeader } from '@/components/products/product-edit-header';
 import { redirect } from 'next/navigation';
 
@@ -41,7 +42,7 @@ export default async function EditProductPage({
 
       {p.parent_id && (
         <Link href={`/products/${p.parent_id}/edit`} className="inline-flex items-center gap-1.5 rounded-full bg-rose/[0.08] px-3 py-1.5 text-[13px] font-medium text-rose">
-          ← Asosiy mahsulot · {Object.values(p.variant_attributes ?? {}).join(' / ')}
+          ← <T k="parent_product" /> · {Object.values(p.variant_attributes ?? {}).join(' / ')}
         </Link>
       )}
 

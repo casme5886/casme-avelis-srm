@@ -40,7 +40,7 @@ export function PromotionsPageBody({
 
   function discountValueLabel(p: any) {
     if (p.mechanism === 'percent_discount' && p.discount_percent) return `${p.discount_percent}%`;
-    if (p.mechanism === 'fixed_discount' && p.discount_amount) return `${formatNumber(Number(p.discount_amount))} so'm`;
+    if (p.mechanism === 'fixed_discount' && p.discount_amount) return `${formatNumber(Number(p.discount_amount))} ${t('som')}`;
     if (p.mechanism === 'buy_x_get_y' && p.buy_quantity && p.get_quantity) {
       return `${p.buy_quantity}+${p.get_quantity}`;
     }

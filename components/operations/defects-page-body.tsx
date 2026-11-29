@@ -47,7 +47,7 @@ export function DefectsPageBody({
           <h1 className="font-display text-2xl font-medium">{t('defects_title')}</h1>
           <p className="text-sm text-warm-gray">
             {pagination.total} {t('records_word')} — {t('page_loss_label')}:{' '}
-            <span className="font-data text-amber">{formatNumber(totalCostLoss)} so'm</span>
+            <span className="font-data text-amber">{formatNumber(totalCostLoss)} {t('som')}</span>
           </p>
         </div>
         <Link href="/defects/new">

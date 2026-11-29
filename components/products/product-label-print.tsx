@@ -94,6 +94,7 @@ function ProductLabel({
   price: number;
   barcodeValue: string;
 }) {
+  const { t } = useTranslation();
   const svgRef = useRef<SVGSVGElement>(null);
 
   useEffect(() => {
@@ -115,7 +116,7 @@ function ProductLabel({
   return (
     <div className="flex flex-col items-center gap-0.5 rounded border border-ink/10 p-2 text-center">
       <p className="line-clamp-1 w-full text-[10px] font-medium text-ink">{name}</p>
-      <p className="font-data text-xs font-bold text-ink">{formatNumber(price)} so'm</p>
+      <p className="font-data text-xs font-bold text-ink">{formatNumber(price)} {t('som')}</p>
       <svg ref={svgRef} />
       <p className="font-data text-[9px] text-warm-gray">{sku}</p>
     </div>

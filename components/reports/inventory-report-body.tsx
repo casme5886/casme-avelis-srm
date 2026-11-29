@@ -64,7 +64,7 @@ export function InventoryReportBody({
           <h1 className="font-display text-2xl font-medium">{t('warehouse_stock_title')}</h1>
           <p className="text-sm text-warm-gray">
             {t('total_valuation_cost')}:{' '}
-            <span className="font-data font-medium">{formatNumber(totalValuation)} so'm</span>
+            <span className="font-data font-medium">{formatNumber(totalValuation)} {t('som')}</span>
           </p>
         </div>
         <ExportButtons filename="ombor-hisoboti" data={exportData} />

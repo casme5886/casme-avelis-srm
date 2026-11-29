@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslation } from '@/lib/i18n/language-context';
 import { useToast } from '@/lib/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
@@ -15,6 +16,7 @@ const toneClasses = {
  * (mobil ekranda — pastda, kenglik bo'yicha).
  */
 export function Toaster() {
+  const { t } = useTranslation();
   const { toasts, dismissToast } = useToast();
 
   if (toasts.length === 0) return null;
@@ -33,7 +35,7 @@ export function Toaster() {
           <span>{toast.message}</span>
           <button
             onClick={() => dismissToast(toast.id)}
-            aria-label="Yopish"
+            aria-label={t('close')}
             className="shrink-0 opacity-70 hover:opacity-100"
           >
             ✕

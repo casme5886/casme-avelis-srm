@@ -108,7 +108,7 @@ export function ProductFilterSheet({
         <button
           type="button"
           onClick={() => (picker ? (setPicker(null), setPickerSearch('')) : onClose())}
-          aria-label="Orqaga"
+          aria-label={t('back')}
           className="flex h-11 w-11 items-center justify-center text-rose"
         >
           <ChevronLeft size={28} />

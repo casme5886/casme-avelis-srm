@@ -56,7 +56,7 @@ export function AccountingBody({
               .map(([channel, profit]: any) => (
                 <div key={channel} className="flex justify-between text-sm">
                   <span className="capitalize">{channel}</span>
-                  <span className="font-data font-medium text-sage">{formatNumber(profit)} so'm</span>
+                  <span className="font-data font-medium text-sage">{formatNumber(profit)} {t('som')}</span>
                 </div>
               ))}
           </CardContent>

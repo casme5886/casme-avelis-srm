@@ -73,7 +73,7 @@ export function SupplierQuickViewDrawer({ supplierId, onClose }: { supplierId: s
             <div className="rounded-lg border border-ink/10 p-3">
               <p className="text-xs text-warm-gray">{t('our_debt_short')}</p>
               <p className="font-data text-lg font-medium text-amber">
-                {formatNumber(Number(supplier.total_debt))} so'm
+                {formatNumber(Number(supplier.total_debt))} {t('som')}
               </p>
             </div>
 

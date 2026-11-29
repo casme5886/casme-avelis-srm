@@ -86,12 +86,12 @@ export function PosPaymentScreen({
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-warm-gray">{t('total_to_pay')}</p>
-              <p className="font-display text-3xl font-medium">{formatNumber(total)} so'm</p>
+              <p className="font-display text-3xl font-medium">{formatNumber(total)} {t('som')}</p>
             </div>
             <div className="text-right">
               <p className="text-sm text-warm-gray">{t('amount_due')}</p>
               <p className={`font-display text-3xl font-medium ${remaining > 0.01 ? 'text-ink' : 'text-sage'}`}>
-                {formatNumber(Math.max(remaining, 0))} so'm
+                {formatNumber(Math.max(remaining, 0))} {t('som')}
               </p>
             </div>
           </div>

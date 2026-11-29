@@ -40,7 +40,7 @@ export function CustomersHeader({
             render={(open, busy) => (
               <Button variant="secondary" onClick={open} disabled={busy}>
                 <QrIcon size={16} />
-                <span className="ml-1.5">QR orqali</span>
+                <span className="ml-1.5">{t('cq_by_qr')}</span>
               </Button>
             )}
           />

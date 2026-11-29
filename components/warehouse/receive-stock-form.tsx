@@ -456,7 +456,7 @@ export function ReceiveStockForm({
               <>
                 <div className="flex items-center justify-between border-t border-ink/10 pt-3 text-sm font-medium">
                   <span>{t('total_cost_label')}</span>
-                  <span className="font-data text-base">{formatNumber(totalCost)} so'm</span>
+                  <span className="font-data text-base">{formatNumber(totalCost)} {t('som')}</span>
                 </div>
 
                 {submitError && <p className="text-sm text-red-700">{submitError}</p>}

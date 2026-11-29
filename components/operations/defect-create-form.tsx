@@ -6,12 +6,13 @@ import { z } from 'zod';
 import { findProductBySkuAction } from '@/lib/actions/products';
 import { processDefectAction } from '@/lib/actions/warehouse';
 import { useTranslation } from '@/lib/i18n/language-context';
+import type { TranslationKey } from '@/lib/i18n/translations';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 
 const defectSchema = z.object({
-  quantity: z.coerce.number().positive('miqdor musbat bo\'lishi kerak'),
-  reason: z.string().min(3, 'sabab kamida 3 belgi bo\'lishi kerak'),
+  quantity: z.coerce.number().positive('v_qty_pos'),
+  reason: z.string().min(3, 'v_reason_min3'),
 });
 
 type Product = { id: string; sku: string; name_i18n: { uz: string }; cost_price: number };
@@ -64,7 +65,7 @@ export function DefectCreateForm({ warehouses }: { warehouses: Warehouse[] }) {
     });
     if (!parsed.success) {
       const fieldErrors: Record<string, string> = {};
-      parsed.error.errors.forEach((e) => (fieldErrors[e.path[0] as string] = e.message));
+      parsed.error.errors.forEach((e) => (fieldErrors[e.path[0] as string] = t(e.message as TranslationKey)));
       setFormErrors(fieldErrors);
       return;
     }
@@ -95,7 +96,7 @@ export function DefectCreateForm({ warehouses }: { warehouses: Warehouse[] }) {
               type="text"
               value={sku}
               onChange={(e) => setSku(e.target.value)}
-              placeholder="masalan CR-001"
+              placeholder={`${t('eg_prefix')} CR-001`}
               className="flex-1 rounded border border-ink/10 px-3 py-2 text-sm font-data outline-none focus:border-rose"
             />
             <Button variant="secondary" onClick={handleSearch} disabled={isSearching}>
@@ -148,7 +149,7 @@ export function DefectCreateForm({ warehouses }: { warehouses: Warehouse[] }) {
                 <input
                   type="text"
                   name="reason"
-                  placeholder="masalan: qadoq shikastlangan"
+                  placeholder={t('defect_reason_ph')}
                   className="w-full rounded border border-ink/10 px-3 py-2 text-sm outline-none focus:border-rose"
                 />
                 {formErrors.reason && <p className="mt-1 text-xs text-red-700">{formErrors.reason}</p>}

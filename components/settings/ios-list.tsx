@@ -1,18 +1,20 @@
 'use client';
 
+import { useTranslation } from '@/lib/i18n/language-context';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 /** iOS uslubidagi sahifa sarlavhasi: chapda ‹ orqaga, o'rtada nom. */
 export function SubpageHeader({ title, backHref, right }: { title: string; backHref?: string; right?: React.ReactNode }) {
+  const { t } = useTranslation();
   const router = useRouter();
   return (
     <div className="-mx-4 -mt-4 mb-3 flex items-center rounded-b-3xl bg-surface px-2 py-3 shadow-sm sm:mx-0 sm:mt-0 sm:rounded-3xl">
       <button
         type="button"
         onClick={() => (backHref ? router.push(backHref) : router.back())}
-        aria-label="Orqaga"
+        aria-label={t('back')}
         className="flex h-11 w-11 items-center justify-center text-rose"
       >
         <ChevronLeft size={28} />

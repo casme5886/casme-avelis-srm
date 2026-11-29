@@ -96,13 +96,13 @@ export function CustomerDetailBody({
             <div className="flex justify-between">
               <span className="text-warm-gray">{t('debt')}</span>
               <span className="font-data font-medium text-amber">
-                {formatNumber(Number(customer.total_debt))} so'm
+                {formatNumber(Number(customer.total_debt))} {t('som')}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-warm-gray">{t('bonus')} balans</span>
+              <span className="text-warm-gray">{t('bonus')} {t('balance_word')}</span>
               <span className="font-data font-medium text-sage">
-                {formatNumber(Number(customer.bonus_balance))} so'm
+                {formatNumber(Number(customer.bonus_balance))} {t('som')}
               </span>
             </div>
             {customer.loyalty_tiers && (

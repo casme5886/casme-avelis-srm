@@ -82,7 +82,7 @@ export function SettingsHub({
 
       {isSuperadmin && (
         <SettingsGroup>
-          <SettingsRow href="/superadmin" icon={<ShieldCheck size={24} />} title="Merko admin panel" subtitle="Mijozlar, tariflar, obunalar" />
+          <SettingsRow href="/superadmin" icon={<ShieldCheck size={24} />} title="Merko admin panel" subtitle={t('admin_panel_sub')} />
         </SettingsGroup>
       )}
 

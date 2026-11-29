@@ -20,9 +20,9 @@ const ROLE_KEY: Record<string, TranslationKey> = {
 
 const formSchema = z.object({
   // ✅ Endi EMAIL emas, TELEFON RAQAMI orqali kirish tizimi ishlatiladi.
-  phone: z.string().refine(isValidLoginPhone, 'telefon raqami noto\'g\'ri formatda (kamida 9 ta raqam)'),
-  password: z.string().min(8, 'parol kamida 8 belgi bo\'lishi kerak'),
-  fullName: z.string().min(2, 'ism kamida 2 belgi bo\'lishi kerak'),
+  phone: z.string().refine(isValidLoginPhone, 'v_phone_bad'),
+  password: z.string().min(8, 'v_pass_min8'),
+  fullName: z.string().min(2, 'v_name_min2'),
 });
 
 export function EmployeeCreateForm({ branches }: { branches: Option[] }) {
@@ -83,7 +83,7 @@ export function EmployeeCreateForm({ branches }: { branches: Option[] }) {
     const parsed = formSchema.safeParse(raw);
     if (!parsed.success) {
       const fieldErrors: Record<string, string> = {};
-      parsed.error.errors.forEach((e) => (fieldErrors[e.path[0] as string] = e.message));
+      parsed.error.errors.forEach((e) => (fieldErrors[e.path[0] as string] = t(e.message as TranslationKey)));
       setErrors(fieldErrors);
       return;
     }

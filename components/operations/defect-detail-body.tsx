@@ -24,7 +24,7 @@ export function DefectDetailBody({ defect, movements }: { defect: any; movements
           <Row label="SKU" value={defect.products?.sku} mono />
           <Row label={t('quantity')} value={defect.quantity} mono />
           <Row label={t('reason')} value={defect.reason ?? '—'} />
-          <Row label={t('lost_amount')} value={`${formatNumber(Number(defect.cost_loss))} so'm`} mono />
+          <Row label={t('lost_amount')} value={`${formatNumber(Number(defect.cost_loss))} ${t('som')}`} mono />
           <Row label={t('date_col')} value={formatDateTime(defect.created_at)} />
         </CardContent>
       </Card>

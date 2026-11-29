@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslation } from '@/lib/i18n/language-context';
 import { useState } from 'react';
 import { QrCode } from 'lucide-react';
 import { BarcodeScannerModal } from '@/components/products/barcode-scanner-modal';
@@ -18,6 +19,7 @@ export function CustomerQrScan({
   onAdded: (c: QrCustomer, created: boolean) => void;
   render: (open: () => void, busy: boolean) => React.ReactNode;
 }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -25,7 +27,7 @@ export function CustomerQrScan({
   async function handle(code: string) {
     if (busy) return;
     if (!code.trim().startsWith('MERKO-C:')) {
-      setErr("Bu Merko mijoz QR kodi emas");
+      setErr(t('cq_not_merko'));
       return;
     }
     setBusy(true);
@@ -49,7 +51,7 @@ export function CustomerQrScan({
         setErr(null);
         setOpen(true);
       }, busy)}
-      <BarcodeScannerModal open={open} onClose={() => setOpen(false)} onDetected={handle} continuous title="Mijoz QR kodi" />
+      <BarcodeScannerModal open={open} onClose={() => setOpen(false)} onDetected={handle} continuous title={t('cq_title')} />
       {open && err && (
         <div className="fixed inset-x-4 bottom-8 z-[200] rounded-2xl bg-danger px-4 py-3 text-center text-[15px] font-medium text-white shadow-lg">{err}</div>
       )}

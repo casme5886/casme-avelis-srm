@@ -189,7 +189,7 @@ export function OrderDetailBody({
                   {t('total')}
                 </td>
                 <td className="px-4 py-3 text-right font-data">
-                  {formatNumber(Number(order.total_amount))} so'm
+                  {formatNumber(Number(order.total_amount))} {t('som')}
                 </td>
               </tr>
             </tfoot>
@@ -232,7 +232,7 @@ export function OrderDetailBody({
             })}
             <li className="flex items-center justify-between px-4 py-3 font-medium">
               <span>{t('total')}</span>
-              <span className="font-data">{formatNumber(Number(order.total_amount))} so'm</span>
+              <span className="font-data">{formatNumber(Number(order.total_amount))} {t('som')}</span>
             </li>
           </ul>
         </Card>
@@ -246,7 +246,7 @@ export function OrderDetailBody({
             {order.payments.map((p: any) => (
               <div key={p.id} className="flex justify-between text-sm">
                 <span className="capitalize">{p.payment_type}</span>
-                <span className="font-data">{formatNumber(Number(p.amount))} so'm</span>
+                <span className="font-data">{formatNumber(Number(p.amount))} {t('som')}</span>
               </div>
             ))}
             {order.refunds.length > 0 && (
@@ -255,7 +255,7 @@ export function OrderDetailBody({
                 {order.refunds.map((r: any) => (
                   <div key={r.id} className="flex justify-between text-sm text-red-700">
                     <span>{r.reason ?? t('refund_word')}</span>
-                    <span className="font-data">−{formatNumber(Number(r.amount))} so'm</span>
+                    <span className="font-data">−{formatNumber(Number(r.amount))} {t('som')}</span>
                   </div>
                 ))}
               </div>

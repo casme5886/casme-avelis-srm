@@ -1,6 +1,7 @@
 import { LanguageSwitcher } from '@/components/layout/language-switcher';
 import { headers } from 'next/headers';
 import { MerkoLogo } from '@/components/brand/merko-logo';
+import { T } from '@/components/i18n/t-text';
 import { getTenantByHost, hostToSlug, ADMIN_SUBDOMAIN } from '@/lib/tenant/server';
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
@@ -26,9 +27,15 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
         </div>
         {children}
         <p className="mt-6 text-center text-[12px] leading-relaxed text-warm-gray">
-          Kirish orqali siz{' '}
-          <a href="/oferta" className="text-rose">ommaviy oferta</a> va{' '}
-          <a href="/privacy" className="text-rose">maxfiylik siyosati</a> shartlariga rozilik bildirasiz.
+          <T k="auth_consent_1" />{' '}
+          <a href="/oferta" className="text-rose">
+            <T k="auth_offer" />
+          </a>{' '}
+          <T k="auth_and" />{' '}
+          <a href="/privacy" className="text-rose">
+            <T k="auth_privacy" />
+          </a>
+          <T k="auth_consent_2" />
         </p>
       </div>
     </div>

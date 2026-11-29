@@ -15,6 +15,7 @@ import {
 } from '@/lib/actions/products';
 import { createSupplierAction } from '@/lib/actions/suppliers';
 import { useTranslation } from '@/lib/i18n/language-context';
+import type { TranslationKey } from '@/lib/i18n/translations';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -24,7 +25,7 @@ import type { UserRole } from '@/lib/auth/get-current-user';
 import { formatNumber } from '@/lib/utils/format';
 
 const basicInfoSchema = z.object({
-  nameUz: z.string().min(2, 'nom kamida 2 belgi bo\'lishi kerak'),
+  nameUz: z.string().min(2, 'v_title_min2'),
   categoryId: z.string().optional(),
   brandId: z.string().optional(),
   costPrice: z.coerce.number().min(0),
@@ -109,7 +110,7 @@ export function ProductEditForm({
     if (!parsed.success) {
       const fieldErrors: Record<string, string> = {};
       parsed.error.errors.forEach((e) => {
-        fieldErrors[e.path[0] as string] = e.message;
+        fieldErrors[e.path[0] as string] = t(e.message as TranslationKey);
       });
       setErrors(fieldErrors);
       return;
@@ -385,7 +386,7 @@ function PriceSection({ product, role }: { product: Product; role: UserRole }) {
       <CardHeader className="flex items-center justify-between">
         <CardTitle>{t('sale_price')}</CardTitle>
         <Badge tone="accent" className="font-data text-base">
-          {formatNumber(Number(product.sale_price))} so'm
+          {formatNumber(Number(product.sale_price))} {t('som')}
         </Badge>
       </CardHeader>
       <CardContent>

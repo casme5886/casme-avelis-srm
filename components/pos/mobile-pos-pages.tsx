@@ -145,7 +145,7 @@ export function CustomerPage({
               className="flex w-full items-center gap-3 border-t border-ink/[0.06] px-5 py-4 text-[17px] font-medium text-rose"
             >
               <QrIcon size={24} />
-              Mijoz QR kodini skanerlash
+              {t('cq_scan')}
             </button>
           )}
         />

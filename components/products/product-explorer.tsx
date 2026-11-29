@@ -653,7 +653,7 @@ export function ProductExplorer({
                         <span className="font-data text-sm font-semibold text-rose">
                           {formatNumber(Number(p.sale_price))}
                         </span>
-                        <span className="text-xs text-warm-gray">so'm</span>
+                        <span className="text-xs text-warm-gray">{t('som')}</span>
                         {variantCounts[p.id] ? (
                           <span className="ml-1 inline-flex items-center rounded-full bg-rose/[0.1] px-1.5 py-0.5 text-[10px] font-semibold text-rose">
                             {variantCounts[p.id]} variant

@@ -411,7 +411,7 @@ export function MobilePos({
                           <Thumb url={h.cover} alt={h.name} size={48} />
                           <div className="min-w-0 flex-1">
                             <p className="line-clamp-2 text-[15px] font-semibold leading-snug text-ink">{h.name}</p>
-                            <p className="text-[13px] font-medium text-rose">{h.items.length} ta variant — tanlang</p>
+                            <p className="text-[13px] font-medium text-rose">{h.items.length} {t('pos_variants_pick')}</p>
                           </div>
                           <ChevronRight size={20} className="shrink-0 text-ink/30" />
                         </button>
@@ -823,7 +823,7 @@ export function MobilePos({
               >
                 <PauseCircle size={22} className="shrink-0 text-rose" />
                 <span className="flex-1 truncate">{h.label}</span>
-                <span className="text-[15px] text-warm-gray">{h.count} ta</span>
+                <span className="text-[15px] text-warm-gray">{h.count} {t('pcs_short')}</span>
               </button>
             ))
           )}
@@ -1107,6 +1107,7 @@ function VariantPickerSheet({
   onClose: () => void;
   onPick: (p: Product) => void;
 }) {
+  const { t } = useTranslation();
   const optionNames = Array.from(new Set(items.flatMap((p) => Object.keys(p.variant_attributes ?? {}))));
   const [sel, setSel] = useState<Record<string, string>>({});
   const matches = (p: Product, s: Record<string, string>) => Object.entries(s).every(([k, v]) => p.variant_attributes?.[k] === v);
@@ -1150,7 +1151,7 @@ function VariantPickerSheet({
         </div>
         <div className="mt-6 grid grid-cols-2 gap-3">
           <button type="button" onClick={onClose} className="h-[58px] rounded-full bg-ink/[0.06] text-[17px] font-semibold text-ink/75">
-            Bekor qilish
+            {t('cancel_btn')}
           </button>
           <button
             type="button"

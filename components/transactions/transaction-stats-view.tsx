@@ -68,7 +68,7 @@ export function TransactionStatsView({
       <div className="flex items-center rounded-b-3xl bg-surface px-2 py-3 shadow-sm sm:rounded-3xl">
         <Link
           href={`/transactions?from=${from}&to=${to}`}
-          aria-label="Orqaga"
+          aria-label={t('back')}
           className="flex h-10 w-10 items-center justify-center text-rose"
         >
           <ChevronLeft size={26} />

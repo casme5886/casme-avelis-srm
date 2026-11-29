@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslation } from '@/lib/i18n/language-context';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { MerkoLogo, MerkoMark } from '@/components/brand/merko-logo';
@@ -21,6 +22,7 @@ export function SidebarShell({
   fullName: string;
   companyName?: string | null;
 }) {
+  const { t } = useTranslation();
   const [collapsed, setCollapsed] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -52,7 +54,7 @@ export function SidebarShell({
           {companyName && <span className="mt-2 block truncate text-xs text-warm-gray">{companyName}</span>}
         </Link>
         {isCollapsed && (
-          <Link href="/dashboard" aria-label="Bosh sahifa" className="mx-auto">
+          <Link href="/dashboard" aria-label={t('home_link')} className="mx-auto">
             <MerkoMark height={26} />
           </Link>
         )}
@@ -70,13 +72,13 @@ export function SidebarShell({
 
         <button
           onClick={toggle}
-          aria-label={isCollapsed ? 'Menyuni kengaytirish' : 'Menyuni yig\'ish'}
+          aria-label={isCollapsed ? t('open_menu') : t('collapse_menu')}
           className={`flex h-9 items-center gap-2 rounded-lg text-warm-gray transition-colors hover:bg-ink/5 hover:text-ink ${
             isCollapsed ? 'w-9 justify-center' : 'w-full justify-start px-2'
           }`}
         >
           {isCollapsed ? <ChevronsRight size={18} /> : <ChevronsLeft size={18} />}
-          {!isCollapsed && <span className="text-xs font-medium">Yig'ish</span>}
+          {!isCollapsed && <span className="text-xs font-medium">{t('collapse')}</span>}
         </button>
       </div>
     </aside>

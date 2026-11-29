@@ -48,7 +48,7 @@ export function CustomerDetailActions({
     try {
       const result = await payCustomerDebtAction({ customerId, amount: amt, paymentType });
       setSuccess(
-        `${formatNumber(result.out_amount_applied)} so'm ${t('accepted_label')}. ${t('remaining_debt_label')}: ${formatNumber(result.out_remaining_customer_debt)} so'm`
+        `${formatNumber(result.out_amount_applied)} so'm ${t('accepted_label')}. ${t('remaining_debt_label')}: ${formatNumber(result.out_remaining_customer_debt)} ${t('som')}`
       );
       setAmount('');
       router.refresh();

@@ -89,6 +89,7 @@ function PriceField({
   required?: boolean;
   hint?: string;
 }) {
+  const { t } = useTranslation();
   return (
     <div>
       <label htmlFor={name} className="mb-1 block text-sm font-medium text-ink">
@@ -105,7 +106,7 @@ function PriceField({
           className={`${INPUT_CLASS} pr-12 font-data`}
         />
         <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-warm-gray">
-          so'm
+          {t('som')}
         </span>
       </div>
       {hint && !error && <p className="mt-1 text-xs text-warm-gray">{hint}</p>}
@@ -282,9 +283,9 @@ export function ProductCreateForm({
     const minQuantity = formData.get('minQuantity') ? Number(formData.get('minQuantity')) : undefined;
 
     const fieldErrors: Record<string, string> = {};
-    if (!nameUz || nameUz.length < 2) fieldErrors.nameUz = 'nom kamida 2 belgi bo\'lishi kerak';
-    if (!Number.isFinite(cost) || cost < 0) fieldErrors.costPrice = 'tannarxni to\'g\'ri kiriting';
-    if (!Number.isFinite(sale) || sale < 0) fieldErrors.salePrice = 'sotuv narxini to\'g\'ri kiriting';
+    if (!nameUz || nameUz.length < 2) fieldErrors.nameUz = t('v_title_min2');
+    if (!Number.isFinite(cost) || cost < 0) fieldErrors.costPrice = t('v_cost_bad');
+    if (!Number.isFinite(sale) || sale < 0) fieldErrors.salePrice = t('v_sale_bad');
     if (Object.keys(fieldErrors).length > 0) {
       setErrors(fieldErrors);
       return;

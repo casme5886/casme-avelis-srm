@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { ErrorState } from '@/components/ui/error-state';
+import { useTranslation } from '@/lib/i18n/language-context';
 
 /**
  * ✅ SENIOR REVIEW FIX: avval Server Component'da chiqqan xato Next'ning
@@ -17,6 +18,7 @@ export default function DashboardError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const { t } = useTranslation();
   useEffect(() => {
     // Production'da bu yerga Sentry/monitoring integratsiyasi qo'shiladi
     // (PRODUCTION_DEPLOY_GUIDE.md'dagi "Monitoring" bo'limiga qarang).
@@ -27,13 +29,13 @@ export default function DashboardError({
     <div className="flex min-h-[60vh] items-center justify-center">
       <div className="w-full max-w-md">
         <ErrorState
-          message={error.message || 'Kutilmagan xato yuz berdi. Sahifani qayta yuklab ko\'ring.'}
+          message={error.message && !/Server Components|digest/i.test(error.message) ? error.message : t('unexpected_error')}
         />
         <button
           onClick={reset}
           className="mt-4 w-full rounded bg-rose px-4 py-2 text-sm font-medium text-white hover:bg-rose/90"
         >
-          Qayta urinish
+          {t('retry')}
         </button>
       </div>
     </div>

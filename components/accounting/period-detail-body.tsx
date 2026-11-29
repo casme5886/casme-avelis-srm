@@ -74,7 +74,7 @@ export function PeriodDetailBody({
               .map(([channel, profit]: any) => (
                 <div key={channel} className="flex justify-between text-sm">
                   <span className="capitalize">{channel}</span>
-                  <span className="font-data font-medium text-sage">{formatNumber(profit)} so'm</span>
+                  <span className="font-data font-medium text-sage">{formatNumber(profit)} {t('som')}</span>
                 </div>
               ))}
           </CardContent>
@@ -120,11 +120,12 @@ export function PeriodDetailBody({
 }
 
 function Row({ label, value, bold }: { label: string; value: number; bold?: boolean }) {
+  const { t } = useTranslation();
   return (
     <div className="flex justify-between">
       <span className="text-warm-gray">{label}</span>
       <span className={`font-data ${bold ? 'font-semibold' : 'font-medium'}`}>
-        {formatNumber(value)} so'm
+        {formatNumber(value)} {t('som')}
       </span>
     </div>
   );

@@ -33,7 +33,7 @@ export function IssueGiftCardForm() {
 
   return (
     <form action={handleSubmit} className="space-y-4">
-      <Field label={t('code')} name="code" hint="masalan GIFT-2026-0001" required />
+      <Field label={t('code')} name="code" hint={`${t('eg_prefix')} GIFT-2026-0001`} required />
       <Field label={t('initial_balance')} name="initialBalance" type="number" required />
       <Field label={t('expires_at')} name="expiresAt" type="datetime-local" hint={t('hint_optional')} />
 

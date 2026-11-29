@@ -326,7 +326,7 @@ function FilterSheet({
         <button
           type="button"
           onClick={picker ? () => setPicker(null) : onClose}
-          aria-label="Orqaga"
+          aria-label={t('back')}
           className="flex h-10 w-10 items-center justify-center text-rose"
         >
           <ChevronLeft size={26} />

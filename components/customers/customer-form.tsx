@@ -5,14 +5,15 @@ import { useRouter } from 'next/navigation';
 import { z } from 'zod';
 import { createCustomerAction, updateCustomerAction } from '@/lib/actions/customers';
 import { useTranslation } from '@/lib/i18n/language-context';
+import type { TranslationKey } from '@/lib/i18n/translations';
 import { Button } from '@/components/ui/button';
 import { Field, SelectField, type Option } from '@/components/products/form-fields';
 
 const phoneRegex = /^\+?[0-9]{9,15}$/;
 
 const formSchema = z.object({
-  fullName: z.string().min(2, 'ism kamida 2 belgi bo\'lishi kerak'),
-  phone: z.string().regex(phoneRegex, 'telefon: +998901234567 formatida'),
+  fullName: z.string().min(2, 'v_name_min2'),
+  phone: z.string().regex(phoneRegex, 'v_phone_fmt'),
   address: z.string().optional(),
   tierId: z.string().optional(),
 });
@@ -57,7 +58,7 @@ export function CustomerForm({
     if (!parsed.success) {
       const fieldErrors: Record<string, string> = {};
       parsed.error.errors.forEach((e) => {
-        fieldErrors[e.path[0] as string] = e.message;
+        fieldErrors[e.path[0] as string] = t(e.message as TranslationKey);
       });
       setErrors(fieldErrors);
       return;

@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslation } from '@/lib/i18n/language-context';
 import { useRef, useEffect } from 'react';
 import { useFocusTrap } from '@/lib/hooks/use-focus-trap';
 import { useSwipeToClose } from '@/lib/hooks/use-swipe-to-close';
@@ -18,6 +19,7 @@ export function Modal({
   children: React.ReactNode;
   size?: 'sm' | 'md' | 'lg';
 }) {
+  const { t } = useTranslation();
   const panelRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
 
@@ -69,7 +71,7 @@ export function Modal({
             <h2 className="font-display text-[19px] font-semibold text-ink">{title}</h2>
             <button
               onClick={onClose}
-              aria-label="Yopish"
+              aria-label={t('close')}
               className="flex h-8 w-8 items-center justify-center rounded-full bg-ink/[0.08] text-ink/60 hover:bg-ink/[0.12]"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">

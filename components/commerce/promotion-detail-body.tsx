@@ -40,7 +40,7 @@ export function PromotionDetailBody({ promo }: { promo: any }) {
           <Row label={t('mechanism_short')} value={MECHANISM_KEY[promo.mechanism] ? t(MECHANISM_KEY[promo.mechanism]) : promo.mechanism} />
           {promo.discount_percent && <Row label={t('discount_percent')} value={`${promo.discount_percent}%`} />}
           {promo.discount_amount && (
-            <Row label={t('discount_amount')} value={`${formatNumber(Number(promo.discount_amount))} so'm`} />
+            <Row label={t('discount_amount')} value={`${formatNumber(Number(promo.discount_amount))} ${t('som')}`} />
           )}
           {promo.buy_quantity && (
             <Row

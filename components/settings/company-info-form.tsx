@@ -74,8 +74,8 @@ export function CompanyInfoForm({ settings }: { settings: Settings }) {
             defaultValue={settings.default_currency ?? 'UZS'}
             className="w-full rounded border border-ink/10 bg-white px-3 py-2 text-sm outline-none focus:border-rose"
           >
-            <option value="UZS">UZS — O'zbek so'mi</option>
-            <option value="USD">USD — AQSh dollari</option>
+            <option value="UZS">{t('cur_uzs')}</option>
+            <option value="USD">{t('cur_usd')}</option>
           </select>
         </div>
       </div>

@@ -118,7 +118,7 @@ export function OrderQuickViewDrawer({ orderId, onClose }: { orderId: string | n
               </ul>
               <div className="mt-2 flex justify-between border-t border-ink/10 pt-2 text-sm font-medium">
                 <span>{t('pos_total')}</span>
-                <span className="font-data">{formatNumber(Number(order.total_amount))} so'm</span>
+                <span className="font-data">{formatNumber(Number(order.total_amount))} {t('som')}</span>
               </div>
             </div>
 

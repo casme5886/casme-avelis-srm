@@ -319,7 +319,7 @@ export function PosClient({
     }
     setCustomer({ id: r.customer.id, fullName: r.customer.full_name, phone: r.customer.phone, bonusBalance: r.customer.bonus_balance });
     playScanBeep();
-    showToast(r.created ? `Yangi mijoz qo'shildi: ${r.customer.full_name}` : `Mijoz: ${r.customer.full_name}`, 'success');
+    showToast((r.created ? t('pos_new_customer_added') : t('pos_customer_picked')).replace('{name}', r.customer.full_name), 'success');
   }
 
   const applyCustomerQrRef = useRef(applyCustomerQr);
@@ -509,7 +509,7 @@ export function PosClient({
         setPaidAmount('');
         showToast(`${t('pos_receipt_label')} №${result.out_order_number} ${t('pos_receipt_created')}`, 'success');
         for (const r of result.loyaltyRewards ?? []) {
-          showToast(`🎉 ${r.name}: mijoz sovg'a oldi${r.bonus > 0 ? ` (+${formatNumber(r.bonus)} bonus)` : ''}${r.note ? ` — ${r.note}` : ''}`, 'success');
+          showToast(`${t('pos_loyalty_reward').replace('{card}', r.name)}${r.bonus > 0 ? ` (+${formatNumber(r.bonus)})` : ''}${r.note ? ` — ${r.note}` : ''}`, 'success');
         }
         router.refresh();
       } catch (e) {
@@ -571,7 +571,7 @@ export function PosClient({
       setPromoCode('');
       showToast(`${t('pos_receipt_label')} №${result.out_order_number} ${t('pos_receipt_created')}`, 'success');
       for (const r of result.loyaltyRewards ?? []) {
-        showToast(`🎉 ${r.name}: mijoz sovg'a oldi${r.bonus > 0 ? ` (+${formatNumber(r.bonus)} bonus)` : ''}${r.note ? ` — ${r.note}` : ''}`, 'success');
+        showToast(`${t('pos_loyalty_reward').replace('{card}', r.name)}${r.bonus > 0 ? ` (+${formatNumber(r.bonus)})` : ''}${r.note ? ` — ${r.note}` : ''}`, 'success');
       }
       router.refresh();
       return true;
@@ -640,12 +640,12 @@ export function PosClient({
             <div className="space-y-1 text-sm">
               <div className="flex justify-between">
                 <span className="text-warm-gray">{t('expected_col')}</span>
-                <span className="font-data">{formatNumber(closeShiftResult.expectedCash)} so'm</span>
+                <span className="font-data">{formatNumber(closeShiftResult.expectedCash)} {t('som')}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-warm-gray">{t('difference_label')}</span>
                 <span className={`font-data font-medium ${closeShiftResult.difference === 0 ? 'text-sage' : 'text-amber'}`}>
-                  {formatNumber(closeShiftResult.difference)} so'm
+                  {formatNumber(closeShiftResult.difference)} {t('som')}
                 </span>
               </div>
             </div>
@@ -917,7 +917,7 @@ export function PosClient({
                         ? Number(p.wholesale_price)
                         : Number(p.sale_price)
                     )}{' '}
-                    so'm
+                    {t('som')}
                   </p>
                 </div>
               </button>
@@ -1043,7 +1043,7 @@ export function PosClient({
                         }`}
                         style={{ MozAppearance: 'textfield' }}
                       />
-                      <span className="text-xs text-warm-gray">so'm</span>
+                      <span className="text-xs text-warm-gray">{t('som')}</span>
                     </div>
                   </div>
 
@@ -1157,7 +1157,7 @@ export function PosClient({
                           discountMode === 'amount' ? 'bg-rose text-white shadow-sm' : 'bg-surface text-ink hover:bg-rose-soft/40'
                         }`}
                       >
-                        so'm
+                        {t('som')}
                       </button>
                     </div>
                   </div>
@@ -1376,25 +1376,25 @@ export function PosClient({
                     <>
                       <div className="flex items-center justify-between text-sm text-warm-gray">
                         <span>{t('subtotal_label')}</span>
-                        <span className="font-data">{formatNumber(subtotal)} so'm</span>
+                        <span className="font-data">{formatNumber(subtotal)} {t('som')}</span>
                       </div>
                       {discountAmount > 0 && (
                         <div className="flex items-center justify-between text-sm text-amber">
                           <span>{t('discount_label')}</span>
-                          <span className="font-data">-{formatNumber(discountAmount)} so'm</span>
+                          <span className="font-data">-{formatNumber(discountAmount)} {t('som')}</span>
                         </div>
                       )}
                       {bonusUsed > 0 && (
                         <div className="flex items-center justify-between text-sm text-sage">
                           <span>{t('bonus_used_label')}</span>
-                          <span className="font-data">-{formatNumber(bonusUsed)} so'm</span>
+                          <span className="font-data">-{formatNumber(bonusUsed)} {t('som')}</span>
                         </div>
                       )}
                     </>
                   )}
                   <div className="flex items-center justify-between font-medium">
                     <span>{t('pos_total')}</span>
-                    <span className="font-data text-lg">{formatNumber(total)} so'm</span>
+                    <span className="font-data text-lg">{formatNumber(total)} {t('som')}</span>
                   </div>
                 </div>
 

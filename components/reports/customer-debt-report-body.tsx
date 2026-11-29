@@ -80,7 +80,7 @@ export function CustomerDebtReportBody({
           <h1 className="font-display text-2xl font-medium">{t('customer_debt_title')}</h1>
           <p className="text-sm text-warm-gray">
             {t('total_debt_label')}:{' '}
-            <span className="font-data font-medium text-amber">{formatNumber(totalDebt)} so'm</span>
+            <span className="font-data font-medium text-amber">{formatNumber(totalDebt)} {t('som')}</span>
           </p>
         </div>
         <ExportButtons filename="mijozlar-qarzdorligi" data={exportData} />

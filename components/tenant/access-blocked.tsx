@@ -1,16 +1,18 @@
 'use client';
 
+import { useTranslation } from '@/lib/i18n/language-context';
 import { useRouter } from 'next/navigation';
 import { Lock, CalendarX, Store, Phone, Send } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { MerkoLogo } from '@/components/brand/merko-logo';
+import type { TranslationKey } from '@/lib/i18n/translations';
 
 const TEXT = {
-  blocked: { icon: Lock, title: 'Kirish vaqtincha to\'xtatilgan', body: 'Hisobingiz Merko tomonidan to\'xtatildi. Batafsil ma\'lumot uchun biz bilan bog\'laning.' },
-  expired: { icon: CalendarX, title: 'Obuna muddati tugagan', body: 'Ishni davom ettirish uchun obunani uzaytiring. To\'lovdan so\'ng hisobingiz darhol ochiladi.' },
-  wrong_tenant: { icon: Store, title: 'Bu manzil boshqa do\'konga tegishli', body: 'Siz kirgan hisob boshqa do\'konniki. O\'z do\'koningiz manzili orqali kiring.' },
-  no_tenant: { icon: Store, title: 'Hisob do\'konga biriktirilmagan', body: 'Administratoringizga murojaat qiling.' },
-} as const;
+  blocked: { icon: Lock, title: 'ab_blocked_t', body: 'ab_blocked_b' },
+  expired: { icon: CalendarX, title: 'ab_expired_t', body: 'ab_expired_b' },
+  wrong_tenant: { icon: Store, title: 'ab_wrong_t', body: 'ab_wrong_b' },
+  no_tenant: { icon: Store, title: 'ab_none_t', body: 'ab_none_b' },
+} as const satisfies Record<string, { icon: unknown; title: TranslationKey; body: TranslationKey }>;
 
 export function AccessBlocked({
   reason,
@@ -23,6 +25,7 @@ export function AccessBlocked({
   supportPhone: string;
   supportTelegram: string;
 }) {
+  const { t } = useTranslation();
   const router = useRouter();
   const c = TEXT[reason];
   const Icon = c.icon;
@@ -34,8 +37,8 @@ export function AccessBlocked({
           <Icon size={30} />
         </span>
         {tenantName && <p className="mt-4 text-[15px] font-medium text-warm-gray">{tenantName}</p>}
-        <h1 className="mt-1 text-[24px] font-bold tracking-tight text-ink">{c.title}</h1>
-        <p className="mt-2 text-[16px] leading-relaxed text-ink/65">{c.body}</p>
+        <h1 className="mt-1 text-[24px] font-bold tracking-tight text-ink">{t(c.title)}</h1>
+        <p className="mt-2 text-[16px] leading-relaxed text-ink/65">{t(c.body)}</p>
         <div className="mt-6 grid gap-2.5">
           <a href={`tel:${supportPhone.replace(/\s/g, '')}`} className="flex h-[52px] items-center justify-center gap-2 rounded-2xl bg-rose text-[17px] font-semibold text-white">
             <Phone size={19} /> {supportPhone}
@@ -59,7 +62,7 @@ export function AccessBlocked({
             }}
             className="h-[52px] rounded-2xl text-[16px] font-medium text-ink/60"
           >
-            Chiqish
+            {t('logout_short')}
           </button>
         </div>
       </div>
