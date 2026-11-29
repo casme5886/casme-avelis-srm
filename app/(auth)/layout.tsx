@@ -25,6 +25,11 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
           {subtitle && <p className="mt-3 text-sm text-warm-gray">{subtitle}</p>}
         </div>
         {children}
+        <p className="mt-6 text-center text-[12px] leading-relaxed text-warm-gray">
+          Kirish orqali siz{' '}
+          <a href="/oferta" className="text-rose">ommaviy oferta</a> va{' '}
+          <a href="/privacy" className="text-rose">maxfiylik siyosati</a> shartlariga rozilik bildirasiz.
+        </p>
       </div>
     </div>
   );

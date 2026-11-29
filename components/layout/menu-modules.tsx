@@ -78,6 +78,7 @@ export function MenuModules({
         { href: '/defects', label: 'nav_defects' },
         { href: '/warehouse/list', label: 'nav_warehouse_list' },
         { href: '/suppliers', label: 'nav_suppliers' },
+        { href: '/import', label: 'nav_import' },
       ],
     },
     {

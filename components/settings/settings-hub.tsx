@@ -13,6 +13,7 @@ import {
   Monitor,
   CreditCard,
   ShieldCheck,
+  ReceiptText,
 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { SubpageHeader, SettingsGroup, SettingsRow, initialsOf } from '@/components/settings/ios-list';
@@ -68,6 +69,7 @@ export function SettingsHub({
           <SettingsRow href="/employees" icon={<Briefcase size={24} fill="currentColor" />} title={t('set_employees')} subtitle={t('set_employees_sub')} />
           <SettingsRow href="/settings/payments" icon={<Banknote size={24} />} title={t('set_payments')} subtitle={t('set_payments_sub')} />
           <SettingsRow href="/settings/integrations" icon={<Blocks size={24} />} title={t('set_apps')} subtitle={t('set_apps_sub')} />
+          <SettingsRow href="/settings/fiscal" icon={<ReceiptText size={24} />} title={t('set_fiscal')} subtitle={t('set_fiscal_sub')} />
           {globalAdmin && (
             <SettingsRow href="/settings/subscription" icon={<CreditCard size={24} />} title={t('set_subscription')} subtitle={t('set_subscription_sub')} />
           )}

@@ -31,6 +31,7 @@ import {
   Settings,
   LayoutGrid,
   Menu,
+  FileSpreadsheet,
 } from 'lucide-react';
 
 export type NavItem = {
@@ -79,6 +80,7 @@ export const NAV: NavGroup[] = [
       { href: '/warehouse/movements', labelKey: 'nav_warehouse_movements', icon: ArrowLeftRight, roles: ['admin', 'omborchi'] },
       { href: '/warehouse/inventory', labelKey: 'nav_inventory', icon: ClipboardList, roles: ['admin', 'omborchi'] },
       { href: '/suppliers', labelKey: 'nav_suppliers', icon: Truck, roles: ['admin', 'omborchi', 'menejer'] },
+      { href: '/import', labelKey: 'nav_import', icon: FileSpreadsheet, roles: ['admin', 'menejer'] },
     ],
   },
   {
