@@ -89,6 +89,28 @@ async function monitorTick() {
   }
 }
 
+/**
+ * Telegram bot: faqat TELEGRAM_BOT_TOKEN kiritilsa kifoya — webhook maxfiy
+ * kaliti tokendan hosil qilinadi va webhook ishga tushganda avtomatik
+ * ulanadi (https://<APP_URL>/api/webhooks/telegram).
+ */
+async function ensureTelegramWebhook() {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) return;
+  try {
+    if (!process.env.TELEGRAM_WEBHOOK_SECRET) {
+      const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode('merko-webhook:' + token));
+      process.env.TELEGRAM_WEBHOOK_SECRET = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 48);
+    }
+    const appUrl = (process.env.APP_URL || 'https://srm.casme.uz').replace(/\/$/, '');
+    const { setTelegramWebhook } = await import('./telegram/client');
+    const r: any = await setTelegramWebhook(`${appUrl}/api/webhooks/telegram`, process.env.TELEGRAM_WEBHOOK_SECRET);
+    console.log('[telegram] webhook:', r?.ok ? 'ulandi' : JSON.stringify(r));
+  } catch (e) {
+    console.error('[telegram] webhook xato:', e instanceof Error ? e.message : e);
+  }
+}
+
 export function startScheduler() {
   if (g.__merkoScheduler) return;
   g.__merkoScheduler = true;
@@ -105,5 +127,6 @@ export function startScheduler() {
     }
     if (d.getUTCMinutes() % 5 === 0) void monitorTick();
   }, 20_000);
+  void ensureTelegramWebhook();
   console.log('[scheduler] ishga tushdi:', JOBS.length, 'ta vazifa + kuzatuv');
 }
