@@ -97,7 +97,7 @@ export function CustomerForm({
   return (
     <form action={handleSubmit} className="space-y-4">
       <Field
-        label={t('full_name_label')}
+        label={t('customer_name_label')}
         name="fullName"
         defaultValue={customer?.full_name}
         error={errors.fullName}

@@ -197,7 +197,7 @@ export function CustomerPicker({
             type="text"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
-            placeholder={t('full_name_label')}
+            placeholder={t('customer_name_label')}
             className="w-full rounded border border-ink/10 px-2 py-1.5 text-sm outline-none focus:border-rose"
           />
           <input

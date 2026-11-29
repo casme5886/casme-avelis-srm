@@ -165,7 +165,7 @@ export async function startCustomerFlow(chatId: number) {
 
 async function acceptPhone(chatId: number, phone: string, username?: string | null) {
   await saveProfile(chatId, { phone, step: 'name', username: username ?? null });
-  await sendTelegramMessage(chatId, '<b>2/4.</b> Ism va familiyangizni yozing:', { replyMarkup: { remove_keyboard: true } });
+  await sendTelegramMessage(chatId, '<b>2/4.</b> Ismingizni yozing (familiya shart emas):', { replyMarkup: { remove_keyboard: true } });
 }
 
 /** Kontakt tugmasi bosilganda. */
@@ -208,7 +208,7 @@ export async function handleCustomerText(chatId: number, text: string, username?
   if (p.step === 'name') {
     const name = text.replace(/\s+/g, ' ').trim();
     if (name.length < 2 || name.length > 80 || /\d{3,}/.test(name)) {
-      await sendTelegramMessage(chatId, 'Iltimos, ismingizni to\'g\'ri yozing (masalan: Dilnoza Karimova):');
+      await sendTelegramMessage(chatId, 'Iltimos, ismingizni to\'g\'ri yozing (masalan: Dilnoza):');
       return true;
     }
     await saveProfile(chatId, { full_name: name, step: 'gender' });
