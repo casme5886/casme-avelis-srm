@@ -697,4 +697,24 @@ end $$;
     id: '2026-11-29-17-billing-period',
     sql: `alter table public.tenants add column if not exists billing_period text not null default 'monthly' check (billing_period in ('monthly', 'yearly'));`,
   },
+  {
+    // Arizalar — kichik CRM: keyingi qo'ng'iroq sanasi, rad etish sababi, izohlar tarixi.
+    id: '2026-11-29-18-leads-crm',
+    sql: `
+      alter table public.leads add column if not exists next_call_at date;
+      alter table public.leads add column if not exists lost_reason text;
+      alter table public.leads add column if not exists updated_at timestamptz not null default now();
+      create table if not exists public.lead_notes (
+        id uuid primary key default gen_random_uuid(),
+        lead_id uuid not null references public.leads(id) on delete cascade,
+        text text not null,
+        kind text not null default 'note' check (kind in ('note', 'status', 'call')),
+        author text,
+        created_at timestamptz not null default now()
+      );
+      create index if not exists idx_lead_notes_lead on public.lead_notes(lead_id, created_at desc);
+      alter table public.lead_notes enable row level security;
+      grant select, insert, update, delete on public.lead_notes to service_role;
+    `,
+  },
 ];

@@ -58,7 +58,8 @@ export async function submitLeadAction(input: {
         (row.business ? `\n🏪 ${esc(row.business)}` : '') +
         (row.business_type ? `\n🏷 ${esc(row.business_type)}` : '') +
         (row.stores ? `\n🔢 Do'konlar: ${esc(row.stores)}` : '') +
-        (row.plan ? `\n💳 Tarif: ${esc(row.plan)}` : '');
+        (row.plan ? `\n💳 Tarif: ${esc(row.plan)}` : '') +
+        `\n\n👉 ${(process.env.APP_URL || 'https://srm.casme.uz').replace(/\/$/, '')}/superadmin/leads`;
       for (const c of (chats ?? []) as { chat_id: number }[]) await sendTelegramMessage(c.chat_id, text);
     }
   } catch (e) {
@@ -70,28 +71,116 @@ export async function submitLeadAction(input: {
 async function requireSuper() {
   const u = await getCurrentUser();
   if (!u?.isSuperadmin) throw new Error("Ruxsat yo'q");
+  return u;
 }
 
-export async function listLeadsAction() {
+export type LeadStatus = 'new' | 'contacted' | 'won' | 'lost';
+export type Lead = {
+  id: string;
+  name: string;
+  phone: string;
+  business: string | null;
+  business_type: string | null;
+  stores: string | null;
+  plan: string | null;
+  source: string | null;
+  status: LeadStatus;
+  note: string | null;
+  next_call_at: string | null;
+  lost_reason: string | null;
+  created_at: string;
+  updated_at: string;
+};
+export type LeadNote = { id: string; lead_id: string; text: string; kind: 'note' | 'status' | 'call'; author: string | null; created_at: string };
+
+const STATUS_LABEL: Record<LeadStatus, string> = { new: 'Yangi', contacted: "Bog'lanildi", won: "Mijoz bo'ldi", lost: 'Rad etdi' };
+
+export async function listLeadsAction(): Promise<{ leads: Lead[]; notes: LeadNote[] }> {
   await requireSuper();
-  const { data } = await createAdminClient().from('leads').select('*').order('created_at', { ascending: false }).limit(300);
-  return (data ?? []) as {
-    id: string;
-    name: string;
-    phone: string;
-    business: string | null;
-    business_type: string | null;
-    stores: string | null;
-    plan: string | null;
-    status: 'new' | 'contacted' | 'won' | 'lost';
-    created_at: string;
-  }[];
+  const db = createAdminClient();
+  const { data } = await db.from('leads').select('*').order('created_at', { ascending: false }).limit(500);
+  const leads = (data ?? []) as Lead[];
+  if (!leads.length) return { leads, notes: [] };
+  const { data: allNotes } = await db
+    .from('lead_notes')
+    .select('*')
+    .in('lead_id', leads.map((l) => l.id))
+    .order('created_at', { ascending: false })
+    .limit(2000);
+  return { leads, notes: (allNotes ?? []) as LeadNote[] };
 }
 
-export async function setLeadStatusAction(id: string, status: 'new' | 'contacted' | 'won' | 'lost') {
-  await requireSuper();
-  await createAdminClient().from('leads').update({ status }).eq('id', id);
+export async function updateLeadAction(input: {
+  id: string;
+  status?: LeadStatus;
+  nextCallAt?: string | null;
+  lostReason?: string | null;
+}): Promise<{ error?: string }> {
+  const u = await requireSuper();
+  const db = createAdminClient();
+  const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (input.status) patch.status = input.status;
+  if (input.nextCallAt !== undefined) patch.next_call_at = input.nextCallAt || null;
+  if (input.lostReason !== undefined) patch.lost_reason = input.lostReason?.trim() || null;
+  if (input.status === 'won' || input.status === 'lost') patch.next_call_at = null;
+  const { error } = await db.from('leads').update(patch).eq('id', input.id);
+  if (error) return { error: error.message };
+  const events: string[] = [];
+  if (input.status) events.push(`Holat: ${STATUS_LABEL[input.status]}${input.status === 'lost' && input.lostReason ? ` — ${input.lostReason}` : ''}`);
+  if (input.nextCallAt) events.push(`Keyingi qo'ng'iroq: ${input.nextCallAt.split('-').reverse().join('.')}`);
+  if (events.length) await db.from('lead_notes').insert({ lead_id: input.id, text: events.join('; '), kind: 'status', author: u.fullName ?? null });
   revalidatePath('/superadmin/leads');
+  return {};
+}
+
+export async function addLeadNoteAction(input: { id: string; text: string; kind?: 'note' | 'call' }): Promise<{ error?: string }> {
+  const u = await requireSuper();
+  const text = input.text.trim().slice(0, 1000);
+  if (!text) return { error: 'Izoh yozing' };
+  const db = createAdminClient();
+  const { error } = await db.from('lead_notes').insert({ lead_id: input.id, text, kind: input.kind ?? 'note', author: u.fullName ?? null });
+  if (error) return { error: error.message };
+  await db.from('leads').update({ updated_at: new Date().toISOString() }).eq('id', input.id);
+  revalidatePath('/superadmin/leads');
+  return {};
+}
+
+/** Qo'ng'iroq yoki tanish orqali kelgan arizani qo'lda qo'shish. */
+export async function createLeadManualAction(input: {
+  name: string;
+  phone: string;
+  business?: string;
+  businessType?: string;
+  plan?: string;
+  note?: string;
+}): Promise<{ error?: string }> {
+  const u = await requireSuper();
+  const name = input.name.trim();
+  const digits = input.phone.replace(/\D/g, '');
+  if (name.length < 2) return { error: 'Ismni yozing' };
+  if (digits.length < 9) return { error: "Telefon noto'g'ri" };
+  const phone = digits.length === 9 ? '+998' + digits : '+' + digits;
+  const db = createAdminClient();
+  const { data, error } = await db
+    .from('leads')
+    .insert({
+      name,
+      phone,
+      business: input.business?.trim() || null,
+      business_type: input.businessType || null,
+      plan: input.plan || null,
+      source: 'manual',
+    })
+    .select('id')
+    .single();
+  if (error) return { error: error.message };
+  if (input.note?.trim()) await db.from('lead_notes').insert({ lead_id: (data as any).id, text: input.note.trim(), author: u.fullName ?? null });
+  revalidatePath('/superadmin/leads');
+  return {};
+}
+
+export async function setLeadStatusAction(id: string, status: LeadStatus) {
+  await updateLeadAction({ id, status });
 }
 
 export async function getLeadAction(id: string) {

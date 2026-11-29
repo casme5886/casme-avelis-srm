@@ -39,5 +39,37 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  // Arizalar: bugungi/kechikkan qo'ng'iroqlar va javobsiz qolgan yangi arizalar.
+  try {
+    const todayStr = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
+    const db = createAdminClient();
+    const { data: calls } = await db
+      .from('leads')
+      .select('name, business, phone, next_call_at')
+      .in('status', ['new', 'contacted'])
+      .lte('next_call_at', todayStr)
+      .order('next_call_at');
+    const { data: fresh } = await db
+      .from('leads')
+      .select('id')
+      .eq('status', 'new')
+      .is('next_call_at', null)
+      .lte('created_at', new Date(Date.now() - 24 * 3600000).toISOString());
+    const lines = ((calls ?? []) as any[]).map(
+      (l) => `• ${l.name}${l.business ? ` (${l.business})` : ''} — ${l.phone}${l.next_call_at < todayStr ? ' ⚠️ kechikkan' : ''}`
+    );
+    if (lines.length || fresh?.length) {
+      const { notifySuperadmins } = await import('@/lib/telegram/notify-super');
+      await notifySuperadmins(
+        `📞 <b>Bugungi qo'ng'iroqlar</b>\n\n` +
+          (lines.length ? lines.join('\n') : "Rejadagi qo'ng'iroq yo'q") +
+          (fresh?.length ? `\n\n🆕 Bir kundan beri javobsiz yangi arizalar: ${fresh.length} ta` : '') +
+          `\n\n👉 ${(process.env.APP_URL || 'https://srm.casme.uz').replace(/\/$/, '')}/superadmin/leads`
+      );
+    }
+  } catch (e) {
+    console.error('[leads reminder]', e instanceof Error ? e.message : e);
+  }
+
   return NextResponse.json({ success: true, reminded: list.length });
 }
