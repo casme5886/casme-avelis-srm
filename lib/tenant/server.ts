@@ -83,10 +83,3 @@ export function tenantAccess(t: Pick<Tenant, 'status' | 'expires_at'>): 'ok' | '
 export function clearTenantCache() {
   cache.clear();
 }
-
-/** Casme/Avelis sayt webhook'lari qaysi mijozga tegishli (hozircha bitta). */
-export async function getWebhookTenantId(): Promise<string | null> {
-  const slug = process.env.WEBHOOK_TENANT_SLUG || 'casme';
-  const { data } = await createAdminClient().from('tenants').select('id').eq('slug', slug).maybeSingle();
-  return (data as { id: string } | null)?.id ?? null;
-}

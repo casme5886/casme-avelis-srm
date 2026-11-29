@@ -318,7 +318,7 @@ export function DashboardView({
             <Link href="/reports/cashier">
               <KpiCard label={t('open_shifts_count')} value={summary.openShiftsCount} suffix="" tone="sage" icon={<ShiftIcon />} />
             </Link>
-            <Link href="/orders/casme">
+            <Link href="/transactions">
               <KpiCard label={t('pending_orders_count')} value={summary.pendingOrdersCount} suffix="" tone="amber" icon={<AlertIcon />} />
             </Link>
           </div>
@@ -397,7 +397,7 @@ export function DashboardView({
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>{t('recent_orders')}</CardTitle>
-            <Link href="/orders/casme" className="text-xs text-rose hover:underline">
+            <Link href="/transactions" className="text-xs text-rose hover:underline">
               {t('view_all')} →
             </Link>
           </CardHeader>
@@ -590,12 +590,6 @@ export function DashboardView({
           <CardContent className="grid grid-cols-2 gap-2 text-sm">
             <Link href="/pos" className="rounded border border-ink/10 px-3 py-2 text-rose hover:bg-rose-soft/40">
               {t('nav_pos')}
-            </Link>
-            <Link href="/orders/casme" className="rounded border border-ink/10 px-3 py-2 text-rose hover:bg-rose-soft/40">
-              {t('nav_casme')}
-            </Link>
-            <Link href="/orders/avelis" className="rounded border border-ink/10 px-3 py-2 text-rose hover:bg-rose-soft/40">
-              {t('nav_avelis')}
             </Link>
             {isManager && (
               <Link href="/reports/sales" className="rounded border border-ink/10 px-3 py-2 text-rose hover:bg-rose-soft/40">

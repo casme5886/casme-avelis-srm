@@ -19,13 +19,11 @@ export function IntegrationConfigPanel({ configs }: { configs: IntegrationConfig
   const PROVIDER_LABEL: Record<string, string> = {
     telegram: 'Telegram Bot',
     sms: t('sms_notification'),
-    casme_webhook: 'Casme Webhook',
-    avelis_webhook: 'Avelis Webhook',
   };
 
   return (
     <div className="space-y-3">
-      {configs.map((cfg) => (
+      {configs.filter((c) => !c.provider.endsWith('_webhook')).map((cfg) => (
         <IntegrationRow key={cfg.provider} config={cfg} label={PROVIDER_LABEL[cfg.provider] ?? cfg.provider} />
       ))}
       <p className="text-xs text-warm-gray">{t('integrations_secret_note')}</p>

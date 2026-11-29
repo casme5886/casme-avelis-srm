@@ -174,8 +174,6 @@ export async function createOnlineOrderAction(input: z.input<typeof createOnline
 
   if (error) throw new Error(error.message);
 
-  revalidatePath('/orders/casme');
-  revalidatePath('/orders/avelis');
   return { alreadyExists: false, ...result[0] };
 }
 
@@ -230,8 +228,6 @@ export async function updateFulfillmentStatusAction(
 
   if (error) throw new Error(error.message);
 
-  revalidatePath('/orders/casme');
-  revalidatePath('/orders/avelis');
   revalidatePath(`/orders/${parsed.data.orderId}`);
 }
 
@@ -277,8 +273,6 @@ export async function cancelOrderAction(orderId: string) {
 
   if (error) throw new Error(error.message);
 
-  revalidatePath('/orders/casme');
-  revalidatePath('/orders/avelis');
   revalidatePath('/pos');
 }
 

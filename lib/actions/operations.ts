@@ -294,8 +294,6 @@ export async function updateDeliveryStatusAction(
 
   if (error) throw new Error(error.message);
 
-  revalidatePath('/orders/casme');
-  revalidatePath('/orders/avelis');
   return;
 }
 

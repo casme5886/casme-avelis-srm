@@ -134,8 +134,6 @@ export function SalesReportBody({
                   className="rounded border border-ink/10 bg-white px-3 py-2 text-sm outline-none focus:border-rose"
                 >
                   <option value="">{t('all')}</option>
-                  <option value="casme">Casme</option>
-                  <option value="avelis">Avelis</option>
                   <option value="offline">{t('source_offline')}</option>
                 </select>
               </div>

@@ -100,8 +100,6 @@ export function CustomersHeader({
           className="rounded-lg border border-ink/10 bg-surface px-3 py-2.5 text-sm outline-none focus:border-rose"
         >
           <option value="">{t('all_sources')}</option>
-          <option value="casme">Casme</option>
-          <option value="avelis">Avelis</option>
           <option value="offline">{t('source_offline')}</option>
           <option value="boshqa">{t('source_other')}</option>
         </select>

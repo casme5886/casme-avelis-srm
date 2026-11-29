@@ -5,27 +5,21 @@ import { KpiCard } from '@/components/dashboard/kpi-card';
 import { useTranslation } from '@/lib/i18n/language-context';
 
 export function OrdersHeader({
-  channel,
   totalCount,
   totalRevenue,
   processingCount,
   completedCount,
   title: customTitle,
 }: {
-  channel?: 'casme' | 'avelis';
-  title?: string;
+  title: string;
   totalCount: number;
   totalRevenue: number;
   processingCount: number;
   completedCount: number;
 }) {
   const { t } = useTranslation();
-  const title = customTitle ?? (channel === 'casme' ? t('casme_orders_title') : t('avelis_orders_title'));
-  const subtitle = customTitle
-    ? t('store_orders_subtitle')
-    : channel === 'casme'
-      ? t('casme_orders_subtitle')
-      : t('avelis_orders_subtitle');
+  const title = customTitle;
+  const subtitle = t('store_orders_subtitle');
 
   return (
     <>

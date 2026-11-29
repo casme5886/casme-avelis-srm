@@ -63,7 +63,7 @@ export function ReportsHubBody({ summary, paymentMethods }: { summary: any; paym
           <Link href="/reports/cashier">
             <KpiCard label={t('open_shifts_count')} value={summary.openShiftsCount} suffix="" tone="sage" icon={<Wallet size={20} />} />
           </Link>
-          <Link href="/orders/casme">
+          <Link href="/transactions">
             <KpiCard label={t('pending_orders_count')} value={summary.pendingOrdersCount} suffix="" tone="amber" icon={<AlertTriangle size={20} />} />
           </Link>
         </div>
