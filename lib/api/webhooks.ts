@@ -52,8 +52,10 @@ export async function validateWebhookUrl(raw: string): Promise<string | null> {
   try {
     const ips = isIP(host) ? [host] : (await lookup(host, { all: true })).map((r) => r.address);
     if (!ips.length || ips.some(privateIp)) return "Ichki manzilga yuborib bo'lmaydi";
-  } catch {
-    return 'Domen topilmadi';
+  } catch (e) {
+    const code = (e as { code?: string })?.code;
+    console.error('[webhooks] dns', host, code, e instanceof Error ? e.message : e);
+    return `Domen topilmadi${code ? ` (${code})` : ''}`;
   }
   return null;
 }

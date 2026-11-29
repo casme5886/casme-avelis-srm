@@ -47,8 +47,20 @@ export function apiModuleOn(t: Pick<Tenant, 'modules'>) {
   return moduleOn(t.modules, 'api');
 }
 
+function isPrivateIp(ip: string) {
+  return /^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|::1$|f[cd])/i.test(ip);
+}
+
+/** Mijoz serverining haqiqiy IP manzili (Cloudflare / proksi orqasida ham). */
 export function clientIp(req: NextRequest) {
-  return (req.headers.get('x-forwarded-for')?.split(',')[0] || req.headers.get('x-real-ip') || '').trim();
+  const cf = req.headers.get('cf-connecting-ip')?.trim();
+  if (cf) return cf;
+  const chain = (req.headers.get('x-forwarded-for') || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const real = req.headers.get('x-real-ip')?.trim();
+  return chain.find((ip) => !isPrivateIp(ip)) || (real && !isPrivateIp(real) ? real : '') || chain[0] || real || '';
 }
 
 // Oddiy daqiqalik cheklov (bitta server nusxasi uchun yetarli).
