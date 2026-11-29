@@ -14,6 +14,7 @@ import {
   CreditCard,
   ShieldCheck,
   ReceiptText,
+  Send,
 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { SubpageHeader, SettingsGroup, SettingsRow, initialsOf } from '@/components/settings/ios-list';
@@ -53,6 +54,7 @@ export function SettingsHub({
 
       <SettingsGroup>
         <SettingsRow href="/profile" icon={<User size={24} fill="currentColor" />} title={t('profile')} subtitle={t('set_profile_sub')} />
+        <SettingsRow href="/settings/telegram" icon={<Send size={24} />} title={t('set_telegram')} subtitle={t('set_telegram_sub')} />
         <SettingsRow href="/settings/interface" icon={<SunMoon size={24} />} title={t('set_interface')} subtitle={t('set_interface_sub')} />
       </SettingsGroup>
 
