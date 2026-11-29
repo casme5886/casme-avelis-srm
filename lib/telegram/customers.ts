@@ -154,7 +154,7 @@ async function sendMyQr(chatId: number, p: TgProfile) {
   await sendPhoto(
     chatId,
     await customerQrPng(token),
-    `🔳 <b>Sizning Merko QR kodingiz</b>\n\n${p.full_name ?? ''} · ${p.phone ?? ''}\n\nIstalgan Merko do'koniga borganingizda kassirga shu QR kodni ko'rsating — sizni mijozlar ro'yxatiga bir zumda qo'shadi, bonuslar va cheklar shu botga keladi.`,
+    `🔳 <b>Sizning Merko QR kodingiz</b>\n\n${p.full_name ?? ''} · ${p.phone ?? ''}\n\nMerko tizimidan foydalanuvchi istalgan do'konda xarid qilganingizda kassirga shu QR kodni ko'rsating — sizni mijozlar ro'yxatiga bir zumda qo'shadi, bonuslar va cheklaringiz shu botga keladi.`,
     customerKeyboard()
   );
 }

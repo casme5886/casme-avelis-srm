@@ -84,7 +84,7 @@ export default function CustomerPortal() {
             <p className="mt-2 text-[17px] font-semibold text-ink">{data.qr.name}</p>
             <p className="text-[14px] text-warm-gray">{data.qr.phone}</p>
             <p className="mt-3 text-[14px] leading-snug text-warm-gray">
-              Istalgan Merko do'konida kassirga shu QR kodni ko'rsating — sizni bir zumda mijozlar ro'yxatiga qo'shadi.
+              Merko tizimidan foydalanuvchi istalgan do'konda kassirga shu QR kodni ko'rsating — sizni bir zumda mijozlar ro'yxatiga qo'shadi.
             </p>
           </div>
         )}
