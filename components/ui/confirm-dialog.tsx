@@ -46,17 +46,16 @@ function PromptSheet({ req, onDone }: { req: PromptRequest; onDone: () => void }
     onDone();
   };
   return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={req.title}>
+    <div className="fixed inset-0 z-[100] flex items-start justify-center px-5 pt-[22vh]" role="dialog" aria-modal="true" aria-label={req.title}>
       <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={() => finish(null)} aria-hidden="true" />
       <form
         onSubmit={(e) => {
           e.preventDefault();
           if (v.trim()) finish(v.trim());
         }}
-        className="relative w-full max-w-md rounded-t-[28px] bg-surface px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 shadow-2xl animate-[sheet-up_0.32s_cubic-bezier(0.16,1,0.3,1)] sm:rounded-[28px] sm:pt-5 sm:animate-scale-in"
+        className="relative w-full max-w-sm rounded-[26px] bg-surface px-5 pb-5 pt-5 shadow-2xl animate-scale-in"
       >
-        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-ink/15 sm:hidden" />
-        <p className="text-[19px] font-bold text-ink">{req.title}</p>
+        <p className="text-center text-[19px] font-bold text-ink">{req.title}</p>
         <input
           autoFocus
           value={v}

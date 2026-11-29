@@ -92,11 +92,10 @@ export function PickerField({
 
       {open &&
         createPortal(
-          <div className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={label}>
+          <div className="fixed inset-0 z-[90] flex items-start justify-center px-4 pt-[14vh]" role="dialog" aria-modal="true" aria-label={label}>
             <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={() => setOpen(false)} aria-hidden="true" />
-            <div className="relative flex max-h-[82vh] w-full max-w-md flex-col rounded-t-[28px] bg-surface pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl animate-[sheet-up_0.32s_cubic-bezier(0.16,1,0.3,1)] sm:animate-scale-in sm:rounded-[28px]">
-              <div className="mx-auto mt-2.5 h-1.5 w-10 rounded-full bg-ink/15 sm:hidden" />
-              <div className="flex items-center justify-between px-5 pb-2 pt-3">
+            <div className="relative flex max-h-[62vh] w-full max-w-sm flex-col rounded-[26px] bg-surface pb-3 shadow-2xl animate-scale-in">
+              <div className="flex items-center justify-between px-5 pb-2 pt-4">
                 <p className="text-[19px] font-bold text-ink">{label}</p>
                 <button
                   type="button"
