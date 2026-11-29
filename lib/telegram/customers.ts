@@ -65,7 +65,7 @@ function appUrl() {
 
 /** Xabar ostidagi yagona tugma — mijoz kabinetini (Mini App) ochadi. */
 export function customerKeyboard() {
-  return { inline_keyboard: [[{ text: '🎁 Bonuslarim va xaridlarim', web_app: { url: `${appUrl()}/c` } }]] };
+  return { inline_keyboard: [[{ text: '🎁 Bonuslarim va xaridlarim', style: 'primary', web_app: { url: `${appUrl()}/c` } }]] };
 }
 
 const MENU_BY_CB: Record<string, string> = { 'cm:bonus': BTN_BONUS, 'cm:buy': BTN_PURCHASES, 'cm:debt': BTN_DEBT, 'cm:qr': BTN_QR };
@@ -181,7 +181,7 @@ function askPhone(chatId: number, again = false) {
     again
       ? "Raqam noto'g'ri ko'rinadi. Pastdagi tugmani bosing yoki raqamni shunday yozing: <b>90 123 45 67</b>"
       : `Assalomu alaykum! 👋\n\nMerko ishlatuvchi do'konlardan xarid qilib, bonuslaringizni oling! 🎁\n\nBir marta ro'yxatdan o'ting — keyin kassada QR kodingizni ko'rsatsangiz, bonuslar va cheklar shu yerga keladi.\n\n<b>1/4.</b> Telefon raqamingizni yuboring (tugma orqali yoki yozib):`,
-    { replyMarkup: { keyboard: [[{ text: BTN_CONTACT, request_contact: true }]], resize_keyboard: true, one_time_keyboard: true } }
+    { replyMarkup: { keyboard: [[{ text: BTN_CONTACT, request_contact: true, style: 'primary' }]], resize_keyboard: true, one_time_keyboard: true } }
   );
 }
 
