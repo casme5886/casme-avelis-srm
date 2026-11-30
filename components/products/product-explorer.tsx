@@ -33,6 +33,8 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ExportButtons } from '@/components/reports/export-buttons';
 import { ProductStatusBadge } from '@/components/products/product-status-badge';
 import { ProductQuickViewDrawer } from '@/components/products/product-quick-view-drawer';
+import { ProductPhotoViewer } from '@/components/products/product-photo-viewer';
+import { listProductImagesAction } from '@/lib/actions/product-images';
 import { BarcodeScannerModal } from '@/components/products/barcode-scanner-modal';
 import { formatNumber } from '@/lib/utils/format';
 import {
@@ -107,6 +109,17 @@ export function ProductExplorer({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
   const [labelPrintProduct, setLabelPrintProduct] = useState<Product | null>(null);
+  // Katalogda rasmga bosilganda — to'liq ekranli ko'rish (Billz uslubi).
+  const [photoView, setPhotoView] = useState<{ product: Product; images: string[] } | null>(null);
+  function openPhotos(p: Product, coverUrl: string) {
+    setPhotoView({ product: p, images: [coverUrl] });
+    listProductImagesAction(p.id)
+      .then((imgs) => {
+        const urls = imgs.map((im) => im.urls.large || im.urls.original).filter(Boolean) as string[];
+        if (urls.length) setPhotoView((cur) => (cur && cur.product.id === p.id ? { ...cur, images: urls } : cur));
+      })
+      .catch(() => {});
+  }
 
   // ✅ YANGI: mobil "Tezkor qidiruv" tugmasi — kamerani ochib, shtrix
   // kod/QR kodni skanerlaydi. Aniq mos mahsulot topilsa, uning
@@ -121,7 +134,8 @@ export function ProductExplorer({
     const match = products.find((p) => p.barcode?.trim() === trimmed || p.sku.trim() === trimmed);
 
     if (match) {
-      setQuickViewProduct(match);
+      if (window.matchMedia('(max-width: 767px)').matches) router.push(`/products/${match.id}`);
+      else setQuickViewProduct(match);
       showToast(match.name_i18n?.uz ?? trimmed, 'success');
       return;
     }
@@ -630,18 +644,31 @@ export function ProductExplorer({
 
               return (
                 <li key={p.id}>
-                  <button
-                    onClick={() => setQuickViewProduct(p)}
-                    className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors active:bg-rose-soft/30"
+                  <div
+                    role="link"
+                    tabIndex={0}
+                    onClick={() => router.push(`/products/${p.id}`)}
+                    onKeyDown={(e) => e.key === 'Enter' && router.push(`/products/${p.id}`)}
+                    className="flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors active:bg-rose-soft/30"
                   >
                     {cover ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={cover.url}
-                        alt={cover.altText ?? ''}
-                        loading="lazy"
-                        className="h-14 w-14 shrink-0 rounded-xl border border-ink/10 object-cover"
-                      />
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openPhotos(p, cover.url);
+                        }}
+                        className="shrink-0"
+                        aria-label={p.name_i18n?.uz ?? ''}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={cover.url}
+                          alt={cover.altText ?? ''}
+                          loading="lazy"
+                          className="h-14 w-14 rounded-xl border border-ink/10 object-cover"
+                        />
+                      </button>
                     ) : (
                       <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-ink/5 text-warm-gray">
                         <ImageOff size={18} />
@@ -673,7 +700,7 @@ export function ProductExplorer({
                       </div>
                       <p className="mt-0.5 truncate font-data text-xs text-warm-gray">{metaParts.join(' / ')}</p>
                     </div>
-                  </button>
+                  </div>
                 </li>
               );
             })}
@@ -728,6 +755,17 @@ export function ProductExplorer({
         title={t('quick_search')}
         onDetected={handleCodeDetected}
       />
+
+      {photoView && (
+        <ProductPhotoViewer
+          key={`${photoView.product.id}-${photoView.images.length}`}
+          images={photoView.images}
+          title={photoView.product.name_i18n?.uz ?? ''}
+          price={`${formatNumber(Number(photoView.product.sale_price))} UZS`}
+          meta={[photoView.product.sku, photoView.product.barcode].filter(Boolean).join(' / ')}
+          onClose={() => setPhotoView(null)}
+        />
+      )}
 
       <ProductQuickViewDrawer
         product={quickViewProduct}
