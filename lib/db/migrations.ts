@@ -1041,4 +1041,34 @@ end $$;
         where identity_data->>'email' like '%@ichki.avelis-srm.local';
     `,
   },
+  {
+    // Demo SRM: faqat bosh admin admin paneldan kiradigan namunaviy biznes.
+    id: '2026-11-30-02-demo-tenant',
+    sql: String.raw`
+      alter table public.tenants add column if not exists is_demo boolean not null default false;
+
+      -- Biznesning barcha ma'lumotini va o'zini o'chirish (faqat server / service_role).
+      create or replace function public.wipe_tenant(p_tenant uuid) returns void
+      language plpgsql security definer set search_path = public as $f$
+      declare t text;
+      begin
+        if p_tenant is null then return; end if;
+        if exists (select 1 from profiles where tenant_id = p_tenant and is_superadmin) then
+          raise exception 'Bosh admin hozir shu biznesda — avval admin panelga qayting';
+        end if;
+        set local session_replication_role = replica;
+        for t in
+          select c.relname from pg_class c
+          join pg_namespace n on n.oid = c.relnamespace
+          join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' and not a.attisdropped
+          where n.nspname = 'public' and c.relkind = 'r' and c.relname <> 'tenants'
+        loop
+          execute format('delete from public.%I where tenant_id = %L', t, p_tenant);
+        end loop;
+        delete from tenants where id = p_tenant;
+      end $f$;
+      revoke all on function public.wipe_tenant(uuid) from public, anon, authenticated;
+      grant execute on function public.wipe_tenant(uuid) to service_role;
+    `,
+  },
 ];

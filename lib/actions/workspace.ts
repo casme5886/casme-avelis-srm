@@ -20,7 +20,7 @@ export async function findWorkspaceAction(
   if (!input) return { error: 'empty' };
 
   const db = createAdminClient();
-  type Row = { id: string; slug: string; name: string; status: string; domains: string[] | null };
+  type Row = { id: string; slug: string; name: string; status: string; domains: string[] | null; is_demo?: boolean };
   let tenant = null as Row | null;
 
   // Merko bosh admini ham shu sahifadan kiradi — lekin oddiy so'z bilan emas,
@@ -34,14 +34,14 @@ export async function findWorkspaceAction(
   const suffix = `.${BASE_DOMAIN}`;
   const slug = input.endsWith(suffix) ? input.slice(0, -suffix.length) : input;
   if (/^[a-z0-9-]{2,40}$/.test(slug)) {
-    const { data } = await db.from('tenants').select('id, slug, name, status, domains').eq('slug', slug).maybeSingle();
+    const { data } = await db.from('tenants').select('id, slug, name, status, domains, is_demo').eq('slug', slug).maybeSingle();
     tenant = (data as Row | null) ?? null;
   }
   if (!tenant && input.includes('.')) {
-    const { data } = await db.from('tenants').select('id, slug, name, status, domains').contains('domains', [input]).maybeSingle();
+    const { data } = await db.from('tenants').select('id, slug, name, status, domains, is_demo').contains('domains', [input]).maybeSingle();
     tenant = (data as Row | null) ?? null;
   }
-  if (!tenant || tenant.slug === SYSTEM_TENANT_SLUG) return { error: 'not_found' };
+  if (!tenant || tenant.slug === SYSTEM_TENANT_SLUG || tenant.is_demo) return { error: 'not_found' };
   if (tenant.status === 'blocked') return { error: 'blocked' };
 
   const host = tenant.domains?.find(Boolean) || `${tenant.slug}.${BASE_DOMAIN}`;

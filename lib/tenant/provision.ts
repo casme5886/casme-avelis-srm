@@ -16,6 +16,8 @@ export type ProvisionInput = {
   adminName: string;
   adminPhone: string;
   adminPassword: string;
+  /** Demo kabi biznes: bosh administrator yaratilmaydi. */
+  skipAdmin?: boolean;
   contactPhone?: string;
   modules?: Record<string, boolean>;
 };
@@ -87,6 +89,11 @@ export async function provisionTenant(d: ProvisionInput): Promise<{ id: string; 
     { role: 'omborchi', max_discount_percent: 0 },
     { role: 'operator', max_discount_percent: 0 },
   ]);
+
+  if (d.skipAdmin) {
+    clearTenantCache();
+    return { id: tenant.id, userId: '' };
+  }
 
   // 3) Mijozning bosh administratori
   const { data: authUser, error: aErr } = await db.auth.admin.createUser({

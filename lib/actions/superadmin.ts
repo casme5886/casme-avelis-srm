@@ -41,7 +41,7 @@ export async function getSuperOverviewAction(): Promise<{
   monthStart.setDate(1);
 
   const [tenants, branches, profiles, orders, payments] = await Promise.all([
-    db.from('tenants').select('*').neq('slug', SYSTEM_TENANT_SLUG).order('created_at'),
+    db.from('tenants').select('*').neq('slug', SYSTEM_TENANT_SLUG).eq('is_demo', false).order('created_at'),
     db.from('branches').select('tenant_id').eq('is_active', true),
     db.from('profiles').select('tenant_id').eq('is_active', true).eq('is_superadmin', false),
     db.from('orders').select('tenant_id, total_amount, created_at').gte('created_at', since).eq('status', 'completed'),
@@ -243,7 +243,7 @@ export async function getRevenueAction() {
   from.setMonth(from.getMonth() - 11, 1);
   const fromStr = from.toISOString().slice(0, 10);
   const [{ data: tenants }, { data: pays }] = await Promise.all([
-    db.from('tenants').select('id, name, slug, status, plan_name, monthly_price, expires_at, is_trial, contact_phone, created_at').neq('slug', SYSTEM_TENANT_SLUG),
+    db.from('tenants').select('id, name, slug, status, plan_name, monthly_price, expires_at, is_trial, contact_phone, created_at').neq('slug', SYSTEM_TENANT_SLUG).eq('is_demo', false),
     db.from('tenant_payments').select('tenant_id, amount, months, paid_at').gte('paid_at', fromStr).order('paid_at'),
   ]);
   const today = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
@@ -307,7 +307,7 @@ export async function getActivityAction() {
   const db = createAdminClient();
   const since30 = new Date(Date.now() - 30 * 86400000).toISOString();
   const since7 = new Date(Date.now() - 7 * 86400000).toISOString();
-  const { data: tenants } = await db.from('tenants').select('id, name, slug, status, plan_name, is_trial, contact_phone, created_at').neq('slug', SYSTEM_TENANT_SLUG).order('created_at');
+  const { data: tenants } = await db.from('tenants').select('id, name, slug, status, plan_name, is_trial, contact_phone, created_at').neq('slug', SYSTEM_TENANT_SLUG).eq('is_demo', false).order('created_at');
   const [{ data: orders }, { data: profiles }, users] = await Promise.all([
     db.from('orders').select('tenant_id, created_at').gte('created_at', since30).eq('status', 'completed'),
     db.from('profiles').select('id, tenant_id').eq('is_active', true).eq('is_superadmin', false),
@@ -428,5 +428,23 @@ export async function exitTenantToAdminAction(): Promise<{ error?: string }> {
   const { error } = await db.from('profiles').update({ tenant_id: (sys as { id: string }).id, branch_id: null, till_id: null }).eq('id', u.id);
   if (error) return { error: error.message };
   revalidatePath('/', 'layout');
+  return {};
+}
+
+// =====================================================================
+// Demo SRM (faqat bosh admin uchun).
+// =====================================================================
+export async function getDemoAction() {
+  await requireSuper();
+  const { getDemoTenant } = await import('@/lib/tenant/demo');
+  return getDemoTenant();
+}
+
+export async function rebuildDemoAction(): Promise<{ error?: string }> {
+  const u = await requireSuper();
+  const { rebuildDemo } = await import('@/lib/tenant/demo');
+  const r = await rebuildDemo(u.id);
+  if ('error' in r) return { error: r.error };
+  revalidatePath('/superadmin');
   return {};
 }

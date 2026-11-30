@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Plus, Store, Users, AlertTriangle, Wallet, ChevronRight } from 'lucide-react';
-import { getSuperOverviewAction } from '@/lib/actions/superadmin';
+import { getSuperOverviewAction, getDemoAction } from '@/lib/actions/superadmin';
+import { DemoCard } from '@/components/superadmin/demo-card';
 import { BASE_DOMAIN, tenantAccess } from '@/lib/tenant/server';
 import { formatNumber } from '@/lib/utils/format';
 import { MODULES, moduleInPlan } from '@/lib/tenant/plans';
@@ -24,7 +25,7 @@ function Stat({ icon, label, value, tone = 'rose' }: { icon: React.ReactNode; la
 }
 
 export default async function SuperadminHome() {
-  const { tenants, paidThisMonth } = await getSuperOverviewAction();
+  const [{ tenants, paidThisMonth }, demo] = await Promise.all([getSuperOverviewAction(), getDemoAction()]);
   const active = tenants.filter((t) => tenantAccess(t) === 'ok');
   const expiring = tenants.filter((t) => {
     const d = daysLeft(t.expires_at);
@@ -55,6 +56,8 @@ export default async function SuperadminHome() {
         <Stat icon={<AlertTriangle size={20} />} label="7 kunda tugaydi" value={String(expiring.length)} tone="amber" />
       </div>
       <p className="px-1 text-[13px] text-warm-gray">Shu oy tushgan to'lovlar: {formatNumber(paidThisMonth)} so'm</p>
+
+      <DemoCard demo={demo} />
 
       <div className="overflow-hidden rounded-[24px] bg-surface">
         {tenants.length === 0 && <p className="px-5 py-10 text-center text-warm-gray">Hali mijoz yo'q</p>}

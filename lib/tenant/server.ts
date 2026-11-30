@@ -21,6 +21,7 @@ export type Tenant = {
   contact_phone: string | null;
   note: string | null;
   is_trial?: boolean;
+  is_demo?: boolean;
   created_at: string;
 };
 
@@ -76,7 +77,7 @@ export async function getTenantById(id: string): Promise<Tenant | null> {
 
 /** Cron va bot uchun: faol mijozlar. */
 export async function listActiveTenants(): Promise<Tenant[]> {
-  const { data } = await createAdminClient().from('tenants').select('*').eq('status', 'active').neq('slug', SYSTEM_TENANT_SLUG);
+  const { data } = await createAdminClient().from('tenants').select('*').eq('status', 'active').neq('slug', SYSTEM_TENANT_SLUG).eq('is_demo', false);
   return (data ?? []) as Tenant[];
 }
 
