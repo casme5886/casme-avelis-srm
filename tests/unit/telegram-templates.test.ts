@@ -44,8 +44,8 @@ describe('formatMoney', () => {
 describe('newOrderTemplate — HTML-injection real senariylar', () => {
   it('zararli mijoz nomini xavfsiz chiqaradi', () => {
     const result = newOrderTemplate({
-      orderNumber: 'CASME-001',
-      channel: 'casme',
+      orderNumber: 'SAYT-001',
+      channel: 'api',
       totalAmount: 100000,
       itemCount: 2,
       customerName: '<img src=x onerror=alert(1)>',
@@ -56,8 +56,8 @@ describe('newOrderTemplate — HTML-injection real senariylar', () => {
 
   it('customerName bo\'lmaganda qatorni tashlab ketadi', () => {
     const result = newOrderTemplate({
-      orderNumber: 'CASME-002',
-      channel: 'avelis',
+      orderNumber: 'SAYT-002',
+      channel: 'api',
       totalAmount: 50000,
       itemCount: 1,
       customerName: null,
@@ -67,13 +67,13 @@ describe('newOrderTemplate — HTML-injection real senariylar', () => {
 
   it('order raqamini <code> teg ichiga oladi', () => {
     const result = newOrderTemplate({
-      orderNumber: 'CASME-003',
-      channel: 'casme',
+      orderNumber: 'SAYT-003',
+      channel: 'api',
       totalAmount: 1000,
       itemCount: 1,
       customerName: 'Test',
     });
-    expect(result).toContain('<code>CASME-003</code>');
+    expect(result).toContain('<code>SAYT-003</code>');
   });
 });
 

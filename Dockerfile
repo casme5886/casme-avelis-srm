@@ -1,4 +1,4 @@
-# Casme & Avelis SRM — uy serveri (Coolify) uchun
+# Merko — uy serveri (Coolify) uchun
 FROM node:20-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./

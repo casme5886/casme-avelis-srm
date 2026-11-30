@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { safeNotify, notifyAdmins } from '@/lib/telegram/notify';
 import { listActiveTenants } from '@/lib/tenant/server';
+import { appUrl } from '@/lib/config/app-url';
 
 /**
  * Kunlik: obuna muddati yaqinlashgan mijozlarga eslatma (7, 3, 1 kun va
@@ -64,7 +65,7 @@ export async function GET(request: NextRequest) {
         `📞 <b>Bugungi qo'ng'iroqlar</b>\n\n` +
           (lines.length ? lines.join('\n') : "Rejadagi qo'ng'iroq yo'q") +
           (fresh?.length ? `\n\n🆕 Bir kundan beri javobsiz yangi arizalar: ${fresh.length} ta` : '') +
-          `\n\n👉 ${(process.env.APP_URL || 'https://srm.casme.uz').replace(/\/$/, '')}/superadmin/leads`
+          `\n\n👉 ${appUrl()}/superadmin/leads`
       );
     }
   } catch (e) {

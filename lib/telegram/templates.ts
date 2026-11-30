@@ -32,7 +32,7 @@ export function newOrderTemplate(data: {
   itemCount: number;
   customerName?: string | null;
 }): string {
-  const channelLabel = { casme: 'Casme', avelis: 'Avelis', offline: 'Offline' }[data.channel] ?? data.channel;
+  const channelLabel = { offline: "Do'kon", api: 'API' }[data.channel] ?? data.channel;
 
   return [
     `🛒 <b>Yangi buyurtma — ${channelLabel}</b>`,

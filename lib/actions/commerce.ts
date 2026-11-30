@@ -248,7 +248,7 @@ export async function updatePromotionAction(input: z.input<typeof updatePromotio
 
 const applyPromoPreviewSchema = z.object({
   code: z.string().min(1),
-  channel: z.enum(['casme', 'avelis', 'offline']),
+  channel: z.enum(['offline', 'api']),
   items: z
     .array(
       z.object({

@@ -5,7 +5,7 @@ import { serverSupabaseUrl } from '@/lib/supabase/config';
  * SERVICE-ROLE client — RLS'NI TO'LIQ BYPASS QILADI.
  *
  * ⚠️ FAQAT quyidagi ikki holatda ishlatilsin:
- *   1) Tashqi webhook Route Handler'lari (Casme/Avelis) — chunki bu
+ *   1) Tashqi API va webhook Route Handler'lari — chunki bu
  *      so'rovlarda Supabase Auth sessiyasi (foydalanuvchi) UMUMAN yo'q,
  *      lekin biznes talabi bo'yicha order yaratish kerak.
  *   2) Cron job Route Handler'lari (low-stock/expiring-batches) — xuddi

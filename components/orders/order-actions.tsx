@@ -38,7 +38,7 @@ export function OrderActions({
   paymentMethods,
 }: {
   orderId: string;
-  channel: 'casme' | 'avelis' | 'offline';
+  channel: 'offline' | 'api';
   status: string;
   fulfillmentStatus: string;
   paidAmount: number;

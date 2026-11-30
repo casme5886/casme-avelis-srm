@@ -15,7 +15,7 @@ const phoneRegex = /^\+?[0-9]{9,15}$/;
 
 const listCustomersSchema = z.object({
   searchTerm: z.string().optional(),
-  source: z.enum(['casme', 'avelis', 'offline', 'boshqa']).optional(),
+  source: z.enum(['offline', 'online', 'api', 'telegram', 'boshqa']).optional(),
   tierId: z.string().uuid().optional(),
   page: z.number().int().positive().default(1),
   pageSize: z.number().int().positive().max(100).default(20),
@@ -27,10 +27,8 @@ const createCustomerSchema = z.object({
   fullName: z.string().min(2, 'ism kamida 2 belgi bo\'lishi kerak'),
   phone: z.string().regex(phoneRegex, 'telefon raqami noto\'g\'ri formatda'),
   address: z.string().optional(),
-  // ✅ 'online' qo'shildi — POS'dan yangi mijoz yaratishda "Internet"
-  // manbasini belgilash uchun. Mavjud qiymatlar ('casme','avelis',
-  // 'offline','boshqa') o'zgarishsiz qoldi.
-  source: z.enum(['casme', 'avelis', 'offline', 'online', 'boshqa']).optional(),
+  // Mijoz manbasi: do'konda (offline), internet (online), API, Telegram yoki boshqa.
+  source: z.enum(['offline', 'online', 'api', 'telegram', 'boshqa']).optional(),
   // ✅ YANGI: ixtiyoriy, faqat POS'dan mijoz yaratishda ishlatiladi.
   gender: z.enum(['erkak', 'ayol']).optional(),
   birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),

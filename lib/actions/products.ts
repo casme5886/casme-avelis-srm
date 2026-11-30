@@ -246,14 +246,14 @@ export async function restoreProductAction(productId: string) {
 }
 
 /**
- * Kanal bo'yicha narx belgilash (Casme/Avelis/Offline uchun alohida
+ * Kanal bo'yicha narx belgilash (do'kon / API uchun alohida
  * narx). Bu jadval (`product_channel_prices`) guard trigger bilan
  * himoyalanmagan — bevosita admin/menejer UPDATE qila oladi (chunki
  * "asosiy narx" emas, kanal-maxsus override).
  */
 export async function setChannelPriceAction(input: {
   productId: string;
-  channel: 'casme' | 'avelis' | 'offline';
+  channel: 'offline' | 'api';
   price: number;
 }) {
   await requireRole(['admin', 'menejer']);

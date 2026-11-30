@@ -1,6 +1,6 @@
-# Casme & Avelis — SRM/ERP
+# Merko — do'konlar uchun SRM/ERP
 
-Kosmetika savdosi (Casme Savdo, Avelis Savdo — onlayn kanallar; + offline do'kon) uchun to'liq boshqaruv tizimi: POS, ombor, buyurtmalar, mijozlar, hisobotlar, Telegram bot va boshqalar.
+Ko'p biznesli (multi-tenant) chakana savdo tizimi — do'kon kassasi, onlayn buyurtmalar (API orqali) va boshqalar uchun to'liq boshqaruv tizimi: POS, ombor, buyurtmalar, mijozlar, hisobotlar, Telegram bot va boshqalar.
 
 **Texnologiyalar:** Next.js 14 (App Router) · TypeScript · Tailwind CSS · Supabase (PostgreSQL + Auth + Storage) · Zod · Vitest · Playwright
 
@@ -27,8 +27,6 @@ cp .env.example .env.local
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase Dashboard → Project Settings → API → Project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase Dashboard → Project Settings → API → `anon public` kaliti |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase Dashboard → Project Settings → API → `service_role` kaliti ⚠️ **maxfiy** |
-| `CASME_WEBHOOK_SECRET` | Casme integratsiya jamoasi bilan birgalikda belgilanadi |
-| `AVELIS_WEBHOOK_SECRET` | Avelis integratsiya jamoasi bilan birgalikda belgilanadi |
 | `CRON_SECRET` | O'zingiz generatsiya qiling: `openssl rand -hex 32` |
 | `TELEGRAM_BOT_TOKEN` | [@BotFather](https://t.me/BotFather) orqali yangi bot yaratib oling |
 | `TELEGRAM_WEBHOOK_SECRET` | O'zingiz generatsiya qiling: `openssl rand -hex 32` |
@@ -63,7 +61,7 @@ Xodimlarni yaratish uchun (Supabase Auth Admin API talab qilingani sababli SQL o
 npm run seed:users
 ```
 
-Bu `admin@casme.uz`, `menejer@casme.uz`, `kassir@casme.uz`, `operator@casme.uz` hisoblarini yaratadi — vaqtinchalik parollar terminalga chiqadi. Ularni birinchi kirishdan keyin **Profil** sahifasidan yoki admin orqali almashtiring.
+Bu `admin@merko.uz`, `menejer@merko.uz`, `kassir@merko.uz`, `operator@merko.uz` hisoblarini yaratadi — vaqtinchalik parollar terminalga chiqadi. Ularni birinchi kirishdan keyin **Profil** sahifasidan yoki admin orqali almashtiring.
 
 ---
 
@@ -98,7 +96,7 @@ Lokal `localhost` tashqi internetdan ko'rinmagani uchun Telegram webhook'ni faqa
 
 ## 5. Birinchi kirish va tekshirish
 
-1. `npm run seed:users` orqali yaratilgan `admin@casme.uz` bilan kiring.
+1. `npm run seed:users` orqali yaratilgan `admin@merko.uz` bilan kiring.
 2. `/dashboard` — asosiy sahifa ochilishi kerak.
 3. To'liq QA tekshiruvi uchun loyihaga ilova qilingan **QA test rejasi**dagi 25 bo'limni (Login, Rollar, Products, Orders, POS va h.k.) qo'lda yoki avtomatik testlar (`npm test`, `npm run test:e2e`) orqali tekshiring.
 
@@ -163,11 +161,11 @@ Tasdiqlash: `https://api.telegram.org/bot<TOKEN>/getWebhookInfo`
 | `/api/cron/debt-reminder` | 09:00 | Qarzdorlar eslatmasi |
 | `/api/cron/telegram-retry` | Har 15 daqiqada | Muvaffaqiyatsiz Telegram xabarlarini qayta urinish |
 
-### 6.7 — Casme/Avelis integratsiyasi
+### 6.7 — Tashqi integratsiyalar (API)
 
 Ularga webhook URL'larini bering:
-- `https://<domen>/api/webhooks/casme`
-- `https://<domen>/api/webhooks/avelis`
+- Har bir biznes Sozlamalar → API bo'limida o'z kalitini yaratadi
+- Endpoint'lar: `https://<domen>/api/v1/...` (mahsulot, qoldiq, sotuv, mijoz, buyurtma yaratish); chiquvchi webhooklar ham shu yerda sozlanadi
 
 ### 6.8 — CI/CD (avtomatik testlar)
 
@@ -197,7 +195,7 @@ app/
     warehouse/, pos/, accounting/, reports/, promotions/,
     gift-cards/, notifications/, employees/, settings/, profile/
   api/
-    webhooks/{casme,avelis,telegram}/  — tashqi integratsiya endpoint'lari
+    v1/ — ochiq API; webhooks/telegram/ — Telegram bot
     cron/{low-stock,expiring-batches,storage-cleanup,
           telegram-daily-report,debt-reminder,telegram-retry}/
 
@@ -250,4 +248,4 @@ Har bir Server Action faylining boshida **RISK MATRIX** izohi bor — qaysi rol 
 **Backend:** Supabase (PostgreSQL 16, Auth, Storage) · Zod validatsiya
 **UI:** Tailwind CSS · Lucide Icons · Recharts · Dark mode (CSS-variable asosida)
 **Test:** Vitest (unit/integration, coverage) · Playwright (E2E) · GitHub Actions (CI/CD)
-**Integratsiyalar:** Telegram Bot API · Casme/Avelis webhook (HMAC-SHA256) · Vercel Cron
+**Integratsiyalar:** Telegram Bot API · Merko API v1 + chiquvchi webhooklar (HMAC-SHA256) · Vercel Cron

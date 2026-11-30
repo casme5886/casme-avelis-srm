@@ -22,10 +22,10 @@ if (!URL_ || !KEY) throw new Error('.env.local da NEXT_PUBLIC_SUPABASE_URL va SU
 const H = { apikey: KEY, Authorization: `Bearer ${KEY}`, 'content-type': 'application/json' };
 
 const loginOf = (email) => {
-  const m = /^tel(\d+)@ichki\.avelis-srm\.local$/.exec(email || '');
+  const m = /^tel(\d+)@ichki\.merko\.local$/.exec(email || '');
   return m ? m[1] : email;
 };
-const toEmail = (input) => (input.includes('@') ? input.trim() : `tel${input.replace(/\D/g, '')}@ichki.avelis-srm.local`);
+const toEmail = (input) => (input.includes('@') ? input.trim() : `tel${input.replace(/\D/g, '')}@ichki.merko.local`);
 
 const users = (await (await fetch(`${URL_}/auth/v1/admin/users?per_page=500`, { headers: H })).json()).users ?? [];
 const profiles = await (await fetch(`${URL_}/rest/v1/profiles?select=id,full_name,role,is_active`, { headers: H })).json();
@@ -47,4 +47,4 @@ const u = users.find((x) => (x.email || '').toLowerCase() === email);
 if (!u) throw new Error(`Bunday login topilmadi: ${login}`);
 const r = await fetch(`${URL_}/auth/v1/admin/users/${u.id}`, { method: 'PUT', headers: H, body: JSON.stringify({ password: pass }) });
 if (!r.ok) throw new Error(`Xato: ${r.status} ${await r.text()}`);
-console.log(`✅ ${loginOf(u.email)} uchun parol yangilandi. Endi srm.casme.uz ga shu parol bilan kiring.`);
+console.log(`✅ ${loginOf(u.email)} uchun parol yangilandi. Endi merko.uz/kirish orqali shu parol bilan kiring.`);

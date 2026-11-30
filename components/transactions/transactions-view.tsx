@@ -17,8 +17,7 @@ type Options = {
 
 const CHANNEL_DOT: Record<string, string> = {
   offline: 'bg-sky-400',
-  casme: 'bg-pink-400',
-  avelis: 'bg-amber-400',
+  api: 'bg-sky-400',
 };
 
 function localDayKey(iso: string): string {

@@ -5,7 +5,7 @@
 | Qatlam | Vosita | Joylashuv | Nimani sinaydi |
 |---|---|---|---|
 | Unit | Vitest | `tests/unit/` | Sof funksiyalar: `sanitizeSearchTerm`, `formatZodError`, Telegram shablonlari, `sendTelegramMessage` retry/backoff, HMAC signature |
-| Integration | Vitest (mock Supabase) | `tests/integration/` | Server Action/Route Handler'larning HAQIQIY kodi — DB/tarmoq mock qilinadi: Casme/Avelis/Telegram webhook route'lari, rol-ruxsat (`requireRole`), rasm-yuklash validatsiyasi, Telegram bot buyruq-dispetcheri |
+| Integration | Vitest (mock Supabase) | `tests/integration/` | Server Action/Route Handler'larning HAQIQIY kodi — DB/tarmoq mock qilinadi: Telegram webhook route'i, ochiq API (v1), rol-ruxsat (`requireRole`), rasm-yuklash validatsiyasi, Telegram bot buyruq-dispetcheri |
 | E2E | Playwright | `tests/e2e/` | Haqiqiy brauzerda to'liq foydalanuvchi oqimi: login, rol-navigatsiya, Products — HAQIQIY (test) Supabase loyihasiga ulanadi (`tests/e2e/README.md`) |
 
 ## Ishga tushirish
@@ -34,6 +34,6 @@ npm run test:all          # typecheck + lint + test:coverage — CI "quality" jo
 
 ## Muhim arxitektura qarorlari
 
-- **Refaktor, biznes logika o'zgarishi emas**: webhook HMAC-tekshiruvi (`lib/webhooks/signature.ts`) va audit-loglash (`lib/webhooks/audit.ts`) alohida modullarga chiqarildi — Casme/Avelis route'lari endi shulardan foydalanadi. Xatti-harakat bittasi ham o'zgarmadi (typecheck/build/lint har safar tasdiqlandi).
+- **Refaktor, biznes logika o'zgarishi emas**: webhook HMAC-tekshiruvi (`lib/webhooks/signature.ts`) va audit-loglash (`lib/webhooks/audit.ts`) alohida modullarga chiqarildi . Xatti-harakat bittasi ham o'zgarmadi (typecheck/build/lint har safar tasdiqlandi).
 - **Mock faqat DB/tarmoq qatlamida** — Server Action/Route Handler'larning haqiqiy kodi har doim chaqiriladi, faqat Supabase/fetch chegarasi almashtiriladi.
 - **Coverage nishonlari tor va halol**: butun loyihani emas, balki shu test suite qamrab olgan aniq modullarni (`lib/utils`, `lib/auth/require-role`, `lib/telegram/*`, `lib/webhooks/*`, webhook route'lari) o'lchaydi. `lib/actions/*`ning to'liq test qamrovi — alohida, kelajakdagi bosqich.

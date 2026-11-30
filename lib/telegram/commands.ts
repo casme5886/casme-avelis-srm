@@ -11,6 +11,7 @@ import {
   recentOrdersListTemplate,
 } from './templates';
 import type { UserRole } from '@/lib/auth/get-current-user';
+import { appUrl } from '@/lib/config/app-url';
 
 /**
  * Telegram bot buyruq-dispetcheri. Webhook route (`/api/webhooks/
@@ -21,7 +22,7 @@ import type { UserRole } from '@/lib/auth/get-current-user';
  * talabiga javoban): bu fayl mavjud Server Action'larni TO'G'RIDAN-
  * TO'G'RI chaqira OLMAYDI — ular `requireRole()` orqali Supabase Auth
  * SESSIYASINI talab qiladi, Telegram webhook kontekstida esa hech
- * qanday foydalanuvchi sessiyasi YO'Q (xuddi Casme/Avelis webhook
+ * qanday foydalanuvchi sessiyasi YO'Q (xuddi tashqi API/webhook
  * yoki cron route'lar kabi). Shuning uchun bu yerda action'larning
  * ICHIDAGI BIR XIL so'rovlari/view'lari (`v_low_stock`, `v_order_profit`
  * va h.k.) service-role client orqali QAYTA ISHLATILADI — bu YANGI
@@ -387,7 +388,7 @@ async function staffMiniAppUrl(chatId: number): Promise<string | null> {
   // O'z domeni bo'lsa — o'sha; aks holda umumiy ilova manzili (subdomenlar DNS'ga bog'liq).
   const own = (t as any).domains?.[0];
   if (own) return `https://${own}/tg`;
-  return `${(process.env.APP_URL || 'https://srm.casme.uz').replace(/\/$/, '')}/tg`;
+  return `${appUrl()}/tg`;
 }
 
 async function setStaffMenu(chatId: number) {

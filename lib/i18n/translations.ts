@@ -255,8 +255,6 @@ export const translations = {
     // ---- Nav ----
     nav_dashboard: 'Bosh sahifa',
     nav_pos: 'Kassa (POS)',
-    nav_casme: 'Casme Savdo',
-    nav_avelis: 'Avelis Savdo',
     nav_products: 'Mahsulotlar',
     nav_warehouse_stock: 'Ombor qoldig\'i',
     nav_warehouse_receive: 'Kirim qilish',
@@ -762,10 +760,6 @@ export const translations = {
     sufficient: 'Yetarli',
 
     // ---- Orders ----
-    casme_orders_title: 'Casme Savdo — buyurtmalar',
-    casme_orders_subtitle: 'Casme onlayn do\'konidan kelgan buyurtmalar',
-    avelis_orders_title: 'Avelis Savdo — buyurtmalar',
-    avelis_orders_subtitle: 'Avelis onlayn do\'konidan kelgan buyurtmalar',
     total_orders: 'Jami buyurtmalar',
     total_amount: 'Jami summa',
     order_search_placeholder: 'Order raqami, mijoz nomi yoki telefon...',
@@ -1448,7 +1442,7 @@ export const translations = {
     // ---- QR-kod mazmuni ----
     qr_content_label: 'QR-kod mazmuni',
     qr_content_hint: 'Link, telefon raqami yoki istalgan matn. Bo\'sh qoldirsangiz — chek raqami yoziladi.',
-    qr_content_placeholder: 'masalan: https://instagram.com/avelis yoki +998901234567',
+    qr_content_placeholder: 'masalan: https://instagram.com/dokonim yoki +998901234567',
 
     legal_entity_label: 'Yuridik/tashkiliy ma\'lumot (YaTT/MCHJ)',
     legal_entity_hint: 'Chekning yuqori qismida, kompaniya nomi ostida ko\'rsatiladi. Masalan: "YaTT Jasurbek Ikromov"',
@@ -1865,8 +1859,6 @@ export const translations = {
 
     nav_dashboard: 'Главная',
     nav_pos: 'Касса (POS)',
-    nav_casme: 'Продажи Casme',
-    nav_avelis: 'Продажи Avelis',
     nav_products: 'Товары',
     nav_warehouse_stock: 'Остатки склада',
     nav_warehouse_receive: 'Приход товара',
@@ -2361,10 +2353,6 @@ export const translations = {
     low: 'Мало',
     sufficient: 'Достаточно',
 
-    casme_orders_title: 'Продажи Casme — заказы',
-    casme_orders_subtitle: 'Заказы из онлайн-магазина Casme',
-    avelis_orders_title: 'Продажи Avelis — заказы',
-    avelis_orders_subtitle: 'Заказы из онлайн-магазина Avelis',
     total_orders: 'Всего заказов',
     total_amount: 'Общая сумма',
     order_search_placeholder: 'Номер заказа, имя клиента или телефон...',
@@ -2997,7 +2985,7 @@ export const translations = {
 
     qr_content_label: 'Содержимое QR-кода',
     qr_content_hint: 'Ссылка, номер телефона или любой текст. Если пусто — используется номер чека.',
-    qr_content_placeholder: 'например: https://instagram.com/avelis или +998901234567',
+    qr_content_placeholder: 'например: https://instagram.com/dokonim или +998901234567',
 
     legal_entity_label: 'Юридическая/организационная информация (ЧП/ООО)',
     legal_entity_hint: 'Отображается в верхней части чека, под названием компании. Например: "ЧП Джасурбек Икромов"',
@@ -3400,8 +3388,6 @@ export const translations = {
 
     nav_dashboard: 'Dashboard',
     nav_pos: 'POS',
-    nav_casme: 'Casme Sales',
-    nav_avelis: 'Avelis Sales',
     nav_products: 'Products',
     nav_warehouse_stock: 'Stock',
     nav_warehouse_receive: 'Receive Stock',
@@ -3896,10 +3882,6 @@ export const translations = {
     low: 'Low',
     sufficient: 'Sufficient',
 
-    casme_orders_title: 'Casme Sales — Orders',
-    casme_orders_subtitle: 'Orders from the Casme online store',
-    avelis_orders_title: 'Avelis Sales — Orders',
-    avelis_orders_subtitle: 'Orders from the Avelis online store',
     total_orders: 'Total Orders',
     total_amount: 'Total Amount',
     order_search_placeholder: 'Order number, customer name or phone...',
@@ -4532,7 +4514,7 @@ export const translations = {
 
     qr_content_label: 'QR Code Content',
     qr_content_hint: 'Link, phone number, or any text. If left empty — the receipt number is used.',
-    qr_content_placeholder: 'e.g. https://instagram.com/avelis or +998901234567',
+    qr_content_placeholder: 'e.g. https://instagram.com/dokonim or +998901234567',
 
     legal_entity_label: 'Legal/Business Entity Info',
     legal_entity_hint: 'Shown at the top of the receipt, below the company name. E.g. "Sole Proprietor Jasurbek Ikromov"',

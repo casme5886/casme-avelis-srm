@@ -17,9 +17,9 @@ Bu testlar **haqiqiy brauzerda, haqiqiy (test/staging) Supabase loyihasiga** ula
    npm run seed:users
    ```
    Bu quyidagi hisoblarni yaratadi (E2E testlar ATAYLAB shu email'larni kutadi):
-   - `admin@casme.uz` — admin
-   - `menejer@casme.uz` — menejer
-   - `kassir@casme.uz` — kassir
+   - `admin@merko.uz` — admin
+   - `menejer@merko.uz` — menejer
+   - `kassir@merko.uz` — kassir
 
    Vaqtinchalik parollar konsolga chiqadi — `tests/e2e/.auth/credentials.json`ga qo'lda yozing (namuna: `credentials.example.json`) yoki muhit o'zgaruvchisi orqali bering:
    ```

@@ -4,6 +4,7 @@ import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
+import { appUrl } from '@/lib/config/app-url';
 
 const recent = new Map<string, number>();
 
@@ -59,7 +60,7 @@ export async function submitLeadAction(input: {
         (row.business_type ? `\n🏷 ${esc(row.business_type)}` : '') +
         (row.stores ? `\n🔢 Do'konlar: ${esc(row.stores)}` : '') +
         (row.plan ? `\n💳 Tarif: ${esc(row.plan)}` : '') +
-        `\n\n👉 ${(process.env.APP_URL || 'https://srm.casme.uz').replace(/\/$/, '')}/superadmin/leads`;
+        `\n\n👉 ${appUrl()}/superadmin/leads`;
       for (const c of (chats ?? []) as { chat_id: number }[]) await sendTelegramMessage(c.chat_id, text);
     }
   } catch (e) {

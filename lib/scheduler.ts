@@ -1,3 +1,4 @@
+import { appUrl } from '@/lib/config/app-url';
 /**
  * Ichki rejalashtiruvchi — Vercel Cron o'rniga (o'z serverimizda).
  * Server ishga tushganda (instrumentation.ts) bir marta yoqiladi va har
@@ -102,9 +103,9 @@ async function ensureTelegramWebhook() {
       const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode('merko-webhook:' + token));
       process.env.TELEGRAM_WEBHOOK_SECRET = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 48);
     }
-    const appUrl = (process.env.APP_URL || 'https://srm.casme.uz').replace(/\/$/, '');
+    const base = appUrl();
     const { setTelegramWebhook } = await import('./telegram/client');
-    const r: any = await setTelegramWebhook(`${appUrl}/api/webhooks/telegram`, process.env.TELEGRAM_WEBHOOK_SECRET);
+    const r: any = await setTelegramWebhook(`${base}/api/webhooks/telegram`, process.env.TELEGRAM_WEBHOOK_SECRET);
     console.log('[telegram] webhook:', r?.ok ? 'ulandi' : JSON.stringify(r));
   } catch (e) {
     console.error('[telegram] webhook xato:', e instanceof Error ? e.message : e);

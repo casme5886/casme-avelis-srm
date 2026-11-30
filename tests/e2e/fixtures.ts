@@ -3,9 +3,9 @@ import { test as base, type Page } from '@playwright/test';
 export type TestRole = 'admin' | 'menejer' | 'kassir';
 
 const CREDENTIALS: Record<TestRole, { email: string; passwordEnv: string }> = {
-  admin: { email: 'admin@casme.uz', passwordEnv: 'E2E_ADMIN_PASSWORD' },
-  menejer: { email: 'menejer@casme.uz', passwordEnv: 'E2E_MENEJER_PASSWORD' },
-  kassir: { email: 'kassir@casme.uz', passwordEnv: 'E2E_KASSIR_PASSWORD' },
+  admin: { email: 'admin@merko.uz', passwordEnv: 'E2E_ADMIN_PASSWORD' },
+  menejer: { email: 'menejer@merko.uz', passwordEnv: 'E2E_MENEJER_PASSWORD' },
+  kassir: { email: 'kassir@merko.uz', passwordEnv: 'E2E_KASSIR_PASSWORD' },
 };
 
 /** `/login` sahifasidan berilgan rol bilan kirish — barcha spec fayllarida qayta ishlatiladi. */

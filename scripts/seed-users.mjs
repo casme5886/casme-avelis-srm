@@ -51,10 +51,10 @@ const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
 });
 
 const EMPLOYEES = [
-  { email: 'admin@casme.uz', password: 'ChangeMe123!', fullName: 'Bosh Administrator', role: 'admin' },
-  { email: 'menejer@casme.uz', password: 'ChangeMe123!', fullName: 'Savdo Menejeri', role: 'menejer' },
-  { email: 'kassir@casme.uz', password: 'ChangeMe123!', fullName: 'Birinchi Kassir', role: 'kassir' },
-  { email: 'operator@casme.uz', password: 'ChangeMe123!', fullName: 'Onlayn Operator', role: 'operator' },
+  { email: 'admin@merko.uz', password: 'ChangeMe123!', fullName: 'Bosh Administrator', role: 'admin' },
+  { email: 'menejer@merko.uz', password: 'ChangeMe123!', fullName: 'Savdo Menejeri', role: 'menejer' },
+  { email: 'kassir@merko.uz', password: 'ChangeMe123!', fullName: 'Birinchi Kassir', role: 'kassir' },
+  { email: 'operator@merko.uz', password: 'ChangeMe123!', fullName: 'Onlayn Operator', role: 'operator' },
 ];
 
 async function main() {

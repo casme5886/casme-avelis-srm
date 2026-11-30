@@ -5,12 +5,13 @@ import { notifySuperadmins } from './notify-super';
 import { provisionTenant } from '@/lib/tenant/provision';
 import { PLANS } from '@/lib/tenant/plans';
 import { slugify } from '@/lib/utils/slug';
+import { appUrl as baseAppUrl } from '@/lib/config/app-url';
 
 const RESERVED = ['admin', 'www', 'api', 'app', 'merko', 'mail', 'support', 'help', 'static', 'demo', 'srm', 'system'];
 const esc = (s: string) => s.replace(/[<>&]/g, '');
 
 function appUrl() {
-  return (process.env.APP_URL || 'https://srm.casme.uz').replace(/\/$/, '');
+  return baseAppUrl();
 }
 
 /** /start su_<token> — saytdagi ro'yxatdan o'tishni davom ettirish. */

@@ -22,7 +22,7 @@ export function isValidLoginPhone(phone: string): boolean {
  * faqat parol orqali autentifikatsiya identifikatori sifatida ishlatiladi.
  */
 export function phoneToAuthEmail(phone: string): string {
-  return `tel${normalizePhone(phone)}@ichki.avelis-srm.local`;
+  return `tel${normalizePhone(phone)}@ichki.merko.local`;
 }
 
 /**

@@ -6,7 +6,7 @@ import { S3Client, PutObjectCommand, DeleteObjectsCommand } from '@aws-sdk/clien
 //
 // Kerakli environment variable'lar (.env.local / Vercel):
 //   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY,
-//   R2_BUCKET_NAME, R2_PUBLIC_URL (masalan https://srm-images.casme.uz)
+//   R2_BUCKET_NAME, R2_PUBLIC_URL (masalan https://images.merko.uz)
 
 let cachedClient: S3Client | null = null;
 

@@ -1,6 +1,7 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { callTelegramApi, sendTelegramMessage, answerCallbackQuery, editTelegramMessage } from './client';
+import { appUrl as baseAppUrl } from '@/lib/config/app-url';
 
 // =====================================================================
 // MIJOZLAR UCHUN BOT: do'konda ro'yxatga olingan xaridor telefon
@@ -60,7 +61,7 @@ export const CUSTOMER_QR_PREFIX = 'MERKO-C:';
 const fmt = (n: number) => Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ');
 
 function appUrl() {
-  return (process.env.APP_URL || 'https://srm.casme.uz').replace(/\/$/, '');
+  return baseAppUrl();
 }
 
 /** Xabar ostidagi yagona tugma — mijoz kabinetini (Mini App) ochadi. */

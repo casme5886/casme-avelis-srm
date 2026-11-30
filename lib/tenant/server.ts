@@ -4,7 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 /**
  * Mijozlar (tenant) — server tomonidagi yordamchilar.
  * Har bir mijoz o'z subdomeni orqali ochiladi: `<slug>.merko.uz`
- * (yoki `domains` ro'yxatidagi o'z domeni, masalan srm.casme.uz).
+ * (yoki `domains` ro'yxatidagi o'z domeni, masalan kassa.dokon.uz).
  */
 
 export type Tenant = {

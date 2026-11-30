@@ -1026,4 +1026,19 @@ begin
 end $$;
     `,
   },
+  {
+    // Telefon-kirish uchun ichki (sintetik) email domeni yangi nomga o'tadi:
+    // tel998...@ichki.avelis-srm.local → tel998...@ichki.merko.local
+    // (kod bilan bir vaqtda: lib/utils/phone-auth.ts).
+    id: '2026-11-30-01-auth-email-domain',
+    sql: String.raw`
+      update auth.users
+        set email = replace(email, '@ichki.avelis-srm.local', '@ichki.merko.local')
+        where email like '%@ichki.avelis-srm.local';
+      update auth.identities
+        set identity_data = jsonb_set(identity_data, '{email}', to_jsonb(replace(identity_data->>'email', '@ichki.avelis-srm.local', '@ichki.merko.local'))),
+            provider_id = case when provider_id like '%@ichki.avelis-srm.local' then replace(provider_id, '@ichki.avelis-srm.local', '@ichki.merko.local') else provider_id end
+        where identity_data->>'email' like '%@ichki.avelis-srm.local';
+    `,
+  },
 ];

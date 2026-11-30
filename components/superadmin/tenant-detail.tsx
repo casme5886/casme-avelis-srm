@@ -281,7 +281,7 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
             <input type="date" value={expires} onChange={(e) => setExpires(e.target.value)} className={fieldCls} />
           </Field>
         </div>
-        <Field label="O'z domenlari" hint="Vergul bilan: srm.casme.uz, kassa.dokon.uz">
+        <Field label="O'z domenlari" hint="Vergul bilan: kassa.dokon.uz, pos.mening.uz">
           <input value={domains} onChange={(e) => setDomains(e.target.value)} className={fieldCls} />
         </Field>
         <div className="grid grid-cols-2 gap-2.5">

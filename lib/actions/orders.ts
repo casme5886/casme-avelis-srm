@@ -26,14 +26,14 @@ const paymentSchema = z.object({
 });
 
 const listOrdersSchema = z.object({
-  channel: z.enum(['casme', 'avelis', 'offline']).optional(),
+  channel: z.enum(['offline', 'api']).optional(),
   status: z.enum(['new', 'processing', 'completed', 'cancelled', 'returned']).optional(),
   customerId: z.string().uuid().optional(),
   limit: z.number().int().positive().max(200).default(50),
 });
 
 const createOnlineOrderSchema = z.object({
-  channel: z.enum(['casme', 'avelis']),
+  channel: z.enum(['api']).default('api'),
   externalOrderId: z.string().min(1).optional(),
   items: z.array(orderItemSchema).min(1, 'kamida bitta mahsulot kerak'),
   customerId: z.string().uuid().optional(),
@@ -64,7 +64,7 @@ const refundOrderSchema = z.object({
 // =====================================================================
 // O'QISH
 // RISK: 🟢 Past — RLS o'zi kanal bo'yicha ko'rinishni cheklaydi
-// (kassir=offline, operator=casme/avelis, admin/menejer/omborchi=hammasi).
+// (kassir=offline, operator=onlayn, admin/menejer/omborchi=hammasi).
 // Shuning uchun bu yerda faqat requireAuth() yetarli — QAYSI qatorlar
 // qaytishini RLS o'zi hal qiladi.
 // =====================================================================
@@ -120,10 +120,10 @@ export async function getOrderByIdAction(orderId: string) {
 
 // =====================================================================
 // ONLINE ORDER YARATISH (dashboard'dan qo'lda — masalan telefon orqali
-// qabul qilingan Casme/Avelis buyurtmasi)
+// qabul qilingan onlayn buyurtma)
 //
 // RISK MATRIX: create_order_core — 🟡 O'rta. Faqat admin/menejer/operator
-// (operator faqat casme/avelis, kassir/omborchi BU YERGA UMUMAN YO'Q —
+// (operator faqat onlayn buyurtmalar, kassir/omborchi BU YERGA UMUMAN YO'Q —
 // "Kassa orqali savdo qila olmaydi" / "order yarata olmaydi" talablari).
 //
 // TALAB #6: external_order_id + channel DUPLICATE bo'lmasin — DB
@@ -258,12 +258,12 @@ export async function cancelOrderAction(orderId: string) {
     throw new Error('Buyurtma topilmadi yoki bekor qilish huquqingiz yo\'q');
   }
 
-  // Qo'shimcha aniqlik: kassir faqat offline, operator faqat casme/avelis
+  // Qo'shimcha aniqlik: kassir faqat offline, operator faqat onlayn
   if (user.role === 'kassir' && order.channel !== 'offline') {
     throw new Error('Kassir faqat offline buyurtmalarni bekor qila oladi');
   }
-  if (user.role === 'operator' && !['casme', 'avelis'].includes(order.channel)) {
-    throw new Error('Operator faqat Casme/Avelis buyurtmalarini bekor qila oladi');
+  if (user.role === 'operator' && order.channel === 'offline') {
+    throw new Error('Operator faqat onlayn buyurtmalarni bekor qila oladi');
   }
 
   const { error } = await supabase.rpc('cancel_order', {

@@ -1,7 +1,7 @@
 /**
  * Server tomonida Supabase'ga qaysi manzil orqali ulanish.
  *
- * Brauzer bazaga ochiq manzil (NEXT_PUBLIC_SUPABASE_URL, masalan https://db.casme.uz)
+ * Brauzer bazaga ochiq manzil (NEXT_PUBLIC_SUPABASE_URL, masalan https://db.merko.uz)
  * orqali ulanadi. Server esa baza bilan BIR kompyuterda turadi — har so'rovni
  * internet/Cloudflare orqali aylantirib o'tirmasligi uchun ichki manzil
  * (SUPABASE_INTERNAL_URL) berilsa, o'shandan foydalanadi. Berilmasa — ochiq manzil.

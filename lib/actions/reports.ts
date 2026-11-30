@@ -328,7 +328,7 @@ export async function getDashboardRangeStatsAction(fromDate: string, toDate: str
 // 1. SALES REPORT
 // =====================================================================
 const salesReportSchema = dateRangeSchema.extend({
-  channel: z.enum(['casme', 'avelis', 'offline']).optional(),
+  channel: z.enum(['offline', 'api']).optional(),
   // ✅ YANGI: to'lov turi bo'yicha filtrlash uchun.
   paymentType: z.string().optional(),
 });
