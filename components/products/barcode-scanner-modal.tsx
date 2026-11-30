@@ -154,17 +154,14 @@ export function BarcodeScannerModal({
   if (!open) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 sm:items-center" onClick={onClose}>
       <div
         onClick={(e) => e.stopPropagation()}
         style={{
           transform: `translateY(${dragY}px)`,
           transition: isDragging ? 'none' : 'transform 200ms ease-out',
         }}
-        className="w-full max-w-md rounded-t-3xl bg-surface pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-2 shadow-xl"
+        className="w-full max-w-lg rounded-t-[36px] bg-surface pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-xl sm:rounded-[36px] sm:pb-8"
         role="dialog"
         aria-modal="true"
         aria-label={title ?? t('pos_scan_button')}
@@ -173,63 +170,47 @@ export function BarcodeScannerModal({
           onTouchStart={handleHandleTouchStart}
           onTouchMove={handleHandleTouchMove}
           onTouchEnd={handleHandleTouchEnd}
-          className="flex cursor-grab justify-center py-2 active:cursor-grabbing"
+          className="cursor-grab px-6 pb-8 pt-9 text-center active:cursor-grabbing"
         >
-          <div className="h-1.5 w-10 rounded-full bg-ink/15" />
+          <h2 className="font-display text-[26px] font-bold leading-tight text-ink">{title ?? t('pos_scan_button')}</h2>
+          <p className="mt-2 text-[17px] text-warm-gray">{t('scan_barcode_hint')}</p>
         </div>
 
-        <div className="px-5 pb-3 text-center">
-          <h2 className="font-display text-lg font-semibold text-ink">{title ?? t('pos_scan_button')}</h2>
-          <p className="mt-1 text-sm text-warm-gray">{t('scan_barcode_hint')}</p>
-        </div>
-
-        <div className="px-5">
-          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-black">
+        <div className="px-4">
+          <div
+            className={`relative aspect-[9/7] w-full overflow-hidden rounded-[32px] bg-black ring-4 transition-shadow duration-150 ${
+              isFlashing ? 'ring-sage' : 'ring-transparent'
+            }`}
+          >
             <video ref={videoRef} muted playsInline className="h-full w-full object-cover" />
 
-            {!errorKey && (
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div
-                  className={`h-2/3 w-2/3 rounded-2xl border-2 transition-colors duration-150 ${
-                    isFlashing ? 'border-sage' : 'border-white/85'
-                  }`}
-                />
-              </div>
-            )}
-
             {isStarting && !errorKey && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
-                <span className="rounded-full bg-white/10 px-4 py-2 text-xs font-medium text-white">
-                  {t('loading')}
-                </span>
+              <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
+                <span className="rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white">{t('loading')}</span>
               </div>
             )}
 
             {continuous && !isStarting && !errorKey && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
-                <span className="rounded-full bg-white/10 px-4 py-2 text-xs font-medium text-white">
-                  {t('continuous_scan_hint')}
-                </span>
+              <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
+                <span className="rounded-full bg-black/35 px-4 py-2 text-sm font-medium text-white backdrop-blur">{t('continuous_scan_hint')}</span>
               </div>
             )}
 
             {errorKey && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black px-6 text-center">
-                <AlertCircle size={28} className="text-amber" />
-                <p className="text-sm text-white/90">
-                  {t(errorKey === 'permission' ? 'camera_permission_denied' : 'camera_not_available')}
-                </p>
+                <AlertCircle size={32} className="text-amber" />
+                <p className="text-[15px] text-white/90">{t(errorKey === 'permission' ? 'camera_permission_denied' : 'camera_not_available')}</p>
               </div>
             )}
           </div>
         </div>
 
-        <div className="px-5 pt-4">
+        <div className="px-4 pt-8">
           <button
             onClick={onClose}
-            className="w-full rounded-xl bg-ink/5 py-3 text-sm font-medium text-ink transition-colors hover:bg-ink/10"
+            className="h-16 w-full rounded-[22px] bg-ink/[0.05] text-[18px] font-semibold text-ink/80 transition-colors hover:bg-ink/10 active:scale-[0.99]"
           >
-            {t('cancel')}
+            {t('back')}
           </button>
         </div>
       </div>
