@@ -54,6 +54,7 @@ export function BarcodeScannerModal({
 }) {
   const { t } = useTranslation();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<IScannerControls | null>(null);
   const onDetectedRef = useRef(onDetected);
   const continuousRef = useRef(continuous);
@@ -84,6 +85,37 @@ export function BarcodeScannerModal({
     setDragY(0);
     dragStartYRef.current = null;
   }
+
+  // Kamera tasvirini ramkani TO'LIQ to'ldiradigan qilib o'lchaymiz (object-fit: cover
+  // o'rniga qo'lda) — iPhone Safari'da birinchi kadrlarda ikki chetda qora yo'l
+  // qolib ketmasligi uchun. Video o'lchami o'zgarganda (kamera aylansa) qayta hisoblanadi.
+  useEffect(() => {
+    if (!open) return;
+    const video = videoRef.current;
+    const box = boxRef.current;
+    if (!video || !box) return;
+    const fit = () => {
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      const bw = box.clientWidth;
+      const bh = box.clientHeight;
+      if (!vw || !vh || !bw || !bh) return;
+      const scale = Math.max(bw / vw, bh / vh);
+      video.style.width = `${Math.ceil(vw * scale)}px`;
+      video.style.height = `${Math.ceil(vh * scale)}px`;
+    };
+    const events = ['loadedmetadata', 'loadeddata', 'playing', 'resize'];
+    events.forEach((e) => video.addEventListener(e, fit));
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
+    ro?.observe(box);
+    const timer = window.setInterval(fit, 500);
+    fit();
+    return () => {
+      events.forEach((e) => video.removeEventListener(e, fit));
+      ro?.disconnect();
+      window.clearInterval(timer);
+    };
+  }, [open]);
 
   useEffect(() => {
     onDetectedRef.current = onDetected;
@@ -180,6 +212,7 @@ export function BarcodeScannerModal({
 
         <div className="px-4">
           <div
+            ref={boxRef}
             className={`relative aspect-[9/7] w-full overflow-hidden rounded-[32px] bg-black ring-4 transition-shadow duration-150 ${
               isFlashing ? 'ring-sage' : 'ring-transparent'
             }`}
@@ -189,7 +222,7 @@ export function BarcodeScannerModal({
               muted
               playsInline
               autoPlay
-              className="absolute inset-0 h-full w-full object-cover"
+              className="absolute left-1/2 top-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 object-cover"
               style={{ width: '100%', height: '100%', objectFit: 'cover' }}
             />
 
