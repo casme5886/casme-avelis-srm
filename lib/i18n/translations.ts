@@ -1305,6 +1305,9 @@ export const translations = {
 
     // ---- Yangi mahsulot — qo'shimcha maydonlar ----
     sku_optional_hint: 'Bo\'sh qoldirsangiz, avtomatik yaratiladi',
+    sku_auto: 'Nomidan SKU yaratish',
+    sku_auto_short: 'Avto',
+    sku_need_name: 'Avval mahsulot nomini kiriting',
     product_name_simple: 'Mahsulot nomi',
     unit_of_measure: 'Birlik',
     unit_dona: 'Dona',
@@ -2860,6 +2863,9 @@ export const translations = {
     only_one_open_per_warehouse: 'На одном складе может быть только одна открытая инвентаризация одновременно.',
 
     sku_optional_hint: 'Оставьте пустым для автоматической генерации',
+    sku_auto: 'Создать SKU из названия',
+    sku_auto_short: 'Авто',
+    sku_need_name: 'Сначала введите название товара',
     product_name_simple: 'Название товара',
     unit_of_measure: 'Единица измерения',
     unit_dona: 'Штука',
@@ -4389,6 +4395,9 @@ export const translations = {
     only_one_open_per_warehouse: 'Only one open inventory count is allowed per warehouse at a time.',
 
     sku_optional_hint: 'Leave empty to auto-generate',
+    sku_auto: 'Generate SKU from name',
+    sku_auto_short: 'Auto',
+    sku_need_name: 'Enter the product name first',
     product_name_simple: 'Product Name',
     unit_of_measure: 'Unit of Measure',
     unit_dona: 'Piece',

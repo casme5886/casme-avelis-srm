@@ -471,6 +471,35 @@ export async function listBrandsAction() {
   return data;
 }
 
+const CYR: Record<string, string> = {
+  а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'j', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm',
+  н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'x', ц: 's', ч: 'ch', ш: 'sh', щ: 'sh',
+  ъ: '', ы: 'i', ь: '', э: 'e', ю: 'yu', я: 'ya', ў: 'o', қ: 'q', ғ: 'g', ҳ: 'h',
+};
+
+/** Mahsulot nomidan SKU yasaydi: nomdagi so'zlarning bosh harflari + 5 ta raqam,
+ * masalan "Medicube deodorant rose" → "MDR-48213". Bazada band bo'lmaganini tekshiradi. */
+export async function generateSkuFromNameAction(name: string) {
+  await requireAuth();
+  const latin = name
+    .toLowerCase()
+    .split('')
+    .map((ch) => (ch in CYR ? CYR[ch] : ch))
+    .join('');
+  const words = latin.match(/[a-z]+/g) ?? [];
+  let prefix =
+    words.length >= 2 ? words.slice(0, 3).map((w) => w[0]).join('') : (words[0] ?? '').slice(0, 3);
+  prefix = prefix.toUpperCase().padEnd(3, 'X');
+
+  const supabase = await createClient();
+  for (let i = 0; i < 8; i++) {
+    const sku = `${prefix}-${Math.floor(10000 + Math.random() * 90000)}`;
+    const { data } = await supabase.from('products').select('id').eq('sku', sku).maybeSingle();
+    if (!data) return sku;
+  }
+  return `${prefix}-${Date.now().toString().slice(-7)}`;
+}
+
 /** SKU bo'yicha aniq mahsulot qidirish — defect/return kabi formalarda
  * "mahsulotni topish" oqimi uchun. */
 export async function findProductBySkuAction(sku: string) {

@@ -133,42 +133,128 @@ export function BarcodeScannerModal({
     setIsStarting(true);
     lastDetectionRef.current = null;
 
+    // Topilgan kodni qayta ishlash (ikkala o'quvchi uchun umumiy).
+    const handleCode = (text: string) => {
+      if (cancelled || !text) return;
+      if (continuousRef.current) {
+        const now = Date.now();
+        const last = lastDetectionRef.current;
+        if (last && last.code === text && now - last.time < CONTINUOUS_DEDUPE_MS) return;
+        lastDetectionRef.current = { code: text, time: now };
+      } else {
+        controlsRef.current?.stop();
+      }
+      playScanBeep();
+      setIsFlashing(true);
+      setTimeout(() => setIsFlashing(false), 220);
+      onDetectedRef.current(text);
+    };
+
+    // 1-yo'l (asosiy, tez): zxing-cpp (WebAssembly) yoki brauzerning o'z BarcodeDetector'i.
+    // Yuqori aniqlikdagi kamera + uzluksiz fokus + har kadrni kutmasdan tekshirish —
+    // teskari, qiyshiq yoki uzoqroq tutilgan shtrix-kodni ham bir zumda o'qiydi.
+    async function startFast(): Promise<boolean> {
+      const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'code_93', 'itf', 'codabar', 'qr_code', 'data_matrix'];
+      let detector: { detect: (src: HTMLVideoElement) => Promise<{ rawValue: string }[]> } | null = null;
+      const Native = (globalThis as any).BarcodeDetector;
+      try {
+        if (Native?.getSupportedFormats) {
+          const sup: string[] = await Native.getSupportedFormats();
+          const f = FORMATS.filter((x) => sup.includes(x));
+          if (f.includes('ean_13') && f.includes('qr_code')) detector = new Native({ formats: f });
+        }
+      } catch {
+        /* tabiiy detektor yo'q */
+      }
+      if (!detector) {
+        const mod = await import('barcode-detector/ponyfill');
+        mod.prepareZXingModule({
+          overrides: {
+            locateFile: (path: string, prefix: string) => (path.endsWith('.wasm') ? '/zxing/zxing_reader.wasm' : prefix + path),
+          },
+          fireImmediately: true,
+        } as any);
+        detector = new mod.BarcodeDetector({ formats: FORMATS as any }) as any;
+      }
+      if (cancelled) return true;
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      });
+      if (cancelled) {
+        stream.getTracks().forEach((tr) => tr.stop());
+        return true;
+      }
+      const track = stream.getVideoTracks()[0];
+      try {
+        const caps: any = (track as any).getCapabilities?.() ?? {};
+        const adv: any = {};
+        if (caps.focusMode?.includes?.('continuous')) adv.focusMode = 'continuous';
+        if (Object.keys(adv).length) await track.applyConstraints({ advanced: [adv] } as any);
+      } catch {
+        /* fokus sozlab bo'lmadi — muhim emas */
+      }
+
+      const video = videoRef.current!;
+      video.srcObject = stream;
+      await video.play().catch(() => {});
+
+      let active = true;
+      controlsRef.current = {
+        stop: () => {
+          active = false;
+          stream.getTracks().forEach((tr) => tr.stop());
+          video.srcObject = null;
+        },
+      } as IScannerControls;
+      setIsStarting(false);
+
+      const loop = async () => {
+        if (!active || cancelled) return;
+        if (video.readyState >= 2 && video.videoWidth) {
+          try {
+            const found = await detector!.detect(video);
+            if (active && found[0]?.rawValue) handleCode(found[0].rawValue);
+          } catch {
+            /* bitta kadr o'qilmadi — keyingisi */
+          }
+        }
+        if (active && !cancelled) setTimeout(loop, 40);
+      };
+      loop();
+      return true;
+    }
+
+    // 2-yo'l (zaxira): eski @zxing/browser — WASM yuklanmasa.
+    async function startLegacy() {
+      const { BrowserMultiFormatReader } = await import('@zxing/browser');
+      const codeReader = new BrowserMultiFormatReader(undefined, { delayBetweenScanAttempts: 60, delayBetweenScanSuccess: 300 });
+      const controls = await codeReader.decodeFromConstraints(
+        { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } },
+        videoRef.current!,
+        (result) => {
+          if (result) handleCode(result.getText());
+        }
+      );
+      if (cancelled) {
+        controls.stop();
+        return;
+      }
+      controlsRef.current = controls;
+      setIsStarting(false);
+    }
+
     async function start() {
       try {
-        const { BrowserMultiFormatReader } = await import('@zxing/browser');
-        const codeReader = new BrowserMultiFormatReader();
-
-        const controls = await codeReader.decodeFromConstraints(
-          { video: { facingMode: { ideal: 'environment' } } },
-          videoRef.current!,
-          (result) => {
-            if (cancelled || !result) return;
-            const text = result.getText();
-
-            if (continuousRef.current) {
-              const now = Date.now();
-              const last = lastDetectionRef.current;
-              if (last && last.code === text && now - last.time < CONTINUOUS_DEDUPE_MS) {
-                return;
-              }
-              lastDetectionRef.current = { code: text, time: now };
-            } else {
-              controlsRef.current?.stop();
-            }
-
-            playScanBeep();
-            setIsFlashing(true);
-            setTimeout(() => setIsFlashing(false), 220);
-            onDetectedRef.current(text);
-          }
-        );
-
-        if (cancelled) {
-          controls.stop();
-          return;
+        try {
+          await startFast();
+        } catch (e) {
+          if (e instanceof Error && e.name === 'NotAllowedError') throw e;
+          if (cancelled) return;
+          controlsRef.current?.stop();
+          await startLegacy();
         }
-        controlsRef.current = controls;
-        setIsStarting(false);
       } catch (e) {
         if (cancelled) return;
         setIsStarting(false);

@@ -53,6 +53,6 @@ export const config = {
      * Statik fayllar va rasm optimallashtirishdan tashqari barcha
      * so'rovlarga ishlaydi.
      */
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|wasm)$).*)',
   ],
 };

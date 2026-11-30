@@ -4,8 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { VariantBuilder, type VariantOption, type VariantRow } from '@/components/products/variant-builder';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { AlertTriangle, Barcode as BarcodeIcon, Scale, Tag, X } from 'lucide-react';
-import { createProductWithVariantsAction, createProductAction, createCategoryAction, createBrandAction, findProductByBarcodeAction } from '@/lib/actions/products';
+import { AlertTriangle, Barcode as BarcodeIcon, Scale, Tag, Wand2, X } from 'lucide-react';
+import { createProductWithVariantsAction, createProductAction, createCategoryAction, createBrandAction, findProductByBarcodeAction, generateSkuFromNameAction } from '@/lib/actions/products';
 import { createSupplierAction } from '@/lib/actions/suppliers';
 import { receiveStockBatchAction } from '@/lib/actions/warehouse';
 import { ImageDropzone, SelectedImagesGrid } from '@/components/products/image-picker-parts';
@@ -157,6 +157,8 @@ export function ProductCreateForm({
   const [variantsOn, setVariantsOn] = useState(false);
   const [variantData, setVariantData] = useState<{ options: VariantOption[]; rows: VariantRow[] }>({ options: [], rows: [] });
   const [skuInput, setSkuInput] = useState('');
+  const [isGeneratingSku, setIsGeneratingSku] = useState(false);
+  const [skuNote, setSkuNote] = useState<string | null>(null);
   const onVariantsChange = useCallback((d: { options: VariantOption[]; rows: VariantRow[] }) => setVariantData(d), []);
 
   useEffect(() => {
@@ -412,7 +414,54 @@ export function ProductCreateForm({
             </h2>
             <Field label={t('product_name_simple')} name="nameUz" error={errors.nameUz} required />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field label="SKU" name="sku" error={errors.sku} hint={t('sku_optional_hint')} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSkuInput(e.target.value)} />
+              <div>
+                <label htmlFor="sku" className="mb-1 block text-sm font-medium text-ink">
+                  SKU
+                </label>
+                <div className="flex gap-1.5">
+                  <input
+                    id="sku"
+                    name="sku"
+                    type="text"
+                    value={skuInput}
+                    onChange={(e) => setSkuInput(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
+                  <button
+                    type="button"
+                    disabled={isGeneratingSku}
+                    onClick={async (e) => {
+                      const nameEl = e.currentTarget.form?.elements.namedItem('nameUz') as HTMLInputElement | null;
+                      const name = nameEl?.value.trim() ?? '';
+                      if (!name) {
+                        setSkuNote(t('sku_need_name'));
+                        nameEl?.focus();
+                        return;
+                      }
+                      setSkuNote(null);
+                      setIsGeneratingSku(true);
+                      try {
+                        setSkuInput(await generateSkuFromNameAction(name));
+                      } catch {
+                        setSkuNote(t('error_occurred'));
+                      } finally {
+                        setIsGeneratingSku(false);
+                      }
+                    }}
+                    aria-label={t('sku_auto')}
+                    title={t('sku_auto')}
+                    className="flex h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-ink/10 bg-surface px-3 text-sm font-medium text-rose transition-colors hover:border-rose hover:bg-rose-soft disabled:opacity-60"
+                  >
+                    <Wand2 size={16} className={isGeneratingSku ? 'animate-pulse' : ''} />
+                    {t('sku_auto_short')}
+                  </button>
+                </div>
+                {errors.sku ? (
+                  <p className="mt-1 text-xs text-red-700">{errors.sku}</p>
+                ) : (
+                  <p className={`mt-1 text-xs ${skuNote ? 'text-amber' : 'text-warm-gray'}`}>{skuNote ?? t('sku_optional_hint')}</p>
+                )}
+              </div>
               <div>
                 <label htmlFor="barcode" className="mb-1 block text-sm font-medium text-ink">
                   {t('field_barcode')}
