@@ -277,7 +277,8 @@ export function WorkspaceLogin({ baseDomain, supportPhone, supportTelegram }: { 
           >
             <ArrowLeft size={16} className="shrink-0" />
             <span className="truncate">
-              <span className="font-semibold text-white">{ws?.name}</span> · {ws?.slug}.{baseDomain}
+              <span className="font-semibold text-white">{ws?.name}</span>
+            {ws?.slug ? ` · ${ws.slug}.${baseDomain}` : ''}
             </span>
           </button>
 

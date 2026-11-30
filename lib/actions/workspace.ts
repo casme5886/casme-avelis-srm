@@ -23,9 +23,12 @@ export async function findWorkspaceAction(
   type Row = { id: string; slug: string; name: string; status: string; domains: string[] | null };
   let tenant = null as Row | null;
 
-  // Merko bosh admini ham shu sahifadan kiradi: havola — "admin".
-  if (input === 'admin' || input === `admin.${BASE_DOMAIN}`) {
-    return { url: '/superadmin', name: 'Merko Admin', slug: 'admin', id: 'admin' };
+  // Merko bosh admini ham shu sahifadan kiradi — lekin oddiy so'z bilan emas,
+  // faqat egasi biladigan maxfiy kod bilan (Coolify: ADMIN_ENTRY_CODE).
+  // Kod o'rnatilmagan bo'lsa, bu yo'l butunlay yopiq.
+  const adminCode = (process.env.ADMIN_ENTRY_CODE || '').trim().toLowerCase();
+  if (adminCode.length >= 8 && input === adminCode) {
+    return { url: '/superadmin', name: 'Merko', slug: '', id: 'admin' };
   }
 
   const suffix = `.${BASE_DOMAIN}`;

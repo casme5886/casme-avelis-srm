@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { MerkoLogo } from '@/components/brand/merko-logo';
 import { ToastProvider } from '@/lib/hooks/use-toast';
@@ -10,9 +10,8 @@ export const metadata = { title: 'Merko · Admin panel' };
 
 export default async function SuperadminLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
-  // Kirmagan bo'lsa — kirish sahifasiga (admin.merko.uz ochilganda 404 emas).
-  if (!user) redirect('/login');
-  if (!user.isSuperadmin) notFound();
+  // Begona odamga admin panel borligini ham bildirmaymiz — oddiy 404.
+  if (!user?.isSuperadmin) notFound();
 
   return (
     <ToastProvider>
