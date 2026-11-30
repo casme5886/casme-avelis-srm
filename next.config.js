@@ -24,7 +24,7 @@ const nextConfig = {
       // POS savatidagi ko'p mahsulotli order va rasm URL'lari uchun
       // standart 1mb chegarasi ba'zan yetmasligi mumkin
       bodySizeLimit: '5mb',
-      allowedOrigins: ['merko.uz', '*.merko.uz', 'srm.casme.uz'],
+      allowedOrigins: ['merko.uz', '*.merko.uz'],
     },
   },
 };

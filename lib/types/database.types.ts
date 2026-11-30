@@ -2244,7 +2244,7 @@ export type Database = {
       movement_type: 'kirim' | 'chiqim' | 'transfer_out' | 'transfer_in',
       notification_channel: 'telegram' | 'email' | 'dashboard' | 'sms',
       notification_type: 'low_stock' | 'expiring_batch' | 'new_order' | 'shift_closed' | 'daily_report' | 'other',
-      order_channel: 'casme' | 'avelis' | 'offline',
+      order_channel: 'offline' | 'api',
       order_status: 'new' | 'processing' | 'completed' | 'cancelled' | 'returned',
       payment_status: 'unpaid' | 'partial' | 'paid',
       payment_type: 'naqd' | 'karta' | 'click' | 'payme' | 'qarz' | 'paynet',
