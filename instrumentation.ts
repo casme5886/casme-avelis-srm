@@ -9,6 +9,13 @@ export async function register() {
     } catch (e) {
       console.error('[migrations] xato:', e instanceof Error ? e.message : e);
     }
+    // Favqulodda: bosh admin parolini tiklash (SUPERADMIN_RESET_PASSWORD).
+    try {
+      const { applySuperadminPasswordReset } = await import('./lib/auth/superadmin-reset');
+      await applySuperadminPasswordReset();
+    } catch (e) {
+      console.error('[superadmin] xato:', e instanceof Error ? e.message : e);
+    }
     // Kunlik vazifalar (cron) va kuzatuv.
     try {
       const { startScheduler } = await import('./lib/scheduler');

@@ -311,6 +311,22 @@ async function handleOrders(tenantId: string): Promise<string> {
   );
 }
 
+async function handleSuperadminPasswordReset(employeeId: string): Promise<string> {
+  const db = createAdminClient();
+  const { data: prof } = await db.from('profiles').select('is_superadmin').eq('id', employeeId).maybeSingle();
+  if (!(prof as { is_superadmin?: boolean } | null)?.is_superadmin) return "Noma'lum buyruq. Buyruqlar ro'yxati uchun /help yuboring.";
+  const alphabet = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  const password = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
+  const { error } = await db.auth.admin.updateUserById(employeeId, { password });
+  if (error) return `Parolni o'zgartirib bo'lmadi: ${error.message}`;
+  return (
+    `🔐 <b>Yangi parol tayyor</b>\n\n<code>${password}</code>\n\n` +
+    `Kirish: merko.uz/kirish (maxfiy kod) yoki app.merko.uz/login — telefon raqamingiz va shu parol.\n` +
+    `Kirgandan keyin bu xabarni o'chirib qo'ying.`
+  );
+}
+
 // =====================================================================
 // DISPETCHER
 // =====================================================================
@@ -336,6 +352,12 @@ export async function dispatchTelegramCommand(input: {
 
   if (!auth.linked) {
     return 'Telegram hisobingiz tizimga bog\'lanmagan.';
+  }
+
+  // /parol — faqat Merko bosh admini uchun: yangi parol yaratib, shu chatga yuboradi.
+  // (Telegram chat egasi tasdiqlangan — parolni unutganda tiklashning xavfsiz yo'li.)
+  if (command === '/parol' && 'employeeId' in auth) {
+    return handleSuperadminPasswordReset(auth.employeeId);
   }
   if (!auth.hasPermission) {
     return 'Sizda ushbu buyruq uchun ruxsat yo\'q.';
