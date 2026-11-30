@@ -5,7 +5,7 @@ import { VariantBuilder, type VariantOption, type VariantRow } from '@/component
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { AlertTriangle, Barcode as BarcodeIcon, Scale, Tag, Wand2, X } from 'lucide-react';
-import { createProductWithVariantsAction, createProductAction, createCategoryAction, createBrandAction, findProductByBarcodeAction, generateSkuFromNameAction } from '@/lib/actions/products';
+import { createProductWithVariantsAction, createProductSafeAction, createCategoryAction, createBrandAction, findProductByBarcodeAction, generateSkuFromNameAction } from '@/lib/actions/products';
 import { createSupplierAction } from '@/lib/actions/suppliers';
 import { receiveStockBatchAction } from '@/lib/actions/warehouse';
 import { ImageDropzone, SelectedImagesGrid } from '@/components/products/image-picker-parts';
@@ -264,6 +264,7 @@ export function ProductCreateForm({
               });
             }
           } catch {
+            showToast(`${t('images_title')}: ${i + 1} — ${t('error_occurred')}`, 'error');
             // Bitta rasm muvaffaqiyatsiz bo'lsa ham davom etamiz —
             // mahsulot allaqachon yaratilgan, tahrirlash sahifasida
             // qayta urinish mumkin.
@@ -333,7 +334,7 @@ export function ProductCreateForm({
         return;
       }
 
-      const product = await createProductAction({
+      const created = await createProductSafeAction({
         sku: sku || undefined,
         barcode: barcode.trim() || undefined,
         nameI18n: { uz: nameUz },
@@ -351,6 +352,8 @@ export function ProductCreateForm({
         minQuantity,
         warehouseId: warehouseId || undefined,
       });
+      if (!created.product) throw new Error(created.error);
+      const product = created.product;
 
       const qty = Number(initialQuantity);
       if (canAddInitialStock && initialQuantity && Number.isFinite(qty) && qty > 0 && warehouseId) {

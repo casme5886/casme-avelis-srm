@@ -130,6 +130,30 @@ export async function createProductAction(input: CreateProductInput) {
   return data;
 }
 
+/** Xatoni foydalanuvchiga tushunarli matnga aylantiradi (production'da `throw`
+ * qilingan xato "Server Components render" deb yashiriladi — shuning uchun
+ * forma uchun xatoni QAYTARAMIZ). */
+function friendlyProductError(msg: string): string {
+  if (/duplicate key.*sku|products_sku/i.test(msg)) return "Bu SKU allaqachon band — boshqasini kiriting yoki «Avto» tugmasini bosing";
+  if (/duplicate key.*barcode/i.test(msg)) return "Bu shtrix-kod boshqa mahsulotda bor";
+  if (/row-level security/i.test(msg)) return "Mahsulot qo'shishga ruxsatingiz yo'q";
+  if (/limit|tarif|plan/i.test(msg)) return msg;
+  return msg;
+}
+
+export async function createProductSafeAction(
+  input: CreateProductInput
+): Promise<{ product: Awaited<ReturnType<typeof createProductAction>>; error?: undefined } | { product?: undefined; error: string }> {
+  try {
+    return { product: await createProductAction(input) };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (/NEXT_REDIRECT/.test(msg)) throw e;
+    console.error('[createProduct]', msg);
+    return { error: friendlyProductError(msg) };
+  }
+}
+
 type UpdateProductBasicInfoInput = {
   productId: string;
   nameI18n?: NameI18n;

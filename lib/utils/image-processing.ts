@@ -26,8 +26,10 @@ async function fileToBitmap(file: File): Promise<ImageBitmap> {
   return createImageBitmap(file);
 }
 
+type Drawable = ImageBitmap | HTMLCanvasElement;
+
 function canvasToWebPFile(
-  bitmap: ImageBitmap,
+  bitmap: Drawable,
   maxDimension: number,
   quality: number,
   filename: string
@@ -43,18 +45,65 @@ function canvasToWebPFile(
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d')!;
-  // EXIF ORIENTATION MASALASI: createImageBitmap({imageOrientation:
-  // 'from-image'}) chaqirilgan bo'lsa, brauzer avtomatik to'g'rilaydi —
-  // pastdagi processImageEnterprise() shuni ta'minlaydi.
+  ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bitmap, 0, 0, width, height);
 
+  // iPhone Safari WebP'ga saqlay olmaydi (PNG qaytaradi — juda katta) —
+  // u holda JPEG'ga o'tamiz.
   return new Promise((resolve) => {
     canvas.toBlob(
-      (blob) => resolve(new File([blob!], filename, { type: 'image/webp' })),
+      (blob) => {
+        if (blob && blob.type === 'image/webp') {
+          resolve(new File([blob], filename, { type: 'image/webp' }));
+          return;
+        }
+        canvas.toBlob(
+          (jpg) => resolve(new File([jpg!], filename.replace(/\.webp$/, '.jpg'), { type: 'image/jpeg' })),
+          'image/jpeg',
+          quality
+        );
+      },
       'image/webp',
       quality
     );
   });
+}
+
+/** Rasmni TO'G'RI burchakda (EXIF orientatsiyasi hisobga olinib) o'qiydi.
+ * <img> elementi barcha brauzerlarda (iPhone Safari ham) orientatsiyani
+ * to'g'ri qo'llaydi — createImageBitmap esa ba'zi Safari versiyalarida
+ * rasmni yon/teskari qilib qo'yadi. */
+async function decodeOriented(file: File): Promise<HTMLImageElement> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+    await new Promise<void>((res, rej) => {
+      img.onload = () => res();
+      img.onerror = () => rej(new Error('Rasmni o\'qib bo\'lmadi'));
+    });
+    return img;
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
+/** Markazdan kvadrat (1:1) qilib kesadi — barcha mahsulot rasmlari bir xil o'lchamda. */
+function squareCanvas(img: HTMLImageElement, max = 1600): HTMLCanvasElement {
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  const side = Math.min(w, h);
+  const out = Math.min(side, max);
+  const c = document.createElement('canvas');
+  c.width = out;
+  c.height = out;
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, out, out);
+  ctx.drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, out, out);
+  return c;
 }
 
 async function computeContentHash(file: File): Promise<string> {
@@ -65,7 +114,7 @@ async function computeContentHash(file: File): Promise<string> {
     .join('');
 }
 
-async function makeBlurDataUrl(bitmap: ImageBitmap): Promise<string> {
+async function makeBlurDataUrl(bitmap: Drawable): Promise<string> {
   const canvas = document.createElement('canvas');
   canvas.width = 20;
   canvas.height = Math.round((bitmap.height / bitmap.width) * 20) || 20;
@@ -87,7 +136,7 @@ export async function processImageEnterprise(
   // `imageOrientation: 'from-image'` — EXIF orientation'ni hurmat qilib
   // to'g'ri burchakda dekodlaydi, keyin canvas'ga chizilganda orientatsiya
   // MA'LUMOTI (va boshqa barcha EXIF) butunlay yo'qoladi.
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' } as any);
+  const bitmap = squareCanvas(await decodeOriented(file));
 
   const [original, thumbLarge, thumbMedium, thumbSmall, blurDataUrl, contentHash] =
     await Promise.all([

@@ -173,7 +173,7 @@ export async function uploadProductImageAction(
   const uploads = await Promise.all(
     variants.map(async (v) => ({
       path: v.path,
-      error: (await uploadToR2(v.path, v.file, { contentType: 'image/webp', cacheControl: CDN_CACHE_CONTROL })).error,
+      error: (await uploadToR2(v.path, v.file, { contentType: v.file.type || 'image/webp', cacheControl: CDN_CACHE_CONTROL })).error,
     }))
   );
 

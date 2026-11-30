@@ -99,6 +99,11 @@ export function BarcodeScannerModal({
     const video = videoRef.current;
     const box = boxRef.current;
     if (!video || !box) return;
+    // Kamera dastlab o'lchamini bir-ikki marta o'zgartiradi (kichik → katta).
+    // Tasvir o'lchami 2 marta ketma-ket bir xil chiqmaguncha videoni ko'rsatmaymiz.
+    let last = '';
+    let stableHits = 0;
+    video.style.opacity = '0';
     const fit = () => {
       const vw = video.videoWidth;
       const vh = video.videoHeight;
@@ -108,12 +113,17 @@ export function BarcodeScannerModal({
       const scale = Math.max(bw / vw, bh / vh);
       video.style.width = `${Math.ceil(vw * scale)}px`;
       video.style.height = `${Math.ceil(vh * scale)}px`;
+      const key = `${vw}x${vh}x${bw}x${bh}`;
+      if (key === last && video.readyState >= 3) stableHits++;
+      else stableHits = 0;
+      last = key;
+      if (stableHits >= 2) video.style.opacity = '1';
     };
     const events = ['loadedmetadata', 'loadeddata', 'playing', 'resize'];
     events.forEach((e) => video.addEventListener(e, fit));
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
     ro?.observe(box);
-    const timer = window.setInterval(fit, 500);
+    const timer = window.setInterval(fit, 120);
     fit();
     return () => {
       events.forEach((e) => video.removeEventListener(e, fit));
@@ -313,7 +323,7 @@ export function BarcodeScannerModal({
               muted
               playsInline
               autoPlay
-              className="absolute left-1/2 top-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 object-cover"
+              className="absolute left-1/2 top-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 object-cover transition-opacity duration-150"
               style={{ width: '100%', height: '100%', objectFit: 'cover' }}
             />
 
