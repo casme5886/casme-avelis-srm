@@ -43,12 +43,15 @@ export function BarcodeScannerModal({
   onClose,
   onDetected,
   continuous = false,
+  beep = false,
   title,
 }: {
   open: boolean;
   onClose: () => void;
   onDetected: (code: string) => void;
   continuous?: boolean;
+  /** "Tit" ovozi — faqat sotuvda (savatga qo'shilganda) yoqiladi. */
+  beep?: boolean;
   /** Sheet sarlavhasi — berilmasa "Skaner" ishlatiladi. */
   title?: string;
 }) {
@@ -58,6 +61,8 @@ export function BarcodeScannerModal({
   const controlsRef = useRef<IScannerControls | null>(null);
   const onDetectedRef = useRef(onDetected);
   const continuousRef = useRef(continuous);
+  const beepRef = useRef(beep);
+  beepRef.current = beep;
   const lastDetectionRef = useRef<{ code: string; time: number } | null>(null);
   const [isStarting, setIsStarting] = useState(true);
   const [errorKey, setErrorKey] = useState<CameraErrorKey | null>(null);
@@ -144,7 +149,7 @@ export function BarcodeScannerModal({
       } else {
         controlsRef.current?.stop();
       }
-      playScanBeep();
+      if (beepRef.current) playScanBeep();
       setIsFlashing(true);
       setTimeout(() => setIsFlashing(false), 220);
       onDetectedRef.current(text);

@@ -325,7 +325,6 @@ export function PosClient({
       return;
     }
     setCustomer({ id: r.customer.id, fullName: r.customer.full_name, phone: r.customer.phone, bonusBalance: r.customer.bonus_balance });
-    playScanBeep();
     showToast((r.created ? t('pos_new_customer_added') : t('pos_customer_picked')).replace('{name}', r.customer.full_name), 'success');
   }
 
@@ -341,6 +340,7 @@ export function PosClient({
     const found = products.find((p) => p.barcode === trimmed || p.sku === trimmed);
     if (found) {
       addToCart(found);
+      playScanBeep();
       showToast(found.name_i18n.uz, 'success');
     } else {
       showToast(t('barcode_scanned_not_found'), 'error');

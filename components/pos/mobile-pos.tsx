@@ -489,7 +489,7 @@ export function MobilePos({
       {/* Pastki amallar: Skaner + jami summa */}
       <div
         className="fixed inset-x-0 z-30 rounded-t-[28px] bg-surface px-4 pb-3 pt-4 shadow-[0_-6px_24px_rgba(0,0,0,0.05)]"
-        style={{ bottom: 'calc(68px + env(safe-area-inset-bottom))' }}
+        style={{ bottom: 'calc(68px + max(env(safe-area-inset-bottom), 30px))' }}
       >
         <div className="flex gap-3">
           <button
