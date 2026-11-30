@@ -715,7 +715,7 @@ export function ProductExplorer({
         <button
           onClick={() => setIsScannerOpen(true)}
           className="fixed inset-x-0 z-30 mx-auto flex h-[60px] w-fit items-center gap-3 rounded-full bg-rose px-9 text-[19px] font-semibold text-white shadow-[0_10px_30px_rgba(71,69,219,0.35)] transition-transform active:scale-95 md:hidden"
-          style={{ bottom: 'calc(5.75rem + env(safe-area-inset-bottom))' }}
+          style={{ bottom: 'calc(5.75rem + max(env(safe-area-inset-bottom), 30px))' }}
         >
           <ScanBarcode size={26} strokeWidth={2.2} />
           {t('quick_search')}

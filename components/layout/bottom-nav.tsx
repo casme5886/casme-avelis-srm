@@ -25,7 +25,7 @@ export function BottomNav({ role }: { role: UserRole; modules?: NavModules }) {
     <nav
       aria-label="Asosiy navigatsiya"
       className="fixed inset-x-0 bottom-0 z-40 flex items-stretch border-t border-ink/5 bg-surface/95 px-1 backdrop-blur-sm shadow-[0_-4px_16px_rgba(0,0,0,0.04)] print:hidden md:hidden"
-      style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 30px)' }}
     >
       {items.map((item) => {
         const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);

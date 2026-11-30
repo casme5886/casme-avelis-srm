@@ -229,7 +229,7 @@ export function TransactionsView({
         type="button"
         onClick={() => setIsDateOpen(true)}
         className="fixed inset-x-4 z-20 flex items-center justify-center gap-2 rounded-full bg-surface/95 py-3.5 text-[15px] font-semibold text-ink shadow-lg ring-1 ring-ink/10 backdrop-blur active:scale-[0.98] md:hidden"
-        style={{ bottom: 'calc(4.75rem + env(safe-area-inset-bottom))' }}
+        style={{ bottom: 'calc(4.75rem + max(env(safe-area-inset-bottom), 30px))' }}
       >
         <CalendarDays size={18} className="text-rose" />
         {rangeLabel}

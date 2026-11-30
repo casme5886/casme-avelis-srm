@@ -480,7 +480,7 @@ export function ReceiveStockForm({
     <button
       onClick={() => setIsCameraScannerOpen(true)}
       className="fixed inset-x-0 z-30 mx-auto flex w-fit items-center gap-2 rounded-full bg-rose px-5 py-3 text-sm font-medium text-white shadow-lg transition-transform active:scale-95 md:hidden"
-      style={{ bottom: 'calc(5.5rem + env(safe-area-inset-bottom))' }}
+      style={{ bottom: 'calc(5.5rem + max(env(safe-area-inset-bottom), 30px))' }}
     >
       <Search size={16} />
       {t('quick_search')}

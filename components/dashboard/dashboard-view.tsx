@@ -371,7 +371,7 @@ export function DashboardView({
               type="button"
               onClick={() => setIsDatePickerOpen(true)}
               className="fixed inset-x-0 z-20 mx-auto flex w-fit items-center gap-2 rounded-full border border-ink/10 bg-surface px-5 py-3 text-sm font-medium text-ink shadow-lg transition-transform active:scale-95 md:hidden"
-              style={{ bottom: 'calc(5.5rem + env(safe-area-inset-bottom))' }}
+              style={{ bottom: 'calc(5.5rem + max(env(safe-area-inset-bottom), 30px))' }}
             >
               <CalendarIcon />
               {selectedRange
