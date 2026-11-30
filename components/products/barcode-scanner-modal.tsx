@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n/language-context';
 import type { IScannerControls } from '@zxing/browser';
+import { playScanBeep } from '@/lib/utils/beep';
 
 type CameraErrorKey = 'permission' | 'unavailable';
 
@@ -123,6 +124,7 @@ export function BarcodeScannerModal({
               controlsRef.current?.stop();
             }
 
+            playScanBeep();
             setIsFlashing(true);
             setTimeout(() => setIsFlashing(false), 220);
             onDetectedRef.current(text);
@@ -182,7 +184,14 @@ export function BarcodeScannerModal({
               isFlashing ? 'ring-sage' : 'ring-transparent'
             }`}
           >
-            <video ref={videoRef} muted playsInline className="h-full w-full object-cover" />
+            <video
+              ref={videoRef}
+              muted
+              playsInline
+              autoPlay
+              className="absolute inset-0 h-full w-full object-cover"
+              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+            />
 
             {isStarting && !errorKey && (
               <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">

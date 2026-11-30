@@ -19,6 +19,7 @@ import { PosReceipt } from '@/components/pos/pos-receipt';
 import { formatNumber } from '@/lib/utils/format';
 import { MobilePos, type MobilePayment, type MobileSaleExtras } from '@/components/pos/mobile-pos';
 import { FreePriceSheet } from '@/components/pos/mobile-pos-pages';
+import { playScanBeep } from '@/lib/utils/beep';
 
 type Product = {
   id: string;
@@ -340,32 +341,9 @@ export function PosClient({
     const found = products.find((p) => p.barcode === trimmed || p.sku === trimmed);
     if (found) {
       addToCart(found);
-      playScanBeep();
       showToast(found.name_i18n.uz, 'success');
     } else {
       showToast(t('barcode_scanned_not_found'), 'error');
-    }
-  }
-
-  // ✅ Shtrix-kod skanerlanganda qisqa "bip" ovozi — Web Audio API
-  // orqali, tashqi audio fayl kerak emas.
-  function playScanBeep() {
-    try {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      const ctx = new AudioCtx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = 880;
-      gain.gain.setValueAtTime(0.15, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.12);
-    } catch {
-      // Audio qo'llab-quvvatlanmasa — jim o'tkazamiz, savatga qo'shish
-      // baribir ishlayveradi.
     }
   }
 

@@ -18,6 +18,7 @@ import {
   Printer,
   MoreHorizontal,
   Download,
+  ScanBarcode,
 } from 'lucide-react';
 import { archiveProductAction, restoreProductAction, listArchivedProductsAction } from '@/lib/actions/products';
 import { exportToCSV, exportToExcel } from '@/lib/utils/export';
@@ -709,13 +710,14 @@ export function ProductExplorer({
       {/* ✅ YANGI: Billz uslubidagi suzuvchi "Tezkor qidiruv" tugmasi —
           bosilganda sahifa tepasiga chiqib, qidiruv maydoniga fokus
           qo'yadi. Faqat mobil ekranda va faol ro'yxatda ko'rinadi. */}
+      {!showArchived && <div aria-hidden className="h-20 md:hidden" />}
       {!showArchived && (
         <button
           onClick={() => setIsScannerOpen(true)}
-          className="fixed inset-x-0 z-30 mx-auto flex w-fit items-center gap-2 rounded-full bg-rose px-5 py-3 text-sm font-medium text-white shadow-lg transition-transform active:scale-95 md:hidden"
-          style={{ bottom: 'calc(5.5rem + env(safe-area-inset-bottom))' }}
+          className="fixed inset-x-0 z-30 mx-auto flex h-[60px] w-fit items-center gap-3 rounded-full bg-rose px-9 text-[19px] font-semibold text-white shadow-[0_10px_30px_rgba(71,69,219,0.35)] transition-transform active:scale-95 md:hidden"
+          style={{ bottom: 'calc(5.75rem + env(safe-area-inset-bottom))' }}
         >
-          <Search size={16} />
+          <ScanBarcode size={26} strokeWidth={2.2} />
           {t('quick_search')}
         </button>
       )}
