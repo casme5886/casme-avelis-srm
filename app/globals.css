@@ -185,3 +185,10 @@ select:not([multiple]):not([size]) {
   border-radius: 0.75rem;
   cursor: pointer;
 }
+
+/* Telefon: sahifa nomi topbar'ga ko'chiriladi (MobileTopbarStart) — sahifadagi h1 yashiriladi.
+   O'z sarlavhasi (‹ orqaga) bor sahifalarda topbar umuman ko'rsatilmaydi. */
+@media (max-width: 639px) {
+  main h1[data-lifted] { display: none !important; }
+  body:has([data-own-header]) [data-topbar] { display: none; }
+}

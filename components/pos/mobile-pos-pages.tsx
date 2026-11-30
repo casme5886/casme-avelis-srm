@@ -249,7 +249,7 @@ function CountryPage({ selected, onBack, onPick }: { selected: CountryCode; onBa
   );
 }
 
-function NewCustomerPage({
+export function NewCustomerPage({
   initialName,
   initialPhone,
   onCancel,

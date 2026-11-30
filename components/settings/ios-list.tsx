@@ -10,7 +10,7 @@ export function SubpageHeader({ title, backHref, right }: { title: string; backH
   const { t } = useTranslation();
   const router = useRouter();
   return (
-    <div className="-mx-4 -mt-4 mb-3 flex items-center rounded-b-3xl bg-surface px-2 py-3 shadow-sm sm:mx-0 sm:mt-0 sm:rounded-3xl">
+    <div data-own-header className="-mx-4 -mt-4 mb-3 flex items-center rounded-b-3xl bg-surface px-2 py-3 shadow-sm sm:mx-0 sm:mt-0 sm:rounded-3xl">
       <button
         type="button"
         onClick={() => (backHref ? router.push(backHref) : router.back())}

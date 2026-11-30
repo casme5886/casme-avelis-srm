@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { MerkoLogo } from '@/components/brand/merko-logo';
+import { MobileTopbarStart } from '@/components/layout/mobile-topbar-start';
 import { Bell, Settings } from 'lucide-react';
 import { listNotificationsAction } from '@/lib/actions/operations';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
@@ -26,11 +26,9 @@ export async function Topbar() {
 
   return (
     <header data-topbar className="sticky top-0 z-40 flex h-[72px] items-center justify-between gap-3 sm:h-16 border-b border-ink/[0.07] bg-surface/90 px-4 backdrop-blur-sm print:hidden sm:px-6">
-      <div className="flex flex-1 items-center gap-2">
-        {/* Telefonda: chapda tizim belgisi (Billz'dagi kabi) */}
-        <Link href="/dashboard" className="flex items-center gap-2.5 sm:hidden" aria-label="Bosh sahifa">
-          <MerkoLogo height={38} />
-        </Link>
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        {/* Telefonda: bosh sahifada logo, qolgan sahifalarda ‹ orqaga + sahifa nomi (Billz'dagi kabi) */}
+        <MobileTopbarStart />
         <TopbarSearch />
       </div>
 

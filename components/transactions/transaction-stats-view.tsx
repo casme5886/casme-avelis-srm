@@ -65,7 +65,7 @@ export function TransactionStatsView({
 
   return (
     <div className="-mx-4 -mt-4 space-y-3 pb-8 animate-fade-in sm:mx-auto sm:mt-0 sm:max-w-2xl">
-      <div className="flex items-center rounded-b-3xl bg-surface px-2 py-3 shadow-sm sm:rounded-3xl">
+      <div data-own-header className="flex items-center rounded-b-3xl bg-surface px-2 py-3 shadow-sm sm:rounded-3xl">
         <Link
           href={`/transactions?from=${from}&to=${to}`}
           aria-label={t('back')}
