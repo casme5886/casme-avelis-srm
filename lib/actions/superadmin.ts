@@ -43,7 +43,7 @@ export async function getSuperOverviewAction(): Promise<{
   const [tenants, branches, profiles, orders, payments] = await Promise.all([
     db.from('tenants').select('*').neq('slug', SYSTEM_TENANT_SLUG).order('created_at'),
     db.from('branches').select('tenant_id').eq('is_active', true),
-    db.from('profiles').select('tenant_id').eq('is_active', true),
+    db.from('profiles').select('tenant_id').eq('is_active', true).eq('is_superadmin', false),
     db.from('orders').select('tenant_id, total_amount, created_at').gte('created_at', since).eq('status', 'completed'),
     db.from('tenant_payments').select('amount, paid_at').gte('paid_at', monthStart.toISOString().slice(0, 10)),
   ]);
@@ -181,7 +181,7 @@ export async function getTenantDetailAction(id: string) {
   const [t, pays, users, stores] = await Promise.all([
     db.from('tenants').select('*').eq('id', id).maybeSingle(),
     db.from('tenant_payments').select('*').eq('tenant_id', id).order('paid_at', { ascending: false }),
-    db.from('profiles').select('id, full_name, phone, role, is_active').eq('tenant_id', id).order('full_name'),
+    db.from('profiles').select('id, full_name, phone, role, is_active').eq('tenant_id', id).eq('is_superadmin', false).order('full_name'),
     db.from('branches').select('id, name, is_active').eq('tenant_id', id).order('created_at'),
   ]);
   return {
@@ -310,7 +310,7 @@ export async function getActivityAction() {
   const { data: tenants } = await db.from('tenants').select('id, name, slug, status, plan_name, is_trial, contact_phone, created_at').neq('slug', SYSTEM_TENANT_SLUG).order('created_at');
   const [{ data: orders }, { data: profiles }, users] = await Promise.all([
     db.from('orders').select('tenant_id, created_at').gte('created_at', since30).eq('status', 'completed'),
-    db.from('profiles').select('id, tenant_id').eq('is_active', true),
+    db.from('profiles').select('id, tenant_id').eq('is_active', true).eq('is_superadmin', false),
     db.auth.admin.listUsers({ page: 1, perPage: 1000 }),
   ]);
   const lastSign = new Map<string, string>();
@@ -401,4 +401,32 @@ export async function deleteAnnouncementAction(id: string) {
   await requireSuper();
   await createAdminClient().from('announcements').delete().eq('id', id);
   revalidatePath('/superadmin/announcements');
+}
+
+// =====================================================================
+// Bosh admin biror biznesning SRM'iga kirishi (yordam / tekshirish uchun).
+// Profil vaqtincha o'sha biznesga bog'lanadi; "Admin panelga qaytish"
+// bilan yashirin tizim hisobiga qaytadi. Biznes xodimlari ro'yxatida
+// bosh admin ko'rinmaydi.
+// =====================================================================
+export async function enterTenantAsSuperadminAction(tenantId: string): Promise<{ error?: string }> {
+  const u = await requireSuper();
+  const db = createAdminClient();
+  const { data: t } = await db.from('tenants').select('id, slug').eq('id', tenantId).maybeSingle();
+  if (!t || (t as { slug: string }).slug === SYSTEM_TENANT_SLUG) return { error: 'Biznes topilmadi' };
+  const { error } = await db.from('profiles').update({ tenant_id: tenantId, branch_id: null, till_id: null }).eq('id', u.id);
+  if (error) return { error: error.message };
+  revalidatePath('/', 'layout');
+  return {};
+}
+
+export async function exitTenantToAdminAction(): Promise<{ error?: string }> {
+  const u = await requireSuper();
+  const db = createAdminClient();
+  const { data: sys } = await db.from('tenants').select('id').eq('slug', SYSTEM_TENANT_SLUG).maybeSingle();
+  if (!sys) return { error: 'Tizim hisobi topilmadi' };
+  const { error } = await db.from('profiles').update({ tenant_id: (sys as { id: string }).id, branch_id: null, till_id: null }).eq('id', u.id);
+  if (error) return { error: error.message };
+  revalidatePath('/', 'layout');
+  return {};
 }

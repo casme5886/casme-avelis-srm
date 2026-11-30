@@ -2,8 +2,8 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { ExternalLink, Lock, Unlock, Plus, KeyRound } from 'lucide-react';
-import { updateTenantAction, addTenantPaymentAction, resetTenantUserPasswordAction } from '@/lib/actions/superadmin';
+import { ExternalLink, Lock, Unlock, Plus, KeyRound, LogIn } from 'lucide-react';
+import { updateTenantAction, addTenantPaymentAction, resetTenantUserPasswordAction, enterTenantAsSuperadminAction } from '@/lib/actions/superadmin';
 import { Modal } from '@/components/ui/modal';
 import { PLANS, TRIAL_PLAN, TRIAL_MAX_STORES, TRIAL_DAYS, YEARLY_PAID_MONTHS, planModules, suggestedPrice } from '@/lib/tenant/plans';
 import { ModulesPicker } from './modules-picker';
@@ -147,6 +147,21 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
             {t.slug}.{baseDomain} <ExternalLink size={14} />
           </a>
         </div>
+        <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() =>
+            start(async () => {
+              const r = await enterTenantAsSuperadminAction(t.id);
+              if (r.error) return showToast(r.error, 'error');
+              window.location.href = '/dashboard';
+            })
+          }
+          className="flex h-11 items-center gap-2 rounded-full bg-rose px-4 text-[15px] font-semibold text-white"
+        >
+          <LogIn size={17} /> SRM&apos;ga kirish
+        </button>
         <button
           type="button"
           onClick={toggleBlock}
@@ -158,6 +173,7 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
           {t.status === 'active' ? <Lock size={17} /> : <Unlock size={17} />}
           {t.status === 'active' ? 'Bloklash' : 'Yoqish'}
         </button>
+        </div>
       </div>
 
       <Section title="Obuna — to'lov qo'shish">

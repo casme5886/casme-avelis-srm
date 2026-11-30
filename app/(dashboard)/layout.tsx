@@ -11,6 +11,7 @@ import { ToastProvider } from '@/lib/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { NoticeBar, type Announcement } from '@/components/tenant/notice-bar';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { SuperadminActingBar } from '@/components/superadmin/acting-bar';
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
@@ -23,7 +24,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const gate = await checkTenantGate(user);
   // Bosh admin o'z do'koniga ega emas — to'g'ridan-to'g'ri admin paneliga.
   if (user.isSuperadmin && gate.tenant?.slug === SYSTEM_TENANT_SLUG) redirect('/superadmin');
-  if (!gate.ok) {
+  // Bosh admin bloklangan/muddati o'tgan biznesga ham kira oladi (yordam uchun).
+  if (!gate.ok && !(user.isSuperadmin && gate.tenant)) {
     return (
       <AccessBlocked
         reason={gate.reason}
@@ -60,6 +62,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <ToastProvider>
+      {user.isSuperadmin && gate.tenant && <SuperadminActingBar tenantName={gate.tenant.name} />}
       <div className="flex min-h-screen">
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">

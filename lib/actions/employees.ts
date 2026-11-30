@@ -59,6 +59,7 @@ export async function listEmployeesAction(input: z.input<typeof listEmployeesSch
       'id, full_name, phone, role, branch_id, till_id, is_active, created_at, commission_percent, monthly_salary, branches(name), tills(name)',
       { count: 'exact' }
     )
+    .eq('is_superadmin', false)
     .order(d.sortBy === 'role' ? 'role' : 'full_name', { ascending: d.sortDir !== 'desc' });
 
   if (d.searchTerm) {
@@ -745,7 +746,8 @@ export async function calculateMonthlyPayrollAction(input: z.input<typeof calcul
   const { data: activeEmployees, error: empError } = await supabase
     .from('profiles')
     .select('id, commission_percent, monthly_salary')
-    .eq('is_active', true);
+    .eq('is_active', true)
+    .eq('is_superadmin', false);
   if (empError) throw new Error(empError.message);
 
   const { data: orders, error: ordersError } = await supabase
