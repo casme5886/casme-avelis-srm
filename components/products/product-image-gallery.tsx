@@ -1,5 +1,6 @@
 'use client';
 
+import { ImageDropzone, AddImageTile } from '@/components/products/image-picker-parts';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 
 import { useState, useCallback } from 'react';
@@ -34,7 +35,6 @@ export function ProductImageGallery({
 }) {
   const { t } = useTranslation();
   const [images, setImages] = useState(initialImages);
-  const [isDragOver, setIsDragOver] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
@@ -110,12 +110,6 @@ export function ProductImageGallery({
     rest.forEach((f) => processAndUpload(f));
   }
 
-  function handleDrop(e: React.DragEvent) {
-    e.preventDefault();
-    setIsDragOver(false);
-    if (e.dataTransfer.files.length > 0) handleFiles(e.dataTransfer.files);
-  }
-
   async function handleDelete(imageId: string) {
     if (!await confirmDialog(t('delete_confirm_image'))) return;
     try {
@@ -173,41 +167,14 @@ export function ProductImageGallery({
 
   return (
     <div className="space-y-4">
-      {canAddMore && (
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDragOver(true);
-          }}
-          onDragLeave={() => setIsDragOver(false)}
-          onDrop={handleDrop}
-          className={`flex flex-col items-center justify-center rounded border-2 border-dashed p-6 text-center transition-colors ${
-            isDragOver ? 'border-rose bg-rose-soft/40' : 'border-ink/20'
-          }`}
-        >
-          <p className="text-sm text-warm-gray">
-            {t('drop_or')}{' '}
-            <label className="cursor-pointer text-rose hover:underline">
-              {t('choose_word')}
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                multiple
-                className="hidden"
-                onChange={(e) => e.target.files && handleFiles(e.target.files)}
-              />
-            </label>
-          </p>
-          <p className="mt-1 text-xs text-warm-gray">
-            {images.length}{t('image_count_hint')}
-          </p>
-        </div>
+      {images.length === 0 && (
+        <ImageDropzone onFiles={(f) => handleFiles(f)} title={t('images_dropzone_cta')} hint={`${images.length}${t('image_count_hint')}`} />
       )}
 
       {isUploading && <p className="text-sm text-warm-gray">{t('processing_uploading')}</p>}
       {error && <p className="text-sm text-red-700">{error}</p>}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+      <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5">
         {images.map((img) => (
           <div
             key={img.id}
@@ -215,7 +182,7 @@ export function ProductImageGallery({
             onDragStart={() => handleDragStart(img.id)}
             onDragOver={(e) => handleDragOverImage(e, img.id)}
             onDragEnd={handleDragEnd}
-            className="group relative aspect-square cursor-move overflow-hidden rounded border border-ink/10 bg-white"
+            className="group relative aspect-square cursor-move overflow-hidden rounded-2xl border border-ink/10 bg-white"
             style={
               img.blur_data_url
                 ? { backgroundImage: `url(${img.blur_data_url})`, backgroundSize: 'cover' }
@@ -313,8 +280,8 @@ export function ProductImageGallery({
           </div>
         ))}
 
-        {images.length === 0 && (
-          <p className="col-span-full py-6 text-center text-sm text-warm-gray">{t('no_images_yet')}</p>
+        {images.length > 0 && canAddMore && (
+          <AddImageTile onFiles={(f) => handleFiles(f)} label={t('images_dropzone_cta')} />
         )}
       </div>
 

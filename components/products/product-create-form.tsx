@@ -4,10 +4,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { VariantBuilder, type VariantOption, type VariantRow } from '@/components/products/variant-builder';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { AlertTriangle, Barcode as BarcodeIcon, ImagePlus, Scale, Tag, X } from 'lucide-react';
+import { AlertTriangle, Barcode as BarcodeIcon, Scale, Tag, X } from 'lucide-react';
 import { createProductWithVariantsAction, createProductAction, createCategoryAction, createBrandAction, findProductByBarcodeAction } from '@/lib/actions/products';
 import { createSupplierAction } from '@/lib/actions/suppliers';
 import { receiveStockBatchAction } from '@/lib/actions/warehouse';
+import { ImageDropzone, SelectedImagesGrid } from '@/components/products/image-picker-parts';
 import { uploadProductImageAction } from '@/lib/actions/product-images';
 import { processImageEnterprise } from '@/lib/utils/image-processing';
 import { useTranslation } from '@/lib/i18n/language-context';
@@ -148,7 +149,6 @@ export function ProductCreateForm({
   const [isCheckingBarcode, setIsCheckingBarcode] = useState(false);
   const [marginInput, setMarginInput] = useState('');
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
-  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -390,62 +390,16 @@ export function ProductCreateForm({
           {/* ---- RASMLAR ---- */}
           <section className="space-y-3">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-warm-gray">{t('images_title')}</h2>
-            <label
-              htmlFor="product-images-input"
-              onDragOver={(e) => {
-                e.preventDefault();
-                setIsDraggingFiles(true);
-              }}
-              onDragLeave={() => setIsDraggingFiles(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setIsDraggingFiles(false);
-                if (e.dataTransfer.files?.length) addFiles(e.dataTransfer.files);
-              }}
-              className={`flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed px-4 py-8 text-center transition-colors ${
-                isDraggingFiles
-                  ? 'border-rose bg-rose-soft/40'
-                  : 'border-ink/15 bg-porcelain/40 hover:border-rose/60 hover:bg-rose-soft/20'
-              }`}
-            >
-              <ImagePlus size={22} className="text-warm-gray" />
-              <span className="text-sm font-medium text-ink">{t('images_dropzone_cta')}</span>
-              <span className="text-xs text-warm-gray">{t('upload_images_hint')}</span>
-              <input
-                id="product-images-input"
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                multiple
-                onChange={(e) => {
-                  if (e.target.files?.length) addFiles(e.target.files);
-                  e.target.value = '';
-                }}
-                className="hidden"
+            {selectedFiles.length === 0 ? (
+              <ImageDropzone onFiles={addFiles} title={t('images_dropzone_cta')} hint={t('upload_images_hint')} />
+            ) : (
+              <SelectedImagesGrid
+                files={selectedFiles}
+                onRemove={removeFile}
+                onAdd={addFiles}
+                removeLabel={t('delete')}
+                addLabel={t('images_dropzone_cta')}
               />
-            </label>
-
-            {selectedFiles.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                <span className="flex items-center text-xs text-warm-gray">
-                  {selectedFiles.length} {t('selected_files')}
-                </span>
-                {selectedFiles.map((file, i) => (
-                  <span
-                    key={fileKey(file)}
-                    className="flex max-w-full items-center gap-1.5 rounded-full border border-ink/10 bg-surface py-1 pl-3 pr-1.5 text-xs text-ink/80"
-                  >
-                    <span className="max-w-[160px] truncate">{file.name}</span>
-                    <button
-                      type="button"
-                      onClick={() => removeFile(i)}
-                      aria-label={t('delete')}
-                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-warm-gray transition-colors hover:bg-ink/10 hover:text-ink"
-                    >
-                      <X size={12} />
-                    </button>
-                  </span>
-                ))}
-              </div>
             )}
           </section>
 
