@@ -1,5 +1,6 @@
 'use client';
 
+import { AccountSheet } from '@/components/account/account-sheet';
 import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -35,11 +36,13 @@ export function TransactionsView({
   truncated,
   filters,
   options,
+  account,
 }: {
   rows: TransactionRow[];
   truncated: boolean;
   filters: TransactionFilters;
   options: Options;
+  account?: { fullName: string; storeName: string | null } | null;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -96,11 +99,15 @@ export function TransactionsView({
   return (
     <div className={`-mx-4 -mt-4 animate-fade-in sm:mx-0 sm:mt-0 ${isPending ? 'opacity-60' : ''}`}>
       {/* Sarlavha + qidiruv */}
-      <div className="rounded-b-3xl bg-surface px-4 pb-4 pt-4 shadow-sm sm:rounded-3xl">
+      <div
+        data-own-header
+        className="rounded-b-[32px] bg-surface px-4 pb-4 shadow-sm sm:rounded-3xl sm:pt-4"
+        style={{ paddingTop: 'max(env(safe-area-inset-top), 1rem)' }}
+      >
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <h1 className="truncate font-sans text-2xl font-bold text-ink">{t('nav_transactions')}</h1>
-            <span className="flex h-10 min-w-10 items-center justify-center rounded-full bg-ink/[0.05] px-3 font-data text-lg font-semibold text-rose">
+            <h1 className="truncate font-sans text-[30px] font-bold tracking-tight text-ink">{t('nav_transactions')}</h1>
+            <span className="flex h-12 min-w-12 items-center justify-center rounded-full bg-ink/[0.05] px-3.5 font-data text-[20px] font-semibold text-rose">
               {visible.length}
             </span>
           </div>
@@ -120,17 +127,22 @@ export function TransactionsView({
             >
               <BarChart3 size={22} />
             </Link>
+            {account && (
+              <div className="sm:hidden">
+                <AccountSheet fullName={account.fullName} storeName={account.storeName} />
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="mt-4 flex items-stretch overflow-hidden rounded-2xl bg-ink/[0.05]">
+        <div className="mt-4 flex h-[52px] items-stretch overflow-hidden rounded-2xl bg-ink/[0.05]">
           <div className="flex flex-1 items-center gap-2 px-4">
             <Search size={18} className="shrink-0 text-warm-gray" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('tx_search_ph')}
-              className="w-full bg-transparent py-3.5 text-[15px] text-ink outline-none placeholder:text-warm-gray"
+              className="w-full bg-transparent text-[17px] text-ink outline-none placeholder:text-warm-gray"
             />
           </div>
           <button

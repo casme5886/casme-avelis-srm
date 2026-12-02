@@ -1,3 +1,5 @@
+import { getCurrentUser } from '@/lib/auth/get-current-user';
+import { getAccountSummaryAction } from '@/lib/actions/account';
 import { listTransactionsAction, getTransactionFilterOptionsAction } from '@/lib/actions/transactions';
 import { TransactionsView } from '@/components/transactions/transactions-view';
 import { isDateKey, storeTodayKey } from '@/lib/utils/store-date';
@@ -23,10 +25,20 @@ export default async function TransactionsPage({
     amountMax: num(sp.max),
   };
 
-  const [{ rows, truncated }, options] = await Promise.all([
+  const [{ rows, truncated }, options, user, account] = await Promise.all([
     listTransactionsAction(filters),
     getTransactionFilterOptionsAction(),
+    getCurrentUser(),
+    getAccountSummaryAction().catch(() => null),
   ]);
 
-  return <TransactionsView rows={rows} truncated={truncated} filters={filters} options={options} />;
+  return (
+    <TransactionsView
+      rows={rows}
+      truncated={truncated}
+      filters={filters}
+      options={options}
+      account={user ? { fullName: user.fullName, storeName: account?.branchName ?? account?.companyName ?? null } : null}
+    />
+  );
 }
