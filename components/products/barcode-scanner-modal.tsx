@@ -40,6 +40,19 @@ const SWIPE_DISMISS_THRESHOLD = 90;
  * (masalan kassa/kirim qilishda bir nechta mahsulotni ketma-ket
  * skanerlash uchun), kamera ochiq qolaveradi.
  */
+const ULTRA_WIDE_RE = /ultra\s*-?\s*wide|сверхшир|ультрашир|ultra\s*grand/i;
+const FRONT_RE = /front|передн|фронт|selfie|user|true\s*depth|old kamera/i;
+
+/** Faqat ORQA kamerani ochadi (old kamera ochilib qolsa — qayta urinadi). */
+async function openRearCamera(size: MediaTrackConstraints): Promise<MediaStream> {
+  try {
+    return await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { exact: 'environment' }, ...size } });
+  } catch {
+    // Kompyuter (bitta kamera) — "exact" ishlamaydi.
+    return navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, ...size } });
+  }
+}
+
 export function BarcodeScannerModal({
   open,
   onClose,
@@ -201,10 +214,29 @@ export function BarcodeScannerModal({
       if (cancelled) return true;
 
       const size = { width: { ideal: 1920 }, height: { ideal: 1080 } };
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { facingMode: { ideal: 'environment' }, ...size },
-      });
+      let stream = await openRearCamera(size);
+      // 0.5× (orqa keng burchakli) kamera — faqat ORQA kameralar orasidan.
+      // Old kamera hech qachon tanlanmaydi: nomida "old/front" bo'lsa o'tkazamiz va
+      // ochilgandan keyin ham facingMode tekshiriladi.
+      try {
+        const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+        const ultra = devs.find((d) => ULTRA_WIDE_RE.test(d.label) && !FRONT_RE.test(d.label));
+        const currentId = stream.getVideoTracks()[0]?.getSettings?.().deviceId;
+        if (ultra && currentId !== ultra.deviceId && !cancelled) {
+          const alt = await navigator.mediaDevices.getUserMedia({ audio: false, video: { deviceId: { exact: ultra.deviceId }, ...size } });
+          const facing = alt.getVideoTracks()[0]?.getSettings?.().facingMode;
+          if (facing === 'user') {
+            alt.getTracks().forEach((tr) => tr.stop());
+            // iPhone ikkinchi kamerani ochganda birinchisini to'xtatib qo'yishi mumkin.
+            if (stream.getVideoTracks()[0]?.readyState === 'ended') stream = await openRearCamera(size);
+          } else {
+            stream.getTracks().forEach((tr) => tr.stop());
+            stream = alt;
+          }
+        }
+      } catch {
+        /* keng kamera ochilmadi — oddiy orqa kamera bilan davom etamiz */
+      }
       if (cancelled) {
         stream.getTracks().forEach((tr) => tr.stop());
         return true;
