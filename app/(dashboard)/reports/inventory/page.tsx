@@ -1,3 +1,4 @@
+import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { getInventoryReportAction } from '@/lib/actions/reports';
 import { listCategoriesAction, listBrandsAction } from '@/lib/actions/products';
 import { getCoverImagesForProductsAction } from '@/lib/actions/product-images';
@@ -17,6 +18,7 @@ export default async function InventoryReportPage({
 }) {
   const { page, lowStockOnly, categoryId, brandId, sortBy, sortDir } = await searchParams;
 
+  const user = await getCurrentUser();
   const [{ data, totalValuation, pagination }, categories, brands] = await Promise.all([
     getInventoryReportAction({
       page: Number(page) || 1,
@@ -40,7 +42,7 @@ export default async function InventoryReportPage({
     Jami: row.total_quantity,
     Mavjud: row.available_quantity,
     'Min. qoldiq': row.min_quantity,
-    Qiymat: Number(row.total_quantity) * Number(row.products?.cost_price ?? 0),
+    Qiymat: user?.canSeeCost ? Number(row.total_quantity) * Number(row.products?.cost_price ?? 0) : '',
   }));
 
   return (

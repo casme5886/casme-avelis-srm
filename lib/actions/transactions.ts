@@ -53,7 +53,7 @@ export async function listTransactionsAction(input: TransactionFilters): Promise
   rows: TransactionRow[];
   truncated: boolean;
 }> {
-  const user = await requireRole(['admin', 'menejer']);
+  const user = await requireRole(['admin', 'menejer', 'kassir', 'omborchi', 'operator']);
   const parsed = filtersSchema.safeParse(input);
   if (!parsed.success) throw formatZodError(parsed.error);
   const f = parsed.data;
@@ -121,7 +121,7 @@ export type TransactionStats = {
 };
 
 export async function getTransactionStatsAction(input: { from: string; to: string }): Promise<TransactionStats> {
-  const user = await requireRole(['admin', 'menejer']);
+  const user = await requireRole(['admin', 'menejer', 'kassir', 'omborchi', 'operator']);
   const parsed = z.object({ from: dateKey, to: dateKey }).safeParse(input);
   if (!parsed.success) throw formatZodError(parsed.error);
   const { from, to } = parsed.data;
@@ -189,7 +189,7 @@ export async function getTransactionStatsAction(input: { from: string; to: strin
 
 /** Filtr oynasi uchun tanlov ro'yxatlari: do'konlar (omborlar), to'lov turlari, sotuvchilar. */
 export async function getTransactionFilterOptionsAction() {
-  const user = await requireRole(['admin', 'menejer']);
+  const user = await requireRole(['admin', 'menejer', 'kassir', 'omborchi', 'operator']);
   const supabase = await createClient();
   const scoped = user.branchId !== null ? await getWarehouseIdsForBranch(supabase, user.branchId) : null;
 

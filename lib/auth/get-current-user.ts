@@ -14,6 +14,10 @@ export type CurrentUser = {
   tenantId: string | null;
   /** Merko bosh administratori (admin panel) */
   isSuperadmin: boolean;
+  /** Kassada ulgurji narxda sotish huquqi (admin — doim) */
+  canWholesale: boolean;
+  /** Tan narxni ko'rish huquqi (admin — doim, boshqalar — belgilansa) */
+  canSeeCost: boolean;
 };
 
 /**
@@ -59,5 +63,7 @@ export const getCurrentUser = cache(async function getCurrentUser(): Promise<Cur
     tillId: profile.till_id,
     tenantId: (profile as any).tenant_id ?? null,
     isSuperadmin: (profile as any).is_superadmin === true,
+    canWholesale: profile.role === 'admin' || (profile as any).is_superadmin === true || (profile as any).can_wholesale === true,
+    canSeeCost: profile.role === 'admin' || (profile as any).is_superadmin === true || (profile as any).can_see_cost === true,
   };
 });

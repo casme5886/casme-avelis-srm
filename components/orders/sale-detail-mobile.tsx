@@ -1,0 +1,383 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import Link from 'next/link';
+import { createPortal } from 'react-dom';
+import { useRouter } from 'next/navigation';
+import { ChevronDown, ChevronLeft, Download, ImageOff, MoreHorizontal, Pencil, Plus, Printer, Share2, Undo2, X } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n/language-context';
+import { formatNumber } from '@/lib/utils/format';
+import { editSaleAction } from '@/lib/actions/orders';
+import { useToast } from '@/lib/hooks/use-toast';
+
+const card = 'overflow-hidden rounded-[28px] bg-surface';
+const money = (n: number) => formatNumber(Math.round(n));
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <section className={card}>
+      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between border-b border-ink/[0.06] px-5 py-5 text-left">
+        <h2 className="text-[24px] font-bold text-ink">{title}</h2>
+        <ChevronDown size={26} className={`text-warm-gray transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && children}
+    </section>
+  );
+}
+
+function Row({ label, value, accent }: { label: string; value: React.ReactNode; accent?: boolean }) {
+  return (
+    <div className="flex items-center justify-between gap-4 border-b border-ink/[0.06] px-5 py-4 last:border-b-0">
+      <span className={`text-[17px] ${accent ? 'font-semibold text-rose' : 'text-warm-gray'}`}>{label}</span>
+      <span className={`text-right text-[17px] ${accent ? 'font-semibold text-rose' : 'text-ink/85'}`}>{value}</span>
+    </div>
+  );
+}
+
+export function SaleDetailMobile({
+  order,
+  coverImages,
+  paymentMethods,
+  canEdit,
+  canReturn,
+  onPrint,
+}: {
+  order: any;
+  coverImages: Record<string, { url: string; altText: string | null }>;
+  paymentMethods: { code: string; display_name: string }[];
+  canEdit: boolean;
+  canReturn: boolean;
+  onPrint: () => void;
+}) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const pmName = (code: string) => paymentMethods.find((p) => p.code === code)?.display_name ?? code;
+  const total = Number(order.total_amount);
+  const payments = (order.payments ?? []) as { id: string; payment_type: string; amount: number }[];
+  const paid = payments.reduce((s, p) => s + Number(p.amount), 0);
+  const created = new Date(order.created_at);
+  const dateStr = `${created.toLocaleDateString('ru-RU')} | ${created.toLocaleTimeString('ru-RU')}`;
+  const storeName = order.warehouses?.name ?? '—';
+  const seller = order.cashier?.full_name ?? '—';
+
+  async function share() {
+    const lines = [
+      `${t('sale_word')} #${order.order_number}`,
+      dateStr,
+      '',
+      ...(order.order_items ?? []).map(
+        (it: any) => `${it.products?.name_i18n?.uz ?? ''} — ${it.quantity} × ${money(Number(it.price))}`
+      ),
+      '',
+      `${t('total')}: ${money(total)} UZS`,
+      ...payments.map((p) => `${pmName(p.payment_type)}: ${money(Number(p.amount))} UZS`),
+    ];
+    const text = lines.join('\n');
+    try {
+      if (navigator.share) await navigator.share({ title: `#${order.order_number}`, text });
+      else await navigator.clipboard.writeText(text);
+    } catch {
+      /* bekor qilindi */
+    }
+  }
+
+  return (
+    <div className="-mx-4 -mt-4 space-y-3 pb-28 md:hidden">
+      <div data-own-header className="rounded-b-[24px] bg-surface px-2 pb-2" style={{ paddingTop: 'max(env(safe-area-inset-top), 0.5rem)' }}>
+        <div className="relative flex min-h-14 items-center justify-center">
+          <button
+            type="button"
+            onClick={() => (window.history.length > 1 ? router.back() : router.push('/transactions'))}
+            aria-label={t('back')}
+            className="absolute left-0 flex h-12 w-12 items-center justify-center text-rose"
+          >
+            <ChevronLeft size={32} />
+          </button>
+          <div className="text-center">
+            <p className="text-[18px] font-semibold text-ink">
+              {t('sale_word')} #{order.order_number}
+            </p>
+            <p className="font-data text-[15px] font-semibold text-rose">{money(total)} UZS</p>
+          </div>
+          <button type="button" onClick={() => setMenuOpen(true)} aria-label="..." className="absolute right-1 flex h-12 w-12 items-center justify-center text-rose">
+            <MoreHorizontal size={28} />
+          </button>
+        </div>
+      </div>
+
+      <Section title={t('sd_payment')}>
+        {payments.length === 0 && <Row label={t('no_payment')} value="—" />}
+        {payments.map((p) => (
+          <Row key={p.id} label={pmName(p.payment_type)} value={<span className="font-data">{money(Number(p.amount))} <span className="text-warm-gray">UZS</span></span>} />
+        ))}
+        {Number(order.debt_amount) > 0 && (
+          <Row label={t('sd_debt')} value={<span className="font-data text-amber">{money(Number(order.debt_amount))} UZS</span>} />
+        )}
+        <Row accent label={t('total')} value={`${money(total)} UZS`} />
+      </Section>
+
+      <Section title={t('sd_cart')}>
+        {(order.order_items ?? []).map((it: any) => {
+          const cover = coverImages[it.product_id];
+          const meta = [it.products?.sku, it.products?.barcode].filter(Boolean).join(' / ');
+          return (
+            <Link key={it.id} href={`/products/${it.product_id}`} className="flex items-center gap-3 border-b border-ink/[0.06] px-4 py-4 last:border-b-0">
+              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-ink/10 bg-white">
+                {cover ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={cover.url} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-warm-gray">
+                    <ImageOff size={18} />
+                  </div>
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="line-clamp-3 text-[16px] font-semibold leading-snug text-ink">{it.products?.name_i18n?.uz}</p>
+                <p className="font-data text-[15px] font-semibold text-rose">{money(Number(it.price))} UZS</p>
+                {meta && <p className="truncate font-data text-[13px] text-warm-gray">{meta}</p>}
+              </div>
+              <div className="flex h-16 min-w-[76px] shrink-0 items-center justify-center rounded-2xl border-2 border-dashed border-ink/15 px-2 font-data text-[17px] text-ink/80">
+                {Number(it.quantity)} <span className="ml-1 text-warm-gray">{t('unit_pieces')}</span>
+              </div>
+            </Link>
+          );
+        })}
+      </Section>
+
+      <Section title={t('sd_details')}>
+        <Row label={t('sd_datetime')} value={<span className="font-data">{dateStr}</span>} />
+        <Row label={t('pd_store')} value={storeName} />
+        <Row label={t('customer_col')} value={order.customers?.full_name ?? '—'} />
+        <Row label={t('sd_seller')} value={seller} />
+        <Row label={t('pd_description')} value={order.comment || '—'} />
+      </Section>
+
+      {canEdit && paid >= 0 && (
+        <div className="fixed inset-x-0 z-30 px-3" style={{ bottom: 'calc(5.25rem + max(env(safe-area-inset-bottom), 30px))' }}>
+          <button
+            type="button"
+            onClick={() => setEditOpen(true)}
+            className="h-14 w-full rounded-2xl bg-rose text-[17px] font-semibold text-white shadow-[0_6px_20px_rgba(0,0,0,0.12)] active:scale-[0.98]"
+          >
+            {t('pd_edit')}
+          </button>
+        </div>
+      )}
+
+      {menuOpen && (
+        <ActionSheet onClose={() => setMenuOpen(false)} title={t('sd_choose_action')}>
+          {canEdit && (
+            <SheetItem icon={<Pencil size={20} />} label={t('pd_edit')} onClick={() => { setMenuOpen(false); setEditOpen(true); }} />
+          )}
+          <SheetItem icon={<Printer size={20} />} label={t('sd_print_receipt')} onClick={() => { setMenuOpen(false); onPrint(); }} />
+          <SheetItem icon={<Download size={20} />} label={t('sd_download_receipt')} onClick={() => { setMenuOpen(false); onPrint(); }} />
+          <SheetItem icon={<Share2 size={20} />} label={t('sd_share_receipt')} onClick={() => { setMenuOpen(false); void share(); }} />
+          {canReturn && (
+            <SheetItem
+              icon={<Undo2 size={20} />}
+              label={t('sd_return')}
+              danger
+              onClick={() => { setMenuOpen(false); router.push(`/returns/new?order=${encodeURIComponent(order.order_number)}`); }}
+            />
+          )}
+        </ActionSheet>
+      )}
+
+      {editOpen && (
+        <EditSaleSheet
+          order={order}
+          payments={payments}
+          paymentMethods={paymentMethods}
+          onClose={() => setEditOpen(false)}
+          onSaved={() => { setEditOpen(false); router.refresh(); }}
+        />
+      )}
+    </div>
+  );
+}
+
+function ActionSheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  const { t } = useTranslation();
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <div className="fixed inset-0 z-[70] flex items-end bg-black/40" onClick={onClose}>
+      <div
+        className="w-full space-y-3 rounded-t-[36px] bg-surface px-4 pt-7"
+        style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1.5rem)' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <p className="pb-2 text-center text-[22px] font-bold text-ink">{title}</p>
+        {children}
+        <button type="button" onClick={onClose} className="mt-3 h-16 w-full rounded-2xl bg-ink/[0.05] text-[17px] font-semibold text-ink/80">
+          {t('close')}
+        </button>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+function SheetItem({ icon, label, onClick, danger }: { icon: React.ReactNode; label: string; onClick: () => void; danger?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex h-16 w-full items-center gap-4 rounded-2xl bg-ink/[0.05] px-6 text-[17px] font-semibold ${danger ? 'text-red-600' : 'text-ink/80'}`}
+    >
+      <span className={danger ? 'text-red-600' : 'text-rose'}>{icon}</span>
+      {label}
+    </button>
+  );
+}
+
+function EditSaleSheet({
+  order,
+  payments,
+  paymentMethods,
+  onClose,
+  onSaved,
+}: {
+  order: any;
+  payments: { payment_type: string; amount: number }[];
+  paymentMethods: { code: string; display_name: string }[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const { t } = useTranslation();
+  const { showToast } = useToast();
+  const [tab, setTab] = useState<'details' | 'payment'>('details');
+  const [comment, setComment] = useState<string>(order.comment ?? '');
+  const [rows, setRows] = useState(payments.map((p) => ({ type: p.payment_type, amount: String(Math.round(Number(p.amount))) })));
+  const [saving, setSaving] = useState(false);
+  const paidTotal = useMemo(() => payments.reduce((s, p) => s + Number(p.amount), 0), [payments]);
+  const entered = rows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+  const left = Math.round(paidTotal - entered);
+  const pmName = (code: string) => paymentMethods.find((p) => p.code === code)?.display_name ?? code;
+  const paymentsChanged =
+    JSON.stringify(rows.map((r) => [r.type, Number(r.amount)])) !==
+    JSON.stringify(payments.map((p) => [p.payment_type, Math.round(Number(p.amount))]));
+
+  async function save() {
+    if (paymentsChanged && left !== 0) {
+      showToast(t('sd_payments_must_match'), 'error');
+      setTab('payment');
+      return;
+    }
+    setSaving(true);
+    const res = await editSaleAction({
+      orderId: order.id,
+      comment,
+      payments: paymentsChanged ? rows.map((r) => ({ type: r.type, amount: Number(r.amount) || 0 })) : null,
+    });
+    setSaving(false);
+    if ('error' in res) {
+      showToast(res.error, 'error');
+      return;
+    }
+    showToast(t('saved'), 'success');
+    onSaved();
+  }
+
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <div className="fixed inset-0 z-[70] flex flex-col bg-porcelain">
+      <div className="flex items-center justify-between rounded-b-[24px] bg-surface px-5 pb-4" style={{ paddingTop: 'max(env(safe-area-inset-top), 1rem)' }}>
+        <button type="button" onClick={onClose} className="text-[17px] text-ink/70">{t('cancel')}</button>
+        <p className="text-[18px] font-semibold text-ink">{t('pd_edit')}</p>
+        <button type="button" onClick={save} disabled={saving} className="text-[17px] font-semibold text-rose disabled:opacity-50">
+          {t('save')}
+        </button>
+      </div>
+
+      <div className="mx-0 mt-3 flex gap-2 rounded-[24px] bg-surface p-3">
+        {(['details', 'payment'] as const).map((k) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setTab(k)}
+            className={`h-12 flex-1 rounded-full border text-[16px] ${tab === k ? 'border-ink/10 bg-ink/[0.05] font-semibold text-rose' : 'border-ink/10 text-ink/70'}`}
+          >
+            {k === 'details' ? t('sd_details') : t('sd_payment')}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex-1 space-y-3 overflow-y-auto pt-3">
+        {tab === 'details' ? (
+          <section className={card}>
+            <p className="border-b border-ink/[0.06] px-5 py-5 text-[22px] font-bold text-ink">{t('sd_other_details')}</p>
+            <div className="p-4">
+              <textarea
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                placeholder={t('pd_description')}
+                rows={3}
+                className="w-full rounded-2xl bg-ink/[0.05] px-4 py-4 text-[17px] text-ink outline-none placeholder:text-warm-gray"
+              />
+            </div>
+          </section>
+        ) : (
+          <>
+            <section className={card}>
+              <Row label={t('total')} value={<span className="font-data text-[26px] font-bold text-ink">{money(paidTotal)} <span className="text-[15px] text-warm-gray">UZS</span></span>} />
+              <div className="flex items-center justify-between px-5 py-4">
+                <span className={`text-[17px] font-semibold ${left === 0 ? 'text-sage' : 'text-amber'}`}>{t('sd_to_pay')}</span>
+                <span className={`font-data text-[26px] font-bold ${left === 0 ? 'text-sage' : 'text-amber'}`}>
+                  {money(left)} <span className="text-[15px]">UZS</span>
+                </span>
+              </div>
+            </section>
+            <section className={card}>
+              <p className="px-5 pt-5 text-[20px] font-bold text-ink">{t('sd_choose_method')}</p>
+              <div className="flex gap-2 overflow-x-auto px-5 py-4">
+                {paymentMethods.map((m) => (
+                  <button
+                    key={m.code}
+                    type="button"
+                    onClick={() =>
+                      setRows((rs) =>
+                        rs.some((r) => r.type === m.code)
+                          ? rs
+                          : [...rs, { type: m.code, amount: String(Math.max(left, 0)) }]
+                      )
+                    }
+                    className="flex h-12 shrink-0 items-center gap-1.5 rounded-full border border-ink/10 px-4 text-[15px] text-ink/80"
+                  >
+                    <Plus size={16} /> {m.display_name}
+                  </button>
+                ))}
+              </div>
+              <div className="space-y-2 px-4 pb-5">
+                {rows.map((r, i) => (
+                  <div key={r.type} className="flex h-16 items-center rounded-2xl bg-ink/[0.05]">
+                    <span className="w-[42%] truncate border-r border-ink/10 px-4 text-[16px] text-ink/80">{pmName(r.type)}</span>
+                    <input
+                      inputMode="numeric"
+                      value={r.amount}
+                      onChange={(e) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, amount: e.target.value.replace(/[^\d]/g, '') } : x)))}
+                      className="min-w-0 flex-1 bg-transparent px-3 text-right font-data text-[17px] text-ink outline-none"
+                    />
+                    <span className="pr-2 text-[14px] text-warm-gray">UZS</span>
+                    <button
+                      type="button"
+                      onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}
+                      className="mr-3 flex h-7 w-7 items-center justify-center rounded-full bg-red-500 text-white"
+                      aria-label={t('delete')}
+                    >
+                      <X size={15} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </>
+        )}
+      </div>
+    </div>,
+    document.body
+  );
+}

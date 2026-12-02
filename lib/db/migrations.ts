@@ -1071,4 +1071,56 @@ end $$;
       grant execute on function public.wipe_tenant(uuid) to service_role;
     `,
   },
+  {
+    // Xodim ruxsatlari: kassada ulgurji savdo va tan narxni ko'rish.
+    // Erkin narx yangi mahsulotlarda sukut bo'yicha YOQIQ.
+    id: '2026-12-03-01-staff-perms-free-price',
+    sql: String.raw`
+      alter table public.profiles add column if not exists can_wholesale boolean not null default false;
+      alter table public.profiles add column if not exists can_see_cost boolean not null default false;
+      alter table public.products alter column free_price set default true;
+    `,
+  },
+  {
+    // Sotuvni tahrirlash (Billz'dagidek): izoh va to'lov usullari.
+    // To'lovlar yig'indisi o'zgarmaydi — faqat qaysi usulda to'langani.
+    id: '2026-12-03-02-edit-sale',
+    sql: String.raw`
+      create or replace function public.edit_sale(p_order uuid, p_comment text, p_payments jsonb)
+      returns void language plpgsql security definer set search_path = public as $f$
+      declare
+        v_role text; v_tenant uuid; v_old numeric; v_new numeric;
+        v_paid_at timestamptz; v_recv uuid; r jsonb;
+      begin
+        select role::text, tenant_id into v_role, v_tenant from profiles where id = auth.uid() and is_active;
+        if v_role is null or v_role not in ('admin', 'menejer') then
+          raise exception 'Sotuvni tahrirlashga ruxsat yo''q';
+        end if;
+        if not exists (select 1 from orders where id = p_order and tenant_id = v_tenant) then
+          raise exception 'Sotuv topilmadi';
+        end if;
+
+        update orders set comment = nullif(btrim(coalesce(p_comment, '')), ''), updated_at = now()
+         where id = p_order and coalesce(comment, '') is distinct from coalesce(nullif(btrim(coalesce(p_comment, '')), ''), '');
+
+        if p_payments is not null then
+          select coalesce(sum(amount), 0), min(paid_at) into v_old, v_paid_at from payments where order_id = p_order;
+          select received_by into v_recv from payments where order_id = p_order order by paid_at limit 1;
+          select coalesce(sum((x->>'amount')::numeric), 0) into v_new from jsonb_array_elements(p_payments) x;
+          if abs(v_new - v_old) > 0.009 then
+            raise exception 'To''lovlar yig''indisi % bo''lishi kerak', v_old;
+          end if;
+          delete from payments where order_id = p_order;
+          for r in select * from jsonb_array_elements(p_payments) loop
+            if coalesce((r->>'amount')::numeric, 0) > 0 then
+              insert into payments(order_id, amount, payment_type, paid_at, received_by, tenant_id)
+              values (p_order, (r->>'amount')::numeric, r->>'type', coalesce(v_paid_at, now()), v_recv, v_tenant);
+            end if;
+          end loop;
+        end if;
+      end $f$;
+      revoke all on function public.edit_sale(uuid, text, jsonb) from public, anon;
+      grant execute on function public.edit_sale(uuid, text, jsonb) to authenticated;
+    `,
+  },
 ];

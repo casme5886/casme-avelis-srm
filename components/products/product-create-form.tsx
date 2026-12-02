@@ -1,5 +1,6 @@
 'use client';
 
+import { usePerms } from '@/lib/auth/perms-context';
 import { useCallback, useEffect, useState } from 'react';
 import { VariantBuilder, type VariantOption, type VariantRow } from '@/components/products/variant-builder';
 import { useRouter } from 'next/navigation';
@@ -131,6 +132,7 @@ export function ProductCreateForm({
 }) {
   const router = useRouter();
   const { t } = useTranslation();
+  const { canSeeCost } = usePerms();
   const { showToast } = useToast();
 
   const [costPrice, setCostPrice] = useState('');
@@ -396,7 +398,7 @@ export function ProductCreateForm({
           <section className="space-y-3">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-warm-gray">{t('images_title')}</h2>
             {selectedFiles.length === 0 ? (
-              <ImageDropzone onFiles={addFiles} title={t('images_dropzone_cta')} hint={t('upload_images_hint')} />
+              <ImageDropzone cameraLabel={t('take_photo')} onFiles={addFiles} title={t('images_dropzone_cta')} hint={t('upload_images_hint')} />
             ) : (
               <SelectedImagesGrid
                 files={selectedFiles}
@@ -541,14 +543,14 @@ export function ProductCreateForm({
               {t('section_pricing')}
             </h2>
             <div className="grid grid-cols-1 gap-4 rounded-xl bg-porcelain/60 p-4 sm:grid-cols-2">
-              <PriceField
+{canSeeCost && (<PriceField
                 label={t('field_cost_price')}
                 name="costPrice"
                 value={costPrice}
                 onChange={handleCostChange}
                 error={errors.costPrice}
                 required
-              />
+              />)}
               <PriceField
                 label={t('field_sale_price')}
                 name="salePrice"
@@ -557,6 +559,7 @@ export function ProductCreateForm({
                 error={errors.salePrice}
                 required
               />
+              {canSeeCost && (
               <div>
                 <label className="mb-1 block text-sm font-medium text-ink">{t('margin_percent')}</label>
                 <div className="relative">
@@ -572,6 +575,7 @@ export function ProductCreateForm({
                   </span>
                 </div>
               </div>
+              )}
               <PriceField
                 label={t('wholesale_price_field')}
                 name="wholesalePrice"
@@ -667,7 +671,7 @@ export function ProductCreateForm({
                 </span>
               </label>
               <label className="cursor-pointer">
-                <input type="checkbox" name="freePrice" className="peer sr-only" />
+                <input type="checkbox" name="freePrice" defaultChecked className="peer sr-only" />
                 <span className="flex items-center gap-1.5 rounded-full border border-ink/10 bg-surface px-3.5 py-2 text-sm font-medium text-ink/70 transition-colors peer-checked:border-rose peer-checked:bg-rose-soft peer-checked:text-rose peer-focus-visible:ring-4 peer-focus-visible:ring-rose-soft/40">
                   <Tag size={14} />
                   {t('free_price_label')}

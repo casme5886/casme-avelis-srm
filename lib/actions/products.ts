@@ -187,7 +187,7 @@ type UpdateProductBasicInfoInput = {
  * ishlatilishi kerakligini aniq ko'rsatamiz.
  */
 export async function updateProductBasicInfoAction(input: UpdateProductBasicInfoInput) {
-  await requireRole(['admin', 'menejer']);
+  const actor = await requireRole(['admin', 'menejer']);
   const supabase = await createClient();
 
   const { productId, ...rest } = input;
@@ -197,7 +197,8 @@ export async function updateProductBasicInfoAction(input: UpdateProductBasicInfo
   if (rest.descriptionI18n !== undefined) updatePayload.description_i18n = rest.descriptionI18n;
   if (rest.categoryId !== undefined) updatePayload.category_id = rest.categoryId;
   if (rest.brandId !== undefined) updatePayload.brand_id = rest.brandId;
-  if (rest.costPrice !== undefined) updatePayload.cost_price = rest.costPrice;
+  // Tan narxni faqat uni ko'rish huquqi bor xodim o'zgartiradi.
+  if (rest.costPrice !== undefined && actor.canSeeCost) updatePayload.cost_price = rest.costPrice;
   if (rest.imageUrl !== undefined) updatePayload.image_url = rest.imageUrl;
   if (rest.isActive !== undefined) updatePayload.is_active = rest.isActive;
   if (rest.unit !== undefined) updatePayload.unit = rest.unit;

@@ -60,14 +60,14 @@ export function ProductDetailView({
   images,
   stock,
   canEdit,
-  canCreate,
+  canReceive,
   showCost,
 }: {
   product: Detail;
   images: { thumb: string; full: string }[];
   stock: { store: string; total: number; reserved: number }[];
   canEdit: boolean;
-  canCreate: boolean;
+  canReceive: boolean;
   showCost: boolean;
 }) {
   const { t } = useTranslation();
@@ -141,27 +141,6 @@ export function ProductDetailView({
         </div>
       </section>
 
-      {(canEdit || canCreate) && (
-        <div className="flex gap-2.5 px-3 sm:px-0">
-          {canEdit && (
-            <Link
-              href={`/products/${p.id}/edit`}
-              className="flex h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-rose text-[17px] font-semibold text-white active:scale-[0.98]"
-            >
-              <Pencil size={19} /> {t('pd_edit')}
-            </Link>
-          )}
-          {canCreate && (
-            <Link
-              href="/products/new"
-              className="flex h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-surface text-[17px] font-semibold text-rose active:scale-[0.98]"
-            >
-              <Plus size={21} /> {t('pd_add_new')}
-            </Link>
-          )}
-        </div>
-      )}
-
       <Section title={t('pd_stock')}>
         <div className="grid grid-cols-[1.4fr_1fr_1fr] gap-2 border-b border-ink/[0.06] px-5 py-4 text-[13px] font-semibold uppercase tracking-wide text-warm-gray">
           <span>{t('pd_store')}</span>
@@ -202,6 +181,34 @@ export function ProductDetailView({
         <Row label={t('pd_category')} value={p.category || '—'} />
         <Row label={t('pd_description')} value={p.description || '—'} />
       </Section>
+
+      {(canEdit || canReceive) && (
+        <>
+          {/* Telefonda pastda (menyu ustida) qotib turadigan ikki tugma */}
+          <div className="h-24 md:hidden" />
+          <div
+            className="fixed inset-x-0 z-30 flex gap-2.5 px-3 md:static md:px-0"
+            style={{ bottom: 'calc(5.25rem + max(env(safe-area-inset-bottom), 30px))' }}
+          >
+            {canReceive && (
+              <Link
+                href={`/warehouse/receive?product=${p.id}`}
+                className="flex h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-surface text-[17px] font-semibold text-rose shadow-[0_6px_20px_rgba(0,0,0,0.10)] active:scale-[0.98]"
+              >
+                <Plus size={21} /> {t('pd_add_stock')}
+              </Link>
+            )}
+            {canEdit && (
+              <Link
+                href={`/products/${p.id}/edit`}
+                className="flex h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-rose text-[17px] font-semibold text-white shadow-[0_6px_20px_rgba(0,0,0,0.12)] active:scale-[0.98]"
+              >
+                <Pencil size={19} /> {t('pd_edit')}
+              </Link>
+            )}
+          </div>
+        </>
+      )}
 
       {viewerAt !== null && (
         <ProductPhotoViewer

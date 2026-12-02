@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { z } from 'zod';
 import { findOrderForReturnAction } from '@/lib/actions/operations';
@@ -31,10 +31,10 @@ type Order = {
   order_items: OrderItem[];
 };
 
-export function ReturnCreateForm() {
+export function ReturnCreateForm({ initialOrderNumber }: { initialOrderNumber?: string } = {}) {
   const router = useRouter();
   const { t } = useTranslation();
-  const [orderNumber, setOrderNumber] = useState('');
+  const [orderNumber, setOrderNumber] = useState(initialOrderNumber ?? '');
   const [order, setOrder] = useState<Order | null>(null);
   const [selectedItemId, setSelectedItemId] = useState('');
   const [isResellable, setIsResellable] = useState(true);
@@ -65,6 +65,12 @@ export function ReturnCreateForm() {
       setIsSearching(false);
     }
   }
+
+  // Savdolar bo'limidagi «Qaytarish»dan kelganda — sotuv avtomatik topiladi.
+  useEffect(() => {
+    if (initialOrderNumber) void handleSearch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function handleSubmit(formData: FormData) {
     setSubmitError(null);

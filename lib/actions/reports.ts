@@ -30,7 +30,8 @@ function endOfDay(dateStr: string): string {
 // RISK: 🟢 Past — barchasi FAQAT O'QISH, mavjud view'lardan.
 // =====================================================================
 export async function getDashboardSummaryAction() {
-  await requireRole(['admin', 'menejer']);
+  // Bosh sahifa barcha xodimlarga ochiq; foyda faqat tan narxni ko'rishga ruxsati borlarga.
+  const viewer = await requireRole(['admin', 'menejer', 'kassir', 'omborchi', 'operator']);
 
   const supabase = await createClient();
 
@@ -162,9 +163,9 @@ export async function getDashboardSummaryAction() {
 
   return {
     todayRevenue,
-    todayProfit,
+    todayProfit: viewer.canSeeCost ? todayProfit : 0,
     monthRevenue,
-    monthProfit,
+    monthProfit: viewer.canSeeCost ? monthProfit : 0,
     monthByChannel,
     lowStock: lowStock.data ?? [],
     topProducts: topProducts.data ?? [],
@@ -197,7 +198,7 @@ const rangeStatsSchema = z
  * bo'laklarda), bir necha kunlik oraliqda esa KUNLIK bo'laklarda
  * ko'rsatiladi — ikkalasi ham `chartData: {label, revenue}[]` shaklida. */
 export async function getDashboardRangeStatsAction(fromDate: string, toDate: string) {
-  await requireRole(['admin', 'menejer']);
+  const viewer = await requireRole(['admin', 'menejer', 'kassir', 'omborchi', 'operator']);
 
   const parsed = rangeStatsSchema.safeParse({ fromDate, toDate });
   if (!parsed.success) throw formatZodError(parsed.error);
@@ -267,7 +268,7 @@ export async function getDashboardRangeStatsAction(fromDate: string, toDate: str
     .sort((a, b) => b.amount - a.amount)
     .slice(0, 10);
   const topProducts = Array.from(productsMap.values())
-    .map((v) => ({ ...v, revenue: round(v.revenue), profit: round(v.profit) }))
+    .map((v) => ({ ...v, revenue: round(v.revenue), profit: viewer.canSeeCost ? round(v.profit) : 0 }))
     .sort((a, b) => b.revenue - a.revenue)
     .slice(0, 30);
   const returnsCount = returnsRes.count ?? 0;

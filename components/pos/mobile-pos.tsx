@@ -1,5 +1,6 @@
 'use client';
 
+import { usePerms } from '@/lib/auth/perms-context';
 import { useMemo, useRef, useState } from 'react';
 import {
   Search,
@@ -229,6 +230,7 @@ export function MobilePos({
   onCloseShift: (cash: number) => Promise<void>;
 }) {
   const { t } = useTranslation();
+  const { canWholesale } = usePerms();
   const [screen, setScreen] = useState<'cart' | 'checkout'>('cart');
   const [tab, setTab] = useState<'details' | 'payment'>('details');
   const [sheet, setSheet] = useState<null | 'more' | 'held' | 'bonus' | 'close'>(null);
@@ -787,11 +789,11 @@ export function MobilePos({
               </span>
             )}
           </button>
-          <div className="flex h-[60px] w-full items-center gap-3.5 rounded-2xl bg-ink/[0.05] px-5 text-[17px] font-medium text-ink/80">
+{canWholesale && (<div className="flex h-[60px] w-full items-center gap-3.5 rounded-2xl bg-ink/[0.05] px-5 text-[17px] font-medium text-ink/80">
             <Banknote size={22} className="text-rose" fill="currentColor" stroke="white" />
             <span className="flex-1">{t('pm_wholesale_prices')}</span>
             <Toggle checked={wholesale} onChange={() => onToggleWholesale()} />
-          </div>
+          </div>)}
           <button
             type="button"
             onClick={() => {

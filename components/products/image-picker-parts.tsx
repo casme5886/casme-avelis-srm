@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { ImagePlus, Plus, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Camera, ImagePlus, Plus, X } from 'lucide-react';
 
 const ACCEPT = 'image/png,image/jpeg,image/webp,image/svg+xml';
 
@@ -10,14 +10,26 @@ export function ImageDropzone({
   onFiles,
   title,
   hint,
+  cameraLabel = 'Suratga olish',
 }: {
   onFiles: (files: FileList) => void;
   title: string;
   hint?: string;
+  cameraLabel?: string;
 }) {
   const [over, setOver] = useState(false);
+  const galleryRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files?.length) onFiles(e.target.files);
+    e.target.value = '';
+  };
   return (
-    <label
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => galleryRef.current?.click()}
+      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && galleryRef.current?.click()}
       onDragOver={(e) => {
         e.preventDefault();
         setOver(true);
@@ -35,17 +47,21 @@ export function ImageDropzone({
       <ImagePlus size={22} className="text-warm-gray" />
       <span className="text-sm font-medium text-ink">{title}</span>
       {hint && <span className="text-xs text-warm-gray">{hint}</span>}
-      <input
-        type="file"
-        accept={ACCEPT}
-        multiple
-        className="hidden"
-        onChange={(e) => {
-          if (e.target.files?.length) onFiles(e.target.files);
-          e.target.value = '';
+      {/* Telefonda: to'g'ridan-to'g'ri kamerani ochib suratga olish (iPhone'da 0.5× ham tanlanadi) */}
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          cameraRef.current?.click();
         }}
-      />
-    </label>
+        className="mt-2 inline-flex h-11 items-center gap-2 rounded-full bg-rose px-5 text-sm font-semibold text-white active:scale-[0.98] md:hidden"
+      >
+        <Camera size={18} />
+        {cameraLabel}
+      </button>
+      <input ref={galleryRef} type="file" accept={ACCEPT} multiple className="hidden" onClick={(e) => e.stopPropagation()} onChange={pick} />
+      <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onClick={(e) => e.stopPropagation()} onChange={pick} />
+    </div>
   );
 }
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { usePerms } from '@/lib/auth/perms-context';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Search, ImageOff, ArrowUpDown } from 'lucide-react';
@@ -41,6 +42,7 @@ export function WarehouseStockTable({
   brands: { id: string; name: string }[];
 }) {
   const { t } = useTranslation();
+  const { canSeeCost } = usePerms();
   const [searchTerm, setSearchTerm] = useState('');
   const [lowStockOnly, setLowStockOnly] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState('');
@@ -99,7 +101,7 @@ export function WarehouseStockTable({
     Jami: r.total_quantity,
     Mavjud: r.available_quantity,
     Minimal: r.min_quantity,
-    Qiymat: r.total_quantity * (r.products?.cost_price ?? 0),
+    Qiymat: canSeeCost ? r.total_quantity * (r.products?.cost_price ?? 0) : '',
   }));
 
   return (
@@ -236,7 +238,7 @@ export function WarehouseStockTable({
                     <td className="px-4 py-2.5 text-right font-data text-warm-gray">
                       {formatNumber(row.min_quantity)}
                     </td>
-                    <td className="px-4 py-2.5 text-right font-data">{formatNumber(rowValue)}</td>
+                    <td className="px-4 py-2.5 text-right font-data">{canSeeCost ? formatNumber(rowValue) : '—'}</td>
                     <td className="px-4 py-2.5">
                       <Badge tone={isLow ? 'warning' : 'positive'}>{isLow ? t('low') : t('sufficient')}</Badge>
                     </td>
@@ -249,7 +251,7 @@ export function WarehouseStockTable({
                 <td className="px-4 py-3" colSpan={4}>
                   {t('total_value_row')}
                 </td>
-                <td className="px-4 py-3 text-right font-data">{formatNumber(totalValue)}</td>
+                <td className="px-4 py-3 text-right font-data">{canSeeCost ? formatNumber(totalValue) : '—'}</td>
                 <td />
               </tr>
             </tfoot>
@@ -289,7 +291,7 @@ export function WarehouseStockTable({
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-warm-gray">
                       <span className="font-data">{t('available')}: {formatNumber(row.available_quantity)}</span>
                       <span className="font-data">{t('total')}: {formatNumber(row.total_quantity)}</span>
-                      <span className="font-data">{formatNumber(rowValue)}</span>
+                      <span className="font-data">{canSeeCost ? formatNumber(rowValue) : '—'}</span>
                     </div>
                   </div>
                 </Link>
@@ -298,7 +300,7 @@ export function WarehouseStockTable({
           })}
           <li className="flex items-center justify-between gap-2 bg-porcelain px-4 py-3 font-medium">
             <span>{t('total_value_row')}</span>
-            <span className="font-data">{formatNumber(totalValue)}</span>
+            <span className="font-data">{canSeeCost ? formatNumber(totalValue) : '—'}</span>
           </li>
         </ul>
         </>

@@ -103,7 +103,7 @@ export async function getOrderByIdAction(orderId: string) {
   const { data, error } = await supabase
     .from('orders')
     .select(
-      `*, customers(*), order_items(*, products(sku, name_i18n)),
+      `*, customers(*), order_items(*, products(sku, barcode, name_i18n)), warehouses(name),
        payments(*), refunds(*), debts(*),
        order_status_history(*), order_fulfillment_history(*),
        cashier:profiles!orders_cashier_id_fkey(full_name)`
@@ -342,4 +342,24 @@ export async function listStoreOrdersAction(branchId: string) {
     .order('created_at', { ascending: false })
     .limit(200);
   return { store, orders: (data ?? []) as any[] };
+}
+
+
+/** Sotuvni tahrirlash (Billz uslubi): izoh va to'lov usullari (summa o'zgarmaydi). */
+export async function editSaleAction(input: {
+  orderId: string;
+  comment: string;
+  payments: { type: string; amount: number }[] | null;
+}): Promise<{ ok: true } | { error: string }> {
+  await requireRole(['admin', 'menejer']);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('edit_sale' as any, {
+    p_order: input.orderId,
+    p_comment: input.comment,
+    p_payments: input.payments,
+  } as any);
+  if (error) return { error: error.message };
+  revalidatePath(`/orders/${input.orderId}`);
+  revalidatePath('/transactions');
+  return { ok: true };
 }

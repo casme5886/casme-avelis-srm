@@ -7,6 +7,7 @@ import { getNavModules } from '@/lib/auth/get-nav-modules';
 import { checkTenantGate } from '@/lib/tenant/gate';
 import { SYSTEM_TENANT_SLUG } from '@/lib/tenant/server';
 import { AccessBlocked } from '@/components/tenant/access-blocked';
+import { PermsProvider } from '@/lib/auth/perms-context';
 import { ToastProvider } from '@/lib/hooks/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { NoticeBar, type Announcement } from '@/components/tenant/notice-bar';
@@ -61,6 +62,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
   }
 
   return (
+    <PermsProvider
+      value={{ role: user.role, canSeeCost: user.canSeeCost, canWholesale: user.canWholesale, isAdmin: user.role === 'admin' }}
+    >
     <ToastProvider>
       {user.isSuperadmin && gate.tenant && <SuperadminActingBar tenantName={gate.tenant.name} />}
       <div className="flex min-h-screen">
@@ -76,5 +80,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <BottomNav role={user.role} modules={modules} />
       <Toaster />
     </ToastProvider>
+    </PermsProvider>
   );
 }

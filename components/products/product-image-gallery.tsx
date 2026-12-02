@@ -168,7 +168,7 @@ export function ProductImageGallery({
   return (
     <div className="space-y-4">
       {images.length === 0 && (
-        <ImageDropzone onFiles={(f) => handleFiles(f)} title={t('images_dropzone_cta')} hint={`${images.length}${t('image_count_hint')}`} />
+        <ImageDropzone cameraLabel={t('take_photo')} onFiles={(f) => handleFiles(f)} title={t('images_dropzone_cta')} hint={`${images.length}${t('image_count_hint')}`} />
       )}
 
       {isUploading && <p className="text-sm text-warm-gray">{t('processing_uploading')}</p>}

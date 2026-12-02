@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { usePerms } from '@/lib/auth/perms-context';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Search, ImageOff, Trash2, PackagePlus } from 'lucide-react';
 import { receiveStockBatchAction } from '@/lib/actions/warehouse';
 import { BarcodeScannerModal } from '@/components/products/barcode-scanner-modal';
@@ -44,7 +45,9 @@ export function ReceiveStockForm({
   coverImages,
   warehouses,
   suppliers,
+  preselectProductId,
 }: {
+  preselectProductId?: string;
   products: Product[];
   brands: Option[];
   categories: Option[];
@@ -53,6 +56,7 @@ export function ReceiveStockForm({
   suppliers: Option[];
 }) {
   const { t } = useTranslation();
+  const { canSeeCost } = usePerms();
   const { showToast } = useToast();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -84,6 +88,16 @@ export function ReceiveStockForm({
     }
     return result.slice(0, 24);
   }, [products, brandFilter, categoryFilter, searchTerm]);
+
+  // Mahsulot sahifasidagi «Qoldiq qo'shish» — shu mahsulot savatga avtomatik qo'shiladi.
+  const preselectDone = useRef(false);
+  useEffect(() => {
+    if (preselectDone.current || !preselectProductId) return;
+    preselectDone.current = true;
+    const p = products.find((x) => x.id === preselectProductId);
+    if (p) addToCart(p);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preselectProductId]);
 
   function addToCart(p: Product) {
     setCart((prev) => {
@@ -397,7 +411,7 @@ export function ReceiveStockForm({
                         placeholder={t('quantity')}
                         className="w-full rounded border border-ink/10 px-2 py-1 text-xs font-data outline-none focus:border-rose"
                       />
-                      <input
+{canSeeCost && (<input
                         type="number"
                         min={0}
                         step="0.01"
@@ -405,7 +419,7 @@ export function ReceiveStockForm({
                         onChange={(e) => updateCartLine(line.productId, { costPrice: e.target.value })}
                         placeholder={t('field_cost_price')}
                         className="w-full rounded border border-ink/10 px-2 py-1 text-xs font-data outline-none focus:border-rose"
-                      />
+                      />)}
                     </div>
 
                     {line.error && <p className="mt-1.5 text-[11px] text-danger">{line.error}</p>}
@@ -454,10 +468,10 @@ export function ReceiveStockForm({
 
             {cart.length > 0 && (
               <>
-                <div className="flex items-center justify-between border-t border-ink/10 pt-3 text-sm font-medium">
+{canSeeCost && (<div className="flex items-center justify-between border-t border-ink/10 pt-3 text-sm font-medium">
                   <span>{t('total_cost_label')}</span>
                   <span className="font-data text-base">{formatNumber(totalCost)} {t('som')}</span>
-                </div>
+                </div>)}
 
                 {submitError && <p className="text-sm text-red-700">{submitError}</p>}
                 {progress && (

@@ -136,6 +136,8 @@ const createEmployeeSchema = z.object({
   // ✅ YANGI: har bir sotuvdan qoladigan KPI foizi va oylik maosh.
   commissionPercent: z.number().min(0).max(100).optional(),
   monthlySalary: z.number().min(0).optional(),
+  canWholesale: z.boolean().optional(),
+  canSeeCost: z.boolean().optional(),
 });
 
 export async function createEmployeeAction(input: z.input<typeof createEmployeeSchema>) {
@@ -189,6 +191,8 @@ export async function createEmployeeAction(input: z.input<typeof createEmployeeS
       is_active: true,
       commission_percent: d.commissionPercent ?? 0,
       monthly_salary: d.monthlySalary ?? 0,
+      can_wholesale: d.canWholesale ?? false,
+      can_see_cost: d.canSeeCost ?? false,
     })
     .select()
     .single();
@@ -222,6 +226,8 @@ const updateEmployeeSchema = z.object({
   phone: z.string().optional(),
   commissionPercent: z.number().min(0).max(100).optional(),
   monthlySalary: z.number().min(0).optional(),
+  canWholesale: z.boolean().optional(),
+  canSeeCost: z.boolean().optional(),
 });
 
 export async function updateEmployeeAction(input: z.input<typeof updateEmployeeSchema>) {
@@ -236,6 +242,8 @@ export async function updateEmployeeAction(input: z.input<typeof updateEmployeeS
   if (rest.phone !== undefined) updatePayload.phone = rest.phone;
   if (rest.commissionPercent !== undefined) updatePayload.commission_percent = rest.commissionPercent;
   if (rest.monthlySalary !== undefined) updatePayload.monthly_salary = rest.monthlySalary;
+  if (rest.canWholesale !== undefined) updatePayload.can_wholesale = rest.canWholesale;
+  if (rest.canSeeCost !== undefined) updatePayload.can_see_cost = rest.canSeeCost;
 
   const supabase = await createClient();
 

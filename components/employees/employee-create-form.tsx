@@ -1,5 +1,6 @@
 'use client';
 
+import { StaffPermissionFields } from '@/components/employees/staff-permission-toggles';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { z } from 'zod';
@@ -34,6 +35,7 @@ export function EmployeeCreateForm({ branches }: { branches: Option[] }) {
   const [tills, setTills] = useState<Option[]>([]);
   const [commissionPercent, setCommissionPercent] = useState('');
   const [monthlySalary, setMonthlySalary] = useState('');
+  const [perms, setPerms] = useState({ canWholesale: false, canSeeCost: false });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -105,6 +107,7 @@ export function EmployeeCreateForm({ branches }: { branches: Option[] }) {
         tillId: tillId || undefined,
         commissionPercent: commissionPercent ? Number(commissionPercent) : undefined,
         monthlySalary: monthlySalary ? Number(monthlySalary) : undefined,
+        ...(role === 'admin' ? {} : perms),
       });
       router.push(`/employees/${employee.id}`);
     } catch (e) {
@@ -172,6 +175,8 @@ export function EmployeeCreateForm({ branches }: { branches: Option[] }) {
           hint={t('hint_optional')}
         />
       </div>
+
+      {role !== 'admin' && <StaffPermissionFields {...perms} onChange={setPerms} />}
 
       {needsBranchTill && (
         <div className="grid grid-cols-2 gap-4 rounded bg-amber-soft p-3">

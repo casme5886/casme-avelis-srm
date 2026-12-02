@@ -1,5 +1,6 @@
 'use client';
 
+import { usePerms } from '@/lib/auth/perms-context';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 
 import { useState } from 'react';
@@ -28,7 +29,7 @@ const basicInfoSchema = z.object({
   nameUz: z.string().min(2, 'v_title_min2'),
   categoryId: z.string().optional(),
   brandId: z.string().optional(),
-  costPrice: z.coerce.number().min(0),
+  costPrice: z.coerce.number().min(0).optional(),
   minQuantity: z.coerce.number().min(0).optional(),
   unit: z.string().optional(),
   wholesalePrice: z.coerce.number().min(0).optional(),
@@ -81,6 +82,7 @@ export function ProductEditForm({
 }) {
   const router = useRouter();
   const { t } = useTranslation();
+  const { canSeeCost } = usePerms();
   const canManage = currentUserRole === 'admin' || currentUserRole === 'menejer';
   const isAdmin = currentUserRole === 'admin';
 
@@ -98,7 +100,7 @@ export function ProductEditForm({
       nameUz: formData.get('nameUz') as string,
       categoryId: (formData.get('categoryId') as string) || undefined,
       brandId: (formData.get('brandId') as string) || undefined,
-      costPrice: formData.get('costPrice'),
+      costPrice: formData.has('costPrice') ? formData.get('costPrice') : undefined,
       minQuantity: formData.get('minQuantity') || undefined,
       unit: (formData.get('unit') as string) || undefined,
       wholesalePrice: formData.get('wholesalePrice') || undefined,
@@ -270,14 +272,14 @@ export function ProductEditForm({
             </div>
 
             <div className="grid grid-cols-2 gap-4 rounded bg-porcelain p-3">
-              <Field
+{canSeeCost && (<Field
                 label={t('field_cost_price')}
                 name="costPrice"
                 type="number"
                 defaultValue={product.cost_price}
                 error={errors.costPrice}
                 disabled={!canManage}
-              />
+              />)}
               <Field
                 label={t('wholesale_price_field')}
                 name="wholesalePrice"
@@ -286,6 +288,7 @@ export function ProductEditForm({
                 hint={t('hint_optional')}
                 disabled={!canManage}
               />
+              {canSeeCost && (
               <div>
                 <label className="mb-1 block text-sm font-medium text-ink">{t('margin_percent')}</label>
                 <div className="rounded border border-ink/10 bg-ink/5 px-3 py-2 text-sm font-data text-warm-gray">
@@ -294,6 +297,7 @@ export function ProductEditForm({
                     : '—'}
                 </div>
               </div>
+              )}
               <Field
                 label={t('field_min_stock')}
                 name="minQuantity"

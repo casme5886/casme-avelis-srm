@@ -5,7 +5,8 @@ import { getCoverImagesForProductsAction } from '@/lib/actions/product-images';
 import { ReceiveStockForm } from '@/components/warehouse/receive-stock-form';
 import { ReceiveStockHeader } from '@/components/warehouse/receive-stock-header';
 
-export default async function ReceiveStockPage() {
+export default async function ReceiveStockPage({ searchParams }: { searchParams: Promise<{ product?: string }> }) {
+  const { product: preselectId } = await searchParams;
   const [warehouses, { data: suppliers }, products, brands, categories] = await Promise.all([
     listWarehousesAction(),
     listSuppliersAction({ pageSize: 100 }),
@@ -26,6 +27,7 @@ export default async function ReceiveStockPage() {
         coverImages={coverImages}
         warehouses={warehouses}
         suppliers={suppliers}
+        preselectProductId={preselectId}
       />
     </div>
   );

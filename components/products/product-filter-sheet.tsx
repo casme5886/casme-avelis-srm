@@ -1,5 +1,6 @@
 'use client';
 
+import { usePerms } from '@/lib/auth/perms-context';
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n/language-context';
@@ -63,6 +64,7 @@ export function ProductFilterSheet({
   onApply: (f: ProductFilters) => void;
 }) {
   const { t } = useTranslation();
+  const { canSeeCost } = usePerms();
   const [f, setF] = useState<ProductFilters>(value);
   const [picker, setPicker] = useState<PickerKind | null>(null);
   const [pickerSearch, setPickerSearch] = useState('');
@@ -169,12 +171,12 @@ export function ProductFilterSheet({
             <PickerRow title={t('pf_supplier')} value={labelFor('supplier')} onClick={() => setPicker('supplier')} />
             <PickerRow title={t('brand')} value={labelFor('brand')} onClick={() => setPicker('brand')} />
 
-            <RangeCard
+{canSeeCost && (<RangeCard
               title={`${t('pf_cost_price')} (UZS)`}
               min={f.costMin}
               max={f.costMax}
               onChange={(a, b) => setF((p) => ({ ...p, costMin: a, costMax: b }))}
-            />
+            />)}
             <RangeCard
               title={`${t('pf_sale_price')} (UZS)`}
               min={f.saleMin}

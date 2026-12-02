@@ -9,7 +9,8 @@ import { InstallAppCard } from "@/components/pwa/install-app-card";
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
-  const isManager = user?.role === "admin" || user?.role === "menejer";
+  // Bosh sahifadagi statistika barcha xodimlarga (admin ko'radigan bilan bir xil).
+  const isManager = !!user;
 
   const [lowStock, summary, recentOrders, notifications, paymentMethods] =
     await Promise.all([

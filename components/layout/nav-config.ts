@@ -97,7 +97,7 @@ export const NAV: NavGroup[] = [
     labelKey: 'group_reports',
     items: [
       { href: '/reports', labelKey: 'nav_reports_overview', icon: LayoutGrid, roles: ['admin', 'menejer'] },
-      { href: '/transactions', labelKey: 'nav_transactions', icon: Receipt, roles: ['admin', 'menejer'] },
+      { href: '/transactions', labelKey: 'nav_transactions', icon: Receipt, roles: ['admin', 'menejer', 'kassir', 'omborchi', 'operator'] },
       { href: '/reports/sales', labelKey: 'nav_reports_sales', icon: TrendingUp, roles: ['admin', 'menejer'] },
       { href: '/reports/inventory', labelKey: 'nav_reports_inventory', icon: PackageSearch, roles: ['admin', 'menejer', 'omborchi'] },
       { href: '/reports/profit-loss', labelKey: 'nav_reports_profit_loss', icon: DollarSign, roles: ['admin', 'menejer'] },
@@ -132,37 +132,20 @@ export type BottomNavItem = {
  * eng ko'p ishlatiladigan 4 ta bo'lim + doim mavjud "Menyu" tugmasi
  * (to'liq NAV ro'yxatini ochadi — pastki varaq/BottomSheet sifatida).
  */
+// Billz'dagidek: barcha xodimlarga bir xil pastki menyu
+// (Asosiy, Katalog, Sotuv, Savdolar + Menyu).
+const BOTTOM_NAV_ALL: BottomNavItem[] = [
+  { href: '/dashboard', labelKey: 'bnav_home', icon: LayoutDashboard, glyph: 'home' },
+  { href: '/products', labelKey: 'bnav_catalog', icon: Box, glyph: 'catalog' },
+  { href: '/pos', labelKey: 'bnav_sale', icon: ShoppingCart, glyph: 'sale' },
+  { href: '/transactions', labelKey: 'bnav_transactions', icon: Receipt, glyph: 'transactions' },
+];
 const BOTTOM_NAV_BY_ROLE: Record<UserRole, BottomNavItem[]> = {
-  admin: [
-    { href: '/dashboard', labelKey: 'bnav_home', icon: LayoutDashboard, glyph: 'home' },
-    { href: '/products', labelKey: 'bnav_catalog', icon: Box, glyph: 'catalog' },
-    { href: '/pos', labelKey: 'bnav_sale', icon: ShoppingCart, glyph: 'sale' },
-    { href: '/transactions', labelKey: 'bnav_transactions', icon: Receipt, glyph: 'transactions' },
-  ],
-  menejer: [
-    { href: '/dashboard', labelKey: 'bnav_home', icon: LayoutDashboard, glyph: 'home' },
-    { href: '/products', labelKey: 'bnav_catalog', icon: Box, glyph: 'catalog' },
-    { href: '/pos', labelKey: 'bnav_sale', icon: ShoppingCart, glyph: 'sale' },
-    { href: '/transactions', labelKey: 'bnav_transactions', icon: Receipt, glyph: 'transactions' },
-  ],
-  kassir: [
-    { href: '/dashboard', labelKey: 'bnav_home', icon: LayoutDashboard, glyph: 'home' },
-    { href: '/pos', labelKey: 'bnav_sale', icon: ShoppingCart, glyph: 'sale' },
-    { href: '/customers', labelKey: 'nav_customers', icon: Users },
-    { href: '/returns', labelKey: 'nav_returns', icon: Undo2 },
-  ],
-  omborchi: [
-    { href: '/dashboard', labelKey: 'bnav_home', icon: LayoutDashboard, glyph: 'home' },
-    { href: '/products', labelKey: 'bnav_catalog', icon: Box, glyph: 'catalog' },
-    { href: '/warehouse/stock', labelKey: 'nav_warehouse_stock', icon: Warehouse },
-    { href: '/suppliers', labelKey: 'nav_suppliers', icon: Truck },
-  ],
-  operator: [
-    { href: '/dashboard', labelKey: 'bnav_home', icon: LayoutDashboard, glyph: 'home' },
-    { href: '/products', labelKey: 'bnav_catalog', icon: Box, glyph: 'catalog' },
-    { href: '/customers', labelKey: 'nav_customers', icon: Users },
-    { href: '/returns', labelKey: 'nav_returns', icon: Undo2 },
-  ],
+  admin: BOTTOM_NAV_ALL,
+  menejer: BOTTOM_NAV_ALL,
+  kassir: BOTTOM_NAV_ALL,
+  omborchi: BOTTOM_NAV_ALL,
+  operator: BOTTOM_NAV_ALL,
 };
 
 export const MORE_NAV_ICON = Menu;

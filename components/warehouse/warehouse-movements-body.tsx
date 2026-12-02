@@ -1,5 +1,6 @@
 'use client';
 
+import { usePerms } from '@/lib/auth/perms-context';
 import { Search, ImageOff } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -57,6 +58,7 @@ export function WarehouseMovementsBody({
   coverImages: Record<string, { url: string; altText: string | null }>;
 }) {
   const { t } = useTranslation();
+  const { canSeeCost } = usePerms();
 
   const exportData = movements.map((m: any) => ({
     Sana: m.created_at,
@@ -67,7 +69,7 @@ export function WarehouseMovementsBody({
     Sabab: REASON_KEY[m.reason] ? t(REASON_KEY[m.reason]) : m.reason,
     Miqdor: m.quantity,
     Kim: m.profiles?.full_name ?? '',
-    Qiymat: Number(m.quantity) * Number(m.stock_batches?.cost_price ?? m.products?.cost_price ?? 0),
+    Qiymat: canSeeCost ? Number(m.quantity) * Number(m.stock_batches?.cost_price ?? m.products?.cost_price ?? 0) : '',
     Izoh: m.note ?? '',
   }));
 
@@ -185,7 +187,7 @@ export function WarehouseMovementsBody({
                       {REASON_KEY[m.reason] ? t(REASON_KEY[m.reason]) : m.reason}
                     </td>
                     <td className="px-4 py-3 text-right font-data">{formatNumber(m.quantity)}</td>
-                    <td className="px-4 py-3 text-right font-data">{formatNumber(rowValue)}</td>
+                    <td className="px-4 py-3 text-right font-data">{canSeeCost ? formatNumber(rowValue) : '—'}</td>
                     <td className="px-4 py-3 text-warm-gray">{m.profiles?.full_name ?? '—'}</td>
                     <td className="px-4 py-3 text-warm-gray">{m.note ?? '—'}</td>
                   </tr>
@@ -232,7 +234,7 @@ export function WarehouseMovementsBody({
                   <p className="mt-0.5 font-data text-xs text-warm-gray">{m.products?.sku}</p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-warm-gray">
                     <span className="font-data">{formatNumber(m.quantity)}</span>
-                    <span className="font-data">{formatNumber(rowValue)}</span>
+                    <span className="font-data">{canSeeCost ? formatNumber(rowValue) : '—'}</span>
                     <span>{formatDateTime(m.created_at)}</span>
                   </div>
                 </div>

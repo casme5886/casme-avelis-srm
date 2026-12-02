@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/ui/empty-state';
 import { EmployeeBasicInfoForm } from '@/components/employees/employee-basic-info-form';
+import { StaffPermissionsSection } from '@/components/employees/staff-permission-toggles';
 import { EmployeeManagementPanel } from '@/components/employees/employee-management-panel';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { formatNumber, formatDate, formatDateTime } from '@/lib/utils/format';
@@ -91,6 +92,13 @@ export function EmployeeDetailBody({
       </div>
 
       <div>
+        <div className="mb-6">
+          <StaffPermissionsSection
+            employeeId={employee.id}
+            role={employee.role}
+            initial={{ canWholesale: !!employee.can_wholesale, canSeeCost: !!employee.can_see_cost }}
+          />
+        </div>
         <EmployeeManagementPanel
           employeeId={employee.id}
           currentRole={employee.role}

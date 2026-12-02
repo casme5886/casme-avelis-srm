@@ -1,5 +1,6 @@
 'use client';
 
+import { usePerms } from '@/lib/auth/perms-context';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
@@ -92,6 +93,7 @@ export function PosClient({
   const router = useRouter();
   const { showToast } = useToast();
   const { t } = useTranslation();
+  const { canWholesale } = usePerms();
   const [isPending, startTransition] = useTransition();
 
   const [shift, setShift] = useState<Shift>(initialShift);
@@ -958,7 +960,7 @@ export function PosClient({
             </div>
           )}
           <CardContent className="space-y-3">
-            {cart.length > 0 && (
+            {cart.length > 0 && canWholesale && (
               <button
                 onClick={toggleWholesaleMode}
                 className={`flex w-full items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-2.5 text-sm font-semibold transition-all active:scale-[0.98] ${

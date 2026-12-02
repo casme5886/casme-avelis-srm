@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { OrderActions } from '@/components/orders/order-actions';
 import { TableScroll } from '@/components/ui/table-scroll';
+import { SaleDetailMobile } from '@/components/orders/sale-detail-mobile';
 import { PosReceipt } from '@/components/pos/pos-receipt';
 import { useTranslation } from '@/lib/i18n/language-context';
 import type { TranslationKey } from '@/lib/i18n/translations';
@@ -88,8 +89,20 @@ export function OrderDetailBody({
     amount: Number(p.amount),
   }));
 
+  const canEditSale = userRole === 'admin' || userRole === 'menejer';
+  const canReturn = ['admin', 'menejer', 'kassir'].includes(userRole);
+
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <>
+    <SaleDetailMobile
+      order={order}
+      coverImages={coverImages}
+      paymentMethods={paymentMethods}
+      canEdit={canEditSale}
+      canReturn={canReturn && Number(order.total_amount) > 0}
+      onPrint={() => setIsReceiptOpen(true)}
+    />
+    <div className="hidden grid-cols-1 gap-6 md:grid lg:grid-cols-3">
       <div className="space-y-6 lg:col-span-2">
         <div className="flex items-start justify-between">
           <div>
@@ -317,6 +330,7 @@ export function OrderDetailBody({
         />
       </div>
 
+    </div>
       {isReceiptOpen && (
         <PosReceipt
           company={company}
@@ -332,6 +346,6 @@ export function OrderDetailBody({
           onClose={() => setIsReceiptOpen(false)}
         />
       )}
-    </div>
+    </>
   );
 }

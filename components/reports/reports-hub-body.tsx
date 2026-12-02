@@ -1,5 +1,6 @@
 'use client';
 
+import { usePerms } from '@/lib/auth/perms-context';
 import Link from 'next/link';
 import {
   TrendingUp,
@@ -38,6 +39,7 @@ const REPORTS: {
 
 export function ReportsHubBody({ summary, paymentMethods }: { summary: any; paymentMethods: { code: string; display_name: string }[] }) {
   const { t } = useTranslation();
+  const { canSeeCost } = usePerms();
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -49,9 +51,9 @@ export function ReportsHubBody({ summary, paymentMethods }: { summary: any; paym
       {summary && (
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <KpiCard label={t('today_sales')} value={summary.todayRevenue} tone="rose" icon={<TrendingUp size={20} />} />
-          <KpiCard label={t('today_profit')} value={summary.todayProfit} tone="sage" icon={<DollarSign size={20} />} />
+          {canSeeCost && <KpiCard label={t('today_profit')} value={summary.todayProfit} tone="sage" icon={<DollarSign size={20} />} />}
           <KpiCard label={t('month_sales')} value={summary.monthRevenue} tone="rose" icon={<Calculator size={20} />} />
-          <KpiCard label={t('month_profit')} value={summary.monthProfit} tone="sage" icon={<Award size={20} />} />
+          {canSeeCost && <KpiCard label={t('month_profit')} value={summary.monthProfit} tone="sage" icon={<Award size={20} />} />}
         </div>
       )}
 

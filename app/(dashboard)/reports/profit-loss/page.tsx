@@ -1,3 +1,5 @@
+import { redirect } from 'next/navigation';
+import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { getProfitReportAction } from '@/lib/actions/reports';
 import { ProfitReportBody } from '@/components/reports/profit-report-body';
 
@@ -6,6 +8,8 @@ export default async function ProfitReportPage({
 }: {
   searchParams: Promise<{ from?: string; to?: string }>;
 }) {
+  const viewer = await getCurrentUser();
+  if (!viewer?.canSeeCost) redirect('/reports');
   const { from, to } = await searchParams;
   const today = new Date().toISOString().slice(0, 10);
   const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1)

@@ -1,5 +1,6 @@
 'use client';
 
+import { usePerms } from '@/lib/auth/perms-context';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ImageOff, ArrowUpDown } from 'lucide-react';
@@ -40,6 +41,7 @@ export function InventoryReportBody({
   coverImages: Record<string, { url: string; altText: string | null }>;
 }) {
   const { t } = useTranslation();
+  const { canSeeCost } = usePerms();
   const router = useRouter();
 
   function sortLink(key: 'name' | 'quantity') {
@@ -62,10 +64,10 @@ export function InventoryReportBody({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-medium">{t('warehouse_stock_title')}</h1>
-          <p className="text-sm text-warm-gray">
+{canSeeCost && (<p className="text-sm text-warm-gray">
             {t('total_valuation_cost')}:{' '}
             <span className="font-data font-medium">{formatNumber(totalValuation)} {t('som')}</span>
-          </p>
+          </p>)}
         </div>
         <ExportButtons filename="ombor-hisoboti" data={exportData} />
       </div>
@@ -158,7 +160,7 @@ export function InventoryReportBody({
                     <td className="px-4 py-3 text-right font-data">{row.available_quantity}</td>
                     <td className="px-4 py-3 text-right font-data text-warm-gray">{row.min_quantity}</td>
                     <td className="px-4 py-3 text-right font-data">
-                      {formatNumber(Number(row.total_quantity) * Number(row.products?.cost_price ?? 0))}
+                      {canSeeCost ? formatNumber(Number(row.total_quantity) * Number(row.products?.cost_price ?? 0)) : '—'}
                     </td>
                     <td className="px-4 py-3">
                       <Badge tone={isLow ? 'warning' : 'positive'}>{isLow ? t('low') : t('sufficient')}</Badge>
@@ -199,7 +201,7 @@ export function InventoryReportBody({
                     <span className="font-data">{t('available')}: {row.available_quantity}</span>
                     <span className="font-data">{t('total')}: {row.total_quantity}</span>
                     <span className="font-data">
-                      {formatNumber(Number(row.total_quantity) * Number(row.products?.cost_price ?? 0))}
+                      {canSeeCost ? formatNumber(Number(row.total_quantity) * Number(row.products?.cost_price ?? 0)) : '—'}
                     </span>
                   </div>
                 </div>

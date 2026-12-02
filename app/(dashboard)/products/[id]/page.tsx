@@ -62,8 +62,8 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
       }))}
       stock={stock}
       canEdit={canManage}
-      canCreate={canManage}
-      showCost={canManage}
+      canReceive={user.role === 'admin' || user.role === 'omborchi'}
+      showCost={user.canSeeCost}
     />
   );
 }

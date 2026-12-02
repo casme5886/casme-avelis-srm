@@ -1,5 +1,6 @@
 'use client';
 
+import { usePerms } from '@/lib/auth/perms-context';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { BarChart3, List, CalendarDays, Banknote, Store, Package } from 'lucide-react';
@@ -62,6 +63,7 @@ export function DashboardView({
   paymentMethods: { code: string; display_name: string }[];
 }) {
   const { t, language } = useTranslation();
+  const { canSeeCost } = usePerms();
 
   // ✅ BUG FIX: bugungi sanani (hafta kuni/oy nomi bilan) FAQAT brauzerda
   // hisoblaymiz. Sabab: `new Date()` server va client'da bir xil
@@ -273,7 +275,7 @@ export function DashboardView({
                 onChange={setProductMetric}
                 options={[
                   { id: 'revenue', label: t('home_revenue') },
-                  { id: 'profit', label: t('home_profit') },
+                  ...(canSeeCost ? [{ id: 'profit' as const, label: t('home_profit') }] : []),
                   { id: 'qty', label: t('home_quantity') },
                 ]}
               />
@@ -306,9 +308,9 @@ export function DashboardView({
           <h2 className="pt-2 font-display text-xl font-semibold text-ink">{t('home_more_stats')}</h2>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <KpiCard label={t('today_sales')} value={summary.todayRevenue} tone="rose" icon={<SalesIcon />} />
-            <KpiCard label={t('today_profit')} value={summary.todayProfit} tone="sage" icon={<ProfitIcon />} />
+            {canSeeCost && <KpiCard label={t('today_profit')} value={summary.todayProfit} tone="sage" icon={<ProfitIcon />} />}
             <KpiCard label={t('month_sales')} value={summary.monthRevenue} tone="rose" icon={<CalendarIcon />} />
-            <KpiCard label={t('month_profit')} value={summary.monthProfit} tone="sage" icon={<ProfitIcon />} />
+            {canSeeCost && <KpiCard label={t('month_profit')} value={summary.monthProfit} tone="sage" icon={<ProfitIcon />} />}
           </div>
 
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
