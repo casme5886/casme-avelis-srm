@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, Eye, EyeOff, RefreshCw } from 'lucide-react';
+import { PhoneInput } from '@/components/ui/phone-input';
 import { StaffPermissionFields } from '@/components/employees/staff-permission-toggles';
 import { createEmployeeAction, listTillsByBranchAction } from '@/lib/actions/employees';
 import { useTranslation } from '@/lib/i18n/language-context';
@@ -19,12 +20,6 @@ const ROLES: { value: string; label: TranslationKey; desc: TranslationKey }[] = 
 
 const card = 'overflow-hidden rounded-[28px] bg-surface';
 const input = 'h-14 w-full rounded-2xl bg-ink/[0.05] px-4 text-[17px] text-ink outline-none placeholder:text-warm-gray/80 focus:ring-2 focus:ring-rose/30';
-
-function formatPhone(d: string) {
-  const p = [d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean);
-  if (!p.length) return '';
-  return `(${p[0]}${p[0].length === 2 ? ')' : ''}${p[1] ? ` ${p[1]}` : ''}${p[2] ? ` ${p[2]}` : ''}${p[3] ? ` ${p[3]}` : ''}`;
-}
 
 function genPassword() {
   const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -48,7 +43,7 @@ export function EmployeeCreateForm({ branches }: { branches: Option[] }) {
   const { t } = useTranslation();
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
-  const [phone, setPhone] = useState('');
+  const [phone, setPhone] = useState({ full: '', valid: false });
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [role, setRole] = useState('kassir');
@@ -83,7 +78,7 @@ export function EmployeeCreateForm({ branches }: { branches: Option[] }) {
     setError(null);
     const fullName = `${firstName.trim()} ${lastName.trim()}`.trim();
     if (fullName.length < 2) return setError(t('v_name_min2'));
-    if (phone.length !== 9) return setError(t('v_phone_bad'));
+    if (!phone.valid) return setError(t('v_phone_bad'));
     if (password.length < 8) return setError(t('v_pass_min8'));
     if (role === 'kassir' && (!branchId || !tillId)) return setError(t('branch_till_required'));
 
@@ -91,7 +86,7 @@ export function EmployeeCreateForm({ branches }: { branches: Option[] }) {
     try {
       const employee = await createEmployeeAction({
         fullName,
-        phone: `+998${phone}`,
+        phone: phone.full,
         password,
         role: role as any,
         branchId: needsBranchTill ? branchId || undefined : undefined,
@@ -128,18 +123,7 @@ export function EmployeeCreateForm({ branches }: { branches: Option[] }) {
           <input value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder={t('ne_first_name')} className={input} />
           <input value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder={t('ne_last_name')} className={input} />
         </div>
-        <div className="flex h-14 items-center overflow-hidden rounded-2xl bg-ink/[0.05] focus-within:ring-2 focus-within:ring-rose/30">
-          <span className="flex h-full items-center gap-2 border-r border-ink/10 px-4 text-[17px] text-ink/80">
-            <span className="text-[18px]">🇺🇿</span> +998
-          </span>
-          <input
-            inputMode="numeric"
-            value={formatPhone(phone)}
-            onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 9))}
-            placeholder="(XX) XXX XX XX"
-            className="h-full min-w-0 flex-1 bg-transparent px-4 font-data text-[17px] text-ink outline-none placeholder:text-warm-gray/80"
-          />
-        </div>
+        <PhoneInput onChange={setPhone} />
         <div className="flex h-14 items-center overflow-hidden rounded-2xl bg-ink/[0.05] focus-within:ring-2 focus-within:ring-rose/30">
           <input
             type={showPass ? 'text' : 'password'}
