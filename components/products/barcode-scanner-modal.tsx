@@ -38,8 +38,6 @@ const SWIPE_DISMISS_THRESHOLD = 90;
  * (masalan kassa/kirim qilishda bir nechta mahsulotni ketma-ket
  * skanerlash uchun), kamera ochiq qolaveradi.
  */
-const ULTRA_WIDE_RE = /ultra\s*-?\s*wide|сверхшир|ультрашир|ultra\s*grand|weitwinkel ultra/i;
-
 export function BarcodeScannerModal({
   open,
   onClose,
@@ -69,17 +67,7 @@ export function BarcodeScannerModal({
   const [isStarting, setIsStarting] = useState(true);
   const [errorKey, setErrorKey] = useState<CameraErrorKey | null>(null);
   const [isFlashing, setIsFlashing] = useState(false);
-  // Kamera linzasi: '05' — 0.5× (keng), '1' — oddiy. Tanlov eslab qolinadi.
-  const [lens, setLens] = useState<'05' | '1'>(() => {
-    try {
-      return (localStorage.getItem('merko-scan-lens') as '05' | '1') || '05';
-    } catch {
-      return '05';
-    }
-  });
-  const lensRef = useRef(lens);
-  lensRef.current = lens;
-  const [hasUltra, setHasUltra] = useState(false);
+
 
   // ✅ Pastga surib yopish (drag-to-dismiss) — faqat tepadagi tutqichdan.
   const [dragY, setDragY] = useState(0);
@@ -143,7 +131,7 @@ export function BarcodeScannerModal({
       ro?.disconnect();
       window.clearInterval(timer);
     };
-  }, [open, lens]);
+  }, [open]);
 
   useEffect(() => {
     onDetectedRef.current = onDetected;
@@ -207,27 +195,10 @@ export function BarcodeScannerModal({
       if (cancelled) return true;
 
       const size = { width: { ideal: 1920 }, height: { ideal: 1080 } };
-      let stream = await navigator.mediaDevices.getUserMedia({
+      const stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: { facingMode: { ideal: 'environment' }, ...size },
       });
-      // 0.5× (keng burchakli) kamera: iPhone'da "Ultra Wide" nomli orqa kamera.
-      // Yaqindan (mahsulotni yaqin tutib) skanerlash uchun qulay.
-      try {
-        const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
-        const ultra = devs.find((d) => ULTRA_WIDE_RE.test(d.label));
-        if (!cancelled) setHasUltra(!!ultra);
-        const currentId = stream.getVideoTracks()[0]?.getSettings?.().deviceId;
-        if (ultra && lensRef.current === '05' && currentId !== ultra.deviceId) {
-          stream.getTracks().forEach((tr) => tr.stop());
-          stream = await navigator.mediaDevices.getUserMedia({
-            audio: false,
-            video: { deviceId: { exact: ultra.deviceId }, ...size },
-          });
-        }
-      } catch {
-        /* kamerani tanlab bo'lmadi — oddiy kamera bilan davom etamiz */
-      }
       if (cancelled) {
         stream.getTracks().forEach((tr) => tr.stop());
         return true;
@@ -315,7 +286,7 @@ export function BarcodeScannerModal({
       controlsRef.current?.stop();
       controlsRef.current = null;
     };
-  }, [open, lens]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -357,30 +328,6 @@ export function BarcodeScannerModal({
               className="absolute left-1/2 top-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 object-cover transition-opacity duration-150"
               style={{ width: '100%', height: '100%', objectFit: 'cover' }}
             />
-
-            {hasUltra && !errorKey && (
-              <div className="absolute right-3 top-3 z-10 flex rounded-full bg-black/40 p-1 backdrop-blur">
-                {(['05', '1'] as const).map((l) => (
-                  <button
-                    key={l}
-                    type="button"
-                    onClick={() => {
-                      if (lens === l) return;
-                      try {
-                        localStorage.setItem('merko-scan-lens', l);
-                      } catch {
-                        /* */
-                      }
-                      setIsStarting(true);
-                      setLens(l);
-                    }}
-                    className={`h-9 min-w-9 rounded-full px-2 text-[14px] font-semibold ${lens === l ? 'bg-white/90 text-black' : 'text-white'}`}
-                  >
-                    {l === '05' ? '0.5×' : '1×'}
-                  </button>
-                ))}
-              </div>
-            )}
 
             {isStarting && !errorKey && (
               <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
