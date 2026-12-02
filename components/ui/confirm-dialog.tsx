@@ -8,7 +8,7 @@ import { useTranslation } from '@/lib/i18n/language-context';
  * Ishlatish:  if (!(await confirmDialog("Kassani o'chirasizmi?"))) return;
  * <ConfirmHost /> ildiz layoutga bir marta qo'yiladi.
  */
-type Options = { title?: string; confirmText?: string; cancelText?: string; destructive?: boolean };
+type Options = { title?: string; confirmText?: string; cancelText?: string; destructive?: boolean; /** Billz uslubi: pastdan chiqadigan varaq */ sheet?: boolean };
 type Request = Options & { message: string; resolve: (v: boolean) => void };
 
 let push: ((r: Request) => void) | null = null;
@@ -108,6 +108,39 @@ export function ConfirmHost() {
 
   if (preq) return <PromptSheet req={preq} onDone={() => setPreq(null)} />;
   if (!req) return null;
+
+  if (req.sheet) {
+    return (
+      <div className="fixed inset-0 z-[100] flex items-end justify-center" role="alertdialog" aria-modal="true">
+        <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={() => answer(false)} aria-hidden="true" />
+        <div
+          className="relative w-full max-w-lg rounded-t-[36px] bg-surface px-4 pt-8 text-center shadow-2xl animate-slide-up"
+          style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1.5rem)' }}
+        >
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-500 text-[24px] font-bold text-white">?</div>
+          {req.title && <p className="mt-4 text-[22px] font-bold text-ink">{req.title}</p>}
+          <p className="mt-4 text-[17px] text-ink/70">{req.message}</p>
+          <div className="mt-8 space-y-3">
+            <button
+              type="button"
+              autoFocus
+              onClick={() => answer(true)}
+              className="h-16 w-full rounded-2xl bg-ink/[0.05] text-[17px] font-medium text-ink active:bg-ink/10"
+            >
+              {req.confirmText ?? t('confirm_yes')}
+            </button>
+            <button
+              type="button"
+              onClick={() => answer(false)}
+              className="h-16 w-full rounded-2xl bg-ink/[0.05] text-[17px] font-medium text-ink active:bg-ink/10"
+            >
+              {req.cancelText ?? t('cancel')}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-8">

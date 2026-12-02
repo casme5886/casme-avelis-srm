@@ -330,7 +330,16 @@ export function MobilePos({
   }
 
   async function clearCart() {
-    if (await confirmDialog(t('pm_clear_cart'), { confirmText: t('pm_delete'), destructive: true })) onClearCart();
+    if (
+      await confirmDialog(t('pm_clear_cart_msg'), {
+        title: t('pm_clear_cart_title'),
+        confirmText: t('pm_clear_cart_yes'),
+        cancelText: t('pm_clear_cart_no'),
+        destructive: true,
+        sheet: true,
+      })
+    )
+      onClearCart();
   }
 
   // -------------------------------------------------------------- SAVAT
