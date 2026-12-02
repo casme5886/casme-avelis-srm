@@ -8,7 +8,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { OrderActions } from '@/components/orders/order-actions';
 import { TableScroll } from '@/components/ui/table-scroll';
-import { SaleDetailMobile } from '@/components/orders/sale-detail-mobile';
+import { SaleDetailMobile, SaleEditHistory, EditSaleSheet, type SaleEdit } from '@/components/orders/sale-detail-mobile';
+import { useRouter } from 'next/navigation';
 import { PosReceipt } from '@/components/pos/pos-receipt';
 import { useTranslation } from '@/lib/i18n/language-context';
 import type { TranslationKey } from '@/lib/i18n/translations';
@@ -49,6 +50,7 @@ const LOCALE_MAP = { uz: 'uz-UZ', ru: 'ru-RU', en: 'en-US' } as const;
 
 export function OrderDetailBody({
   order,
+  saleEdits = [],
   userRole,
   paymentMethods,
   coverImages,
@@ -56,6 +58,7 @@ export function OrderDetailBody({
   cashierNameFallback,
 }: {
   order: any;
+  saleEdits?: SaleEdit[];
   userRole: UserRole;
   paymentMethods: { code: string; display_name: string }[];
   coverImages: Record<string, { url: string; altText: string | null }>;
@@ -73,6 +76,8 @@ export function OrderDetailBody({
   const { t, language } = useTranslation();
   const locale = LOCALE_MAP[language];
   const [isReceiptOpen, setIsReceiptOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const router = useRouter();
 
   const receiptItems = (order.order_items ?? []).map((item: any) => ({
     name: item.products?.name_i18n?.uz ?? '—',
@@ -89,13 +94,15 @@ export function OrderDetailBody({
     amount: Number(p.amount),
   }));
 
-  const canEditSale = userRole === 'admin' || userRole === 'menejer';
+  // Sotuvni tahrirlash barcha xodimlarga ochiq — har bir o'zgarish tarixga yoziladi.
+  const canEditSale = true;
   const canReturn = ['admin', 'menejer', 'kassir'].includes(userRole);
 
   return (
     <>
     <SaleDetailMobile
       order={order}
+      saleEdits={saleEdits}
       coverImages={coverImages}
       paymentMethods={paymentMethods}
       canEdit={canEditSale}
@@ -116,6 +123,9 @@ export function OrderDetailBody({
               {STATUS_KEY[order.status] ? t(STATUS_KEY[order.status]) : order.status}
             </Badge>
             <Badge tone="neutral">{PAYMENT_KEY[order.payment_status] ? t(PAYMENT_KEY[order.payment_status]) : order.payment_status}</Badge>
+            <Button size="sm" variant="secondary" onClick={() => setIsEditOpen(true)}>
+              {t('pd_edit')}
+            </Button>
             <Button size="sm" variant="secondary" onClick={() => setIsReceiptOpen(true)}>
               <Printer size={14} className="mr-1.5" />
               {t('print_receipt')}
@@ -276,6 +286,18 @@ export function OrderDetailBody({
           </CardContent>
         </Card>
 
+        {saleEdits.length > 0 && (
+          <Card className="overflow-hidden">
+            <CardHeader>
+              <CardTitle>{t('sd_edit_history')}</CardTitle>
+            </CardHeader>
+            <SaleEditHistory
+              edits={saleEdits}
+              pmName={(c) => paymentMethods.find((pm) => pm.code === c)?.display_name ?? c}
+            />
+          </Card>
+        )}
+
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Card>
             <CardHeader>
@@ -331,6 +353,18 @@ export function OrderDetailBody({
       </div>
 
     </div>
+      {isEditOpen && (
+        <EditSaleSheet
+          order={order}
+          payments={order.payments ?? []}
+          paymentMethods={paymentMethods}
+          onClose={() => setIsEditOpen(false)}
+          onSaved={() => {
+            setIsEditOpen(false);
+            router.refresh();
+          }}
+        />
+      )}
       {isReceiptOpen && (
         <PosReceipt
           company={company}

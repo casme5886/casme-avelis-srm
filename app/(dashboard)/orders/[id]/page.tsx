@@ -1,4 +1,4 @@
-import { getOrderByIdAction } from '@/lib/actions/orders';
+import { getOrderByIdAction, listSaleEditsAction } from '@/lib/actions/orders';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { listEnabledPaymentMethodsAction } from '@/lib/actions/payment-methods';
 import { getCoverImagesForProductsAction } from '@/lib/actions/product-images';
@@ -12,11 +12,12 @@ export default async function OrderDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [order, user, paymentMethods, companySettings] = await Promise.all([
+  const [order, user, paymentMethods, companySettings, saleEdits] = await Promise.all([
     getOrderByIdAction(id),
     getCurrentUser(),
     listEnabledPaymentMethodsAction(),
     getCompanySettingsAction().catch(() => null),
+    listSaleEditsAction(id).catch(() => []),
   ]);
 
   if (!user) redirect('/login');
@@ -27,6 +28,7 @@ export default async function OrderDetailPage({
   return (
     <OrderDetailBody
       order={order}
+      saleEdits={saleEdits}
       userRole={user.role}
       paymentMethods={paymentMethods}
       coverImages={coverImages}

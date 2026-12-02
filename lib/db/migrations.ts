@@ -1134,4 +1134,75 @@ end $$;
       create unique index if not exists customers_tenant_billz_id on public.customers(tenant_id, billz_id) where billz_id is not null;
     `,
   },
+  {
+    // Sotuvni tahrirlash — barcha xodimlarga ochiq, har bir o'zgarish tarixga yoziladi.
+    id: '2026-12-03-04-sale-edit-history',
+    sql: String.raw`
+      create table if not exists public.sale_edits (
+        id uuid primary key default gen_random_uuid(),
+        tenant_id uuid not null default public.current_tenant_id() references public.tenants(id),
+        order_id uuid not null references public.orders(id) on delete cascade,
+        edited_by uuid references public.profiles(id),
+        editor_name text,
+        changes jsonb not null default '{}'::jsonb,
+        created_at timestamptz not null default now()
+      );
+      create index if not exists sale_edits_order on public.sale_edits(order_id, created_at desc);
+      alter table public.sale_edits enable row level security;
+      drop policy if exists sale_edits_select on public.sale_edits;
+      create policy sale_edits_select on public.sale_edits for select to authenticated
+        using (tenant_id = public.current_tenant_id());
+      drop policy if exists sale_edits_tenant on public.sale_edits;
+      create policy sale_edits_tenant on public.sale_edits as restrictive for all to authenticated
+        using (tenant_id = public.current_tenant_id()) with check (tenant_id = public.current_tenant_id());
+      grant select on public.sale_edits to authenticated;
+
+      create or replace function public.edit_sale(p_order uuid, p_comment text, p_payments jsonb)
+      returns void language plpgsql security definer set search_path = public as $f$
+      declare
+        v_role text; v_tenant uuid; v_name text; v_old numeric; v_new numeric;
+        v_paid_at timestamptz; v_recv uuid; r jsonb;
+        v_old_comment text; v_new_comment text; v_old_pay jsonb; v_changes jsonb := '{}'::jsonb;
+      begin
+        select role::text, tenant_id, full_name into v_role, v_tenant, v_name
+          from profiles where id = auth.uid() and is_active;
+        if v_role is null then raise exception 'Ruxsat yo''q'; end if;
+        select comment into v_old_comment from orders where id = p_order and tenant_id = v_tenant;
+        if not found then raise exception 'Sotuv topilmadi'; end if;
+
+        v_new_comment := nullif(btrim(coalesce(p_comment, '')), '');
+        if coalesce(v_old_comment, '') is distinct from coalesce(v_new_comment, '') then
+          update orders set comment = v_new_comment, updated_at = now() where id = p_order;
+          v_changes := v_changes || jsonb_build_object('comment', jsonb_build_object('old', v_old_comment, 'new', v_new_comment));
+        end if;
+
+        if p_payments is not null then
+          select coalesce(sum(amount), 0), min(paid_at),
+                 coalesce(jsonb_agg(jsonb_build_object('type', payment_type, 'amount', amount) order by paid_at), '[]'::jsonb)
+            into v_old, v_paid_at, v_old_pay
+            from payments where order_id = p_order;
+          select received_by into v_recv from payments where order_id = p_order order by paid_at limit 1;
+          select coalesce(sum((x->>'amount')::numeric), 0) into v_new from jsonb_array_elements(p_payments) x;
+          if abs(v_new - v_old) > 0.009 then
+            raise exception 'To''lovlar yig''indisi % bo''lishi kerak', v_old;
+          end if;
+          delete from payments where order_id = p_order;
+          for r in select * from jsonb_array_elements(p_payments) loop
+            if coalesce((r->>'amount')::numeric, 0) > 0 then
+              insert into payments(order_id, amount, payment_type, paid_at, received_by, tenant_id)
+              values (p_order, (r->>'amount')::numeric, r->>'type', coalesce(v_paid_at, now()), v_recv, v_tenant);
+            end if;
+          end loop;
+          v_changes := v_changes || jsonb_build_object('payments', jsonb_build_object('old', v_old_pay, 'new', p_payments));
+        end if;
+
+        if v_changes <> '{}'::jsonb then
+          insert into sale_edits(tenant_id, order_id, edited_by, editor_name, changes)
+          values (v_tenant, p_order, auth.uid(), v_name, v_changes);
+        end if;
+      end $f$;
+      revoke all on function public.edit_sale(uuid, text, jsonb) from public, anon;
+      grant execute on function public.edit_sale(uuid, text, jsonb) to authenticated;
+    `,
+  },
 ];

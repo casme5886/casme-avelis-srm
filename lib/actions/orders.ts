@@ -351,7 +351,7 @@ export async function editSaleAction(input: {
   comment: string;
   payments: { type: string; amount: number }[] | null;
 }): Promise<{ ok: true } | { error: string }> {
-  await requireRole(['admin', 'menejer']);
+  await requireAuth();
   const supabase = await createClient();
   const { error } = await supabase.rpc('edit_sale' as any, {
     p_order: input.orderId,
@@ -362,4 +362,22 @@ export async function editSaleAction(input: {
   revalidatePath(`/orders/${input.orderId}`);
   revalidatePath('/transactions');
   return { ok: true };
+}
+
+/** Sotuvni tahrirlash tarixi (kim, qachon, nimani o'zgartirdi). */
+export async function listSaleEditsAction(orderId: string) {
+  await requireAuth();
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from('sale_edits' as any)
+    .select('id, editor_name, changes, created_at')
+    .eq('order_id', orderId)
+    .order('created_at', { ascending: false })
+    .limit(50);
+  return ((data ?? []) as any[]).map((r) => ({
+    id: r.id as string,
+    editor: (r.editor_name as string) ?? '—',
+    changes: (r.changes ?? {}) as { comment?: { old: string | null; new: string | null }; payments?: { old: { type: string; amount: number }[]; new: { type: string; amount: number }[] } },
+    at: r.created_at as string,
+  }));
 }

@@ -35,8 +35,55 @@ function Row({ label, value, accent }: { label: string; value: React.ReactNode; 
   );
 }
 
+export type SaleEdit = {
+  id: string;
+  editor: string;
+  at: string;
+  changes: {
+    comment?: { old: string | null; new: string | null };
+    payments?: { old: { type: string; amount: number }[]; new: { type: string; amount: number }[] };
+  };
+};
+
+/** Tahrirlash tarixi: kim, qachon, nimani o'zgartirdi. */
+export function SaleEditHistory({ edits, pmName }: { edits: SaleEdit[]; pmName: (c: string) => string }) {
+  const { t } = useTranslation();
+  const payStr = (arr: { type: string; amount: number }[]) =>
+    arr.length ? arr.map((p) => `${pmName(p.type)} ${money(Number(p.amount))}`).join(', ') : '—';
+  return (
+    <div>
+      {edits.map((e) => {
+        const d = new Date(e.at);
+        return (
+          <div key={e.id} className="border-b border-ink/[0.06] px-5 py-4 last:border-b-0">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[16px] font-semibold text-ink">{e.editor}</span>
+              <span className="font-data text-[13px] text-warm-gray">
+                {d.toLocaleDateString('ru-RU')} {d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}
+              </span>
+            </div>
+            {e.changes.payments && (
+              <p className="mt-1 text-[14px] text-ink/75">
+                {t('sd_payment')}: <span className="text-warm-gray line-through">{payStr(e.changes.payments.old)}</span> →{' '}
+                <span className="font-medium">{payStr(e.changes.payments.new)}</span>
+              </p>
+            )}
+            {e.changes.comment && (
+              <p className="mt-1 text-[14px] text-ink/75">
+                {t('pd_description')}: <span className="text-warm-gray line-through">{e.changes.comment.old || '—'}</span> →{' '}
+                <span className="font-medium">{e.changes.comment.new || '—'}</span>
+              </p>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function SaleDetailMobile({
   order,
+  saleEdits = [],
   coverImages,
   paymentMethods,
   canEdit,
@@ -44,6 +91,7 @@ export function SaleDetailMobile({
   onPrint,
 }: {
   order: any;
+  saleEdits?: SaleEdit[];
   coverImages: Record<string, { url: string; altText: string | null }>;
   paymentMethods: { code: string; display_name: string }[];
   canEdit: boolean;
@@ -156,6 +204,12 @@ export function SaleDetailMobile({
         <Row label={t('pd_description')} value={order.comment || '—'} />
       </Section>
 
+      {saleEdits.length > 0 && (
+        <Section title={t('sd_edit_history')}>
+          <SaleEditHistory edits={saleEdits} pmName={pmName} />
+        </Section>
+      )}
+
       {canEdit && paid >= 0 && (
         <div className="fixed inset-x-0 z-30 px-3" style={{ bottom: 'calc(5.25rem + max(env(safe-area-inset-bottom), 30px))' }}>
           <button
@@ -234,7 +288,7 @@ function SheetItem({ icon, label, onClick, danger }: { icon: React.ReactNode; la
   );
 }
 
-function EditSaleSheet({
+export function EditSaleSheet({
   order,
   payments,
   paymentMethods,
