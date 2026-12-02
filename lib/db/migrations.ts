@@ -1123,4 +1123,15 @@ end $$;
       grant execute on function public.edit_sale(uuid, text, jsonb) to authenticated;
     `,
   },
+  {
+    // Billz'dan ko'chirish: qaysi yozuv Billz'dagi qaysi yozuvdan kelganini eslab qolamiz
+    // (qayta ishga tushirilsa takrorlanmaydi, variantlar ota mahsulotga bog'lanadi).
+    id: '2026-12-03-03-billz-import',
+    sql: String.raw`
+      alter table public.products add column if not exists billz_id text;
+      alter table public.customers add column if not exists billz_id text;
+      create unique index if not exists products_tenant_billz_id on public.products(tenant_id, billz_id) where billz_id is not null;
+      create unique index if not exists customers_tenant_billz_id on public.customers(tenant_id, billz_id) where billz_id is not null;
+    `,
+  },
 ];
