@@ -131,7 +131,7 @@ export function ProductDetailView({
         </div>
         <div className="p-4">
           <Link
-            href={`/warehouse/movements?q=${encodeURIComponent(p.sku)}`}
+            href={`/products/${p.id}/history`}
             className="flex h-16 items-center gap-3 rounded-2xl bg-ink/[0.05] px-5 text-[18px] font-semibold text-ink/80"
           >
             <History size={24} className="text-rose" />

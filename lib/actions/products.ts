@@ -208,6 +208,9 @@ export async function updateProductBasicInfoAction(input: UpdateProductBasicInfo
   if (rest.wholesalePrice !== undefined) updatePayload.wholesale_price = rest.wholesalePrice;
   if (rest.primarySupplierId !== undefined) updatePayload.primary_supplier_id = rest.primarySupplierId;
 
+  // Tarix uchun: o'zgarishdan oldingi qiymatlar.
+  const { data: before } = await supabase.from('products').select('*').eq('id', productId).single();
+
   const { data, error } = await supabase
     .from('products')
     .update(updatePayload)
@@ -216,6 +219,27 @@ export async function updateProductBasicInfoAction(input: UpdateProductBasicInfo
     .single();
 
   if (error) throw new Error(error.message);
+
+  // Mahsulot tarixi: nima o'zgargan bo'lsa (eski → yangi) yoziladi.
+  try {
+    const changes: Record<string, { old: unknown; new: unknown }> = {};
+    for (const [k, v] of Object.entries(updatePayload)) {
+      const o = (before as any)?.[k];
+      if (JSON.stringify(o ?? null) !== JSON.stringify(v ?? null)) changes[k] = { old: o ?? null, new: v ?? null };
+    }
+    if (Object.keys(changes).length) {
+      await supabase.from('audit_logs').insert({
+        table_name: 'products',
+        record_id: productId,
+        action: 'update',
+        old_data: null,
+        new_data: changes,
+        user_id: actor.id,
+      });
+    }
+  } catch {
+    /* tarix yozilmasa ham asosiy saqlash bajarilgan */
+  }
 
   if (rest.minQuantity !== undefined) {
     // Hozircha loyihada 1 ta markaziy ombor — barcha mavjud
@@ -768,4 +792,126 @@ export async function addVariantAction(input: {
   revalidatePath(`/products/${parent.id}/edit`);
   revalidatePath('/products');
   return {};
+}
+
+
+export type ProductHistoryEvent = {
+  id: string;
+  at: string;
+  kind: 'receive' | 'sale' | 'return' | 'defect' | 'inventory' | 'transfer' | 'out' | 'price' | 'edit';
+  qty: number | null;
+  warehouseId: string | null;
+  store: string | null;
+  orderId: string | null;
+  orderNumber: string | null;
+  by: string | null;
+  detail: Record<string, { old: unknown; new: unknown }> | null;
+};
+
+/** Mahsulotning to'liq tarixi: kirim, sotuv, qaytarish, brak, inventarizatsiya,
+ *  ko'chirish, narx o'zgarishi va tahrirlashlar. */
+export async function getProductHistoryAction(productId: string): Promise<ProductHistoryEvent[]> {
+  const viewer = await requireAuth();
+  const supabase = await createClient();
+  const [mov, prices, edits] = await Promise.all([
+    supabase
+      .from('stock_movements')
+      .select('id, type, reason, quantity, created_at, warehouse_id, related_order_id, created_by')
+      .eq('product_id', productId)
+      .order('created_at', { ascending: false })
+      .limit(500),
+    supabase
+      .from('product_price_history')
+      .select('id, field_changed, old_price, new_price, changed_by, changed_at')
+      .eq('product_id', productId)
+      .order('changed_at', { ascending: false })
+      .limit(200),
+    supabase
+      .from('audit_logs')
+      .select('id, new_data, user_id, created_at')
+      .eq('table_name', 'products')
+      .eq('record_id', productId)
+      .eq('action', 'update')
+      .order('created_at', { ascending: false })
+      .limit(200),
+  ]);
+
+  const ids = new Set<string>();
+  (mov.data ?? []).forEach((m: any) => m.created_by && ids.add(m.created_by));
+  (prices.data ?? []).forEach((m: any) => m.changed_by && ids.add(m.changed_by));
+  (edits.data ?? []).forEach((m: any) => m.user_id && ids.add(m.user_id));
+  const names = new Map<string, string>();
+  if (ids.size) {
+    const { data } = await supabase.from('profiles').select('id, full_name').in('id', [...ids]);
+    (data ?? []).forEach((p: any) => names.set(p.id, p.full_name));
+  }
+  // Ombor nomlari va sotuv raqamlari alohida so'rov bilan (relation nomiga bog'lanmaslik uchun).
+  const whIds = [...new Set((mov.data ?? []).map((m: any) => m.warehouse_id).filter(Boolean))] as string[];
+  const ordIds = [...new Set((mov.data ?? []).map((m: any) => m.related_order_id).filter(Boolean))] as string[];
+  const [whRes, ordRes] = await Promise.all([
+    whIds.length ? supabase.from('warehouses').select('id, name').in('id', whIds) : Promise.resolve({ data: [] as any[] }),
+    ordIds.length ? supabase.from('orders').select('id, order_number').in('id', ordIds) : Promise.resolve({ data: [] as any[] }),
+  ]);
+  const whName = new Map(((whRes.data ?? []) as any[]).map((w) => [w.id, w.name as string]));
+  const ordNum = new Map(((ordRes.data ?? []) as any[]).map((o) => [o.id, o.order_number as string]));
+
+  const events: ProductHistoryEvent[] = [];
+  for (const m of (mov.data ?? []) as any[]) {
+    const r = m.reason as string;
+    const t = m.type as string;
+    const kind: ProductHistoryEvent['kind'] =
+      r === 'sotuv' ? 'sale'
+      : r === 'qaytarish' ? 'return'
+      : r === 'brak' ? 'defect'
+      : r === 'inventarizatsiya' ? 'inventory'
+      : t === 'transfer_in' || t === 'transfer_out' || r === 'transfer' ? 'transfer'
+      : t === 'kirim' ? 'receive'
+      : 'out';
+    const sign = t === 'kirim' || t === 'transfer_in' ? 1 : -1;
+    events.push({
+      id: m.id,
+      at: m.created_at,
+      kind,
+      qty: sign * Number(m.quantity),
+      warehouseId: m.warehouse_id,
+      store: whName.get(m.warehouse_id) ?? null,
+      orderId: m.related_order_id ?? null,
+      orderNumber: m.related_order_id ? ordNum.get(m.related_order_id) ?? null : null,
+      by: names.get(m.created_by) ?? null,
+      detail: null,
+    });
+  }
+  for (const p of (prices.data ?? []) as any[]) {
+    if (p.field_changed === 'cost_price' && !viewer.canSeeCost) continue;
+    events.push({
+      id: `p-${p.id}`,
+      at: p.changed_at,
+      kind: 'price',
+      qty: null,
+      warehouseId: null,
+      store: null,
+      orderId: null,
+      orderNumber: null,
+      by: names.get(p.changed_by) ?? null,
+      detail: { [p.field_changed]: { old: p.old_price, new: p.new_price } },
+    });
+  }
+  for (const e of (edits.data ?? []) as any[]) {
+    const detail = { ...((e.new_data ?? {}) as Record<string, { old: unknown; new: unknown }>) };
+    if (!viewer.canSeeCost) delete detail.cost_price;
+    if (!Object.keys(detail).length) continue;
+    events.push({
+      id: `e-${e.id}`,
+      at: e.created_at,
+      kind: 'edit',
+      qty: null,
+      warehouseId: null,
+      store: null,
+      orderId: null,
+      orderNumber: null,
+      by: names.get(e.user_id) ?? null,
+      detail,
+    });
+  }
+  return events.sort((a, b) => (a.at < b.at ? 1 : -1));
 }
