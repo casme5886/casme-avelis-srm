@@ -333,7 +333,9 @@ export function ProductCreateForm({
         if (!res.id) throw new Error(res.error ?? t('error_occurred'));
         if (res.error) showToast(res.error, 'error');
         await uploadImagesFor(res.id);
-        router.push(`/products/${res.id}/edit`);
+        showToast(t('saved'), 'success');
+        router.replace('/products');
+        router.refresh();
         return;
       }
 
@@ -382,7 +384,10 @@ export function ProductCreateForm({
 
       await uploadImagesFor(product.id);
 
-      router.push(`/products/${product.id}/edit`);
+      showToast(t('saved'), 'success');
+      // Yaratilgandan keyin katalogga qaytamiz (Billz'dagidek).
+      router.replace('/products');
+      router.refresh();
     } catch (e) {
       setSubmitError(e instanceof Error ? e.message : t('error_occurred'));
       setIsSubmitting(false);
