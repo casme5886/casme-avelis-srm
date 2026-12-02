@@ -10,7 +10,9 @@ type CameraErrorKey = 'permission' | 'unavailable';
 
 /** Bir xil kod kamera oldida turgani uchun qayta-qayta aniqlanib
  * ketmasligi uchun "sovish" oynasi (ms) — uzluksiz rejimda ishlatiladi. */
-const CONTINUOUS_DEDUPE_MS = 1800;
+// Ketma-ket skanerlashda: bir xil shtrix-kod kamerada TURGAN paytda qayta qo'shilmaydi.
+// Kod kameradan kamida shuncha vaqt yo'qolib, keyin yana ko'rsatilsagina qayta qo'shiladi.
+const CONTINUOUS_DEDUPE_MS = 1200;
 
 /** Pastga surib yopish uchun shu masofadan (piksel) ko'proq surilsa —
  * oyna yopiladi, aks holda joyiga qaytadi. */
@@ -155,7 +157,11 @@ export function BarcodeScannerModal({
       if (continuousRef.current) {
         const now = Date.now();
         const last = lastDetectionRef.current;
-        if (last && last.code === text && now - last.time < CONTINUOUS_DEDUPE_MS) return;
+        if (last && last.code === text && now - last.time < CONTINUOUS_DEDUPE_MS) {
+          // Hali ham kamerada turibdi — "oxirgi ko'rilgan" vaqtni yangilaymiz, qo'shmaymiz.
+          last.time = now;
+          return;
+        }
         lastDetectionRef.current = { code: text, time: now };
       } else {
         controlsRef.current?.stop();
