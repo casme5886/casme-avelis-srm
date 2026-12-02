@@ -525,6 +525,26 @@ export async function generateSkuFromNameAction(name: string) {
   return `${prefix}-${Date.now().toString().slice(-7)}`;
 }
 
+/** Shtrix-kodi yo'q mahsulot uchun ichki EAN-13 yaratadi ("2" bilan boshlanadi —
+ * do'kon ichki kodlari uchun ajratilgan diapazon), nazorat raqami bilan.
+ * Skaner va yorliq printerlari uni oddiy EAN-13 kabi o'qiydi. Band emasligi tekshiriladi. */
+export async function generateBarcodeAction() {
+  await requireAuth();
+  const supabase = await createClient();
+  const ean13 = (body12: string) => {
+    const sum = body12.split('').reduce((acc, d, i) => acc + Number(d) * (i % 2 === 0 ? 1 : 3), 0);
+    return body12 + String((10 - (sum % 10)) % 10);
+  };
+  for (let i = 0; i < 10; i++) {
+    let body = '20';
+    for (let k = 0; k < 10; k++) body += Math.floor(Math.random() * 10);
+    const code = ean13(body);
+    const { data } = await supabase.from('products').select('id').eq('barcode', code).maybeSingle();
+    if (!data) return code;
+  }
+  throw new Error("Shtrix-kod yaratib bo'lmadi, qayta urinib ko'ring");
+}
+
 /** SKU bo'yicha aniq mahsulot qidirish — defect/return kabi formalarda
  * "mahsulotni topish" oqimi uchun. */
 export async function findProductBySkuAction(sku: string) {

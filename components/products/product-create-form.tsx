@@ -6,7 +6,7 @@ import { VariantBuilder, type VariantOption, type VariantRow } from '@/component
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { AlertTriangle, Barcode as BarcodeIcon, Scale, Tag, Wand2, X } from 'lucide-react';
-import { createProductWithVariantsAction, createProductSafeAction, createCategoryAction, createBrandAction, findProductByBarcodeAction, generateSkuFromNameAction } from '@/lib/actions/products';
+import { createProductWithVariantsAction, createProductSafeAction, createCategoryAction, createBrandAction, findProductByBarcodeAction, generateSkuFromNameAction, generateBarcodeAction } from '@/lib/actions/products';
 import { createSupplierAction } from '@/lib/actions/suppliers';
 import { receiveStockBatchAction } from '@/lib/actions/warehouse';
 import { ImageDropzone, SelectedImagesGrid } from '@/components/products/image-picker-parts';
@@ -146,6 +146,7 @@ export function ProductCreateForm({
   const defaultWarehouseId = warehouses.find((w) => w.name === 'Markaziy ombor')?.id ?? warehouses[0]?.id ?? '';
   const [warehouseId, setWarehouseId] = useState(defaultWarehouseId);
   const [barcode, setBarcode] = useState('');
+  const [isGeneratingBarcode, setIsGeneratingBarcode] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [duplicateProduct, setDuplicateProduct] = useState<{ id: string; name: string } | null>(null);
   const [isCheckingBarcode, setIsCheckingBarcode] = useState(false);
@@ -488,6 +489,26 @@ export function ProductCreateForm({
                     className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-lg border border-ink/10 bg-surface text-ink transition-colors hover:border-rose hover:bg-rose-soft hover:text-rose"
                   >
                     <BarcodeIcon size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isGeneratingBarcode}
+                    onClick={async () => {
+                      setIsGeneratingBarcode(true);
+                      try {
+                        setBarcode(await generateBarcodeAction());
+                      } catch (e) {
+                        showToast(e instanceof Error ? e.message : t('error_occurred'), 'error');
+                      } finally {
+                        setIsGeneratingBarcode(false);
+                      }
+                    }}
+                    aria-label={t('barcode_auto')}
+                    title={t('barcode_auto')}
+                    className="flex h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-ink/10 bg-surface px-3 text-sm font-medium text-rose transition-colors hover:border-rose hover:bg-rose-soft disabled:opacity-60"
+                  >
+                    <Wand2 size={16} className={isGeneratingBarcode ? 'animate-pulse' : ''} />
+                    {t('sku_auto_short')}
                   </button>
                 </div>
                 {isCheckingBarcode && <p className="mt-1 text-xs text-warm-gray">{t('loading')}</p>}
