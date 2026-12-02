@@ -59,12 +59,15 @@ export function BarcodeScannerModal({
   onDetected,
   continuous = false,
   beep = false,
+  topSlot,
   title,
 }: {
   open: boolean;
   onClose: () => void;
   onDetected: (code: string) => void;
   continuous?: boolean;
+  /** Skaner ustida (ekran tepasida) ko'rsatiladigan karta — masalan, oxirgi qo'shilgan mahsulot. */
+  topSlot?: React.ReactNode;
   /** "Tit" ovozi — faqat sotuvda (savatga qo'shilganda) yoqiladi. */
   beep?: boolean;
   /** Sheet sarlavhasi — berilmasa "Skaner" ishlatiladi. */
@@ -330,6 +333,15 @@ export function BarcodeScannerModal({
 
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 sm:items-center" onClick={onClose}>
+      {topSlot && (
+        <div
+          className="absolute inset-x-0 top-0 z-10 mx-auto max-w-lg px-3"
+          style={{ paddingTop: 'max(env(safe-area-inset-top), 0.75rem)' }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {topSlot}
+        </div>
+      )}
       <div
         onClick={(e) => e.stopPropagation()}
         style={{

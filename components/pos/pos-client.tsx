@@ -313,6 +313,8 @@ export function PosClient({
   // shtrix-kod/QR-kodni o'qiydi (fizik USB skanerdan mustaqil,
   // yuqoridagi klaviatura-emulyatsiya tinglagichiga qo'shimcha).
   const [isCameraScannerOpen, setIsCameraScannerOpen] = useState(false);
+  // Kamera bilan skanerlanganda tepada chiqadigan karta (oxirgi qo'shilgan mahsulot).
+  const [scanCard, setScanCard] = useState<{ product: Product; key: number } | null>(null);
 
   // ✅ Kamera oynasi ENDI uzluksiz rejimda ishlaydi (continuous — pastga
   // qarang) — har bir mahsulotdan keyin YOPILMAYDI, foydalanuvchi bir
@@ -343,7 +345,9 @@ export function PosClient({
     if (found) {
       addToCart(found);
       playScanBeep();
-      showToast(found.name_i18n.uz, 'success');
+      // Kamera ochiq bo'lsa — tepada Billz'dagidek karta (+1 / o'chirish), aks holda oddiy xabar.
+      if (isCameraScannerOpen) setScanCard({ product: found, key: Date.now() });
+      else showToast(found.name_i18n.uz, 'success');
     } else {
       showToast(t('barcode_scanned_not_found'), 'error');
     }
@@ -1457,9 +1461,53 @@ export function PosClient({
 
       <BarcodeScannerModal
         open={isCameraScannerOpen}
-        onClose={() => setIsCameraScannerOpen(false)}
+        onClose={() => {
+          setIsCameraScannerOpen(false);
+          setScanCard(null);
+        }}
         onDetected={handleCameraScan}
         continuous
+        topSlot={
+          scanCard ? (
+            <div key={scanCard.key} className="flex items-center gap-3 rounded-[28px] bg-surface p-3 shadow-[0_10px_30px_rgba(0,0,0,0.18)] animate-fade-in">
+              <button
+                type="button"
+                onClick={() => {
+                  addToCart(scanCard.product);
+                  playScanBeep();
+                }}
+                className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-rose text-[20px] font-bold text-white active:scale-95"
+                aria-label="+1"
+              >
+                +1
+              </button>
+              <div className="min-w-0 flex-1">
+                <p className="line-clamp-2 text-[16px] font-bold leading-snug text-ink">{scanCard.product.name_i18n.uz}</p>
+                <p className="font-data text-[15px] font-semibold text-rose">
+                  {formatNumber(Number(cart.find((l) => l.productId === scanCard.product.id)?.price ?? scanCard.product.sale_price))}
+                  {(cart.find((l) => l.productId === scanCard.product.id)?.quantity ?? 0) > 1 && (
+                    <span className="ml-2 text-warm-gray">× {cart.find((l) => l.productId === scanCard.product.id)?.quantity}</span>
+                  )}
+                </p>
+                <p className="truncate font-data text-[13px] text-warm-gray">
+                  {[scanCard.product.sku, scanCard.product.barcode].filter(Boolean).join(' / ')}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const line = cart.find((l) => l.productId === scanCard.product.id);
+                  if (line) updateQuantity(line.productId, line.quantity - 1);
+                  setScanCard(null);
+                }}
+                className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-red-500 text-white active:scale-95"
+                aria-label={t('delete')}
+              >
+                <Trash2 size={24} />
+              </button>
+            </div>
+          ) : null
+        }
       />
     </>
   );
