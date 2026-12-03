@@ -424,6 +424,7 @@ export async function handleTelegramUpdate(input: {
   username?: string;
   firstName?: string;
   lastName?: string;
+  messageId?: number;
 }): Promise<void> {
   const text = input.text.trim();
 
@@ -443,7 +444,7 @@ export async function handleTelegramUpdate(input: {
   if (text === '/start') {
     const auth = await resolveTelegramUser(input.chatId);
     if (!auth.linked) {
-      await startCustomerFlow(input.chatId);
+      await startCustomerFlow(input.chatId, input.messageId);
       return;
     }
     await setStaffMenu(input.chatId);

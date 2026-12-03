@@ -67,6 +67,7 @@ export async function POST(request: NextRequest) {
         username: message.from?.username,
         firstName: message.from?.first_name,
         lastName: message.from?.last_name,
+        messageId: (message as any).message_id,
       });
     }
   } catch (err) {

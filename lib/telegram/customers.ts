@@ -100,6 +100,7 @@ type TgProfile = {
   birth_date: string | null;
   step: string;
   qr_token: string | null;
+  last_msg_ids?: number[] | null;
 };
 
 async function getProfile(chatId: number): Promise<TgProfile | null> {
@@ -140,24 +141,49 @@ async function sendPhoto(chatId: number, png: Buffer, caption: string, replyMark
   if (replyMarkup) form.append('reply_markup', JSON.stringify(replyMarkup));
   form.append('photo', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'merko-qr.png');
   try {
-    await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, { method: 'POST', body: form });
+    const r = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, { method: 'POST', body: form });
+    const j = (await r.json().catch(() => null)) as any;
+    return (j?.result?.message_id as number | undefined) ?? null;
   } catch (e) {
     console.error('[telegram sendPhoto]', e instanceof Error ? e.message : e);
+    return null;
   }
 }
 
-async function sendMyQr(chatId: number, p: TgProfile) {
+async function deleteMessages(chatId: number, ids: number[]) {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const clean = ids.filter((x) => Number.isFinite(x) && x > 0);
+  if (!token || !clean.length) return;
+  try {
+    // Telegram 48 soatdan eski xabarlarni o'chirmaydi — xato e'tiborsiz qoldiriladi.
+    await fetch(`https://api.telegram.org/bot${token}/deleteMessages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, message_ids: clean.slice(0, 100) }),
+    });
+  } catch {}
+}
+
+/**
+ * QR xabarini yuboradi. Avvalgi QR (va avvalgi /start) xabarlari o'chiriladi —
+ * chatda doim faqat eng yangi QR qoladi.
+ */
+async function sendMyQr(chatId: number, p: TgProfile, startMsgId?: number | null) {
   let token = p.qr_token;
   if (!token) {
     token = newToken();
     await saveProfile(chatId, { qr_token: token });
   }
-  await sendPhoto(
+  const prev = (await getProfile(chatId))?.last_msg_ids ?? p.last_msg_ids ?? [];
+  if (prev.length) await deleteMessages(chatId, prev.map(Number));
+  const qrId = await sendPhoto(
     chatId,
     await customerQrPng(token),
     `🔳 <b>Sizning Merko QR kodingiz</b>\n\n${p.full_name ?? ''} · ${p.phone ?? ''}\n\nMerko tizimidan foydalanuvchi istalgan do'konda xarid qilganingizda kassirga shu QR kodni ko'rsating — sizni mijozlar ro'yxatiga bir zumda qo'shadi, bonuslar va cheklaringiz shu botga keladi.`,
     customerKeyboard()
   );
+  const keep = [startMsgId, qrId].filter((x): x is number => typeof x === 'number');
+  await saveProfile(chatId, { last_msg_ids: keep });
 }
 
 /** Raqam bo'yicha barcha do'konlardagi mavjud mijozlarni shu chatga bog'laydi. */
@@ -187,12 +213,12 @@ function askPhone(chatId: number, again = false) {
 }
 
 /** /start (havolasiz) — xodim bo'lmagan foydalanuvchi uchun. */
-export async function startCustomerFlow(chatId: number) {
+export async function startCustomerFlow(chatId: number, startMsgId?: number | null) {
   const p = await getProfile(chatId);
   if (p && p.step === 'done') {
     await saveProfile(chatId, { kb_v2: true } as any);
     await setMenuButton(chatId, 'Bonuslarim', `${appUrl()}/c`);
-    await sendMyQr(chatId, p);
+    await sendMyQr(chatId, p, startMsgId);
     return;
   }
   await saveProfile(chatId, { step: 'phone' });
