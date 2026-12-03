@@ -66,7 +66,12 @@ function appUrl() {
 
 /** Xabar ostidagi yagona tugma — mijoz kabinetini (Mini App) ochadi. */
 export function customerKeyboard() {
-  return { inline_keyboard: [[{ text: '🎁 Bonuslarim va xaridlarim', style: 'primary', web_app: { url: `${appUrl()}/c` } }]] };
+  return {
+    inline_keyboard: [
+      [{ text: '🎁 Bonuslarim va xaridlarim', style: 'primary', web_app: { url: `${appUrl()}/c` } }],
+      [{ text: '🔄 Botni yangilash', callback_data: 'cm:refresh' }],
+    ],
+  };
 }
 
 const MENU_BY_CB: Record<string, string> = { 'cm:bonus': BTN_BONUS, 'cm:buy': BTN_PURCHASES, 'cm:debt': BTN_DEBT, 'cm:qr': BTN_QR };
@@ -325,6 +330,11 @@ async function finishRegistration(chatId: number, p: TgProfile, birth: string | 
 
 /** Xabar ostidagi (inline) tugmalar: jins tanlash va sanani o'tkazib yuborish. */
 export async function handleCustomerCallback(q: { id: string; data?: string; chatId: number; messageId?: number; messageText?: string; username?: string }) {
+  if (q.data === 'cm:refresh') {
+    await answerCallbackQuery(q.id);
+    await startCustomerFlow(q.chatId);
+    return true;
+  }
   if (q.data && MENU_BY_CB[q.data]) {
     await answerCallbackQuery(q.id);
     await handleCustomerButton(q.chatId, MENU_BY_CB[q.data], true);
