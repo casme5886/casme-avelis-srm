@@ -44,7 +44,7 @@ export function SidebarShell({
 
   return (
     <aside
-      className={`hidden h-screen flex-col border-r border-ink/[0.07] bg-surface py-6 transition-[width] duration-200 md:flex print:hidden ${
+      className={`sticky top-0 hidden h-screen shrink-0 self-start flex-col border-r border-ink/[0.07] bg-surface py-6 transition-[width] duration-200 md:flex print:hidden ${
         isCollapsed ? 'w-[76px] px-3' : 'w-64 px-4'
       }`}
     >
