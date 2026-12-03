@@ -390,7 +390,7 @@ class AppState extends ChangeNotifier {
       offline: !online,
     );
     for (final l in cart) {
-      l.product.stock -= l.qty;
+      (productById(l.product.id) ?? l.product).stock -= l.qty;
     }
     sales.insert(0, sale);
     if (sales.length > 500) sales = sales.take(500).toList();
