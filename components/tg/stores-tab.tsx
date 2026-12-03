@@ -47,6 +47,7 @@ export function StoresTab({ initData }: { initData: () => string }) {
     .map((s) => ({ id: s.slug, lat: s.lat as number, lng: s.lng as number, title: s.name, subtitle: s.address, logo: s.logo }));
 
   const openStore = (slug: string) => {
+    setPicked(null);
     setOpen(slug);
     window.scrollTo(0, 0);
   };
@@ -65,7 +66,10 @@ export function StoresTab({ initData }: { initData: () => string }) {
         </div>
         <button
           type="button"
-          onClick={() => setMapMode((m) => !m)}
+          onClick={() => {
+            setPicked(null);
+            setMapMode((m) => !m);
+          }}
           className={`flex h-12 shrink-0 items-center gap-1.5 rounded-2xl px-4 text-[15px] font-semibold ${mapMode ? 'bg-rose text-white' : 'bg-surface text-rose'}`}
         >
           {mapMode ? <LayoutGrid size={18} /> : <MapIcon size={18} />}
@@ -116,11 +120,6 @@ export function StoresTab({ initData }: { initData: () => string }) {
               );
             })()}
           </div>
-          {list.length > points.length && (
-            <p className="px-1 text-[13px] text-warm-gray">
-              {list.length - points.length} ta do&apos;kon hali xaritada joyini belgilamagan.
-            </p>
-          )}
         </>
       )}
 

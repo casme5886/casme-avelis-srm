@@ -7,7 +7,13 @@ export type MapPoint = { id: string; lat: number; lng: number; title: string; su
 
 // OpenStreetMap'ning o'z xarita plitkalari — kalit talab qilmaydi (atributsiya majburiy).
 const TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+// OSM litsenziyasi atributsiyani talab qiladi — faqat kichik "© OSM" qoldiriladi (Leaflet yozuvi va bayroq olib tashlangan).
+const ATTR = '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OSM</a>';
+function slimAttribution(map: any) {
+  map.attributionControl?.setPrefix(false);
+  const c = map.attributionControl?.getContainer?.() as HTMLElement | undefined;
+  if (c) c.style.cssText += ';background:rgba(255,255,255,.55);font-size:9px;line-height:1.4;padding:0 5px;border-radius:6px 0 0 0;color:#64748b';
+}
 const TASHKENT: [number, number] = [41.311, 69.279];
 
 const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -54,6 +60,7 @@ export function StoresMap({
       if (cancelled || !el.current) return;
       map = L.map(el.current, { zoomControl: true, attributionControl: true }).setView(TASHKENT, 11);
       L.tileLayer(TILE, { attribution: ATTR, maxZoom: 19 }).addTo(map);
+      slimAttribution(map);
       map.on('click', () => onBackground?.());
       const bounds: [number, number][] = [];
       for (const p of points) {
@@ -103,6 +110,7 @@ export function LocationPicker({
       const start: [number, number] = value ? [value.lat, value.lng] : TASHKENT;
       const map = L.map(el.current, { zoomControl: false }).setView(start, value ? 17 : 12);
       L.tileLayer(TILE, { attribution: ATTR, maxZoom: 19 }).addTo(map);
+      slimAttribution(map);
       L.control.zoom({ position: 'bottomright' }).addTo(map);
       map.on('movestart', () => setMoving(true));
       map.on('moveend', () => {
