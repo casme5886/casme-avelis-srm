@@ -1309,4 +1309,8 @@ end $$;
     id: '2026-12-03-12-tg-lang',
     sql: String.raw`alter table public.tg_profiles add column if not exists lang text;`,
   },
+  {
+    id: '2026-12-03-13-store-category',
+    sql: String.raw`alter table public.company_settings add column if not exists store_category text;`,
+  },
 ];

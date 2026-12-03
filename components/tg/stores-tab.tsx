@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { ChevronLeft, ChevronRight, Clock, ImageOff, LayoutGrid, Map as MapIcon, MapPin, Navigation, Phone, Search, Share2, Store, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, ImageOff, LayoutGrid, Map as MapIcon, MapPin, Navigation, Phone, Search, Share2, SlidersHorizontal, Store, X } from 'lucide-react';
 
 const StoresMap = dynamic(() => import('@/components/maps/leaflet-map').then((m) => m.StoresMap), { ssr: false });
 import { tgStoreCatalogAction, tgStoresAction, type PublicProduct, type PublicStore } from '@/lib/actions/telegram-webapp';
@@ -10,6 +10,8 @@ import { openNow } from '@/lib/store-page/schedule';
 import { OpenInMapsSheet } from '@/components/maps/open-in-maps';
 import { BrandIcon, linkHandle } from '@/components/store/brand-icon';
 import { STORE_PLATFORMS } from '@/lib/store-page/platforms';
+import { STORE_CATEGORIES, storeCategory } from '@/lib/store-page/categories';
+import { createPortal } from 'react-dom';
 
 const fmt = (n: number) => Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ');
 
@@ -33,6 +35,8 @@ export function StoresTab({ initData }: { initData: () => string }) {
   const [open, setOpen] = useState<string | null>(null);
   const [mapMode, setMapMode] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
+  const [cat, setCat] = useState<string | null>(null);
+  const [catSheet, setCatSheet] = useState(false);
 
   useEffect(() => {
     tgStoresAction(initData()).then((r) => setStores(r.stores));
@@ -41,7 +45,7 @@ export function StoresTab({ initData }: { initData: () => string }) {
 
   if (open) return <StoreView slug={open} initData={initData} onBack={() => setOpen(null)} />;
 
-  const list = (stores ?? []).filter(
+  const list = (stores ?? []).filter((s) => !cat || s.category === cat).filter(
     (s) => !q.trim() || s.name.toLowerCase().includes(q.trim().toLowerCase()) || (s.address ?? '').toLowerCase().includes(q.trim().toLowerCase())
   );
   const points = list
@@ -57,12 +61,21 @@ export function StoresTab({ initData }: { initData: () => string }) {
   return (
     <div className="space-y-3">
       <div className="flex gap-2">
-        <div className="relative flex-1">
+        <button
+          type="button"
+          onClick={() => setCatSheet(true)}
+          aria-label="Filtr"
+          className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${cat ? 'bg-rose text-white' : 'bg-surface text-rose'}`}
+        >
+          <SlidersHorizontal size={20} />
+          {cat && <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-porcelain bg-amber" />}
+        </button>
+        <div className="relative min-w-0 flex-1">
           <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-warm-gray" />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Do'kon nomi yoki manzil"
+            placeholder="Do'kon yoki manzil"
             enterKeyHint="search"
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
             className="h-12 w-full rounded-2xl bg-surface pl-11 pr-4 text-[16px] text-ink outline-none placeholder:text-warm-gray"
@@ -80,6 +93,59 @@ export function StoresTab({ initData }: { initData: () => string }) {
           {mapMode ? "Ro'yxat" : 'Xaritada'}
         </button>
       </div>
+
+      {cat && (
+        <div className="flex">
+          <button
+            type="button"
+            onClick={() => setCat(null)}
+            className="flex h-9 items-center gap-1.5 rounded-full bg-rose/[0.1] pl-3 pr-2 text-[14px] font-semibold text-rose"
+          >
+            {storeCategory(cat)?.emoji} {storeCategory(cat)?.uz}
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
+      {catSheet &&
+        createPortal(
+          <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/40" onClick={() => setCatSheet(false)}>
+            <div
+              className="w-full max-w-lg rounded-t-[28px] bg-surface px-4 pt-2.5"
+              style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1.25rem)', animation: 'sheet-up .25s cubic-bezier(.16,1,.3,1)' }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-ink/15" />
+              <p className="mb-3 px-1 text-[20px] font-bold text-ink">Do&apos;kon turi</p>
+              <div className="grid grid-cols-2 gap-2">
+                {[{ id: null as string | null, emoji: '✨', uz: 'Hammasi' }, ...STORE_CATEGORIES].map((c) => {
+                  const n = (stores ?? []).filter((s) => !c.id || s.category === c.id).length;
+                  const active = cat === c.id;
+                  return (
+                    <button
+                      key={c.id ?? 'all'}
+                      type="button"
+                      disabled={!n && !!c.id}
+                      onClick={() => {
+                        setCat(c.id);
+                        setPicked(null);
+                        setCatSheet(false);
+                      }}
+                      className={`flex h-14 items-center gap-2.5 rounded-2xl border-2 px-3 text-left transition-colors disabled:opacity-35 ${
+                        active ? 'border-rose bg-rose/[0.08]' : 'border-transparent bg-ink/[0.04]'
+                      }`}
+                    >
+                      <span className="text-[22px]">{c.emoji}</span>
+                      <span className={`min-w-0 flex-1 truncate text-[15px] font-semibold ${active ? 'text-rose' : 'text-ink'}`}>{c.uz}</span>
+                      <span className="text-[13px] text-warm-gray">{n}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {!stores && <p className="pt-10 text-center text-warm-gray">Yuklanmoqda…</p>}
       {stores && list.length === 0 && <p className="rounded-[22px] bg-surface p-6 text-center text-warm-gray">Do&apos;kon topilmadi</p>}
@@ -146,6 +212,11 @@ export function StoresTab({ initData }: { initData: () => string }) {
               </div>
               <div className="space-y-0.5 p-3">
                 <p className="truncate text-[16px] font-bold text-ink">{s.name}</p>
+                {storeCategory(s.category) && (
+                  <p className="truncate text-[12px] font-medium text-rose">
+                    {storeCategory(s.category)!.emoji} {storeCategory(s.category)!.uz}
+                  </p>
+                )}
                 {s.address && (
                   <p className="flex items-center gap-1 truncate text-[12px] text-warm-gray">
                     <MapPin size={12} className="shrink-0" /> <span className="truncate">{s.address}</span>

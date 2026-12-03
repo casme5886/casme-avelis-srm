@@ -271,6 +271,7 @@ const updateCompanySettingsSchema = z.object({
   catalogPublic: z.boolean().optional(),
   geoLat: z.number().min(-90).max(90).nullable().optional(),
   geoLng: z.number().min(-180).max(180).nullable().optional(),
+  storeCategory: z.string().max(30).nullable().optional(),
   workingSchedule: z
     .array(z.object({ open: z.boolean(), from: z.string().regex(/^\d{2}:\d{2}$/), to: z.string().regex(/^\d{2}:\d{2}$/) }))
     .length(7)
@@ -308,6 +309,10 @@ export async function updateCompanySettingsAction(
   if (d.geoLat !== undefined) updatePayload.geo_lat = d.geoLat;
   if (d.geoLng !== undefined) updatePayload.geo_lng = d.geoLng;
   if (d.workingSchedule !== undefined) updatePayload.working_schedule = d.workingSchedule;
+  if (d.storeCategory !== undefined) {
+    const { STORE_CATEGORY_IDS } = await import('@/lib/store-page/categories');
+    updatePayload.store_category = d.storeCategory && STORE_CATEGORY_IDS.includes(d.storeCategory) ? d.storeCategory : null;
+  }
 
   const supabase = await createClient();
 

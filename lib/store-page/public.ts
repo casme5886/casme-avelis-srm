@@ -20,6 +20,7 @@ export type PublicStore = {
   lat: number | null;
   lng: number | null;
   schedule: WeekSchedule | null;
+  category: string | null;
 };
 
 export type PublicProduct = { id: string; name: string; price: number; qty: number; image: string | null; category: string | null };
@@ -34,7 +35,7 @@ export async function loadStores(): Promise<Row[]> {
   if (!list.length) return [];
   const { data: cs } = await db
     .from('company_settings')
-    .select('tenant_id, company_name, company_logo_url, company_address, company_phone, working_hours, map_url, catalog_public, store_bio, store_links, geo_lat, geo_lng, working_schedule, store_page_enabled')
+    .select('tenant_id, company_name, company_logo_url, company_address, company_phone, working_hours, map_url, catalog_public, store_bio, store_links, geo_lat, geo_lng, working_schedule, store_page_enabled, store_category')
     .in('tenant_id', list.map((t) => t.id));
   const byTenant = new Map(((cs ?? []) as any[]).map((c) => [c.tenant_id, c]));
   return list
@@ -57,6 +58,7 @@ export async function loadStores(): Promise<Row[]> {
         links: Array.isArray(c.store_links) ? c.store_links : [],
         online: c.catalog_public !== false,
         pageEnabled: c.store_page_enabled !== false,
+        category: (c.store_category as string) ?? null,
         ...(() => {
           if (c.geo_lat != null && c.geo_lng != null) return { lat: Number(c.geo_lat), lng: Number(c.geo_lng) };
           const g = coordsFromMapUrl(c.map_url);

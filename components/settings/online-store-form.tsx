@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import Link from 'next/link';
+import { STORE_CATEGORIES } from '@/lib/store-page/categories';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { createPortal } from 'react-dom';
@@ -22,7 +23,7 @@ const input =
 export function OnlineStoreForm({
   initial,
 }: {
-  initial: { catalogPublic: boolean; hours: string; mapUrl: string; address: string | null; phone: string | null; productCount: number; lat: number | null; lng: number | null; schedule: unknown; name: string | null };
+  initial: { catalogPublic: boolean; hours: string; mapUrl: string; address: string | null; phone: string | null; productCount: number; lat: number | null; lng: number | null; schedule: unknown; name: string | null; category?: string | null };
 }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -36,6 +37,7 @@ export function OnlineStoreForm({
   const [locating, setLocating] = useState(false);
   const [address, setAddress] = useState(initial.address ?? '');
   const [name, setName] = useState(initial.name ?? '');
+  const [category, setCategory] = useState<string | null>(initial.category ?? null);
   const [phone, setPhone] = useState(initial.phone ?? '');
   const [picking, setPicking] = useState(false);
   const [searchQ, setSearchQ] = useState(initial.address ?? '');
@@ -111,6 +113,7 @@ export function OnlineStoreForm({
         mapUrl: mapUrl.trim(),
         geoLat: geo?.lat ?? null,
         geoLng: geo?.lng ?? null,
+        storeCategory: category,
       });
       showToast(t('saved'), 'success');
       router.refresh();
@@ -156,6 +159,24 @@ export function OnlineStoreForm({
             <span className="mb-1.5 block px-1 text-[14px] font-medium text-warm-gray">{t('company_name')}</span>
             <input value={name} onChange={(e) => setName(e.target.value)} className={input} />
           </label>
+          <div>
+            <span className="mb-1.5 block px-1 text-[14px] font-medium text-warm-gray">{t('os_category')}</span>
+            <div className="flex flex-wrap gap-2">
+              {STORE_CATEGORIES.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setCategory((cur) => (cur === c.id ? null : c.id))}
+                  className={`flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-[14px] transition-colors ${
+                    category === c.id ? 'border-rose bg-rose/[0.08] font-semibold text-rose' : 'border-ink/10 text-ink/75'
+                  }`}
+                >
+                  <span>{c.emoji}</span> {c.uz}
+                </button>
+              ))}
+            </div>
+            <span className="mt-1.5 block px-1 text-[13px] text-warm-gray">{t('os_category_hint')}</span>
+          </div>
           <label className="block">
             <span className="mb-1.5 block px-1 text-[14px] font-medium text-warm-gray">{t('os_address')}</span>
             <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder={t('co_address_ph')} className={input} />

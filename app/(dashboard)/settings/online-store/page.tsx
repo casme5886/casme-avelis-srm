@@ -36,6 +36,7 @@ export default async function OnlineStorePage() {
           lng: raw.geo_lng ?? null,
           schedule: raw.working_schedule ?? null,
           name: raw.company_name ?? null,
+          category: raw.store_category ?? null,
         }}
       />
     </SettingsSectionPage>
