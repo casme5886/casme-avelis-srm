@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, Clock, ImageOff, LayoutGrid, Map as MapIcon,
 const StoresMap = dynamic(() => import('@/components/maps/leaflet-map').then((m) => m.StoresMap), { ssr: false });
 import { tgStoreCatalogAction, tgStoresAction, type PublicProduct, type PublicStore } from '@/lib/actions/telegram-webapp';
 import { openNow } from '@/lib/store-page/schedule';
+import { AddressRow } from '@/components/maps/open-in-maps';
 
 const fmt = (n: number) => Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ');
 
@@ -202,23 +203,11 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
           <p className="min-w-0 flex-1 text-[22px] font-bold leading-tight text-ink">{store?.name ?? '…'}</p>
         </div>
         <div className="mt-3 space-y-2">
-          {store?.address && (
-            <a
-              href={store.mapUrl || `https://yandex.uz/maps/?text=${encodeURIComponent(store.address)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-3 rounded-2xl bg-ink/[0.04] px-4 py-3 text-[15px] text-ink"
-            >
-              <MapPin size={19} className="shrink-0 text-rose" />
-              <span className="flex-1">{store.address}</span>
-              <ChevronRight size={18} className="text-warm-gray" />
-            </a>
-          )}
-          {!store?.address && store?.mapUrl && (
-            <a href={store.mapUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-2xl bg-ink/[0.04] px-4 py-3 text-[15px] text-ink">
-              <MapPin size={19} className="shrink-0 text-rose" />
-              <span className="flex-1">Xaritada ko&apos;rish</span>
-            </a>
+          {(store?.address || store?.lat != null) && store && (
+            <AddressRow
+              target={{ lat: store.lat, lng: store.lng, name: store.name, address: store.address }}
+              className="rounded-2xl bg-ink/[0.04] px-4 py-3 text-[15px] text-ink"
+            />
           )}
           {tel && (
             <a href={tel} className="flex items-center gap-3 rounded-2xl bg-ink/[0.04] px-4 py-3 font-data text-[15px] text-ink">
@@ -238,9 +227,6 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
         </div>
       </div>
 
-      {store?.lat != null && store?.lng != null && (
-        <StoresMap points={[{ id: store.slug, lat: store.lat, lng: store.lng, title: store.name, logo: store.logo }]} className="h-44 w-full" />
-      )}
 
       <div className="relative">
         <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-warm-gray" />

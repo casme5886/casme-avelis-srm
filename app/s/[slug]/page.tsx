@@ -23,6 +23,7 @@ import {
 import { STORE_PLATFORMS } from '@/lib/store-page/platforms';
 import { storeBySlug, storeCatalog } from '@/lib/store-page/public';
 import { openNow } from '@/lib/store-page/schedule';
+import { AddressRow } from '@/components/maps/open-in-maps';
 
 export const dynamic = 'force-dynamic';
 
@@ -93,17 +94,12 @@ export default async function StorePublicPage({
         {/* Ma'lumot: manzil, telefon, ish vaqti */}
         {(d.address || d.mapUrl || tel || d.hours) && (
           <div className="mx-auto mt-6 max-w-md space-y-2">
-            {(d.address || d.mapUrl) && (
-              <a
-                href={d.mapUrl || `https://yandex.uz/maps/?text=${encodeURIComponent(d.address ?? '')}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 text-[15px] shadow-sm"
-              >
-                <MapPin size={19} className="shrink-0 text-[#4745DB]" />
-                <span className="flex-1">{d.address || "Xaritada ko'rish"}</span>
-                <ChevronRight size={18} className="text-slate-400" />
-              </a>
+            {(d.address || d.lat != null) && (
+              <AddressRow
+                target={{ lat: d.lat, lng: d.lng, name: d.name, address: d.address }}
+                className="rounded-2xl bg-white px-4 py-3 text-[15px] shadow-sm"
+                iconClassName="text-[#4745DB]"
+              />
             )}
             {tel && (
               <a href={tel} className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 text-[15px] shadow-sm">
