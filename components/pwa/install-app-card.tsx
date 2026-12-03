@@ -6,7 +6,7 @@ import { useTranslation } from '@/lib/i18n/language-context';
 
 const KEY = 'merko-install-dismissed';
 
-type Mode = 'prompt' | 'ios' | 'ios-other' | null;
+type Mode = 'prompt' | 'ios' | 'ios-other' | 'android' | null;
 
 function detect(): Mode {
   const nav = navigator as Navigator & { standalone?: boolean };
@@ -17,6 +17,8 @@ function detect(): Mode {
   if ((window as any).Telegram?.WebApp?.initData || /Telegram/i.test(ua)) return null;
   const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (ios) return /CriOS|FxiOS|EdgiOS|Instagram|FBAN|FBAV/.test(ua) ? 'ios-other' : 'ios';
+  // Android: o'z ilovamiz (APK) — kamera, to'liq ekran va avtomatik yangilanish.
+  if (/Android/i.test(ua)) return 'android';
   return window.__merkoInstall ? 'prompt' : null;
 }
 
@@ -56,6 +58,10 @@ export function InstallAppCard({ className = '' }: { className?: string }) {
   }
 
   async function install() {
+    if (mode === 'android') {
+      window.location.href = '/download/android';
+      return;
+    }
     if (mode === 'prompt' && window.__merkoInstall) {
       const ev = window.__merkoInstall;
       await ev.prompt();

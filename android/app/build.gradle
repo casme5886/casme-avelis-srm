@@ -1,0 +1,43 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Merko Android ilovasi — Trusted Web Activity (app.merko.uz ni to'liq ekranda ochadi).
+// Ilova ichidagi hamma narsa saytdan keladi, shuning uchun yangilanishlar avtomatik.
+android {
+    namespace 'uz.merko.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'uz.merko.app'
+        minSdk 21
+        targetSdk 34
+        versionCode((System.getenv('VERSION_CODE') ?: '1') as int)
+        versionName(System.getenv('VERSION_NAME') ?: '1.0')
+    }
+
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('KEYSTORE_PATH') ?: 'merko.keystore')
+            storePassword System.getenv('KEYSTORE_PASSWORD')
+            keyAlias 'merko'
+            keyPassword System.getenv('KEYSTORE_PASSWORD')
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "uz.merko.app",
+      "sha256_cert_fingerprints": ["15:45:EE:0E:95:51:23:FC:3B:90:80:E1:19:E1:65:18:51:B0:F1:70:01:74:20:72:07:67:DE:99:87:58:E5:B2"]
+    }
+  }
+]

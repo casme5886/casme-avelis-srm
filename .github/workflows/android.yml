@@ -1,0 +1,64 @@
+name: Android APK
+
+# Merko Android ilovasi (TWA) — APK yig'iladi, imzolanadi va GitHub Releases'ga
+# "merko.apk" nomi bilan joylanadi. Yuklab olish havolasi doimiy:
+# https://github.com/casme5886/casme-avelis-srm/releases/latest/download/merko.apk
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Kalit tekshiruvi
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$PW" ]; then
+            echo "::error::GitHub Secrets'da ANDROID_KEYSTORE_B64 va ANDROID_KEYSTORE_PASSWORD yo'q"
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Imzo kalitini tiklash
+        run: echo "${{ secrets.ANDROID_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/merko.keystore"
+
+      - name: APK yig'ish
+        working-directory: android
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/merko.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
+        run: gradle assembleRelease --no-daemon
+
+      - name: Faylni nomlash
+        run: cp android/app/build/outputs/apk/release/app-release.apk merko.apk
+
+      - name: Release'ga joylash
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-v${{ github.run_number }}
+          name: Merko Android 1.0.${{ github.run_number }}
+          body: Merko Android ilovasi. O'rnatish uchun merko.apk faylini yuklab oling.
+          make_latest: true
+          files: merko.apk

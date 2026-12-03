@@ -27,3 +27,11 @@ npm-debug.log*
 
 # server
 coolify-env.txt
+
+# Android imzo kaliti hech qachon repoga tushmasin
+*.keystore
+*.jks
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appName">Merko</string>
+    <string name="launchUrl">https://app.merko.uz/dashboard?source=android</string>
+    <string name="providerAuthority">uz.merko.app.fileprovider</string>
+    <string name="assetStatements">[{ \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://app.merko.uz\"} }]</string>
+</resources>
