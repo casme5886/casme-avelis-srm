@@ -9,3 +9,4 @@ pubspec.lock
 test/
 *.iml
 .idea/
+windows/

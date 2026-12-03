@@ -25,7 +25,7 @@ class SettingsScreen extends StatelessWidget {
                 ListTile(
                   leading: const Icon(Icons.print, color: kAccent),
                   title: Text(s.printerName ?? 'Printer tanlanmagan'),
-                  subtitle: const Text('Bluetooth orqali ulangan chek printeri'),
+                  subtitle: Text(ReceiptPrinter.I.isWindows ? 'Kompyuterga o\'rnatilgan chek printeri' : 'Bluetooth orqali ulangan chek printeri'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _pickPrinter(context),
                 ),
@@ -139,7 +139,7 @@ class SettingsScreen extends StatelessWidget {
     try {
       list = await ReceiptPrinter.I.paired();
     } catch (e) {
-      if (context.mounted) toast(context, 'Bluetooth: ${e.toString()}', error: true);
+      if (context.mounted) toast(context, 'Printer: ${e.toString()}', error: true);
       return;
     }
     if (!context.mounted) return;
@@ -154,12 +154,14 @@ class SettingsScreen extends StatelessWidget {
             child: Text('Printerni tanlang', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
           ),
           if (list.isEmpty)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 0, 20, 20),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
               child: Text(
-                'Juftlangan qurilma yo\'q. Avval telefon sozlamalarida Bluetooth orqali printerni ulang (juftlang), keyin shu yerga qayting.',
+                ReceiptPrinter.I.isWindows
+                    ? 'Printer topilmadi. Printerni kompyuterga ulang va drayverini o\'rnating (Windows sozlamalari → Printerlar), keyin shu yerga qayting.'
+                    : 'Juftlangan qurilma yo\'q. Avval telefon sozlamalarida Bluetooth orqali printerni ulang (juftlang), keyin shu yerga qayting.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: kGray),
+                style: const TextStyle(color: kGray),
               ),
             ),
           for (final d in list)

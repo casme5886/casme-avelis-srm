@@ -1,9 +1,12 @@
+import 'dart:io' show Platform;
+
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 
 import '../models.dart';
 import 'app_state.dart';
+import 'win_print.dart';
 
 class PrinterDevice {
   final String name;
@@ -16,11 +19,16 @@ class ReceiptPrinter {
   ReceiptPrinter._();
   static final ReceiptPrinter I = ReceiptPrinter._();
 
+  bool get isWindows => Platform.isWindows;
+
   Future<void> ensurePermissions() async {
+    if (!Platform.isAndroid) return;
     await [Permission.bluetoothConnect, Permission.bluetoothScan, Permission.location].request();
   }
 
   Future<List<PrinterDevice>> paired() async {
+    // Windows: o'rnatilgan printerlar (USB/Bluetooth/tarmoq) — "mac" o'rnida printer nomi.
+    if (isWindows) return windowsPrinters().map((n) => PrinterDevice(n, n)).toList();
     await ensurePermissions();
     final list = await PrintBluetoothThermal.pairedBluetooths;
     return list.map((b) => PrinterDevice(b.name, b.macAdress)).toList();
@@ -36,6 +44,10 @@ class ReceiptPrinter {
   Future<void> printBytes(List<int> bytes) async {
     final mac = AppState.I.printerMac;
     if (mac == null) throw Exception('Printer tanlanmagan (Sozlamalar → Printer)');
+    if (isWindows) {
+      windowsPrintRaw(mac, bytes);
+      return;
+    }
     await ensurePermissions();
     if (!await _connect(mac)) throw Exception('Printerga ulanib bo\'lmadi');
     final ok = await PrintBluetoothThermal.writeBytes(bytes);

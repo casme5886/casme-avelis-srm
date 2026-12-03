@@ -17,6 +17,10 @@ import {
   Phone,
   ChevronDown,
   Layers,
+  Smartphone,
+  Monitor,
+  Apple,
+  Download,
 } from 'lucide-react';
 import { submitLeadAction } from '@/lib/actions/leads';
 import { PLANS, EXTRA_STORE_PRICE, TRIAL_DAYS, YEARLY_PAID_MONTHS } from '@/lib/tenant/plans';
@@ -356,6 +360,7 @@ export function Landing({ supportPhone, supportTelegram }: { supportPhone: strin
           <nav className="hidden items-center gap-7 text-[15px] text-[#55557A] md:flex">
             <a href="#imkoniyatlar" className="hover:text-[#15153A]">Imkoniyatlar</a>
             <a href="#bot" className="hover:text-[#15153A]">Telegram bot</a>
+            <a href="#ilovalar" className="hover:text-[#15153A]">Ilovalar</a>
             <a href="#tariflar" className="hover:text-[#15153A]">Tariflar</a>
             <a href="#savollar" className="hover:text-[#15153A]">Savollar</a>
           </nav>
@@ -548,6 +553,54 @@ export function Landing({ supportPhone, supportTelegram }: { supportPhone: strin
             </li>
           ))}
         </ol>
+      </section>
+
+      {/* Ilovalar — kassa dasturini yuklab olish */}
+      <section id="ilovalar" className="mx-auto max-w-6xl scroll-mt-20 px-5 pb-24">
+        <h2 className="text-[34px] font-extrabold leading-[1.1] tracking-[-0.02em] sm:text-[44px]">Kassa ilovasini yuklab oling</h2>
+        <p className="mt-4 max-w-[36rem] text-[17px] leading-[1.6] text-[#55557A]">
+          Merko Kassa internet bo&apos;lmasa ham sotadi: sotuvlar qurilmada saqlanadi va internet qaytganda o&apos;zi yuboriladi. Chek printeriga to&apos;g&apos;ridan-to&apos;g&apos;ri chiqaradi.
+        </p>
+        <div className="mt-12 grid gap-5 md:grid-cols-3">
+          {[
+            {
+              icon: <Smartphone size={26} />,
+              title: 'Android',
+              text: "Telefon va planshet uchun. Kamera bilan shtrix-kod o'qiydi, Bluetooth chek printeri (58 va 80 mm) bilan ishlaydi.",
+              href: '/download/kassa',
+              cta: 'APK yuklab olish',
+            },
+            {
+              icon: <Monitor size={26} />,
+              title: 'Windows',
+              text: "Kompyuter uchun dastur. USB shtrix-kod skaneri va kompyuterga o'rnatilgan istalgan chek printeri bilan ishlaydi.",
+              href: '/download/windows',
+              cta: 'Dasturni yuklab olish',
+            },
+            {
+              icon: <Apple size={26} />,
+              title: 'iPhone va iPad',
+              text: "iOS ilovasi tayyorlanmoqda. Hozircha iPhone'da Merko'dan brauzer orqali foydalanish mumkin.",
+              href: null,
+              cta: 'Tez orada',
+            },
+          ].map((a) => (
+            <div key={a.title} className="flex flex-col rounded-[24px] border border-[#15153A]/[0.08] bg-white p-7">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E9E8FB] text-[#4745DB]">{a.icon}</span>
+              <p className="mt-5 text-[22px] font-bold">{a.title}</p>
+              <p className="mt-2 flex-1 text-[15px] leading-[1.6] text-[#55557A]">{a.text}</p>
+              {a.href ? (
+                <a href={a.href} className="mt-6 flex h-12 items-center justify-center gap-2 rounded-full bg-[#4745DB] text-[16px] font-semibold text-white hover:bg-[#3a38c4]">
+                  <Download size={18} /> {a.cta}
+                </a>
+              ) : (
+                <span aria-disabled="true" className="mt-6 flex h-12 items-center justify-center rounded-full bg-[#15153A]/[0.06] text-[16px] font-semibold text-[#55557A]">
+                  {a.cta}
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
       </section>
 
       {/* Tariflar — cheklar ko'rinishida */}

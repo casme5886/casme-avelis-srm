@@ -3,6 +3,7 @@ name: Merko Kassa APK
 # "Merko Kassa" (Flutter) — internetsiz ishlaydigan kassa ilovasi.
 # APK imzolanib Releases'ga "merko-kassa.apk" nomi bilan joylanadi:
 # https://github.com/casme5886/casme-avelis-srm/releases/download/kassa-latest/merko-kassa.apk
+# Windows o'rnatuvchisi esa "kassa-win-latest" tegida: MerkoKassa-Setup.exe
 on:
   workflow_dispatch:
   push:
@@ -83,6 +84,76 @@ jobs:
             echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             echo '```'
             tail -n 120 build.log 2>/dev/null || echo "build.log yo'q (oldingi qadamda xato)"
+            echo '```'
+          } > ../log.md
+          N=$(gh issue list --label kassa-build --state open --json number -q '.[0].number' 2>/dev/null || true)
+          if [ -z "$N" ]; then
+            gh label create kassa-build --color D93F0B 2>/dev/null || true
+            gh issue create --title "Merko Kassa build xatosi" --label kassa-build --body-file ../log.md
+          else
+            gh issue comment "$N" --body-file ../log.md
+          fi
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: kassa_app
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+          cache: true
+
+      - name: Windows loyihasini yaratish
+        run: |
+          set -o pipefail
+          { flutter create --platforms=windows --org uz.merko --project-name merko_kassa . && python tool/patch_windows.py; } 2>&1 | tee -a build.log
+
+      - name: Paketlar va ikonka
+        run: |
+          set -o pipefail
+          { flutter pub get && dart run flutter_launcher_icons -f icons_windows.yaml; } 2>&1 | tee -a build.log
+
+      - name: Dasturni yig'ish
+        run: |
+          set -o pipefail
+          flutter build windows --release --build-number=${{ github.run_number }} --build-name=1.0.${{ github.run_number }} 2>&1 | tee -a build.log
+          # Toza Windows'da ham ishlashi uchun Visual C++ kutubxonalarini qo'shamiz
+          for f in msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do
+            cp "/c/Windows/System32/$f" build/windows/x64/runner/Release/ || true
+          done
+
+      - name: O'rnatuvchi (Setup.exe)
+        run: |
+          set -o pipefail
+          ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          if [ ! -f "$ISCC" ]; then choco install innosetup -y --no-progress 2>&1 | tail -3; fi
+          "$ISCC" //DAppVer=1.0.${{ github.run_number }} "//O$GITHUB_WORKSPACE" tool/installer.iss 2>&1 | tee -a build.log
+          ls -la "$GITHUB_WORKSPACE/MerkoKassa-Setup.exe"
+
+      - name: Release'ga joylash
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: kassa-win-latest
+          name: Merko Kassa — Windows (oxirgi versiya)
+          body: "Merko Kassa Windows uchun. Versiya 1.0.${{ github.run_number }}"
+          make_latest: false
+          files: MerkoKassa-Setup.exe
+
+      - name: Xato bo'lsa — jurnalni issue'ga yozish
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Windows run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo '```'
+            tail -n 120 build.log 2>/dev/null || echo "build.log yo'q"
             echo '```'
           } > ../log.md
           N=$(gh issue list --label kassa-build --state open --json number -q '.[0].number' 2>/dev/null || true)

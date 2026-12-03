@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 
 import '../models.dart';
@@ -17,6 +19,9 @@ class PosScreen extends StatefulWidget {
 
 class _PosScreenState extends State<PosScreen> {
   final _q = TextEditingController();
+  final _qFocus = FocusNode();
+  // Kompyuterda kamera skaneri yo'q — USB skaner qidiruv maydoniga yozadi.
+  final bool _desktop = Platform.isWindows;
   final List<CartLine> _cart = [];
   List<Product> _found = [];
   final _tick = ValueNotifier<int>(0);
@@ -184,8 +189,13 @@ class _PosScreenState extends State<PosScreen> {
           Expanded(
             child: TextField(
               controller: _q,
+              focusNode: _qFocus,
+              autofocus: _desktop,
               onChanged: _search,
-              onSubmitted: _search,
+              onSubmitted: (v) {
+                _search(v);
+                if (_desktop) _qFocus.requestFocus();
+              },
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 hintText: 'Nomi, SKU yoki shtrix-kod',
@@ -203,7 +213,8 @@ class _PosScreenState extends State<PosScreen> {
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          if (!_desktop) const SizedBox(width: 10),
+          if (!_desktop)
           SizedBox(
             height: 54,
             width: 54,
