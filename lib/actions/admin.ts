@@ -682,3 +682,49 @@ export async function getStorePageUrlAction(): Promise<string | null> {
   const tenant = await getTenantById(user.tenantId);
   return tenant?.slug ? `${appUrl().replace(/\/$/, '')}/s/${tenant.slug}` : null;
 }
+
+// =====================================================================
+// ONLAYN DO'KON: mahsulotni katalogda ko'rsatish/yashirish
+// =====================================================================
+export async function listOnlineProductsAction(input: { q: string; onlyHidden: boolean; offset: number }) {
+  await requireRole(['admin']);
+  const supabase = await createClient();
+  let query = supabase
+    .from('products')
+    .select('id, sku, name_i18n, sale_price, online_hidden', { count: 'exact' })
+    .is('deleted_at', null)
+    .eq('is_variant_parent', false)
+    .order('online_hidden', { ascending: false })
+    .order('created_at', { ascending: false })
+    .range(Math.max(0, input.offset), Math.max(0, input.offset) + 49);
+  const q = (input.q ?? '').trim().replace(/[%,()]/g, ' ').slice(0, 60);
+  if (q) query = query.or(`sku.ilike.%${q}%,name_i18n->>uz.ilike.%${q}%`);
+  if (input.onlyHidden) query = query.eq('online_hidden', true);
+  const { data, count } = await query;
+  const { count: hiddenCount } = await supabase
+    .from('products')
+    .select('id', { count: 'exact', head: true })
+    .is('deleted_at', null)
+    .eq('online_hidden', true);
+  return {
+    rows: ((data ?? []) as any[]).map((p) => ({
+      id: p.id as string,
+      sku: p.sku as string,
+      name: (p.name_i18n?.uz as string) ?? '—',
+      price: Number(p.sale_price),
+      hidden: !!p.online_hidden,
+    })),
+    total: count ?? 0,
+    hiddenCount: hiddenCount ?? 0,
+  };
+}
+
+export async function setProductsOnlineHiddenAction(ids: string[], hidden: boolean): Promise<{ ok: true } | { error: string }> {
+  await requireRole(['admin']);
+  const clean = (ids ?? []).filter((x) => /^[0-9a-f-]{36}$/.test(x)).slice(0, 200);
+  if (!clean.length) return { ok: true };
+  const supabase = await createClient();
+  const { error } = await supabase.from('products').update({ online_hidden: hidden } as any).in('id', clean);
+  if (error) return { error: error.message };
+  return { ok: true };
+}

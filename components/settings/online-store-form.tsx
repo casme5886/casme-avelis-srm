@@ -47,7 +47,7 @@ export function OnlineStoreForm({
       <section className="overflow-hidden rounded-[28px] bg-surface">
         <div className="flex items-center justify-between gap-4 p-5">
           <span>
-            <span className="block text-[18px] font-bold text-ink">{t('co_catalog_show')}</span>
+            <span className="block text-[20px] font-bold text-ink">{t('os_switch')}</span>
             <span className="mt-1 block text-[13px] leading-snug text-warm-gray">{t('co_catalog_hint')}</span>
           </span>
           <button

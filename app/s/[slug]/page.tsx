@@ -1,38 +1,34 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { type LucideIcon, Camera, Globe, MapPin, MessageCircle, Phone, PlayCircle, Send, ShoppingBag, Store, ThumbsUp, Link2, Music2 } from 'lucide-react';
-import { createAdminClient } from '@/lib/supabase/admin';
-import { STORE_PLATFORMS, type StoreLink } from '@/lib/store-page/platforms';
+import {
+  type LucideIcon,
+  Camera,
+  ChevronRight,
+  Clock,
+  Globe,
+  ImageOff,
+  Link2,
+  MapPin,
+  MessageCircle,
+  Music2,
+  Phone,
+  PlayCircle,
+  Search,
+  Send,
+  ShoppingBag,
+  Store,
+  ThumbsUp,
+} from 'lucide-react';
+import { STORE_PLATFORMS } from '@/lib/store-page/platforms';
+import { storeBySlug, storeCatalog } from '@/lib/store-page/public';
 
 export const dynamic = 'force-dynamic';
 
-type Data = { name: string; logo: string | null; bio: string | null; address: string | null; phone: string | null; links: StoreLink[] };
-
-async function load(slug: string): Promise<Data | null> {
-  if (!/^[a-z0-9-]{1,63}$/.test(slug)) return null;
-  const admin = createAdminClient();
-  const { data: tenant } = await admin.from('tenants').select('id, name, status, is_demo').eq('slug', slug).maybeSingle();
-  if (!tenant || (tenant as any).status !== 'active' || slug === 'system') return null;
-  const { data: cs } = await admin
-    .from('company_settings')
-    .select('company_name, company_logo_url, company_address, company_phone, store_bio, store_links')
-    .eq('tenant_id', (tenant as any).id)
-    .maybeSingle();
-  const c = (cs ?? {}) as any;
-  return {
-    name: c.company_name || (tenant as any).name,
-    logo: c.company_logo_url ?? null,
-    bio: c.store_bio ?? null,
-    address: c.company_address ?? null,
-    phone: c.company_phone ?? null,
-    links: Array.isArray(c.store_links) ? (c.store_links as StoreLink[]) : [],
-  };
-}
-
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const d = await load(slug);
-  return { title: d?.name ?? 'Merko', description: d?.bio ?? undefined, robots: { index: false } };
+  const d = await storeBySlug(slug);
+  return { title: d?.name ?? 'Merko', description: d?.bio ?? undefined };
 }
 
 const ICON: Record<string, LucideIcon> = {
@@ -49,62 +45,157 @@ const ICON: Record<string, LucideIcon> = {
   location: MapPin,
   other: Link2,
 };
+const fmt = (n: number) => Math.round(n).toLocaleString('ru-RU');
+const PER_PAGE = 40;
 
-export default async function StorePublicPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function StorePublicPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ q?: string; n?: string }>;
+}) {
   const { slug } = await params;
-  const d = await load(slug);
+  const sp = await searchParams;
+  const d = await storeBySlug(slug);
   if (!d) notFound();
 
-  const links = [...d.links];
-  if (d.phone && !links.some((l) => l.platform === 'phone')) {
-    const digits = d.phone.replace(/\D/g, '');
-    if (digits.length >= 9) links.push({ platform: 'phone', url: `tel:+${digits}`, label: d.phone });
-  }
+  const q = (sp.q ?? '').slice(0, 60);
+  const shown = Math.min(Math.max(Number(sp.n) || PER_PAGE, PER_PAGE), 400);
+  const catalog = d.online ? await storeCatalog(d.tenantId, q, 0, shown) : null;
+  const tel = d.phone && d.phone.replace(/\D/g, '').length >= 9 ? `tel:+${d.phone.replace(/\D/g, '')}` : null;
+  const links = d.links.filter((l) => !(l.platform === 'phone' && tel));
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-[#ECEBFF] via-[#F6F5FF] to-white px-5 pb-12 pt-14 text-slate-900">
-      <div className="mx-auto flex max-w-md flex-col items-center text-center">
-        <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-white shadow-[0_8px_30px_rgba(71,69,219,0.18)] ring-4 ring-white">
-          {d.logo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={d.logo} alt={d.name} className="h-full w-full object-contain p-2" />
-          ) : (
-            <Store size={44} className="text-[#4745DB]" />
-          )}
+    <main className="min-h-screen bg-gradient-to-b from-[#ECEBFF] via-[#F6F5FF] to-white px-4 pb-12 pt-10 text-slate-900">
+      <div className="mx-auto max-w-2xl">
+        <div className="mb-4 flex justify-end">
+          <Link href="/s" className="flex items-center gap-1.5 rounded-full bg-white/80 px-4 py-2 text-[14px] font-semibold text-[#4745DB] shadow-sm">
+            <Store size={16} /> Boshqa do&apos;konlar
+          </Link>
         </div>
-        <h1 className="mt-5 text-[28px] font-bold tracking-tight">{d.name}</h1>
-        {d.bio && <p className="mt-2 max-w-sm whitespace-pre-line text-[16px] leading-relaxed text-slate-600">{d.bio}</p>}
 
-        <div className="mt-8 w-full space-y-3.5">
-          {links.map((l, i) => {
-            const Icon = ICON[l.platform] ?? Link2;
-            const title = l.label || STORE_PLATFORMS.find((p) => p.id === l.platform)?.name || l.url;
-            return (
+        <div className="flex flex-col items-center text-center">
+          <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-white shadow-[0_8px_30px_rgba(71,69,219,0.18)] ring-4 ring-white">
+            {d.logo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={d.logo} alt={d.name} className="h-full w-full object-contain p-2" />
+            ) : (
+              <Store size={44} className="text-[#4745DB]" />
+            )}
+          </div>
+          <h1 className="mt-5 text-[28px] font-bold tracking-tight">{d.name}</h1>
+          {d.bio && <p className="mt-2 max-w-sm whitespace-pre-line text-[16px] leading-relaxed text-slate-600">{d.bio}</p>}
+        </div>
+
+        {/* Ma'lumot: manzil, telefon, ish vaqti */}
+        {(d.address || d.mapUrl || tel || d.hours) && (
+          <div className="mx-auto mt-6 max-w-md space-y-2">
+            {(d.address || d.mapUrl) && (
               <a
-                key={i}
-                href={l.url}
-                target={l.url.startsWith('tel:') ? undefined : '_blank'}
+                href={d.mapUrl || `https://yandex.uz/maps/?text=${encodeURIComponent(d.address ?? '')}`}
+                target="_blank"
                 rel="noopener noreferrer"
-                className="relative flex h-16 w-full items-center justify-center rounded-full border border-[#4745DB]/15 bg-white px-16 text-[16px] font-semibold shadow-[0_2px_10px_rgba(0,0,0,0.04)] transition-transform active:scale-[0.98]"
+                className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 text-[15px] shadow-sm"
               >
-                <span className="absolute left-2.5 flex h-11 w-11 items-center justify-center rounded-full bg-[#4745DB]/[0.08] text-[#4745DB]">
-                  <Icon size={21} />
-                </span>
-                <span className="truncate">{title}</span>
+                <MapPin size={19} className="shrink-0 text-[#4745DB]" />
+                <span className="flex-1">{d.address || "Xaritada ko'rish"}</span>
+                <ChevronRight size={18} className="text-slate-400" />
               </a>
-            );
-          })}
-          {links.length === 0 && <p className="text-[15px] text-slate-400">Havolalar hali qo&apos;shilmagan</p>}
-        </div>
-
-        {d.address && (
-          <p className="mt-8 flex items-center gap-1.5 text-[14px] text-slate-500">
-            <MapPin size={15} /> {d.address}
-          </p>
+            )}
+            {tel && (
+              <a href={tel} className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 text-[15px] shadow-sm">
+                <Phone size={19} className="shrink-0 text-[#4745DB]" />
+                <span className="flex-1">{d.phone}</span>
+              </a>
+            )}
+            {d.hours && (
+              <div className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 text-[15px] shadow-sm">
+                <Clock size={19} className="shrink-0 text-[#4745DB]" />
+                <span className="flex-1">{d.hours}</span>
+              </div>
+            )}
+          </div>
         )}
-        <a href="https://merko.uz" className="mt-10 text-[12px] text-slate-400">
-          Merko
-        </a>
+
+        {/* Ijtimoiy tarmoqlar */}
+        {links.length > 0 && (
+          <div className="mx-auto mt-6 max-w-md space-y-3">
+            {links.map((l, i) => {
+              const Icon = ICON[l.platform] ?? Link2;
+              const title = l.label || STORE_PLATFORMS.find((p) => p.id === l.platform)?.name || l.url;
+              return (
+                <a
+                  key={i}
+                  href={l.url}
+                  target={l.url.startsWith('tel:') ? undefined : '_blank'}
+                  rel="noopener noreferrer"
+                  className="relative flex h-14 w-full items-center justify-center rounded-full border border-[#4745DB]/15 bg-white px-16 text-[16px] font-semibold shadow-[0_2px_10px_rgba(0,0,0,0.04)] active:scale-[0.98]"
+                >
+                  <span className="absolute left-2 flex h-10 w-10 items-center justify-center rounded-full bg-[#4745DB]/[0.08] text-[#4745DB]">
+                    <Icon size={20} />
+                  </span>
+                  <span className="truncate">{title}</span>
+                </a>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Onlayn do'kon: mavjud mahsulotlar */}
+        {catalog && (
+          <section className="mt-10">
+            <h2 className="mb-3 text-[22px] font-bold">Mahsulotlar</h2>
+            <form className="relative mb-4">
+              <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                name="q"
+                defaultValue={q}
+                placeholder="Mahsulot qidirish"
+                className="h-12 w-full rounded-2xl bg-white pl-11 pr-4 text-[16px] shadow-sm outline-none"
+              />
+            </form>
+            {catalog.products.length === 0 ? (
+              <p className="rounded-2xl bg-white p-6 text-center text-slate-400 shadow-sm">Mahsulot topilmadi</p>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {catalog.products.map((p) => (
+                  <div key={p.id} className="overflow-hidden rounded-[20px] bg-white shadow-sm">
+                    <div className="aspect-square w-full bg-slate-100">
+                      {p.image ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={p.image} alt={p.name} loading="lazy" className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-slate-300">
+                          <ImageOff size={26} />
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-3">
+                      <p className="line-clamp-2 min-h-[2.5rem] text-[14px] font-medium leading-snug">{p.name}</p>
+                      <p className="mt-1 text-[16px] font-bold text-[#4745DB]">{fmt(p.price)} so&apos;m</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {catalog.hasMore && (
+              <Link
+                href={`/s/${slug}?${new URLSearchParams({ ...(q ? { q } : {}), n: String(shown + PER_PAGE) }).toString()}`}
+                scroll={false}
+                className="mt-4 flex h-12 w-full items-center justify-center rounded-2xl bg-white text-[16px] font-semibold text-[#4745DB] shadow-sm"
+              >
+                Yana ko&apos;rsatish
+              </Link>
+            )}
+          </section>
+        )}
+
+        <div className="mt-10 text-center">
+          <a href="https://merko.uz" className="text-[12px] text-slate-400">
+            Merko
+          </a>
+        </div>
       </div>
     </main>
   );

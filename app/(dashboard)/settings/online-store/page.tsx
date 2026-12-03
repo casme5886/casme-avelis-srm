@@ -6,6 +6,7 @@ import { AdminOnlyCard } from '@/components/settings/admin-only-card';
 import { SettingsSectionPage } from '@/components/settings/settings-section-page';
 import { OnlineStoreForm } from '@/components/settings/online-store-form';
 import { StorePageEditor } from '@/components/settings/store-page-editor';
+import { OnlineProductsManager } from '@/components/settings/online-products-manager';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,6 +32,7 @@ export default async function OnlineStorePage() {
           productCount: countRes.count ?? 0,
         }}
       />
+      <OnlineProductsManager />
       <StorePageEditor
         url={storeUrl}
         initialBio={raw.store_bio ?? ''}

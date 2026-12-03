@@ -47,83 +47,24 @@ export async function tgCustomerReceiptAction(initData: string, orderId: string)
 }
 
 // =====================================================================
-// MERKO DO'KONLARI KATALOGI (mijoz mini-ilovasi)
-// Faqat "Merko katalogida ko'rsatish" yoqilgan, faol do'konlar.
+// MERKO DO'KONLARI KATALOGI (mijoz mini-ilovasi) — faqat onlayn do'koni yoqilganlar.
 // =====================================================================
+export type { PublicStore, PublicProduct } from '@/lib/store-page/public';
 
-export type PublicStore = {
-  slug: string;
-  name: string;
-  logo: string | null;
-  address: string | null;
-  phone: string | null;
-  hours: string | null;
-  mapUrl: string | null;
-};
-
-async function publicStores(): Promise<(PublicStore & { tenantId: string })[]> {
-  const db = createAdminClient();
-  const { data: tenants } = await db.from('tenants').select('id, slug, name, status, is_demo').eq('status', 'active');
-  const list = ((tenants ?? []) as any[]).filter((t) => t.slug !== 'system' && !t.is_demo);
-  if (!list.length) return [];
-  const { data: cs } = await db
-    .from('company_settings')
-    .select('tenant_id, company_name, company_logo_url, company_address, company_phone, working_hours, map_url, catalog_public')
-    .in('tenant_id', list.map((t) => t.id));
-  const byTenant = new Map(((cs ?? []) as any[]).map((c) => [c.tenant_id, c]));
-  return list
-    .map((t) => {
-      const c = byTenant.get(t.id) ?? {};
-      return {
-        tenantId: t.id as string,
-        slug: t.slug as string,
-        name: (c.company_name as string) || (t.name as string),
-        logo: (c.company_logo_url as string) ?? null,
-        address: (c.company_address as string) ?? null,
-        phone: (c.company_phone as string) ?? null,
-        hours: (c.working_hours as string) ?? null,
-        mapUrl: (c.map_url as string) ?? null,
-        visible: c.catalog_public !== false,
-      };
-    })
-    .filter((s) => s.visible)
-    .map(({ visible: _v, ...s }) => s)
-    .sort((a, b) => a.name.localeCompare(b.name));
+export async function tgStoresAction(initData: string) {
+  if (!verifyInitData(initData)) return { stores: [] as import('@/lib/store-page/public').PublicStore[], error: "Telegram ma'lumoti tasdiqlanmadi" };
+  const { onlineStores } = await import('@/lib/store-page/public');
+  return { stores: await onlineStores() };
 }
 
-export async function tgStoresAction(initData: string): Promise<{ stores: PublicStore[]; error?: string }> {
-  if (!verifyInitData(initData)) return { stores: [], error: "Telegram ma'lumoti tasdiqlanmadi" };
-  const stores = await publicStores();
-  return { stores: stores.map(({ tenantId: _t, ...s }) => s) };
-}
-
-export type PublicProduct = { id: string; name: string; price: number; qty: number; image: string | null; category: string | null };
-
-export async function tgStoreCatalogAction(
-  initData: string,
-  slug: string,
-  q: string,
-  offset: number
-): Promise<{ store: PublicStore | null; products: PublicProduct[]; hasMore: boolean }> {
-  if (!verifyInitData(initData)) return { store: null, products: [], hasMore: false };
-  const store = (await publicStores()).find((s) => s.slug === slug);
-  if (!store) return { store: null, products: [], hasMore: false };
-  const LIMIT = 40;
-  const { getR2PublicUrl } = await import('@/lib/utils/r2-client');
-  const { data } = await createAdminClient().rpc('public_store_catalog' as any, {
-    p_tenant: store.tenantId,
-    p_q: (q ?? '').trim().slice(0, 60),
-    p_limit: LIMIT + 1,
-    p_offset: Math.max(0, offset | 0),
-  } as any);
-  const rows = ((data ?? []) as any[]).map((r) => ({
-    id: r.id as string,
-    name: r.name as string,
-    price: Number(r.price),
-    qty: Number(r.qty),
-    image: r.image ? getR2PublicUrl(r.image as string) : null,
-    category: (r.category as string) ?? null,
-  }));
-  const { tenantId: _t, ...pub } = store;
-  return { store: pub, products: rows.slice(0, LIMIT), hasMore: rows.length > LIMIT };
+export async function tgStoreCatalogAction(initData: string, slug: string, q: string, offset: number) {
+  type P = import('@/lib/store-page/public').PublicProduct;
+  type S = import('@/lib/store-page/public').PublicStore;
+  if (!verifyInitData(initData)) return { store: null as S | null, products: [] as P[], hasMore: false };
+  const { storeBySlug, storeCatalog } = await import('@/lib/store-page/public');
+  const row = await storeBySlug(slug);
+  if (!row || !row.online) return { store: null as S | null, products: [] as P[], hasMore: false };
+  const { tenantId, ...store } = row;
+  const { products, hasMore } = await storeCatalog(tenantId, q, offset);
+  return { store: store as S | null, products, hasMore };
 }
