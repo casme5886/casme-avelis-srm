@@ -8,6 +8,8 @@ import { MerkoLogo } from '@/components/brand/merko-logo';
 import { useTranslation } from '@/lib/i18n/language-context';
 
 const HOME = ['/', '/dashboard'];
+// Pastki menyudagi asosiy bo'limlar — ularda "orqaga" tugmasi kerak emas.
+const ROOT_TABS = ['/products', '/pos', '/transactions', '/menu'];
 
 /**
  * Telefonda topbar'ning chap qismi (Billz uslubi):
@@ -73,6 +75,7 @@ export function MobileTopbarStart() {
 
   return (
     <div className="flex min-w-0 items-center sm:hidden">
+      {!ROOT_TABS.includes(pathname) && (
       <button
         type="button"
         onClick={goBack}
@@ -81,6 +84,7 @@ export function MobileTopbarStart() {
       >
         <ChevronLeft size={34} strokeWidth={2.4} />
       </button>
+      )}
       {title && <span className="truncate text-[26px] font-bold leading-tight tracking-tight text-ink">{title}</span>}
     </div>
   );
