@@ -24,7 +24,7 @@ export type PublicStore = {
 
 export type PublicProduct = { id: string; name: string; price: number; qty: number; image: string | null; category: string | null };
 
-type Row = PublicStore & { tenantId: string };
+type Row = PublicStore & { tenantId: string; pageEnabled: boolean };
 
 /** Barcha faol do'konlar (onlayn yoqilgan/yoqilmaganidan qat'i nazar). */
 export async function loadStores(): Promise<Row[]> {
@@ -34,7 +34,7 @@ export async function loadStores(): Promise<Row[]> {
   if (!list.length) return [];
   const { data: cs } = await db
     .from('company_settings')
-    .select('tenant_id, company_name, company_logo_url, company_address, company_phone, working_hours, map_url, catalog_public, store_bio, store_links, geo_lat, geo_lng, working_schedule')
+    .select('tenant_id, company_name, company_logo_url, company_address, company_phone, working_hours, map_url, catalog_public, store_bio, store_links, geo_lat, geo_lng, working_schedule, store_page_enabled')
     .in('tenant_id', list.map((t) => t.id));
   const byTenant = new Map(((cs ?? []) as any[]).map((c) => [c.tenant_id, c]));
   return list
@@ -56,6 +56,7 @@ export async function loadStores(): Promise<Row[]> {
         bio: (c.store_bio as string) ?? null,
         links: Array.isArray(c.store_links) ? c.store_links : [],
         online: c.catalog_public !== false,
+        pageEnabled: c.store_page_enabled !== false,
         ...(() => {
           if (c.geo_lat != null && c.geo_lng != null) return { lat: Number(c.geo_lat), lng: Number(c.geo_lng) };
           const g = coordsFromMapUrl(c.map_url);
@@ -67,7 +68,7 @@ export async function loadStores(): Promise<Row[]> {
 }
 
 export async function onlineStores(): Promise<PublicStore[]> {
-  return (await loadStores()).filter((s) => s.online).map(({ tenantId: _t, ...s }) => s);
+  return (await loadStores()).filter((s) => s.online).map(({ tenantId: _t, pageEnabled: _p, ...s }) => s);
 }
 
 export async function storeBySlug(slug: string): Promise<Row | null> {

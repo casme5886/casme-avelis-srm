@@ -11,7 +11,7 @@ export default async function ReceiptSettingsPage() {
   if (!user) redirect('/login');
   if (user.role !== 'admin') return <AdminOnlyCard />;
   const raw = (await getCompanySettingsAction()) as Record<string, unknown>;
-  const storeUrl = await getStorePageUrlAction().catch(() => null);
+  const storeUrl = await getStorePageUrlAction({ ignoreEnabled: true }).catch(() => null);
   const settings = Object.fromEntries(
     Object.entries(raw).filter(([k]) => k !== 'telegram_bot_token' && k !== 'sms_provider_config')
   ) as any;
@@ -19,6 +19,7 @@ export default async function ReceiptSettingsPage() {
     <SettingsSectionPage titleKey="set_receipt">
       <StorePageEditor
         url={storeUrl}
+        initialEnabled={raw.store_page_enabled !== false}
         initialBio={(raw.store_bio as string) ?? ''}
         initialLinks={Array.isArray(raw.store_links) ? (raw.store_links as any) : []}
       />

@@ -684,13 +684,30 @@ export async function updateStorePageAction(input: {
 }
 
 /** Joriy do'konning ommaviy sahifa manzili (chekdagi QR shu manzilga olib boradi). */
-export async function getStorePageUrlAction(): Promise<string | null> {
+export async function getStorePageUrlAction(opts?: { ignoreEnabled?: boolean }): Promise<string | null> {
   const user = await requireRole(['admin', 'menejer', 'omborchi', 'kassir', 'operator']);
   if (!user.tenantId) return null;
   const { getTenantById } = await import('@/lib/tenant/server');
   const { appUrl } = await import('@/lib/config/app-url');
   const tenant = await getTenantById(user.tenantId);
-  return tenant?.slug ? `${appUrl().replace(/\/$/, '')}/s/${tenant.slug}` : null;
+  if (!tenant?.slug) return null;
+  if (opts?.ignoreEnabled !== true) {
+    const supabase = await createClient();
+    const { data } = await supabase.from('company_settings').select('store_page_enabled').eq('id', true).maybeSingle();
+    if ((data as any)?.store_page_enabled === false) return null;
+  }
+  return `${appUrl().replace(/\/$/, '')}/s/${tenant.slug}`;
+}
+
+/** Chekdagi QR do'kon sahifasini ochadimi — yoqish/o'chirish. */
+export async function setStorePageEnabledAction(enabled: boolean): Promise<{ ok: true } | { error: string }> {
+  await requireRole(['admin']);
+  const supabase = await createClient();
+  const { error } = await supabase.from('company_settings').update({ store_page_enabled: !!enabled } as any).eq('id', true);
+  if (error) return { error: error.message };
+  revalidatePath('/settings/receipt');
+  revalidatePath('/pos');
+  return { ok: true };
 }
 
 // =====================================================================

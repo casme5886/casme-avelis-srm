@@ -60,7 +60,7 @@ export default async function StorePublicPage({
   const { slug } = await params;
   const sp = await searchParams;
   const d = await storeBySlug(slug);
-  if (!d) notFound();
+  if (!d || (!d.pageEnabled && !d.online)) notFound();
 
   const q = (sp.q ?? '').slice(0, 60);
   const shown = Math.min(Math.max(Number(sp.n) || PER_PAGE, PER_PAGE), 400);
