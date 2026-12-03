@@ -23,7 +23,7 @@ vi.mock('@/lib/supabase/admin', () => ({
         };
       }
       if (table === 'v_low_stock') {
-        return { select: vi.fn(async () => ({ data: [], error: null })) };
+        return { select: vi.fn(() => ({ eq: vi.fn(async () => ({ data: [], error: null })) })) };
       }
       return {
         select: vi.fn().mockReturnThis(),

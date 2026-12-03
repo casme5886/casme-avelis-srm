@@ -10,6 +10,16 @@ import { vi, beforeEach } from 'vitest';
  */
 vi.mock('server-only', () => ({}));
 
+// React `cache` faqat server (RSC) muhitida bor — Node testlarida oddiy o'tkazgich.
+vi.mock('react', async (orig) => {
+  const actual = await orig<typeof import('react')>();
+  return { ...actual, cache: actual.cache ?? (<T,>(fn: T) => fn) };
+});
+
+// Supabase manzili modul yuklanishida o'qiladi — testlar uchun soxta qiymat.
+process.env.NEXT_PUBLIC_SUPABASE_URL ||= 'https://db.example.com';
+process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||= 'test-anon';
+
 // Har bir test uchun environment variable'larni oldindan aniq holatga
 // keltiramiz — testlar orasida "sizib qolish" bo'lmasligi uchun.
 beforeEach(() => {
