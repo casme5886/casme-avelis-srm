@@ -1,11 +1,10 @@
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
-import { getCompanySettingsAction, getStorePageUrlAction } from '@/lib/actions/admin';
+import { getCompanySettingsAction } from '@/lib/actions/admin';
 import { createClient } from '@/lib/supabase/server';
 import { AdminOnlyCard } from '@/components/settings/admin-only-card';
 import { SettingsSectionPage, SectionCard } from '@/components/settings/settings-section-page';
 import { OnlineStoreForm } from '@/components/settings/online-store-form';
-import { StorePageEditor } from '@/components/settings/store-page-editor';
 import { LogoUploadForm } from '@/components/settings/logo-upload-form';
 
 
@@ -16,9 +15,8 @@ export default async function OnlineStorePage() {
   if (!user) redirect('/login');
   if (user.role !== 'admin') return <AdminOnlyCard />;
   const supabase = await createClient();
-  const [raw, storeUrl, countRes] = await Promise.all([
+  const [raw, countRes] = await Promise.all([
     getCompanySettingsAction() as Promise<Record<string, any>>,
-    getStorePageUrlAction().catch(() => null),
     supabase.from('warehouse_stock').select('product_id', { count: 'exact', head: true }).gt('total_quantity', 0),
   ]);
   return (
@@ -39,11 +37,6 @@ export default async function OnlineStorePage() {
           schedule: raw.working_schedule ?? null,
           name: raw.company_name ?? null,
         }}
-      />
-      <StorePageEditor
-        url={storeUrl}
-        initialBio={raw.store_bio ?? ''}
-        initialLinks={Array.isArray(raw.store_links) ? raw.store_links : []}
       />
     </SettingsSectionPage>
   );

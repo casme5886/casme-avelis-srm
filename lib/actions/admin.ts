@@ -679,7 +679,7 @@ export async function updateStorePageAction(input: {
     .update({ store_links: links, store_bio: (input.bio ?? '').trim().slice(0, 200) || null } as any)
     .eq('id', true);
   if (error) return { error: error.message };
-  revalidatePath('/settings/online-store');
+  revalidatePath('/settings/receipt');
   return { ok: true };
 }
 
