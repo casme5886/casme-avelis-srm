@@ -82,7 +82,7 @@ export default async function StorePublicPage({
           <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-white shadow-[0_8px_30px_rgba(71,69,219,0.18)] ring-4 ring-white">
             {d.logo ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={d.logo} alt={d.name} className="h-full w-full object-contain p-2" />
+              <img src={d.logo} alt={d.name} className="h-full w-full bg-white object-cover" />
             ) : (
               <Store size={44} className="text-[#4745DB]" />
             )}

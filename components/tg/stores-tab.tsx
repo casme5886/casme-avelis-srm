@@ -16,7 +16,7 @@ function Logo({ src, size = 56 }: { src: string | null; size?: number }) {
     <span className="flex shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-rose/[0.08] text-rose" style={{ width: size, height: size }}>
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" className="h-full w-full object-contain p-1.5" />
+        <img src={src} alt="" className="h-full w-full bg-white object-cover" />
       ) : (
         <Store size={size * 0.42} />
       )}
@@ -98,7 +98,7 @@ export function StoresTab({ initData }: { initData: () => string }) {
               <div className="flex aspect-[4/3] w-full items-center justify-center bg-gradient-to-br from-rose/[0.10] to-rose/[0.03]">
                 {s.logo ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={s.logo} alt={s.name} className="h-full w-full object-contain p-4" />
+                  <img src={s.logo} alt={s.name} className="h-full w-full bg-white object-cover" />
                 ) : (
                   <span className="text-[40px] font-bold uppercase tracking-tight text-rose/70">{initials(s.name)}</span>
                 )}

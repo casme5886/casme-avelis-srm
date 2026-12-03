@@ -28,7 +28,7 @@ export default async function StoresDirectoryPage({ searchParams }: { searchPara
               <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#4745DB]/[0.08] text-[#4745DB]">
                 {st.logo ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={st.logo} alt="" className="h-full w-full object-contain p-1.5" />
+                  <img src={st.logo} alt="" className="h-full w-full bg-white object-cover" />
                 ) : (
                   <Store size={24} />
                 )}

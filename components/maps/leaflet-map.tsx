@@ -23,7 +23,7 @@ function pinHtml(logo: string | null | undefined, title: string) {
       .join('') || '•'
   );
   const inner = logo
-    ? `<img src="${esc(logo)}" alt="" style="width:100%;height:100%;object-fit:contain;padding:5px;box-sizing:border-box" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'${initials}',style:'font:700 16px system-ui;color:#4745DB'}))" />`
+    ? `<img src="${esc(logo)}" alt="" style="width:100%;height:100%;object-fit:cover" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'${initials}',style:'font:700 16px system-ui;color:#4745DB'}))" />`
     : `<span style="font:700 16px/1 system-ui,-apple-system,sans-serif;color:#4745DB">${initials}</span>`;
   return `<div style="position:relative;width:56px;height:76px;display:flex;flex-direction:column;align-items:center">
     <div style="width:52px;height:52px;border-radius:999px;background:#fff;border:3px solid #4745DB;box-shadow:0 6px 16px rgba(71,69,219,.35),0 2px 4px rgba(0,0,0,.15);overflow:hidden;display:flex;align-items:center;justify-content:center;box-sizing:border-box">${inner}</div>
