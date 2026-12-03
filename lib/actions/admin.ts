@@ -701,14 +701,14 @@ export async function listOnlineProductsAction(input: { q: string; onlyHidden: b
   const supabase = await createClient();
   let query = supabase
     .from('products')
-    .select('id, sku, name_i18n, sale_price, online_hidden', { count: 'exact' })
+    .select('id, sku, barcode, name_i18n, sale_price, online_hidden', { count: 'exact' })
     .is('deleted_at', null)
     .eq('is_variant_parent', false)
     .order('online_hidden', { ascending: false })
     .order('created_at', { ascending: false })
     .range(Math.max(0, input.offset), Math.max(0, input.offset) + 49);
   const q = (input.q ?? '').trim().replace(/[%,()]/g, ' ').slice(0, 60);
-  if (q) query = query.or(`sku.ilike.%${q}%,name_i18n->>uz.ilike.%${q}%`);
+  if (q) query = query.or(`sku.ilike.%${q}%,barcode.ilike.%${q}%,name_i18n->>uz.ilike.%${q}%,name_i18n->>ru.ilike.%${q}%`);
   if (input.onlyHidden) query = query.eq('online_hidden', true);
   const { data, count } = await query;
   const { count: hiddenCount } = await supabase
@@ -720,6 +720,7 @@ export async function listOnlineProductsAction(input: { q: string; onlyHidden: b
     rows: ((data ?? []) as any[]).map((p) => ({
       id: p.id as string,
       sku: p.sku as string,
+      barcode: (p.barcode as string | null) ?? null,
       name: (p.name_i18n?.uz as string) ?? '—',
       price: Number(p.sale_price),
       hidden: !!p.online_hidden,

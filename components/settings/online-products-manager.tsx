@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { EyeOff, Search } from 'lucide-react';
+import { EyeOff, ScanBarcode, Search, X } from 'lucide-react';
+import { BarcodeScannerModal } from '@/components/products/barcode-scanner-modal';
 import { listOnlineProductsAction, setProductsOnlineHiddenAction } from '@/lib/actions/admin';
 import { useToast } from '@/lib/hooks/use-toast';
 import { useTranslation } from '@/lib/i18n/language-context';
 
-type Row = { id: string; sku: string; name: string; price: number; hidden: boolean };
+type Row = { id: string; sku: string; barcode: string | null; name: string; price: number; hidden: boolean };
 
 /** Onlayn do'konda qaysi mahsulot ko'rinadi — har biri uchun tugma. */
 export function OnlineProductsManager() {
@@ -18,6 +19,7 @@ export function OnlineProductsManager() {
   const [total, setTotal] = useState(0);
   const [hiddenCount, setHiddenCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [scan, setScan] = useState(false);
   const req = useRef(0);
 
   async function load(reset: boolean) {
@@ -62,8 +64,24 @@ export function OnlineProductsManager() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder={t('op_search')}
-            className="h-12 w-full rounded-2xl bg-ink/[0.05] pl-11 pr-4 text-[16px] text-ink outline-none placeholder:text-warm-gray/70"
+            inputMode="search"
+            className="h-12 w-full rounded-2xl bg-ink/[0.05] pl-11 pr-24 text-[16px] text-ink outline-none placeholder:text-warm-gray/70"
           />
+          <div className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
+            {q && (
+              <button type="button" onClick={() => setQ('')} aria-label="clear" className="flex h-9 w-9 items-center justify-center rounded-full text-warm-gray active:bg-ink/[0.06]">
+                <X size={18} />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setScan(true)}
+              aria-label={t('quick_search')}
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose text-white active:scale-95"
+            >
+              <ScanBarcode size={19} />
+            </button>
+          </div>
         </div>
         <div className="flex gap-2">
           {[false, true].map((v) => (
@@ -86,7 +104,7 @@ export function OnlineProductsManager() {
                 <p className={`truncate text-[15px] font-medium ${r.hidden ? 'text-ink/45' : 'text-ink'}`}>{r.name}</p>
                 <p className="flex items-center gap-1.5 truncate font-data text-[12px] text-warm-gray">
                   {r.hidden && <EyeOff size={12} className="text-amber" />}
-                  {r.sku} · {r.price.toLocaleString('ru-RU')} so&apos;m
+                  {[r.sku, r.barcode].filter(Boolean).join(' / ')} · {r.price.toLocaleString('ru-RU')} so&apos;m
                 </p>
               </div>
               <button
@@ -109,6 +127,16 @@ export function OnlineProductsManager() {
           </button>
         )}
       </div>
+      <BarcodeScannerModal
+        open={scan}
+        onClose={() => setScan(false)}
+        title={t('quick_search')}
+        onDetected={(code) => {
+          setScan(false);
+          setOnlyHidden(false);
+          setQ(code.trim());
+        }}
+      />
     </section>
   );
 }
