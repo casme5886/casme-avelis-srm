@@ -2,6 +2,7 @@ import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getR2PublicUrl } from '@/lib/utils/r2-client';
 import { coordsFromMapUrl } from '@/lib/store-page/platforms';
+import { parseSchedule, scheduleSummary, type WeekSchedule } from '@/lib/store-page/schedule';
 
 // Ommaviy (kirishsiz) do'kon ma'lumotlari: Merko katalogi (bot) va do'kon sahifasi (/s/...).
 
@@ -18,6 +19,7 @@ export type PublicStore = {
   online: boolean;
   lat: number | null;
   lng: number | null;
+  schedule: WeekSchedule | null;
 };
 
 export type PublicProduct = { id: string; name: string; price: number; qty: number; image: string | null; category: string | null };
@@ -32,7 +34,7 @@ export async function loadStores(): Promise<Row[]> {
   if (!list.length) return [];
   const { data: cs } = await db
     .from('company_settings')
-    .select('tenant_id, company_name, company_logo_url, company_address, company_phone, working_hours, map_url, catalog_public, store_bio, store_links, geo_lat, geo_lng')
+    .select('tenant_id, company_name, company_logo_url, company_address, company_phone, working_hours, map_url, catalog_public, store_bio, store_links, geo_lat, geo_lng, working_schedule')
     .in('tenant_id', list.map((t) => t.id));
   const byTenant = new Map(((cs ?? []) as any[]).map((c) => [c.tenant_id, c]));
   return list
@@ -45,7 +47,11 @@ export async function loadStores(): Promise<Row[]> {
         logo: (c.company_logo_url as string) ?? null,
         address: (c.company_address as string) ?? null,
         phone: (c.company_phone as string) ?? null,
-        hours: (c.working_hours as string) ?? null,
+        hours: (() => {
+          const sc = parseSchedule(c.working_schedule);
+          return sc ? scheduleSummary(sc) : ((c.working_hours as string) ?? null);
+        })(),
+        schedule: parseSchedule(c.working_schedule),
         mapUrl: (c.map_url as string) ?? null,
         bio: (c.store_bio as string) ?? null,
         links: Array.isArray(c.store_links) ? c.store_links : [],

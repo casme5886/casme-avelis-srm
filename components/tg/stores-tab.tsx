@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Clock, ImageOff, LayoutGrid, Map as MapIcon,
 
 const StoresMap = dynamic(() => import('@/components/maps/leaflet-map').then((m) => m.StoresMap), { ssr: false });
 import { tgStoreCatalogAction, tgStoresAction, type PublicProduct, type PublicStore } from '@/lib/actions/telegram-webapp';
+import { openNow } from '@/lib/store-page/schedule';
 
 const fmt = (n: number) => Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ');
 
@@ -108,10 +109,14 @@ export function StoresTab({ initData }: { initData: () => string }) {
                     <MapPin size={12} className="shrink-0" /> <span className="truncate">{s.address}</span>
                   </p>
                 )}
-                {s.hours && (
-                  <p className="flex items-center gap-1 truncate text-[12px] text-sage">
-                    <Clock size={12} className="shrink-0" /> <span className="truncate">{s.hours}</span>
-                  </p>
+                {s.schedule ? (
+                  <OpenBadge schedule={s.schedule} />
+                ) : (
+                  s.hours && (
+                    <p className="flex items-center gap-1 truncate text-[12px] text-sage">
+                      <Clock size={12} className="shrink-0" /> <span className="truncate">{s.hours}</span>
+                    </p>
+                  )
                 )}
               </div>
             </button>
@@ -119,6 +124,18 @@ export function StoresTab({ initData }: { initData: () => string }) {
         </div>
       )}
     </div>
+  );
+}
+
+function OpenBadge({ schedule, big }: { schedule: NonNullable<PublicStore['schedule']>; big?: boolean }) {
+  const st = openNow(schedule);
+  return (
+    <span className={`flex items-center gap-1.5 truncate ${big ? 'text-[15px] font-semibold' : 'text-[12px] font-medium'} ${st.open ? 'text-sage' : 'text-danger'}`}>
+      <span className={`h-2 w-2 shrink-0 rounded-full ${st.open ? 'bg-sage' : 'bg-danger'}`} />
+      <span className="truncate">
+        {st.open ? 'Ochiq' : 'Yopiq'} · {st.note}
+      </span>
+    </span>
   );
 }
 
@@ -210,9 +227,12 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
             </a>
           )}
           {store?.hours && (
-            <div className="flex items-center gap-3 rounded-2xl bg-ink/[0.04] px-4 py-3 text-[15px] text-ink">
-              <Clock size={19} className="shrink-0 text-rose" />
-              <span className="flex-1">{store.hours}</span>
+            <div className="flex items-start gap-3 rounded-2xl bg-ink/[0.04] px-4 py-3 text-[15px] text-ink">
+              <Clock size={19} className="mt-0.5 shrink-0 text-rose" />
+              <span className="flex-1">
+                {store.schedule && <OpenBadge schedule={store.schedule} big />}
+                <span className="block">{store.hours}</span>
+              </span>
             </div>
           )}
         </div>

@@ -271,6 +271,11 @@ const updateCompanySettingsSchema = z.object({
   catalogPublic: z.boolean().optional(),
   geoLat: z.number().min(-90).max(90).nullable().optional(),
   geoLng: z.number().min(-180).max(180).nullable().optional(),
+  workingSchedule: z
+    .array(z.object({ open: z.boolean(), from: z.string().regex(/^\d{2}:\d{2}$/), to: z.string().regex(/^\d{2}:\d{2}$/) }))
+    .length(7)
+    .nullable()
+    .optional(),
 });
 
 /** RISK: 🟡 O'rta — company_name/telegram/sms kabi sozlamalar butun
@@ -302,6 +307,7 @@ export async function updateCompanySettingsAction(
   if (d.catalogPublic !== undefined) updatePayload.catalog_public = d.catalogPublic;
   if (d.geoLat !== undefined) updatePayload.geo_lat = d.geoLat;
   if (d.geoLng !== undefined) updatePayload.geo_lng = d.geoLng;
+  if (d.workingSchedule !== undefined) updatePayload.working_schedule = d.workingSchedule;
 
   const supabase = await createClient();
 

@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { STORE_PLATFORMS } from '@/lib/store-page/platforms';
 import { storeBySlug, storeCatalog } from '@/lib/store-page/public';
+import { openNow } from '@/lib/store-page/schedule';
 
 export const dynamic = 'force-dynamic';
 
@@ -64,6 +65,7 @@ export default async function StorePublicPage({
   const shown = Math.min(Math.max(Number(sp.n) || PER_PAGE, PER_PAGE), 400);
   const catalog = d.online ? await storeCatalog(d.tenantId, q, 0, shown) : null;
   const tel = d.phone && d.phone.replace(/\D/g, '').length >= 9 ? `tel:+${d.phone.replace(/\D/g, '')}` : null;
+  const status = d.schedule ? openNow(d.schedule) : null;
   const links = d.links.filter((l) => !(l.platform === 'phone' && tel));
 
   return (
@@ -110,9 +112,16 @@ export default async function StorePublicPage({
               </a>
             )}
             {d.hours && (
-              <div className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 text-[15px] shadow-sm">
-                <Clock size={19} className="shrink-0 text-[#4745DB]" />
-                <span className="flex-1">{d.hours}</span>
+              <div className="flex items-start gap-3 rounded-2xl bg-white px-4 py-3 text-[15px] shadow-sm">
+                <Clock size={19} className="mt-0.5 shrink-0 text-[#4745DB]" />
+                <span className="flex-1">
+                  {status && (
+                    <span className={`block font-semibold ${status.open ? 'text-emerald-600' : 'text-red-600'}`}>
+                      {status.open ? 'Ochiq' : 'Yopiq'} · {status.note}
+                    </span>
+                  )}
+                  <span className="block">{d.hours}</span>
+                </span>
               </div>
             )}
           </div>

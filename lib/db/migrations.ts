@@ -1293,4 +1293,8 @@ end $$;
       alter table public.company_settings add column if not exists geo_lng double precision;
     `,
   },
+  {
+    id: '2026-12-03-09-working-schedule',
+    sql: String.raw`alter table public.company_settings add column if not exists working_schedule jsonb;`,
+  },
 ];

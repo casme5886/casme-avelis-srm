@@ -32,6 +32,7 @@ export default async function OnlineStorePage() {
           productCount: countRes.count ?? 0,
           lat: raw.geo_lat ?? null,
           lng: raw.geo_lng ?? null,
+          schedule: raw.working_schedule ?? null,
         }}
       />
       <OnlineProductsManager />

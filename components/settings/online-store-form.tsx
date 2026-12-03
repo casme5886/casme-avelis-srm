@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { ChevronRight, LocateFixed, MapPin, Phone } from 'lucide-react';
 import { coordsFromMapUrl } from '@/lib/store-page/platforms';
+import { defaultSchedule, parseSchedule, scheduleSummary, type WeekSchedule } from '@/lib/store-page/schedule';
+import { ScheduleEditor } from '@/components/settings/schedule-editor';
 
 const LocationPicker = dynamic(() => import('@/components/maps/leaflet-map').then((m) => m.LocationPicker), { ssr: false });
 import { updateCompanySettingsAction } from '@/lib/actions/admin';
@@ -19,26 +21,31 @@ const input =
 export function OnlineStoreForm({
   initial,
 }: {
-  initial: { catalogPublic: boolean; hours: string; mapUrl: string; address: string | null; phone: string | null; productCount: number; lat: number | null; lng: number | null };
+  initial: { catalogPublic: boolean; hours: string; mapUrl: string; address: string | null; phone: string | null; productCount: number; lat: number | null; lng: number | null; schedule: unknown };
 }) {
   const { t } = useTranslation();
   const router = useRouter();
   const { showToast } = useToast();
   const [visible, setVisible] = useState(initial.catalogPublic);
-  const [hours, setHours] = useState(initial.hours);
   const [mapUrl, setMapUrl] = useState(initial.mapUrl);
   const [saving, setSaving] = useState(false);
   const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(
     initial.lat != null && initial.lng != null ? { lat: initial.lat, lng: initial.lng } : coordsFromMapUrl(initial.mapUrl)
   );
   const [locating, setLocating] = useState(false);
+  const initialSchedule = parseSchedule(initial.schedule);
+  const [schedule, setSchedule] = useState<WeekSchedule>(initialSchedule ?? defaultSchedule());
+  const [sameEveryDay, setSameEveryDay] = useState(
+    !initialSchedule || initialSchedule.every((d) => JSON.stringify(d) === JSON.stringify(initialSchedule[0]))
+  );
 
   async function save(next?: { visible?: boolean }) {
     setSaving(true);
     try {
       await updateCompanySettingsAction({
         catalogPublic: next?.visible ?? visible,
-        workingHours: hours.trim(),
+        workingHours: scheduleSummary(schedule),
+        workingSchedule: schedule,
         mapUrl: mapUrl.trim(),
         geoLat: geo?.lat ?? null,
         geoLng: geo?.lng ?? null,
@@ -97,10 +104,17 @@ export function OnlineStoreForm({
             <span className="shrink-0 text-[13px] font-semibold text-rose">{t('pd_edit')}</span>
             <ChevronRight size={18} className="shrink-0 text-warm-gray" />
           </Link>
-          <label className="block">
+          <div>
             <span className="mb-1.5 block px-1 text-[14px] font-medium text-warm-gray">{t('co_hours')}</span>
-            <input value={hours} onChange={(e) => setHours(e.target.value)} placeholder={t('co_hours_ph')} className={input} />
-          </label>
+            <ScheduleEditor
+              value={schedule}
+              onChange={setSchedule}
+              same={sameEveryDay}
+              onSameChange={setSameEveryDay}
+              labels={{ same: t('os_same_every_day'), dayOff: t('os_day_off'), allDay: t('os_all_day'), everyDay: t('os_every_day') }}
+            />
+            <span className="mt-1.5 block px-1 text-[13px] text-sage">{scheduleSummary(schedule)}</span>
+          </div>
           <label className="block">
             <span className="mb-1.5 block px-1 text-[14px] font-medium text-warm-gray">{t('co_map')}</span>
             <input value={mapUrl} onChange={(e) => setMapUrl(e.target.value)} placeholder="https://maps.app.goo.gl/..." className={input} />
