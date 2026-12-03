@@ -29,7 +29,7 @@ function pinHtml(logo: string | null | undefined, title: string) {
     <div style="width:52px;height:52px;border-radius:999px;background:#fff;border:3px solid #4745DB;box-shadow:0 6px 16px rgba(71,69,219,.35),0 2px 4px rgba(0,0,0,.15);overflow:hidden;display:flex;align-items:center;justify-content:center;box-sizing:border-box">${inner}</div>
     <div style="width:0;height:0;margin-top:-2px;border-left:8px solid transparent;border-right:8px solid transparent;border-top:12px solid #4745DB;filter:drop-shadow(0 3px 2px rgba(0,0,0,.18))"></div>
     <div style="width:8px;height:4px;margin-top:2px;border-radius:999px;background:rgba(0,0,0,.22);filter:blur(1px)"></div>
-    <div style="position:absolute;top:78px;left:50%;transform:translateX(-50%);white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis;padding:3px 9px;border-radius:999px;background:#fff;color:#0f172a;font:600 12px/1.3 system-ui,-apple-system,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.18)">${esc(title)}</div>
+    <div style="position:absolute;top:70px;left:50%;transform:translateX(-50%);white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis;padding:3px 9px;border-radius:999px;background:#fff;color:#0f172a;font:600 12px/1.3 system-ui,-apple-system,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.18)">${esc(title)}</div>
   </div>`;
 }
 
