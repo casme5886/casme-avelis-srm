@@ -146,7 +146,7 @@
 .dark textarea.bg-white,
 .dark select.bg-white {
   color: #111827;
-  caret-color: #111827;
+  caret-color: #4745DB;
 }
 .dark input.bg-white::placeholder,
 .dark textarea.bg-white::placeholder {
@@ -191,4 +191,12 @@ select:not([multiple]):not([size]) {
 @media (max-width: 639px) {
   main h1[data-lifted] { display: none !important; }
   body:has([data-own-header]) [data-topbar] { display: none; }
+}
+
+/* Yozish kursori (caret) hamma joyda bir xil — Merko binafsha rangida.
+   Telegram qorong'i mavzusida u oq bo'lib, oq maydonda ko'rinmay qolardi. */
+input,
+textarea,
+[contenteditable='true'] {
+  caret-color: #4745DB !important;
 }
