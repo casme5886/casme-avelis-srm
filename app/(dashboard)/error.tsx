@@ -23,6 +23,14 @@ export default function DashboardError({
     // Production'da bu yerga Sentry/monitoring integratsiyasi qo'shiladi
     // (PRODUCTION_DEPLOY_GUIDE.md'dagi "Monitoring" bo'limiga qarang).
     console.error('Dashboard xatosi:', error);
+    try {
+      void fetch('/api/errors', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: window.location.pathname, message: error.message, digest: error.digest, stack: error.stack }),
+        keepalive: true,
+      });
+    } catch {}
   }, [error]);
 
   return (

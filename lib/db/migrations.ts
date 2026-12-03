@@ -1344,4 +1344,55 @@ alter table public.billing_reminders enable row level security;
 grant select, insert, update, delete on public.billing_reminders to service_role;
 `,
   },
+  {
+    id: '2026-12-03-15-support',
+    sql: String.raw`
+create table if not exists public.support_tickets (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null references public.tenants(id) on delete cascade,
+  created_by uuid,
+  author_name text,
+  subject text not null,
+  status text not null default 'new' check (status in ('new', 'open', 'resolved')),
+  last_from text not null default 'tenant',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.support_messages (
+  id uuid primary key default gen_random_uuid(),
+  ticket_id uuid not null references public.support_tickets(id) on delete cascade,
+  from_merko boolean not null default false,
+  author_name text,
+  body text not null,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.app_errors (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid,
+  user_id uuid,
+  path text,
+  message text,
+  digest text,
+  stack text,
+  user_agent text,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.superadmin_audit (
+  id uuid primary key default gen_random_uuid(),
+  actor_id uuid,
+  actor_name text,
+  tenant_id uuid,
+  action text not null,
+  details text,
+  created_at timestamptz not null default now()
+);
+alter table public.support_tickets enable row level security;
+alter table public.support_messages enable row level security;
+alter table public.app_errors enable row level security;
+alter table public.superadmin_audit enable row level security;
+grant select, insert, update, delete on public.support_tickets, public.support_messages, public.app_errors, public.superadmin_audit to service_role;
+create index if not exists support_tickets_tenant_idx on public.support_tickets (tenant_id, updated_at desc);
+create index if not exists app_errors_created_idx on public.app_errors (created_at desc);
+`,
+  },
 ];

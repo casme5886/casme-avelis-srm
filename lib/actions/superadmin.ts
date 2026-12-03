@@ -122,7 +122,7 @@ const updateSchema = z.object({
 });
 
 export async function updateTenantAction(input: z.input<typeof updateSchema>): Promise<{ error?: string }> {
-  await requireSuper();
+  const actor = await requireSuper();
   const parsed = updateSchema.safeParse(input);
   if (!parsed.success) return { error: "Ma'lumot noto'g'ri" };
   const d = parsed.data;
@@ -142,6 +142,11 @@ export async function updateTenantAction(input: z.input<typeof updateSchema>): P
   if (d.graceDays !== undefined) patch.grace_days = d.graceDays;
   const { error } = await createAdminClient().from('tenants').update(patch).eq('id', d.id);
   if (error) return { error: error.message };
+  await (await import('@/lib/superadmin/audit')).logSuperAction(
+    actor,
+    d.status === 'blocked' ? 'Biznesni blokladi' : d.status === 'active' && Object.keys(patch).length <= 2 ? 'Biznesni yoqdi' : 'Biznes sozlamalarini o\'zgartirdi',
+    d.id
+  );
   clearTenantCache();
   revalidatePath('/superadmin');
   revalidatePath(`/superadmin/${d.id}`);
@@ -158,7 +163,7 @@ const paymentSchema = z.object({
 
 /** To'lov qo'shish — obuna muddati shuncha oyga uzayadi. */
 export async function addTenantPaymentAction(input: z.input<typeof paymentSchema>): Promise<{ error?: string; expiresAt?: string }> {
-  await requireSuper();
+  const actor = await requireSuper();
   const parsed = paymentSchema.safeParse(input);
   if (!parsed.success) return { error: "Ma'lumot noto'g'ri" };
   const d = parsed.data;
@@ -189,6 +194,7 @@ export async function addTenantPaymentAction(input: z.input<typeof paymentSchema
     .insert({ tenant_id: d.tenantId, amount, months, note: d.note || null, promo_code: promo?.code ?? null, discount } as any);
   if (ins.error) return { error: ins.error.message };
   if (promo) await db.from('promo_codes').update({ used: Number(promo.used) + 1 } as any).eq('id', promo.id);
+  await (await import('@/lib/superadmin/audit')).logSuperAction(actor, "To'lov kiritdi", d.tenantId, `${amount} so'm, ${months} oy${promo ? `, ${promo.code}` : ''}`);
   const up = await db.from('tenants').update({ expires_at: expiresAt, status: 'active', is_trial: false }).eq('id', d.tenantId);
   if (up.error) return { error: up.error.message };
   clearTenantCache();
@@ -250,10 +256,15 @@ export async function deleteLearnVideoAction(id: string): Promise<{ error?: stri
 
 /** Mijoz xodimining parolini yangilash (bosh admin o'zi kiritadi). */
 export async function resetTenantUserPasswordAction(input: { userId: string; password: string }): Promise<{ error?: string }> {
-  await requireSuper();
+  const actor = await requireSuper();
   if (!/^[0-9a-f-]{36}$/.test(input.userId)) return { error: "Ma'lumot noto'g'ri" };
   if ((input.password ?? '').length < 6) return { error: 'Parol kamida 6 belgi' };
-  const { error } = await createAdminClient().auth.admin.updateUserById(input.userId, { password: input.password });
+  const db = createAdminClient();
+  const { error } = await db.auth.admin.updateUserById(input.userId, { password: input.password });
+  if (!error) {
+    const { data: pr } = await db.from('profiles').select('tenant_id, full_name').eq('id', input.userId).maybeSingle();
+    await (await import('@/lib/superadmin/audit')).logSuperAction(actor, 'Parolni tikladi', (pr as any)?.tenant_id, (pr as any)?.full_name ?? undefined);
+  }
   return error ? { error: error.message } : {};
 }
 
@@ -452,6 +463,7 @@ export async function enterTenantAsSuperadminAction(tenantId: string): Promise<{
   if (!t || (t as { slug: string }).slug === SYSTEM_TENANT_SLUG) return { error: 'Biznes topilmadi' };
   const { error } = await db.from('profiles').update({ tenant_id: tenantId, branch_id: null, till_id: null }).eq('id', u.id);
   if (error) return { error: error.message };
+  await (await import('@/lib/superadmin/audit')).logSuperAction(u, 'Biznes ichiga kirdi', tenantId);
   revalidatePath('/', 'layout');
   return {};
 }
