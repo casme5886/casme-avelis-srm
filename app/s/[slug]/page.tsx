@@ -24,6 +24,7 @@ import { STORE_PLATFORMS } from '@/lib/store-page/platforms';
 import { storeBySlug, storeCatalog } from '@/lib/store-page/public';
 import { openNow } from '@/lib/store-page/schedule';
 import { AddressRow } from '@/components/maps/open-in-maps';
+import { BrandIcon } from '@/components/store/brand-icon';
 
 export const dynamic = 'force-dynamic';
 
@@ -127,7 +128,6 @@ export default async function StorePublicPage({
         {links.length > 0 && (
           <div className="mx-auto mt-6 max-w-md space-y-3">
             {links.map((l, i) => {
-              const Icon = ICON[l.platform] ?? Link2;
               const title = l.label || STORE_PLATFORMS.find((p) => p.id === l.platform)?.name || l.url;
               return (
                 <a
@@ -137,8 +137,8 @@ export default async function StorePublicPage({
                   rel="noopener noreferrer"
                   className="relative flex h-14 w-full items-center justify-center rounded-full border border-[#4745DB]/15 bg-white px-16 text-[16px] font-semibold shadow-[0_2px_10px_rgba(0,0,0,0.04)] active:scale-[0.98]"
                 >
-                  <span className="absolute left-2 flex h-10 w-10 items-center justify-center rounded-full bg-[#4745DB]/[0.08] text-[#4745DB]">
-                    <Icon size={20} />
+                  <span className="absolute left-2">
+                    <BrandIcon platform={l.platform} size={40} />
                   </span>
                   <span className="truncate">{title}</span>
                 </a>

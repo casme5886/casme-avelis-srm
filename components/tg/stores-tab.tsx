@@ -8,6 +8,8 @@ const StoresMap = dynamic(() => import('@/components/maps/leaflet-map').then((m)
 import { tgStoreCatalogAction, tgStoresAction, type PublicProduct, type PublicStore } from '@/lib/actions/telegram-webapp';
 import { openNow } from '@/lib/store-page/schedule';
 import { OpenInMapsSheet } from '@/components/maps/open-in-maps';
+import { BrandIcon, linkHandle } from '@/components/store/brand-icon';
+import { STORE_PLATFORMS } from '@/lib/store-page/platforms';
 
 const fmt = (n: number) => Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ');
 
@@ -246,6 +248,17 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
     else window.open(tg, '_blank');
   };
   const hasGeo = !!store && (store.lat != null || !!store.address);
+  const socials = (store?.links ?? []).filter((l) => l.platform !== 'location' && !(l.platform === 'phone' && digits));
+  const openUrl = (url: string) => {
+    const wa = (window as any).Telegram?.WebApp;
+    if (url.startsWith('tel:')) {
+      const p = url.replace(/\D/g, '');
+      if (wa?.openLink && wa.initData) wa.openLink(`${window.location.origin}/call?p=${p}`);
+      else window.location.href = url;
+    } else if (/^https:\/\/t\.me\//.test(url) && wa?.openTelegramLink && wa.initData) wa.openTelegramLink(url);
+    else if (wa?.openLink && wa.initData) wa.openLink(url);
+    else window.open(url, '_blank', 'noopener');
+  };
 
   return (
     <div className="space-y-3">
@@ -325,6 +338,29 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
           )}
         </div>
       </div>
+
+      {socials.length > 0 && (
+        <div className="overflow-hidden rounded-[26px] bg-surface">
+          <p className="px-4 pb-1 pt-3.5 text-[13px] font-semibold text-warm-gray">Ijtimoiy tarmoqlar</p>
+          {socials.map((l, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => openUrl(l.url)}
+              className={`flex w-full items-center gap-3 px-4 py-3 text-left active:bg-ink/[0.03] ${i ? 'border-t border-ink/[0.06]' : ''}`}
+            >
+              <BrandIcon platform={l.platform} size={38} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] font-semibold text-ink">
+                  {l.label || STORE_PLATFORMS.find((p) => p.id === l.platform)?.name || 'Havola'}
+                </span>
+                <span className="block truncate text-[13px] text-warm-gray">{linkHandle(l.url)}</span>
+              </span>
+              <ChevronRight size={18} className="shrink-0 text-ink/25" />
+            </button>
+          ))}
+        </div>
+      )}
 
       {mapSheet && store && (
         <OpenInMapsSheet target={{ lat: store.lat, lng: store.lng, name: store.name, address: store.address }} onClose={() => setMapSheet(false)} />
