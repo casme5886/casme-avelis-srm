@@ -34,7 +34,17 @@ function pinHtml(logo: string | null | undefined, title: string) {
 }
 
 /** Bir nechta do'konni xaritada ko'rsatadi; belgiga bosilsa onSelect chaqiriladi. */
-export function StoresMap({ points, onSelect, className = '' }: { points: MapPoint[]; onSelect?: (id: string) => void; className?: string }) {
+export function StoresMap({
+  points,
+  onSelect,
+  onBackground,
+  className = '',
+}: {
+  points: MapPoint[];
+  onSelect?: (id: string) => void;
+  onBackground?: () => void;
+  className?: string;
+}) {
   const el = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let map: any;
@@ -44,6 +54,7 @@ export function StoresMap({ points, onSelect, className = '' }: { points: MapPoi
       if (cancelled || !el.current) return;
       map = L.map(el.current, { zoomControl: true, attributionControl: true }).setView(TASHKENT, 11);
       L.tileLayer(TILE, { attribution: ATTR, maxZoom: 19 }).addTo(map);
+      map.on('click', () => onBackground?.());
       const bounds: [number, number][] = [];
       for (const p of points) {
         const icon = L.divIcon({ html: pinHtml(p.logo, p.title), className: '', iconSize: [56, 70], iconAnchor: [28, 62] });

@@ -30,6 +30,7 @@ export function StoresTab({ initData }: { initData: () => string }) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [mapMode, setMapMode] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
 
   useEffect(() => {
     tgStoresAction(initData()).then((r) => setStores(r.stores));
@@ -77,7 +78,44 @@ export function StoresTab({ initData }: { initData: () => string }) {
 
       {mapMode && stores && (
         <>
-          <StoresMap points={points} onSelect={openStore} className="h-[62vh] w-full" />
+          <div className="relative">
+            <StoresMap points={points} onSelect={setPicked} onBackground={() => setPicked(null)} className="h-[62vh] w-full" />
+            {(() => {
+              const st = picked ? list.find((x) => x.slug === picked) : null;
+              if (!st) return null;
+              return (
+                <button
+                  key={st.slug}
+                  type="button"
+                  onClick={() => openStore(st.slug)}
+                  className="absolute inset-x-3 bottom-3 z-[500] flex items-center gap-3 rounded-[22px] bg-surface p-3 text-left shadow-[0_10px_30px_rgba(15,23,42,0.25)] active:scale-[0.99]"
+                  style={{ animation: 'slide-up .2s cubic-bezier(.16,1,.3,1)' }}
+                >
+                  <Logo src={st.logo} size={60} />
+                  <span className="min-w-0 flex-1 space-y-0.5">
+                    <span className="block truncate text-[17px] font-bold text-ink">{st.name}</span>
+                    {st.address && (
+                      <span className="flex items-center gap-1 truncate text-[13px] text-warm-gray">
+                        <MapPin size={13} className="shrink-0" /> <span className="truncate">{st.address}</span>
+                      </span>
+                    )}
+                    {st.schedule ? (
+                      <OpenBadge schedule={st.schedule} />
+                    ) : (
+                      st.hours && (
+                        <span className="flex items-center gap-1 truncate text-[13px] text-sage">
+                          <Clock size={13} className="shrink-0" /> <span className="truncate">{st.hours}</span>
+                        </span>
+                      )
+                    )}
+                  </span>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose text-white">
+                    <ChevronRight size={20} />
+                  </span>
+                </button>
+              );
+            })()}
+          </div>
           {list.length > points.length && (
             <p className="px-1 text-[13px] text-warm-gray">
               {list.length - points.length} ta do&apos;kon hali xaritada joyini belgilamagan.
