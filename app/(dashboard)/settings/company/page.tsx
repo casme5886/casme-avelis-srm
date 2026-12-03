@@ -18,11 +18,9 @@ export default async function CompanySettingsPage() {
   return (
     <SettingsSectionPage titleKey="set_company">
       <SectionCard>
-        <LogoUploadForm currentLogoUrl={settings.company_logo_url} />
+        <LogoUploadForm currentLogoUrl={settings.company_logo_url} companyName={settings.company_name} />
       </SectionCard>
-      <SectionCard>
-        <CompanyInfoForm settings={settings} />
-      </SectionCard>
+      <CompanyInfoForm settings={settings} />
     </SettingsSectionPage>
   );
 }
