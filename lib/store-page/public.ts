@@ -1,4 +1,5 @@
 import 'server-only';
+import { storeQrKey as storeQrKeyFor } from './qr-key';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getR2PublicUrl } from '@/lib/utils/r2-client';
 import { coordsFromMapUrl } from '@/lib/store-page/platforms';
@@ -21,6 +22,8 @@ export type PublicStore = {
   lng: number | null;
   schedule: WeekSchedule | null;
   category: string | null;
+  /** Sahifa o'chirilgan bo'lsa ham Merko ichidan ochish uchun kalit. */
+  key?: string;
 };
 
 export type PublicProduct = { id: string; name: string; price: number; qty: number; image: string | null; category: string | null };
@@ -70,7 +73,9 @@ export async function loadStores(): Promise<Row[]> {
 }
 
 export async function onlineStores(): Promise<PublicStore[]> {
-  return (await loadStores()).filter((s) => s.online).map(({ tenantId: _t, pageEnabled: _p, ...s }) => s);
+  return (await loadStores())
+    .filter((s) => s.online)
+    .map(({ tenantId: _t, pageEnabled, ...s }) => (pageEnabled ? s : { ...s, key: storeQrKeyFor(s.slug) }));
 }
 
 export async function storeBySlug(slug: string): Promise<Row | null> {

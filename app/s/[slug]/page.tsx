@@ -56,12 +56,16 @@ export default async function StorePublicPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ q?: string; n?: string }>;
+  searchParams: Promise<{ q?: string; n?: string; k?: string }>;
 }) {
   const { slug } = await params;
   const sp = await searchParams;
   const d = await storeBySlug(slug);
-  if (!d || (!d.pageEnabled && !d.online)) notFound();
+  if (!d) notFound();
+  // O'chirilgan sahifa: oddiy havola ishlamaydi, faqat chekdagi QR (maxfiy kalit bilan).
+  const { storeQrKey } = await import('@/lib/store-page/qr-key');
+  const key = !d.pageEnabled ? storeQrKey(slug) : null;
+  if (key && sp.k !== key) notFound();
 
   const q = (sp.q ?? '').slice(0, 60);
   const shown = Math.min(Math.max(Number(sp.n) || PER_PAGE, PER_PAGE), 400);
@@ -152,6 +156,7 @@ export default async function StorePublicPage({
           <section className="mt-10">
             <h2 className="mb-3 text-[22px] font-bold">Mahsulotlar</h2>
             <form className="relative mb-4">
+              {key && <input type="hidden" name="k" value={key} />}
               <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 name="q"
@@ -186,7 +191,7 @@ export default async function StorePublicPage({
             )}
             {catalog.hasMore && (
               <Link
-                href={`/s/${slug}?${new URLSearchParams({ ...(q ? { q } : {}), n: String(shown + PER_PAGE) }).toString()}`}
+                href={`/s/${slug}?${new URLSearchParams({ ...(q ? { q } : {}), n: String(shown + PER_PAGE), ...(key ? { k: key } : {}) }).toString()}`}
                 scroll={false}
                 className="mt-4 flex h-12 w-full items-center justify-center rounded-2xl bg-white text-[16px] font-semibold text-[#4745DB] shadow-sm"
               >

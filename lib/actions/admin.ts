@@ -696,12 +696,16 @@ export async function getStorePageUrlAction(opts?: { ignoreEnabled?: boolean }):
   const { appUrl } = await import('@/lib/config/app-url');
   const tenant = await getTenantById(user.tenantId);
   if (!tenant?.slug) return null;
-  if (opts?.ignoreEnabled !== true) {
-    const supabase = await createClient();
-    const { data } = await supabase.from('company_settings').select('store_page_enabled').eq('id', true).maybeSingle();
-    if ((data as any)?.store_page_enabled === false) return null;
+  const base = `${appUrl().replace(/\/$/, '')}/s/${tenant.slug}`;
+  if (opts?.ignoreEnabled === true) return base;
+  // Sahifa o'chirilgan bo'lsa ham chekdagi QR ishlayveradi — maxfiy kalit bilan.
+  const supabase = await createClient();
+  const { data } = await supabase.from('company_settings').select('store_page_enabled').eq('id', true).maybeSingle();
+  if ((data as any)?.store_page_enabled === false) {
+    const { storeQrKey } = await import('@/lib/store-page/qr-key');
+    return `${base}?k=${storeQrKey(tenant.slug)}`;
   }
-  return `${appUrl().replace(/\/$/, '')}/s/${tenant.slug}`;
+  return base;
 }
 
 /** Chekdagi QR do'kon sahifasini ochadimi — yoqish/o'chirish. */

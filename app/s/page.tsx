@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ChevronRight, Clock, Search, Store } from 'lucide-react';
 import { onlineStores } from '@/lib/store-page/public';
+import { storeQrKey } from '@/lib/store-page/qr-key';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: "Merko do'konlari" };
@@ -24,7 +25,7 @@ export default async function StoresDirectoryPage({ searchParams }: { searchPara
         <div className="mt-4 overflow-hidden rounded-[22px] bg-white shadow-sm">
           {stores.length === 0 && <p className="p-6 text-center text-slate-400">Do&apos;kon topilmadi</p>}
           {stores.map((st, i) => (
-            <Link key={st.slug} href={`/s/${st.slug}`} className={`flex items-center gap-3 px-4 py-3.5 active:bg-slate-50 ${i ? 'border-t border-slate-100' : ''}`}>
+            <Link key={st.slug} href={`/s/${st.slug}?k=${storeQrKey(st.slug)}`} className={`flex items-center gap-3 px-4 py-3.5 active:bg-slate-50 ${i ? 'border-t border-slate-100' : ''}`}>
               <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#4745DB]/[0.08] text-[#4745DB]">
                 {st.logo ? (
                   // eslint-disable-next-line @next/next/no-img-element

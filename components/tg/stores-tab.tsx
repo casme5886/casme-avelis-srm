@@ -313,7 +313,7 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
   };
   const share = () => {
     if (!store) return;
-    const url = `${window.location.origin}/s/${store.slug}`;
+    const url = `${window.location.origin}/s/${store.slug}${store.key ? `?k=${store.key}` : ''}`;
     const wa = (window as any).Telegram?.WebApp;
     const tg = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(store.name)}`;
     if (wa?.openTelegramLink && wa.initData) wa.openTelegramLink(tg);
