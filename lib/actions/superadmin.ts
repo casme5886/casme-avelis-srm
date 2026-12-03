@@ -98,7 +98,16 @@ export async function createTenantAction(input: z.input<typeof createSchema>): P
   const res = await provisionTenant(d);
   if ('error' in res) return { error: res.error };
   const db = createAdminClient();
-  if (d.leadId) await db.from('leads').update({ status: 'won', note: `Mijoz: ${d.slug}` }).eq('id', d.leadId);
+  if (d.leadId) {
+    await db.from('leads').update({ status: 'won', note: `Mijoz: ${d.slug}` }).eq('id', d.leadId);
+    const { data: lead } = await db.from('leads').select('ref').eq('id', d.leadId).maybeSingle();
+    const ref = (lead as any)?.ref as string | null;
+    if (ref && ref !== d.slug) {
+      const { data: refT } = await db.from('tenants').select('id').eq('slug', ref).maybeSingle();
+      const newId = (res as any)?.id ?? null;
+      if (refT && newId) await db.from('tenants').update({ referred_by: (refT as any).id } as any).eq('id', newId);
+    }
+  }
 
   revalidatePath('/superadmin');
   return { id: res.id };
@@ -197,6 +206,7 @@ export async function addTenantPaymentAction(input: z.input<typeof paymentSchema
   await (await import('@/lib/superadmin/audit')).logSuperAction(actor, "To'lov kiritdi", d.tenantId, `${amount} so'm, ${months} oy${promo ? `, ${promo.code}` : ''}`);
   const up = await db.from('tenants').update({ expires_at: expiresAt, status: 'active', is_trial: false }).eq('id', d.tenantId);
   if (up.error) return { error: up.error.message };
+  await rewardReferral(d.tenantId).catch((e) => console.error('[referral]', e));
   clearTenantCache();
   revalidatePath(`/superadmin/${d.tenantId}`);
   revalidatePath('/superadmin');
@@ -815,4 +825,144 @@ export async function setProductModerationAction(productId: string, hidden: bool
     (p as any)?.name_i18n?.uz
   );
   return {};
+}
+
+
+// =====================================================================
+// MARKETING: taklif dasturi, ommaviy xabar, lidlar voronkasi
+// =====================================================================
+async function getSetting<T>(key: string, fallback: T): Promise<T> {
+  const { data } = await createAdminClient().from('platform_settings').select('value').eq('key', key).maybeSingle();
+  return ((data as any)?.value as T) ?? fallback;
+}
+
+function addMonths(iso: string | null, n: number) {
+  const base = iso && new Date(iso) > new Date() ? new Date(iso) : new Date();
+  base.setMonth(base.getMonth() + n);
+  return base.toISOString().slice(0, 10);
+}
+
+/** Taklif qilingan biznes birinchi marta to'laganda — ikkalasiga bonus oy. */
+async function rewardReferral(tenantId: string) {
+  const db = createAdminClient();
+  const { data: t } = await db.from('tenants').select('id, name, referred_by, referral_rewarded, expires_at').eq('id', tenantId).single();
+  if (!t || !(t as any).referred_by || (t as any).referral_rewarded) return;
+  const months = Number(await getSetting<number>('referral_bonus_months', 1)) || 0;
+  if (months <= 0) return;
+  const { data: r } = await db.from('tenants').select('id, name, expires_at').eq('id', (t as any).referred_by).single();
+  if (!r) return;
+  await db.from('tenants').update({ expires_at: addMonths((t as any).expires_at, months), referral_rewarded: true } as any).eq('id', tenantId);
+  await db.from('tenants').update({ expires_at: addMonths((r as any).expires_at, months) } as any).eq('id', (r as any).id);
+  clearTenantCache();
+  const { notifyAdmins } = await import('@/lib/telegram/notify');
+  await notifyAdmins(`🎁 <b>Taklif bonusi!</b>\n«${(t as any).name}» sizning taklifingiz bilan Merko'ga qo'shildi. Obunangizga <b>${months} oy</b> bepul qo'shildi.`, {
+    tenantId: (r as any).id,
+    relatedType: 'subscription',
+  } as any).catch(() => null);
+}
+
+export async function getMarketingAction() {
+  await requireSuper();
+  const db = createAdminClient();
+  const since = new Date(Date.now() - 90 * 86400000).toISOString();
+  const [{ data: tenants }, { data: leads }, { data: pays }, { data: casts }, bonus] = await Promise.all([
+    db.from('tenants').select('id, name, slug, plan_name, is_trial, status, expires_at, referred_by, referral_rewarded, created_at').neq('slug', SYSTEM_TENANT_SLUG).eq('is_demo', false),
+    db.from('leads').select('status, source, created_at').gte('created_at', since),
+    db.from('tenant_payments').select('tenant_id'),
+    db.from('broadcasts').select('*').order('created_at', { ascending: false }).limit(20),
+    getSetting<number>('referral_bonus_months', 1),
+  ]);
+  const T = (tenants ?? []) as any[];
+  const paid = new Set(((pays ?? []) as any[]).map((p) => p.tenant_id));
+  const L = (leads ?? []) as any[];
+  const T90 = T.filter((t) => t.created_at >= since);
+  const funnel = [
+    { key: 'leads', label: 'Arizalar', n: L.length },
+    { key: 'contacted', label: "Bog'lanildi", n: L.filter((l) => l.status !== 'new').length },
+    { key: 'won', label: 'Hisob ochildi', n: Math.max(L.filter((l) => l.status === 'won').length, T90.length) },
+    { key: 'paid', label: "Pullik bo'ldi", n: T90.filter((t) => paid.has(t.id)).length },
+  ];
+  const sources = Object.entries(
+    L.reduce((m: Record<string, number>, l) => ((m[l.source || 'boshqa'] = (m[l.source || 'boshqa'] ?? 0) + 1), m), {})
+  ).sort((a, b) => (b[1] as number) - (a[1] as number));
+  const referrals = T.filter((t) => t.referred_by).map((t) => ({
+    id: t.id as string,
+    name: t.name as string,
+    referrer: T.find((x) => x.id === t.referred_by)?.name ?? '—',
+    referrerId: t.referred_by as string,
+    rewarded: !!t.referral_rewarded,
+    paid: paid.has(t.id),
+    created_at: t.created_at as string,
+  }));
+  return {
+    funnel,
+    lost: L.filter((l) => l.status === 'lost').length,
+    sources: sources as [string, number][],
+    referrals,
+    bonusMonths: Number(bonus) || 0,
+    tenants: T.map((t) => ({ id: t.id as string, name: t.name as string, slug: t.slug as string, plan: t.plan_name as string })),
+    broadcasts: (casts ?? []) as { id: string; text: string; audience: string; recipients: number; sent: number; created_at: string }[],
+    audienceCounts: {
+      all: T.filter((t) => t.status === 'active').length,
+      paid: T.filter((t) => t.status === 'active' && !t.is_trial).length,
+      trial: T.filter((t) => t.status === 'active' && t.is_trial).length,
+      expiring: T.filter((t) => t.status === 'active' && t.expires_at && (Date.parse(t.expires_at) - Date.now()) / 86400000 <= 10).length,
+    },
+  };
+}
+
+export async function setReferralBonusAction(months: number): Promise<{ error?: string }> {
+  await requireSuper();
+  const v = Math.max(0, Math.min(12, Math.round(months || 0)));
+  const { error } = await createAdminClient().from('platform_settings').upsert({ key: 'referral_bonus_months', value: v as any, updated_at: new Date().toISOString() } as any);
+  if (error) return { error: error.message };
+  revalidatePath('/superadmin/marketing');
+  return {};
+}
+
+export async function setReferrerAction(tenantId: string, referrerId: string | null): Promise<{ error?: string }> {
+  const actor = await requireSuper();
+  if (referrerId === tenantId) return { error: "O'zini o'zi taklif qila olmaydi" };
+  const { error } = await createAdminClient().from('tenants').update({ referred_by: referrerId } as any).eq('id', tenantId);
+  if (error) return { error: error.message };
+  await (await import('@/lib/superadmin/audit')).logSuperAction(actor, 'Taklif qiluvchini belgiladi', tenantId);
+  revalidatePath('/superadmin/marketing');
+  return {};
+}
+
+/** Biznes adminlariga Telegram orqali ommaviy xabar. */
+export async function sendBroadcastAction(input: { text: string; audience: 'all' | 'paid' | 'trial' | 'expiring' | 'selected'; tenantIds?: string[] }): Promise<{ error?: string; sent?: number; recipients?: number }> {
+  const actor = await requireSuper();
+  const text = (input.text ?? '').trim().slice(0, 3500);
+  if (text.length < 5) return { error: 'Xabar juda qisqa' };
+  const db = createAdminClient();
+  const { data: tenants } = await db.from('tenants').select('id, is_trial, status, expires_at').neq('slug', SYSTEM_TENANT_SLUG).eq('is_demo', false).eq('status', 'active');
+  let ids = ((tenants ?? []) as any[])
+    .filter((t) =>
+      input.audience === 'paid'
+        ? !t.is_trial
+        : input.audience === 'trial'
+          ? t.is_trial
+          : input.audience === 'expiring'
+            ? t.expires_at && (Date.parse(t.expires_at) - Date.now()) / 86400000 <= 10
+            : true
+    )
+    .map((t) => t.id as string);
+  if (input.audience === 'selected') ids = ids.filter((id) => (input.tenantIds ?? []).includes(id));
+  if (!ids.length) return { error: 'Qabul qiluvchi yo\'q' };
+  const { data: admins } = await db.from('profiles').select('id').in('tenant_id', ids).eq('role', 'admin').eq('is_active', true);
+  const adminIds = ((admins ?? []) as any[]).map((a) => a.id);
+  const { data: links } = adminIds.length ? await db.from('telegram_users').select('chat_id').in('employee_id', adminIds).eq('is_active', true) : { data: [] as any[] };
+  const chats = Array.from(new Set(((links ?? []) as any[]).map((l) => Number(l.chat_id))));
+  const { sendTelegramMessage } = await import('@/lib/telegram/client');
+  let sent = 0;
+  for (const c of chats) {
+    const r = await sendTelegramMessage(c, `📢 <b>Merko</b>\n\n${text.replace(/[<>&]/g, (ch) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[ch]!)}`);
+    if (r.ok) sent++;
+    await new Promise((res) => setTimeout(res, 60));
+  }
+  await db.from('broadcasts').insert({ text, audience: input.audience, recipients: chats.length, sent, created_by: actor.fullName ?? null } as any);
+  await (await import('@/lib/superadmin/audit')).logSuperAction(actor, 'Ommaviy xabar yubordi', null, `${sent}/${chats.length} · ${input.audience}`);
+  revalidatePath('/superadmin/marketing');
+  return { sent, recipients: chats.length };
 }

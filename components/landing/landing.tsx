@@ -209,6 +209,14 @@ function LeadForm() {
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
+    // Taklif havolasi: merko.uz/?ref=dokon — ariza bilan birga saqlanadi.
+    try {
+      const ref = new URLSearchParams(window.location.search).get('ref');
+      if (ref) localStorage.setItem('merko_ref', ref);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
     const on = (e: Event) => setPlan((e as CustomEvent<string>).detail);
     window.addEventListener('merko-plan', on);
     return () => window.removeEventListener('merko-plan', on);
@@ -227,6 +235,13 @@ function LeadForm() {
       stores: String(fd.get('stores') || ''),
       plan,
       website: String(fd.get('website') || ''),
+      ref: (() => {
+        try {
+          return localStorage.getItem('merko_ref') || undefined;
+        } catch {
+          return undefined;
+        }
+      })(),
     });
     if (r.error) {
       setErr(r.error);

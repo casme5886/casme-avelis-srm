@@ -17,6 +17,7 @@ export async function submitLeadAction(input: {
   stores?: string;
   plan?: string;
   website?: string; // tuzoq maydon (botlar uchun)
+  ref?: string;
 }): Promise<{ ok?: true; error?: string }> {
   if (input.website) return { ok: true };
   const name = (input.name || '').trim().slice(0, 80);
@@ -38,6 +39,7 @@ export async function submitLeadAction(input: {
     business_type: input.businessType?.trim().slice(0, 60) || null,
     stores: input.stores?.trim().slice(0, 20) || null,
     plan: input.plan?.trim().slice(0, 20) || null,
+    ref: (input.ref || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 31) || null,
     source: 'merko.uz',
   };
   const db = createAdminClient();

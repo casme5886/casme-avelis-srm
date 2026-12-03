@@ -1431,4 +1431,30 @@ create or replace function public.public_store_catalog(p_tenant uuid, p_q text, 
       grant execute on function public.public_store_catalog(uuid, text, int, int) to service_role;
 `,
   },
+  {
+    id: '2026-12-03-17-marketing',
+    sql: String.raw`
+alter table public.tenants add column if not exists referred_by uuid references public.tenants(id) on delete set null;
+alter table public.tenants add column if not exists referral_rewarded boolean not null default false;
+alter table public.leads add column if not exists ref text;
+create table if not exists public.platform_settings (
+  key text primary key,
+  value jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.platform_settings enable row level security;
+grant select, insert, update, delete on public.platform_settings to service_role;
+create table if not exists public.broadcasts (
+  id uuid primary key default gen_random_uuid(),
+  text text not null,
+  audience text not null,
+  recipients integer not null default 0,
+  sent integer not null default 0,
+  created_by text,
+  created_at timestamptz not null default now()
+);
+alter table public.broadcasts enable row level security;
+grant select, insert, update, delete on public.broadcasts to service_role;
+`,
+  },
 ];
