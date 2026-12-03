@@ -1,25 +1,10 @@
 'use client';
 
-import {
-  User,
-  SunMoon,
-  Store,
-  Briefcase,
-  Banknote,
-  Building2,
-  Blocks,
-  Warehouse,
-  Info,
-  Monitor,
-  CreditCard,
-  ShieldCheck,
-  ReceiptText,
-  Send,
-  Gift,
-  KeyRound, ArrowRightLeft, Receipt, Globe } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { SubpageHeader, SettingsGroup, SettingsRow, initialsOf } from '@/components/settings/ios-list';
 import type { AccountSummary } from '@/lib/actions/account';
+import Link from 'next/link';
+import { settingsGroups } from './settings-items';
 
 /** Sozlamalar (iOS / Billz uslubidagi ro'yxat). */
 export function SettingsHub({
@@ -36,10 +21,13 @@ export function SettingsHub({
   const { t } = useTranslation();
   const name = account?.fullName ?? '';
   const sub = [account?.phone, account?.branchName ?? account?.companyName].filter(Boolean).join(' • ');
+  const groups = settingsGroups(t as (k: string) => string, { isAdmin, globalAdmin, isSuperadmin });
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 pb-8 animate-fade-in">
-      <SubpageHeader title={t('nav_settings')} backHref="/dashboard" />
+    <div className="mx-auto max-w-2xl space-y-4 pb-8 animate-fade-in lg:max-w-none">
+      <div className="lg:hidden">
+        <SubpageHeader title={t('nav_settings')} backHref="/dashboard" />
+      </div>
 
       <SettingsGroup>
         <div className="flex items-center gap-4 px-5 py-5">
@@ -53,48 +41,42 @@ export function SettingsHub({
         </div>
       </SettingsGroup>
 
-      <SettingsGroup>
-        <SettingsRow href="/profile" icon={<User size={24} fill="currentColor" />} title={t('profile')} subtitle={t('set_profile_sub')} />
-        <SettingsRow href="/settings/telegram" icon={<Send size={24} />} title={t('set_telegram')} subtitle={t('set_telegram_sub')} />
-        <SettingsRow href="/settings/interface" icon={<SunMoon size={24} />} title={t('set_interface')} subtitle={t('set_interface_sub')} />
-      </SettingsGroup>
+      {/* Telefon: iOS uslubidagi ro'yxat */}
+      <div className="space-y-4 lg:hidden">
+        {groups.map((g) => (
+          <SettingsGroup key={g.key}>
+            {g.items.map((it) => {
+              const Icon = it.icon;
+              return <SettingsRow key={it.href} href={it.href} icon={<Icon size={24} fill={it.fill ? 'currentColor' : 'none'} />} title={it.title} subtitle={it.subtitle} />;
+            })}
+          </SettingsGroup>
+        ))}
+      </div>
 
-      {isAdmin && (
-        <SettingsGroup>
-          <SettingsRow href="/settings/company" icon={<Building2 size={24} />} title={t('set_company')} subtitle={t('set_company_sub')} />
-          <SettingsRow href="/settings/online-store" icon={<Globe size={24} />} title={t('set_online_store')} subtitle={t('set_online_store_sub')} />
-          <SettingsRow href="/settings/receipt" icon={<Receipt size={24} />} title={t('set_receipt')} subtitle={t('set_receipt_sub')} />
-          {globalAdmin && (
-            <SettingsRow href="/settings/branches" icon={<Store size={24} />} title={t('set_stores')} subtitle={t('set_stores_sub')} />
-          )}
-          {globalAdmin && (
-            <SettingsRow href="/settings/tills" icon={<Monitor size={24} />} title={t('set_tills')} subtitle={t('set_tills_sub')} />
-          )}
-          <SettingsRow href="/warehouse/list" icon={<Warehouse size={24} />} title={t('nav_warehouse_list')} subtitle={t('set_warehouses_sub')} />
-          <SettingsRow href="/employees" icon={<Briefcase size={24} fill="currentColor" />} title={t('set_employees')} subtitle={t('set_employees_sub')} />
-          <SettingsRow href="/settings/payments" icon={<Banknote size={24} />} title={t('set_payments')} subtitle={t('set_payments_sub')} />
-          <SettingsRow href="/settings/loyalty" icon={<Gift size={24} />} title={t('set_loyalty')} subtitle={t('set_loyalty_sub')} />
-          <SettingsRow href="/settings/integrations" icon={<Blocks size={24} />} title={t('set_apps')} subtitle={t('set_apps_sub')} />
-          <SettingsRow href="/settings/fiscal" icon={<ReceiptText size={24} />} title={t('set_fiscal')} subtitle={t('set_fiscal_sub')} />
-          {globalAdmin && (
-            <SettingsRow href="/settings/billz" icon={<ArrowRightLeft size={24} />} title={t('set_billz')} subtitle={t('set_billz_sub')} />
-          )}
-          {globalAdmin && <SettingsRow href="/settings/api" icon={<KeyRound size={24} />} title={t('set_api')} subtitle={t('set_api_sub')} />}
-          {globalAdmin && (
-            <SettingsRow href="/settings/subscription" icon={<CreditCard size={24} />} title={t('set_subscription')} subtitle={t('set_subscription_sub')} />
-          )}
-        </SettingsGroup>
-      )}
-
-      {isSuperadmin && (
-        <SettingsGroup>
-          <SettingsRow href="/superadmin" icon={<ShieldCheck size={24} />} title="Merko admin panel" subtitle={t('admin_panel_sub')} />
-        </SettingsGroup>
-      )}
-
-      <SettingsGroup>
-        <SettingsRow href="/settings/about" icon={<Info size={24} />} title={t('set_about')} subtitle={t('set_about_sub')} />
-      </SettingsGroup>
+      {/* Kompyuter: kartochkalar to'ri */}
+      <div className="hidden space-y-6 lg:block">
+        {groups.map((g) => (
+          <div key={g.key}>
+            {g.title && <p className="mb-2 px-1 text-[14px] font-semibold text-warm-gray">{g.title}</p>}
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+              {g.items.map((it) => {
+                const Icon = it.icon;
+                return (
+                  <Link key={it.href} href={it.href} className="group flex items-start gap-3 rounded-2xl bg-surface p-4 transition-shadow hover:shadow-[0_4px_18px_rgba(15,23,42,0.08)]">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose/[0.08] text-rose">
+                      <Icon size={20} fill={it.fill ? 'currentColor' : 'none'} />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-[15px] font-semibold text-ink group-hover:text-rose">{it.title}</span>
+                      <span className="mt-0.5 block text-[13px] leading-snug text-warm-gray">{it.subtitle}</span>
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
