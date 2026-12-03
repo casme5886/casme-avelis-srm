@@ -1,7 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Clock, ImageOff, MapPin, Phone, Search, Store } from 'lucide-react';
+import dynamic from 'next/dynamic';
+import { ChevronLeft, ChevronRight, Clock, ImageOff, LayoutGrid, Map as MapIcon, MapPin, Phone, Search, Store } from 'lucide-react';
+
+const StoresMap = dynamic(() => import('@/components/maps/leaflet-map').then((m) => m.StoresMap), { ssr: false });
 import { tgStoreCatalogAction, tgStoresAction, type PublicProduct, type PublicStore } from '@/lib/actions/telegram-webapp';
 
 const fmt = (n: number) => Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ');
@@ -24,6 +27,7 @@ export function StoresTab({ initData }: { initData: () => string }) {
   const [stores, setStores] = useState<PublicStore[] | null>(null);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  const [mapMode, setMapMode] = useState(false);
 
   useEffect(() => {
     tgStoresAction(initData()).then((r) => setStores(r.stores));
@@ -32,45 +36,100 @@ export function StoresTab({ initData }: { initData: () => string }) {
 
   if (open) return <StoreView slug={open} initData={initData} onBack={() => setOpen(null)} />;
 
-  const list = (stores ?? []).filter((s) => !q.trim() || s.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const list = (stores ?? []).filter(
+    (s) => !q.trim() || s.name.toLowerCase().includes(q.trim().toLowerCase()) || (s.address ?? '').toLowerCase().includes(q.trim().toLowerCase())
+  );
+  const points = list
+    .filter((s) => s.lat != null && s.lng != null)
+    .map((s) => ({ id: s.slug, lat: s.lat as number, lng: s.lng as number, title: s.name, subtitle: s.address, logo: s.logo }));
+
+  const openStore = (slug: string) => {
+    setOpen(slug);
+    window.scrollTo(0, 0);
+  };
 
   return (
     <div className="space-y-3">
-      <div className="relative">
-        <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-warm-gray" />
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Do'kon nomi"
-          className="h-12 w-full rounded-2xl bg-surface pl-11 pr-4 text-[16px] text-ink outline-none placeholder:text-warm-gray"
-        />
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-warm-gray" />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Do'kon nomi yoki manzil"
+            className="h-12 w-full rounded-2xl bg-surface pl-11 pr-4 text-[16px] text-ink outline-none placeholder:text-warm-gray"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => setMapMode((m) => !m)}
+          className={`flex h-12 shrink-0 items-center gap-1.5 rounded-2xl px-4 text-[15px] font-semibold ${mapMode ? 'bg-rose text-white' : 'bg-surface text-rose'}`}
+        >
+          {mapMode ? <LayoutGrid size={18} /> : <MapIcon size={18} />}
+          {mapMode ? "Ro'yxat" : 'Xaritada'}
+        </button>
       </div>
+
       {!stores && <p className="pt-10 text-center text-warm-gray">Yuklanmoqda…</p>}
       {stores && list.length === 0 && <p className="rounded-[22px] bg-surface p-6 text-center text-warm-gray">Do&apos;kon topilmadi</p>}
-      {list.length > 0 && (
-        <div className="overflow-hidden rounded-[22px] bg-surface">
-          {list.map((s, i) => (
+
+      {mapMode && stores && (
+        <>
+          <StoresMap points={points} onSelect={openStore} className="h-[62vh] w-full" />
+          {list.length > points.length && (
+            <p className="px-1 text-[13px] text-warm-gray">
+              {list.length - points.length} ta do&apos;kon hali xaritada joyini belgilamagan.
+            </p>
+          )}
+        </>
+      )}
+
+      {!mapMode && list.length > 0 && (
+        <div className="grid grid-cols-2 gap-3">
+          {list.map((s) => (
             <button
               key={s.slug}
               type="button"
-              onClick={() => {
-                setOpen(s.slug);
-                window.scrollTo(0, 0);
-              }}
-              className={`flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-ink/[0.04] ${i ? 'border-t border-ink/[0.06]' : ''}`}
+              onClick={() => openStore(s.slug)}
+              className="overflow-hidden rounded-[22px] bg-surface text-left shadow-[0_1px_2px_rgba(0,0,0,0.04)] active:scale-[0.98]"
             >
-              <Logo src={s.logo} size={52} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[17px] font-semibold text-ink">{s.name}</p>
-                {s.address && <p className="truncate text-[13px] text-warm-gray">{s.address}</p>}
-                {s.hours && <p className="truncate text-[13px] text-sage">{s.hours}</p>}
+              <div className="flex aspect-[4/3] w-full items-center justify-center bg-gradient-to-br from-rose/[0.10] to-rose/[0.03]">
+                {s.logo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={s.logo} alt={s.name} className="h-full w-full object-contain p-4" />
+                ) : (
+                  <span className="text-[40px] font-bold uppercase tracking-tight text-rose/70">{initials(s.name)}</span>
+                )}
               </div>
-              <ChevronRight size={20} className="shrink-0 text-ink/25" />
+              <div className="space-y-0.5 p-3">
+                <p className="truncate text-[16px] font-bold text-ink">{s.name}</p>
+                {s.address && (
+                  <p className="flex items-center gap-1 truncate text-[12px] text-warm-gray">
+                    <MapPin size={12} className="shrink-0" /> <span className="truncate">{s.address}</span>
+                  </p>
+                )}
+                {s.hours && (
+                  <p className="flex items-center gap-1 truncate text-[12px] text-sage">
+                    <Clock size={12} className="shrink-0" /> <span className="truncate">{s.hours}</span>
+                  </p>
+                )}
+              </div>
             </button>
           ))}
         </div>
       )}
     </div>
+  );
+}
+
+function initials(name: string) {
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0])
+      .join('') || '?'
   );
 }
 
@@ -158,6 +217,10 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
           )}
         </div>
       </div>
+
+      {store?.lat != null && store?.lng != null && (
+        <StoresMap points={[{ id: store.slug, lat: store.lat, lng: store.lng, title: store.name, logo: store.logo }]} className="h-44 w-full" />
+      )}
 
       <div className="relative">
         <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-warm-gray" />

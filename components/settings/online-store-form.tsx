@@ -3,7 +3,11 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronRight, MapPin, Phone } from 'lucide-react';
+import dynamic from 'next/dynamic';
+import { ChevronRight, LocateFixed, MapPin, Phone } from 'lucide-react';
+import { coordsFromMapUrl } from '@/lib/store-page/platforms';
+
+const LocationPicker = dynamic(() => import('@/components/maps/leaflet-map').then((m) => m.LocationPicker), { ssr: false });
 import { updateCompanySettingsAction } from '@/lib/actions/admin';
 import { useToast } from '@/lib/hooks/use-toast';
 import { useTranslation } from '@/lib/i18n/language-context';
@@ -15,7 +19,7 @@ const input =
 export function OnlineStoreForm({
   initial,
 }: {
-  initial: { catalogPublic: boolean; hours: string; mapUrl: string; address: string | null; phone: string | null; productCount: number };
+  initial: { catalogPublic: boolean; hours: string; mapUrl: string; address: string | null; phone: string | null; productCount: number; lat: number | null; lng: number | null };
 }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -24,6 +28,10 @@ export function OnlineStoreForm({
   const [hours, setHours] = useState(initial.hours);
   const [mapUrl, setMapUrl] = useState(initial.mapUrl);
   const [saving, setSaving] = useState(false);
+  const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(
+    initial.lat != null && initial.lng != null ? { lat: initial.lat, lng: initial.lng } : coordsFromMapUrl(initial.mapUrl)
+  );
+  const [locating, setLocating] = useState(false);
 
   async function save(next?: { visible?: boolean }) {
     setSaving(true);
@@ -32,6 +40,8 @@ export function OnlineStoreForm({
         catalogPublic: next?.visible ?? visible,
         workingHours: hours.trim(),
         mapUrl: mapUrl.trim(),
+        geoLat: geo?.lat ?? null,
+        geoLng: geo?.lng ?? null,
       });
       showToast(t('saved'), 'success');
       router.refresh();
@@ -96,6 +106,35 @@ export function OnlineStoreForm({
             <input value={mapUrl} onChange={(e) => setMapUrl(e.target.value)} placeholder="https://maps.app.goo.gl/..." className={input} />
             <span className="mt-1 block px-1 text-[12px] text-warm-gray">{t('co_map_hint')}</span>
           </label>
+          <div>
+            <div className="mb-1.5 flex items-center justify-between px-1">
+              <span className="text-[14px] font-medium text-warm-gray">{t('os_pin')}</span>
+              <button
+                type="button"
+                disabled={locating}
+                onClick={() => {
+                  if (!navigator.geolocation) return;
+                  setLocating(true);
+                  navigator.geolocation.getCurrentPosition(
+                    (p) => {
+                      setGeo({ lat: p.coords.latitude, lng: p.coords.longitude });
+                      setLocating(false);
+                    },
+                    () => {
+                      setLocating(false);
+                      showToast(t('os_geo_denied'), 'error');
+                    },
+                    { enableHighAccuracy: true, timeout: 10000 }
+                  );
+                }}
+                className="flex items-center gap-1.5 text-[14px] font-semibold text-rose disabled:opacity-50"
+              >
+                <LocateFixed size={16} /> {t('os_my_location')}
+              </button>
+            </div>
+            <LocationPicker value={geo} onChange={setGeo} className="h-64 w-full" />
+            <span className="mt-1 block px-1 text-[12px] text-warm-gray">{geo ? t('os_pin_set') : t('os_pin_hint')}</span>
+          </div>
           <button type="button" onClick={() => save()} disabled={saving} className="h-14 w-full rounded-2xl bg-rose text-[17px] font-semibold text-white disabled:opacity-60">
             {saving ? t('saving') : t('save')}
           </button>

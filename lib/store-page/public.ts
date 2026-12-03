@@ -1,6 +1,7 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getR2PublicUrl } from '@/lib/utils/r2-client';
+import { coordsFromMapUrl } from '@/lib/store-page/platforms';
 
 // Ommaviy (kirishsiz) do'kon ma'lumotlari: Merko katalogi (bot) va do'kon sahifasi (/s/...).
 
@@ -15,6 +16,8 @@ export type PublicStore = {
   bio: string | null;
   links: { platform: string; url: string; label?: string }[];
   online: boolean;
+  lat: number | null;
+  lng: number | null;
 };
 
 export type PublicProduct = { id: string; name: string; price: number; qty: number; image: string | null; category: string | null };
@@ -29,7 +32,7 @@ export async function loadStores(): Promise<Row[]> {
   if (!list.length) return [];
   const { data: cs } = await db
     .from('company_settings')
-    .select('tenant_id, company_name, company_logo_url, company_address, company_phone, working_hours, map_url, catalog_public, store_bio, store_links')
+    .select('tenant_id, company_name, company_logo_url, company_address, company_phone, working_hours, map_url, catalog_public, store_bio, store_links, geo_lat, geo_lng')
     .in('tenant_id', list.map((t) => t.id));
   const byTenant = new Map(((cs ?? []) as any[]).map((c) => [c.tenant_id, c]));
   return list
@@ -47,6 +50,11 @@ export async function loadStores(): Promise<Row[]> {
         bio: (c.store_bio as string) ?? null,
         links: Array.isArray(c.store_links) ? c.store_links : [],
         online: c.catalog_public !== false,
+        ...(() => {
+          if (c.geo_lat != null && c.geo_lng != null) return { lat: Number(c.geo_lat), lng: Number(c.geo_lng) };
+          const g = coordsFromMapUrl(c.map_url);
+          return { lat: g?.lat ?? null, lng: g?.lng ?? null };
+        })(),
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));

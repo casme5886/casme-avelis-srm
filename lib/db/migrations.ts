@@ -1286,4 +1286,11 @@ end $$;
       grant execute on function public.public_store_catalog(uuid, text, int, int) to service_role;
     `,
   },
+  {
+    id: '2026-12-03-08-store-geo',
+    sql: String.raw`
+      alter table public.company_settings add column if not exists geo_lat double precision;
+      alter table public.company_settings add column if not exists geo_lng double precision;
+    `,
+  },
 ];

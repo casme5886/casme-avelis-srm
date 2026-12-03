@@ -45,3 +45,17 @@ export function normalizeStoreUrl(platform: string, raw: string): string | null 
       return null;
   }
 }
+
+/** Google/Yandex havolasidan koordinata ajratib olishga urinish. */
+export function coordsFromMapUrl(url?: string | null): { lat: number; lng: number } | null {
+  if (!url) return null;
+  const at = url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || url.match(/[?&](?:q|query|ll)=(-?\d+\.\d+)(?:,|%2C)(-?\d+\.\d+)/i);
+  if (at) {
+    let a = Number(at[1]);
+    let b = Number(at[2]);
+    // Yandex ll=lng,lat
+    if (/yandex/i.test(url) && /[?&]ll=/i.test(url)) [a, b] = [b, a];
+    if (Math.abs(a) <= 90 && Math.abs(b) <= 180) return { lat: a, lng: b };
+  }
+  return null;
+}

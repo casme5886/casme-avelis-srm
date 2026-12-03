@@ -269,6 +269,8 @@ const updateCompanySettingsSchema = z.object({
   workingHours: z.string().max(120).optional(),
   mapUrl: z.string().max(500).optional(),
   catalogPublic: z.boolean().optional(),
+  geoLat: z.number().min(-90).max(90).nullable().optional(),
+  geoLng: z.number().min(-180).max(180).nullable().optional(),
 });
 
 /** RISK: 🟡 O'rta — company_name/telegram/sms kabi sozlamalar butun
@@ -298,6 +300,8 @@ export async function updateCompanySettingsAction(
   if (d.workingHours !== undefined) updatePayload.working_hours = d.workingHours;
   if (d.mapUrl !== undefined) updatePayload.map_url = d.mapUrl && !/^https?:\/\//i.test(d.mapUrl) ? `https://${d.mapUrl}` : d.mapUrl;
   if (d.catalogPublic !== undefined) updatePayload.catalog_public = d.catalogPublic;
+  if (d.geoLat !== undefined) updatePayload.geo_lat = d.geoLat;
+  if (d.geoLng !== undefined) updatePayload.geo_lng = d.geoLng;
 
   const supabase = await createClient();
 
