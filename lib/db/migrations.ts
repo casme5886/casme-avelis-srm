@@ -1536,4 +1536,26 @@ begin
 end $$;
 `,
   },
+  {
+    // Onlayn do'kon / Mini App qidiruvi: qisqartirib yozish ("med jel c") — har bir so'z
+    // nom, SKU yoki shtrix-kodning istalgan joyida uchrasa topiladi.
+    id: '2026-12-03-21-store-search-tokens',
+    sql: String.raw`
+do $$
+declare
+  def text;
+  old_clause text := $q$coalesce(p.name_i18n->>'uz', '') ilike '%' || p_q || '%'$q$;
+  new_clause text := $q$not exists (select 1 from unnest(regexp_split_to_array(lower(trim(p_q)), '\s+')) as tk(w) where tk.w <> '' and strpos(lower(coalesce(p.name_i18n->>'uz', '') || ' ' || coalesce(p.sku, '') || ' ' || coalesce(p.barcode, '')), tk.w) = 0)$q$;
+begin
+  select pg_get_functiondef('public.public_store_catalog(uuid, text, int, int)'::regprocedure) into def;
+  if position(old_clause in def) = 0 then
+    raise notice 'public_store_catalog: qidiruv sharti topilmadi — o''tkazib yuborildi';
+    return;
+  end if;
+  execute replace(def, old_clause, new_clause);
+  revoke all on function public.public_store_catalog(uuid, text, int, int) from public, anon, authenticated;
+  grant execute on function public.public_store_catalog(uuid, text, int, int) to service_role;
+end $$;
+`,
+  },
 ];

@@ -43,6 +43,7 @@ import {
   countProductFilters,
   type ProductFilters,
 } from '@/components/products/product-filter-sheet';
+import { matchesTokens, searchTokens } from '@/lib/search';
 
 type Product = {
   id: string;
@@ -209,14 +210,11 @@ export function ProductExplorer({
     let result = products;
 
     if (searchTerm.trim()) {
-      const q = searchTerm.trim().toLowerCase();
-      result = result.filter(
-        (p) =>
-          p.name_i18n?.uz?.toLowerCase().includes(q) ||
-          p.sku.toLowerCase().includes(q) ||
-          p.barcode?.toLowerCase().includes(q) ||
-          // Variant shtrix-kodi/SKU bo'yicha ham asosiy mahsulot topiladi
-          ((p as any).variantSearch as string | undefined)?.includes(q)
+      // Qisqartirib yozish: "med jel c" → Medicube Collagen Jelly Cream.
+      // Variant shtrix-kodi/SKU bo'yicha ham asosiy mahsulot topiladi.
+      const tk = searchTokens(searchTerm);
+      result = result.filter((p) =>
+        matchesTokens(tk, p.name_i18n?.uz, (p.name_i18n as any)?.ru, p.sku, p.barcode, p.brands?.name, (p as any).variantSearch as string | undefined)
       );
     }
     if (pf.category) result = result.filter((p) => p.categories?.name === pf.category);

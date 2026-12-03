@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { formatNumber } from '@/lib/utils/format';
 import type { Option } from '@/components/products/form-fields';
+import { matchesTokens, searchTokens } from '@/lib/search';
 
 type Product = {
   id: string;
@@ -83,8 +84,8 @@ export function ReceiveStockForm({
     if (brandFilter) result = result.filter((p) => p.brands?.name === brandFilter);
     if (categoryFilter) result = result.filter((p) => p.category_id === categoryFilter);
     if (searchTerm.trim()) {
-      const q = searchTerm.trim().toLowerCase();
-      result = result.filter((p) => p.name_i18n?.uz?.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q));
+      const tk = searchTokens(searchTerm);
+      result = result.filter((p) => matchesTokens(tk, p.name_i18n?.uz, p.sku, (p as any).barcode));
     }
     return result.slice(0, 24);
   }, [products, brandFilter, categoryFilter, searchTerm]);

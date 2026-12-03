@@ -1,5 +1,6 @@
 'use server';
 
+import { tokenOrFilters } from '@/lib/search';
 import { formatZodError } from '@/lib/utils/zod-error';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
@@ -734,7 +735,7 @@ export async function listOnlineProductsAction(input: { q: string; onlyHidden: b
     .order('created_at', { ascending: false })
     .range(Math.max(0, input.offset), Math.max(0, input.offset) + 49);
   const q = (input.q ?? '').trim().replace(/[%,()]/g, ' ').slice(0, 60);
-  if (q) query = query.or(`sku.ilike.%${q}%,barcode.ilike.%${q}%,name_i18n->>uz.ilike.%${q}%,name_i18n->>ru.ilike.%${q}%`);
+  for (const f of tokenOrFilters(q, ['sku', 'barcode', 'name_i18n->>uz', 'name_i18n->>ru'])) query = query.or(f);
   if (input.onlyHidden) query = query.eq('online_hidden', true);
   const { data, count } = await query;
   const { count: hiddenCount } = await supabase

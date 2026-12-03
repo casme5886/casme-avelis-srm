@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { TableScroll } from '@/components/ui/table-scroll';
 import { ExportButtons } from '@/components/reports/export-buttons';
 import { formatNumber } from '@/lib/utils/format';
+import { matchesTokens, searchTokens } from '@/lib/search';
 
 export function InventoryCountDetailBody({
   count,
@@ -35,10 +36,8 @@ export function InventoryCountDetailBody({
 
   const filteredItems = useMemo(() => {
     if (!searchTerm.trim()) return items;
-    const q = searchTerm.trim().toLowerCase();
-    return items.filter(
-      (i: any) => i.products?.name_i18n?.uz?.toLowerCase().includes(q) || i.products?.sku?.toLowerCase().includes(q)
-    );
+    const tk = searchTokens(searchTerm);
+    return items.filter((i: any) => matchesTokens(tk, i.products?.name_i18n?.uz, i.products?.sku, i.products?.barcode));
   }, [items, searchTerm]);
 
   const exportData = items.map((i: any) => ({

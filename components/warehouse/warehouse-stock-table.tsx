@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ExportButtons } from '@/components/reports/export-buttons';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { formatNumber } from '@/lib/utils/format';
+import { matchesTokens, searchTokens } from '@/lib/search';
 
 type StockRow = {
   product_id: string;
@@ -62,10 +63,8 @@ export function WarehouseStockTable({
   const filtered = useMemo(() => {
     let result = stock;
     if (searchTerm.trim()) {
-      const q = searchTerm.trim().toLowerCase();
-      result = result.filter(
-        (r) => r.products?.name_i18n?.uz?.toLowerCase().includes(q) || r.products?.sku.toLowerCase().includes(q)
-      );
+      const tk = searchTokens(searchTerm);
+      result = result.filter((r) => matchesTokens(tk, r.products?.name_i18n?.uz, r.products?.sku, (r.products as any)?.barcode));
     }
     if (lowStockOnly) {
       result = result.filter((r) => r.total_quantity <= r.min_quantity);

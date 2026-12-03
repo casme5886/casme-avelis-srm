@@ -31,6 +31,7 @@ import { Modal } from '@/components/ui/modal';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { formatNumber } from '@/lib/utils/format';
+import { matchesTokens, searchTokens } from '@/lib/search';
 
 // ---------------------------------------------------------------------
 // Telefon uchun sotuv ekrani (Billz uslubi). Barcha holat va hisob-kitob
@@ -255,12 +256,8 @@ export function MobilePos({
   const results = useMemo<Hit[]>(() => {
     const q = search.trim().toLowerCase();
     if (!q) return [];
-    const matched = products.filter(
-      (p) =>
-        p.sku.toLowerCase().includes(q) ||
-        (p.barcode ?? '').toLowerCase().includes(q) ||
-        p.name_i18n.uz?.toLowerCase().includes(q)
-    );
+    const tk = searchTokens(q);
+    const matched = products.filter((p) => matchesTokens(tk, p.name_i18n.uz, p.sku, p.barcode));
     // Shtrix-kod/SKU aniq mos kelsa — to'g'ridan-to'g'ri variant.
     const exact = matched.filter((p) => p.barcode?.toLowerCase() === q || p.sku.toLowerCase() === q);
     const hits: Hit[] = [];

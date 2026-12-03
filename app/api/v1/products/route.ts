@@ -1,3 +1,4 @@
+import { tokenOrFilters } from '@/lib/search';
 import { dbError, isoParam, list, paging, tdb, withApi } from '@/lib/api/auth';
 import { PRODUCT_SELECT, shapeProduct } from '@/lib/api/shape';
 
@@ -25,8 +26,7 @@ export const GET = withApi({ resource: 'products' }, async (req, ctx) => {
   if (since) q = q.gte('updated_at', since);
   if (sp.get('sku')) q = q.eq('sku', sp.get('sku')!);
   if (sp.get('barcode')) q = q.eq('barcode', sp.get('barcode')!);
-  const text = sp.get('q')?.trim().replace(/[%,()]/g, ' ');
-  if (text) q = q.or(`sku.ilike.%${text}%,barcode.ilike.%${text}%,name_i18n->>uz.ilike.%${text}%,name_i18n->>ru.ilike.%${text}%`);
+  for (const f of tokenOrFilters(sp.get('q') ?? '', ['sku', 'barcode', 'name_i18n->>uz', 'name_i18n->>ru'])) q = q.or(f);
 
   const { data, error, count } = await q;
   if (error) return dbError(error.message);

@@ -21,6 +21,7 @@ import { formatNumber } from '@/lib/utils/format';
 import { MobilePos, type MobilePayment, type MobileSaleExtras } from '@/components/pos/mobile-pos';
 import { FreePriceSheet } from '@/components/pos/mobile-pos-pages';
 import { playScanBeep } from '@/lib/utils/beep';
+import { matchesTokens, searchTokens } from '@/lib/search';
 
 type Product = {
   id: string;
@@ -169,8 +170,8 @@ export function PosClient({
     if (brandFilter) result = result.filter((p) => p.brand_id === brandFilter);
     if (categoryFilter) result = result.filter((p) => p.category_id === categoryFilter);
     if (search) {
-      const q = search.toLowerCase();
-      result = result.filter((p) => p.sku.toLowerCase().includes(q) || p.name_i18n.uz?.toLowerCase().includes(q));
+      const tk = searchTokens(search);
+      result = result.filter((p) => matchesTokens(tk, p.name_i18n.uz, p.sku, p.barcode));
     }
     return result.slice(0, 24);
   }, [products, search, brandFilter, categoryFilter]);
