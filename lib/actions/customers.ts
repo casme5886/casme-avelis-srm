@@ -379,13 +379,15 @@ export async function getCustomerPurchaseStatsAction(customerIds: string[]) {
   if (customerIds.length === 0) return {};
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('orders')
-    .select('customer_id, total_amount, created_at')
-    .in('customer_id', customerIds)
-    .eq('status', 'completed');
-
-  if (error) throw new Error(error.message);
+  // Uzun ID ro'yxati URL'ni oshirib yubormasligi uchun 100 tadan.
+  const parts: string[][] = [];
+  for (let i = 0; i < customerIds.length; i += 100) parts.push(customerIds.slice(i, i + 100));
+  const rs = await Promise.all(
+    parts.map((c) => supabase.from('orders').select('customer_id, total_amount, created_at').in('customer_id', c).eq('status', 'completed'))
+  );
+  const bad = rs.find((r) => r.error);
+  if (bad?.error) throw new Error(bad.error.message);
+  const data = rs.flatMap((r) => r.data ?? []);
 
   const stats: Record<string, { totalSpent: number; orderCount: number; lastPurchaseAt: string | null }> = {};
   (data ?? []).forEach((row) => {

@@ -34,14 +34,24 @@ export async function getCoverImagesForProductsAction(productIds: string[]) {
 
   const supabase = await createClient();
 
-  const { data, error } = await supabase
-    .from('product_images')
-    .select('product_id, path_thumb_small, storage_path, alt_text')
-    .in('product_id', parsed.data)
-    .eq('is_cover', true)
-    .is('deleted_at', null);
-
-  if (error) throw new Error(error.message);
+  // Ko'p mahsulotda (yuzlab ID) bitta so'rov URL'i juda uzun bo'lib server rad etadi —
+  // 100 tadan bo'lib so'raymiz.
+  const ids = Array.from(new Set(parsed.data));
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100));
+  const results = await Promise.all(
+    chunks.map((c) =>
+      supabase
+        .from('product_images')
+        .select('product_id, path_thumb_small, storage_path, alt_text')
+        .in('product_id', c)
+        .eq('is_cover', true)
+        .is('deleted_at', null)
+    )
+  );
+  const failed = results.find((r) => r.error);
+  if (failed?.error) throw new Error(failed.error.message);
+  const data = results.flatMap((r) => r.data ?? []);
 
   const map: Record<string, { url: string; altText: string | null }> = {};
 

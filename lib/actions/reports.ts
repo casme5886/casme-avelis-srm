@@ -631,13 +631,21 @@ export async function getOldestDebtDatesAction(customerIds: string[]) {
   if (customerIds.length === 0) return {};
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('debts')
-    .select('customer_id, created_at')
-    .in('customer_id', customerIds)
-    .eq('direction', 'bizga_qarz')
-    .eq('status', 'open')
-    .order('created_at', { ascending: true });
+  const parts: string[][] = [];
+  for (let i = 0; i < customerIds.length; i += 100) parts.push(customerIds.slice(i, i + 100));
+  const rs = await Promise.all(
+    parts.map((c) =>
+      supabase
+        .from('debts')
+        .select('customer_id, created_at')
+        .in('customer_id', c)
+        .eq('direction', 'bizga_qarz')
+        .eq('status', 'open')
+        .order('created_at', { ascending: true })
+    )
+  );
+  const error = rs.find((r) => r.error)?.error ?? null;
+  const data = rs.flatMap((r) => r.data ?? []).sort((a: any, b: any) => (a.created_at < b.created_at ? -1 : 1));
 
   if (error) throw new Error(error.message);
 
