@@ -107,11 +107,11 @@ export function TransactionsView({
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <h1 className="truncate font-sans text-[30px] font-bold tracking-tight text-ink">{t('nav_transactions')}</h1>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
             <span className="flex h-12 min-w-12 items-center justify-center rounded-full bg-ink/[0.05] px-3.5 font-data text-[20px] font-semibold text-rose">
               {visible.length}
             </span>
-          </div>
-          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setIsDateOpen(true)}
