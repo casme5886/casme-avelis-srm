@@ -56,15 +56,23 @@ jobs:
           KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          APK=build/app/outputs/flutter-apk/app-release.apk
-          if [ -n "$KS" ] && [ -n "$PW" ]; then
-            echo "$KS" | base64 -d > "$RUNNER_TEMP/merko.keystore"
-            BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-            "$BT/apksigner" sign --ks "$RUNNER_TEMP/merko.keystore" --ks-pass env:PW --ks-key-alias merko --key-pass env:PW --out ../merko-kassa.apk "$APK"
-          else
-            echo "::warning::Imzo kaliti yo'q — APK sinov (debug) imzosi bilan"
-            cp "$APK" ../merko-kassa.apk
-          fi
+          set -o pipefail
+          {
+            APK=build/app/outputs/flutter-apk/app-release.apk
+            if [ -n "$KS" ] && [ -n "$PW" ]; then
+              echo "Kalit uzunligi: ${#KS} belgi, parol uzunligi: ${#PW} belgi"
+              printf '%s' "$KS" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/merko.keystore" || { echo "XATO: ANDROID_KEYSTORE_B64 base64 emas (noto'g'ri nusxalangan)"; exit 1; }
+              ls -la "$RUNNER_TEMP/merko.keystore"
+              keytool -list -keystore "$RUNNER_TEMP/merko.keystore" -storepass "$PW" 2>&1 | grep -E "Alias|alias|error|Keystore type|entries" || true
+              BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+              echo "apksigner: $BT"
+              "$BT/apksigner" sign --ks "$RUNNER_TEMP/merko.keystore" --ks-pass env:PW --ks-key-alias merko --key-pass env:PW --out ../merko-kassa.apk "$APK"
+              "$BT/apksigner" verify --print-certs ../merko-kassa.apk | grep -i "SHA-256" || true
+            else
+              echo "::warning::Imzo kaliti yo'q — APK sinov (debug) imzosi bilan"
+              cp "$APK" ../merko-kassa.apk
+            fi
+          } 2>&1 | tee -a build.log
 
       - name: Release'ga joylash
         uses: softprops/action-gh-release@v2
