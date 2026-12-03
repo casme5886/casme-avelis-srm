@@ -3,7 +3,7 @@ import { getOpenShiftForTillAction, getFrequentlySoldProductIdsAction } from '@/
 import { listProductsAction, listCategoriesAction, listBrandsAction } from '@/lib/actions/products';
 import { getCoverImagesForProductsAction } from '@/lib/actions/product-images';
 import { listEnabledPaymentMethodsAction } from '@/lib/actions/payment-methods';
-import { getCompanySettingsAction } from '@/lib/actions/admin';
+import { getCompanySettingsAction, getStorePageUrlAction } from '@/lib/actions/admin';
 import { PosClient } from '@/components/pos/pos-client';
 import { NoTillCard } from '@/components/pos/no-till-card';
 import { TillPicker, POS_TILL_COOKIE } from '@/components/pos/till-picker';
@@ -54,6 +54,9 @@ export default async function PosPage() {
   const parentIds = Array.from(new Set(activeProducts.map((p: any) => p.parent_id).filter(Boolean)));
   const coverImages = await getCoverImagesForProductsAction([...activeProducts.map((p: any) => p.id), ...parentIds]);
 
+  // Chekdagi QR: alohida matn kiritilmagan bo'lsa — do'kon sahifasi (Linktree'ga o'xshash).
+  const storePageUrl = await getStorePageUrlAction().catch(() => null);
+
   return (
     <PosClient
       tillId={activeTillId}
@@ -73,7 +76,7 @@ export default async function PosPage() {
         phone: companySettings?.company_phone ?? null,
         taxId: companySettings?.tax_id ?? null,
         legalEntityInfo: companySettings?.legal_entity_info ?? null,
-        qrContent: companySettings?.receipt_qr_content ?? null,
+        qrContent: companySettings?.receipt_qr_content || storePageUrl || null,
         footerText: companySettings?.receipt_footer_text ?? null,
       }}
     />

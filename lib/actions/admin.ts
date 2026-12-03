@@ -639,3 +639,40 @@ export async function reactivateEmployeeAction(employeeId: string) {
   revalidatePath('/employees');
   return data;
 }
+
+// =====================================================================
+// DO'KON SAHIFASI (chekdagi QR) — ijtimoiy tarmoq havolalari
+// =====================================================================
+export async function updateStorePageAction(input: {
+  bio: string;
+  links: { platform: string; url: string; label?: string }[];
+}): Promise<{ ok: true } | { error: string }> {
+  await requireRole(['admin']);
+  const { normalizeStoreUrl, STORE_PLATFORMS } = await import('@/lib/store-page/platforms');
+  const allowed = new Set<string>(STORE_PLATFORMS.map((p) => p.id));
+  const links = [];
+  for (const l of (input.links ?? []).slice(0, 20)) {
+    if (!allowed.has(l.platform)) continue;
+    const url = normalizeStoreUrl(l.platform, l.url);
+    if (!url) return { error: `Havola noto'g'ri: ${l.url || l.platform}` };
+    links.push({ platform: l.platform, url, label: (l.label ?? '').trim().slice(0, 60) || undefined });
+  }
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from('company_settings')
+    .update({ store_links: links, store_bio: (input.bio ?? '').trim().slice(0, 200) || null } as any)
+    .eq('id', true);
+  if (error) return { error: error.message };
+  revalidatePath('/settings/receipt');
+  return { ok: true };
+}
+
+/** Joriy do'konning ommaviy sahifa manzili (chekdagi QR shu manzilga olib boradi). */
+export async function getStorePageUrlAction(): Promise<string | null> {
+  const user = await requireRole(['admin', 'menejer', 'omborchi', 'kassir', 'operator']);
+  if (!user.tenantId) return null;
+  const { getTenantById } = await import('@/lib/tenant/server');
+  const { appUrl } = await import('@/lib/config/app-url');
+  const tenant = await getTenantById(user.tenantId);
+  return tenant?.slug ? `${appUrl().replace(/\/$/, '')}/s/${tenant.slug}` : null;
+}

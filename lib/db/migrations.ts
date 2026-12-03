@@ -1205,4 +1205,12 @@ end $$;
       grant execute on function public.edit_sale(uuid, text, jsonb) to authenticated;
     `,
   },
+  {
+    // Do'kon sahifasi (chekdagi QR → Linktree'ga o'xshash sahifa): ijtimoiy tarmoq havolalari.
+    id: '2026-12-03-05-store-links',
+    sql: String.raw`
+      alter table public.company_settings add column if not exists store_links jsonb not null default '[]'::jsonb;
+      alter table public.company_settings add column if not exists store_bio text;
+    `,
+  },
 ];

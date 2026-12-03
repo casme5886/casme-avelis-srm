@@ -2,7 +2,7 @@ import { getOrderByIdAction, listSaleEditsAction } from '@/lib/actions/orders';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { listEnabledPaymentMethodsAction } from '@/lib/actions/payment-methods';
 import { getCoverImagesForProductsAction } from '@/lib/actions/product-images';
-import { getCompanySettingsAction } from '@/lib/actions/admin';
+import { getCompanySettingsAction, getStorePageUrlAction } from '@/lib/actions/admin';
 import { OrderDetailBody } from '@/components/orders/order-detail-body';
 import { redirect } from 'next/navigation';
 
@@ -25,6 +25,9 @@ export default async function OrderDetailPage({
   const productIds = (order.order_items ?? []).map((item: any) => item.product_id);
   const coverImages = await getCoverImagesForProductsAction(productIds);
 
+  // Chekdagi QR: alohida matn kiritilmagan bo'lsa — do'kon sahifasi (Linktree'ga o'xshash).
+  const storePageUrl = await getStorePageUrlAction().catch(() => null);
+
   return (
     <OrderDetailBody
       order={order}
@@ -39,7 +42,7 @@ export default async function OrderDetailPage({
         phone: companySettings?.company_phone ?? null,
         taxId: companySettings?.tax_id ?? null,
         legalEntityInfo: companySettings?.legal_entity_info ?? null,
-        qrContent: companySettings?.receipt_qr_content ?? null,
+        qrContent: companySettings?.receipt_qr_content || storePageUrl || null,
         footerText: companySettings?.receipt_footer_text ?? null,
       }}
     />
