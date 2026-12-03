@@ -15,10 +15,9 @@ import { provisionTenant } from '@/lib/tenant/provision';
 // Xatolar `{ error }` bilan qaytadi (production'da matn yashirilmasin).
 // =====================================================================
 
-async function requireSuper() {
-  const u = await getCurrentUser();
-  if (!u?.isSuperadmin) throw new Error('Ruxsat yo\'q');
-  return u;
+async function requireSuper(perm?: import('@/lib/superadmin/guard').SuperPerm) {
+  const { requireSuperAccess } = await import('@/lib/superadmin/guard');
+  return requireSuperAccess(perm);
 }
 
 export type TenantRow = Tenant & {
@@ -88,7 +87,7 @@ const createSchema = z.object({
 });
 
 export async function createTenantAction(input: z.input<typeof createSchema>): Promise<{ error?: string; id?: string }> {
-  await requireSuper();
+  await requireSuper('tenants');
   const parsed = createSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Ma'lumot noto'g'ri" };
   const d = parsed.data;
@@ -131,7 +130,7 @@ const updateSchema = z.object({
 });
 
 export async function updateTenantAction(input: z.input<typeof updateSchema>): Promise<{ error?: string }> {
-  const actor = await requireSuper();
+  const actor = await requireSuper('tenants');
   const parsed = updateSchema.safeParse(input);
   if (!parsed.success) return { error: "Ma'lumot noto'g'ri" };
   const d = parsed.data;
@@ -172,7 +171,7 @@ const paymentSchema = z.object({
 
 /** To'lov qo'shish — obuna muddati shuncha oyga uzayadi. */
 export async function addTenantPaymentAction(input: z.input<typeof paymentSchema>): Promise<{ error?: string; expiresAt?: string }> {
-  const actor = await requireSuper();
+  const actor = await requireSuper('billing');
   const parsed = paymentSchema.safeParse(input);
   if (!parsed.success) return { error: "Ma'lumot noto'g'ri" };
   const d = parsed.data;
@@ -214,7 +213,7 @@ export async function addTenantPaymentAction(input: z.input<typeof paymentSchema
 }
 
 export async function getTenantDetailAction(id: string) {
-  await requireSuper();
+  await requireSuper('tenants');
   const db = createAdminClient();
   const [t, pays, users, stores] = await Promise.all([
     db.from('tenants').select('*').eq('id', id).maybeSingle(),
@@ -244,7 +243,7 @@ function youtubeId(input: string): string | null {
 }
 
 export async function addLearnVideoAction(input: { title: string; url: string }): Promise<{ error?: string }> {
-  await requireSuper();
+  await requireSuper('marketing');
   const id = youtubeId(input.url);
   if (!id) return { error: "YouTube havolasi noto'g'ri" };
   if (input.title.trim().length < 2) return { error: 'Sarlavha kerak' };
@@ -256,7 +255,7 @@ export async function addLearnVideoAction(input: { title: string; url: string })
 }
 
 export async function deleteLearnVideoAction(id: string): Promise<{ error?: string }> {
-  await requireSuper();
+  await requireSuper('marketing');
   const { error } = await createAdminClient().from('learn_videos').delete().eq('id', id);
   if (error) return { error: error.message };
   revalidatePath('/superadmin/videos');
@@ -266,7 +265,7 @@ export async function deleteLearnVideoAction(id: string): Promise<{ error?: stri
 
 /** Mijoz xodimining parolini yangilash (bosh admin o'zi kiritadi). */
 export async function resetTenantUserPasswordAction(input: { userId: string; password: string }): Promise<{ error?: string }> {
-  const actor = await requireSuper();
+  const actor = await requireSuper('tenants');
   if (!/^[0-9a-f-]{36}$/.test(input.userId)) return { error: "Ma'lumot noto'g'ri" };
   if ((input.password ?? '').length < 6) return { error: 'Parol kamida 6 belgi' };
   const db = createAdminClient();
@@ -280,7 +279,7 @@ export async function resetTenantUserPasswordAction(input: { userId: string; pas
 
 // ------------------------------------------------------------ daromad
 export async function getRevenueAction() {
-  await requireSuper();
+  await requireSuper('billing');
   const db = createAdminClient();
   const from = new Date();
   from.setMonth(from.getMonth() - 11, 1);
@@ -409,7 +408,7 @@ export async function getActivityAction() {
 
 // ------------------------------------------------------------ e'lonlar
 export async function listAnnouncementsAction() {
-  await requireSuper();
+  await requireSuper('marketing');
   const { data } = await createAdminClient().from('announcements').select('*').order('created_at', { ascending: false }).limit(50);
   return (data ?? []) as {
     id: string;
@@ -434,7 +433,7 @@ export async function saveAnnouncementAction(input: {
   endsAt?: string;
   isActive: boolean;
 }): Promise<{ error?: string }> {
-  await requireSuper();
+  await requireSuper('marketing');
   const title = input.title.trim();
   if (title.length < 3) return { error: 'Sarlavha yozing' };
   if (input.linkUrl && !/^https?:\/\//.test(input.linkUrl)) return { error: 'Havola https:// bilan boshlansin' };
@@ -455,7 +454,7 @@ export async function saveAnnouncementAction(input: {
 }
 
 export async function deleteAnnouncementAction(id: string) {
-  await requireSuper();
+  await requireSuper('marketing');
   await createAdminClient().from('announcements').delete().eq('id', id);
   revalidatePath('/superadmin/announcements');
 }
@@ -467,7 +466,7 @@ export async function deleteAnnouncementAction(id: string) {
 // bosh admin ko'rinmaydi.
 // =====================================================================
 export async function enterTenantAsSuperadminAction(tenantId: string): Promise<{ error?: string }> {
-  const u = await requireSuper();
+  const u = await requireSuper('tenants');
   const db = createAdminClient();
   const { data: t } = await db.from('tenants').select('id, slug').eq('id', tenantId).maybeSingle();
   if (!t || (t as { slug: string }).slug === SYSTEM_TENANT_SLUG) return { error: 'Biznes topilmadi' };
@@ -479,7 +478,9 @@ export async function enterTenantAsSuperadminAction(tenantId: string): Promise<{
 }
 
 export async function exitTenantToAdminAction(): Promise<{ error?: string }> {
-  const u = await requireSuper();
+  // Biznesdan chiqish 2FA'siz ham ishlaydi (ichkarida qolib ketmaslik uchun).
+  const u = await getCurrentUser();
+  if (!u?.isSuperadmin) return { error: "Ruxsat yo'q" };
   const db = createAdminClient();
   const { data: sys } = await db.from('tenants').select('id').eq('slug', SYSTEM_TENANT_SLUG).maybeSingle();
   if (!sys) return { error: 'Tizim hisobi topilmadi' };
@@ -530,7 +531,7 @@ export type BillingRow = {
 };
 
 export async function getBillingAction(): Promise<BillingRow[]> {
-  await requireSuper();
+  await requireSuper('billing');
   const db = createAdminClient();
   const { tenantAccess } = await import('@/lib/tenant/server');
   const [{ data: tenants }, { data: rem }, { data: pays }] = await Promise.all([
@@ -560,7 +561,7 @@ export async function getBillingAction(): Promise<BillingRow[]> {
 
 /** Biznes adminlariga Telegram orqali to'lov eslatmasi. */
 export async function sendBillingReminderAction(tenantId: string): Promise<{ error?: string; sent?: number }> {
-  await requireSuper();
+  await requireSuper('billing');
   const db = createAdminClient();
   const { data: t } = await db.from('tenants').select('id, name, expires_at, is_trial').eq('id', tenantId).single();
   if (!t) return { error: 'Topilmadi' };
@@ -596,7 +597,7 @@ export type PromoRow = {
 };
 
 export async function listPromoCodesAction(): Promise<PromoRow[]> {
-  await requireSuper();
+  await requireSuper('billing');
   const { data } = await createAdminClient().from('promo_codes').select('*').order('created_at', { ascending: false });
   return (data ?? []) as PromoRow[];
 }
@@ -611,7 +612,7 @@ export async function savePromoCodeAction(input: {
   note?: string;
   isActive?: boolean;
 }): Promise<{ error?: string }> {
-  await requireSuper();
+  await requireSuper('billing');
   const code = (input.code ?? '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
   if (code.length < 3) return { error: 'Kod kamida 3 belgi (lotin harf/raqam)' };
   const row = {
@@ -633,7 +634,7 @@ export async function savePromoCodeAction(input: {
 }
 
 export async function deletePromoCodeAction(id: string): Promise<{ error?: string }> {
-  await requireSuper();
+  await requireSuper('billing');
   const { error } = await createAdminClient().from('promo_codes').delete().eq('id', id);
   if (error) return { error: error.message };
   revalidatePath('/superadmin/billing');
@@ -641,7 +642,7 @@ export async function deletePromoCodeAction(id: string): Promise<{ error?: strin
 }
 
 export async function getPaymentReceiptAction(paymentId: string) {
-  await requireSuper();
+  await requireSuper('billing');
   const db = createAdminClient();
   const { data: p } = await db.from('tenant_payments').select('*').eq('id', paymentId).maybeSingle();
   if (!p) return null;
@@ -652,7 +653,7 @@ export async function getPaymentReceiptAction(paymentId: string) {
 
 /** Biznes kartasi: oxirgi 30 kun kunlik savdo va asosiy ko'rsatkichlar. */
 export async function getTenantStatsAction(tenantId: string) {
-  await requireSuper();
+  await requireSuper('tenants');
   const db = createAdminClient();
   const since = new Date(Date.now() - 29 * 86400000);
   since.setUTCHours(0, 0, 0, 0);
@@ -692,7 +693,7 @@ export async function getTenantStatsAction(tenantId: string) {
 // MERKO MIJOZLARI (bot) va ONLAYN KATALOG NAZORATI
 // =====================================================================
 export async function getBotStatsAction() {
-  await requireSuper();
+  await requireSuper('customers');
   const db = createAdminClient();
   const since = new Date(Date.now() - 29 * 86400000);
   since.setUTCHours(0, 0, 0, 0);
@@ -740,7 +741,7 @@ export async function getBotStatsAction() {
 }
 
 export async function listCatalogStoresAction() {
-  await requireSuper();
+  await requireSuper('customers');
   const db = createAdminClient();
   const [{ data: tenants }, { data: cs }] = await Promise.all([
     db.from('tenants').select('id, name, slug, catalog_banned, status').neq('slug', SYSTEM_TENANT_SLUG).eq('is_demo', false).order('name'),
@@ -761,7 +762,7 @@ export async function listCatalogStoresAction() {
 }
 
 export async function setCatalogBannedAction(tenantId: string, banned: boolean): Promise<{ error?: string }> {
-  const actor = await requireSuper();
+  const actor = await requireSuper('customers');
   const { error } = await createAdminClient().from('tenants').update({ catalog_banned: banned } as any).eq('id', tenantId);
   if (error) return { error: error.message };
   await (await import('@/lib/superadmin/audit')).logSuperAction(actor, banned ? "Do'konni katalogdan olib tashladi" : "Do'konni katalogga qaytardi", tenantId);
@@ -770,7 +771,7 @@ export async function setCatalogBannedAction(tenantId: string, banned: boolean):
 }
 
 export async function searchCatalogProductsAction(q: string) {
-  await requireSuper();
+  await requireSuper('customers');
   const term = (q ?? '').trim().replace(/[%,()]/g, ' ').slice(0, 60);
   const db = createAdminClient();
   let query = db
@@ -814,7 +815,7 @@ export async function searchCatalogProductsAction(q: string) {
 }
 
 export async function setProductModerationAction(productId: string, hidden: boolean): Promise<{ error?: string }> {
-  const actor = await requireSuper();
+  const actor = await requireSuper('customers');
   const db = createAdminClient();
   const { data: p, error } = await db.from('products').update({ moderation_hidden: hidden } as any).eq('id', productId).select('tenant_id, name_i18n').maybeSingle();
   if (error) return { error: error.message };
@@ -862,7 +863,7 @@ async function rewardReferral(tenantId: string) {
 }
 
 export async function getMarketingAction() {
-  await requireSuper();
+  await requireSuper('marketing');
   const db = createAdminClient();
   const since = new Date(Date.now() - 90 * 86400000).toISOString();
   const [{ data: tenants }, { data: leads }, { data: pays }, { data: casts }, bonus] = await Promise.all([
@@ -912,7 +913,7 @@ export async function getMarketingAction() {
 }
 
 export async function setReferralBonusAction(months: number): Promise<{ error?: string }> {
-  await requireSuper();
+  await requireSuper('marketing');
   const v = Math.max(0, Math.min(12, Math.round(months || 0)));
   const { error } = await createAdminClient().from('platform_settings').upsert({ key: 'referral_bonus_months', value: v as any, updated_at: new Date().toISOString() } as any);
   if (error) return { error: error.message };
@@ -921,7 +922,7 @@ export async function setReferralBonusAction(months: number): Promise<{ error?: 
 }
 
 export async function setReferrerAction(tenantId: string, referrerId: string | null): Promise<{ error?: string }> {
-  const actor = await requireSuper();
+  const actor = await requireSuper('marketing');
   if (referrerId === tenantId) return { error: "O'zini o'zi taklif qila olmaydi" };
   const { error } = await createAdminClient().from('tenants').update({ referred_by: referrerId } as any).eq('id', tenantId);
   if (error) return { error: error.message };
@@ -932,7 +933,7 @@ export async function setReferrerAction(tenantId: string, referrerId: string | n
 
 /** Biznes adminlariga Telegram orqali ommaviy xabar. */
 export async function sendBroadcastAction(input: { text: string; audience: 'all' | 'paid' | 'trial' | 'expiring' | 'selected'; tenantIds?: string[] }): Promise<{ error?: string; sent?: number; recipients?: number }> {
-  const actor = await requireSuper();
+  const actor = await requireSuper('marketing');
   const text = (input.text ?? '').trim().slice(0, 3500);
   if (text.length < 5) return { error: 'Xabar juda qisqa' };
   const db = createAdminClient();

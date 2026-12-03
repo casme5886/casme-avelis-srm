@@ -1457,4 +1457,19 @@ alter table public.broadcasts enable row level security;
 grant select, insert, update, delete on public.broadcasts to service_role;
 `,
   },
+  {
+    id: '2026-12-03-18-super-security',
+    sql: String.raw`
+alter table public.profiles add column if not exists super_perms jsonb;
+create table if not exists public.superadmin_otp (
+  user_id uuid primary key,
+  code_hash text not null,
+  expires_at timestamptz not null,
+  attempts integer not null default 0,
+  created_at timestamptz not null default now()
+);
+alter table public.superadmin_otp enable row level security;
+grant select, insert, update, delete on public.superadmin_otp to service_role;
+`,
+  },
 ];

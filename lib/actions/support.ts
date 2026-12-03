@@ -47,7 +47,10 @@ export async function getTicketAction(ticketId: string): Promise<{ ticket: Ticke
   const db = createAdminClient();
   const { data: t } = await db.from('support_tickets').select('*').eq('id', ticketId).maybeSingle();
   if (!t) return null;
-  if (!u.isSuperadmin && (t as any).tenant_id !== u.tenantId) return null;
+  if ((t as any).tenant_id !== u.tenantId) {
+    if (!u.isSuperadmin) return null;
+    await requireSuper();
+  }
   const { data: m } = await db.from('support_messages').select('*').eq('ticket_id', ticketId).order('created_at');
   let tenant_name: string | undefined;
   if (u.isSuperadmin) {
@@ -86,6 +89,7 @@ export async function replyTicketAction(ticketId: string, body: string, asMerko 
   const { data: t } = await db.from('support_tickets').select('id, tenant_id, subject').eq('id', ticketId).maybeSingle();
   if (!t) return { error: 'Topilmadi' };
   const fromMerko = !!u.isSuperadmin && (asMerko || (t as any).tenant_id !== u.tenantId);
+  if (fromMerko) await requireSuper();
   if (!fromMerko && (t as any).tenant_id !== u.tenantId) return { error: "Ruxsat yo'q" };
   await db.from('support_messages').insert({ ticket_id: ticketId, from_merko: fromMerko, author_name: fromMerko ? 'Merko' : u.fullName, body: text } as any);
   await db
@@ -109,9 +113,8 @@ export async function replyTicketAction(ticketId: string, body: string, asMerko 
 
 // ---------- Bosh admin tomoni ----------
 async function requireSuper() {
-  const u = await me();
-  if (!u.isSuperadmin) throw new Error("Ruxsat yo'q");
-  return u;
+  const { requireSuperAccess } = await import('@/lib/superadmin/guard');
+  return requireSuperAccess('support');
 }
 
 export async function listAllTicketsAction(): Promise<Ticket[]> {

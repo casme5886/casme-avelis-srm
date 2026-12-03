@@ -72,9 +72,8 @@ export async function submitLeadAction(input: {
 }
 
 async function requireSuper() {
-  const u = await getCurrentUser();
-  if (!u?.isSuperadmin) throw new Error("Ruxsat yo'q");
-  return u;
+  const { requireSuperAccess } = await import('@/lib/superadmin/guard');
+  return requireSuperAccess('marketing');
 }
 
 export type LeadStatus = 'new' | 'contacted' | 'won' | 'lost';
