@@ -1,0 +1,35 @@
+name: merko_kassa
+description: Merko Kassa — internetsiz ishlaydigan kassa ilovasi.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.2
+  shared_preferences: ^2.3.2
+  path_provider: ^2.1.4
+  mobile_scanner: ^5.2.3
+  print_bluetooth_thermal: ^1.1.2
+  esc_pos_utils_plus: ^2.0.4
+  connectivity_plus: ^6.0.5
+  uuid: ^4.5.1
+  permission_handler: ^11.3.1
+
+dev_dependencies:
+  flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.1
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/mark.png
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: assets/icon.png
+  min_sdk_android: 21
