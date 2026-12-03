@@ -3,10 +3,11 @@ import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { getCompanySettingsAction, getStorePageUrlAction } from '@/lib/actions/admin';
 import { createClient } from '@/lib/supabase/server';
 import { AdminOnlyCard } from '@/components/settings/admin-only-card';
-import { SettingsSectionPage } from '@/components/settings/settings-section-page';
+import { SettingsSectionPage, SectionCard } from '@/components/settings/settings-section-page';
 import { OnlineStoreForm } from '@/components/settings/online-store-form';
 import { StorePageEditor } from '@/components/settings/store-page-editor';
-import { OnlineProductsManager } from '@/components/settings/online-products-manager';
+import { LogoUploadForm } from '@/components/settings/logo-upload-form';
+
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +23,9 @@ export default async function OnlineStorePage() {
   ]);
   return (
     <SettingsSectionPage titleKey="set_online_store">
+      <SectionCard>
+        <LogoUploadForm currentLogoUrl={raw.company_logo_url ?? null} companyName={raw.company_name ?? null} />
+      </SectionCard>
       <OnlineStoreForm
         initial={{
           catalogPublic: raw.catalog_public !== false,
@@ -33,9 +37,9 @@ export default async function OnlineStorePage() {
           lat: raw.geo_lat ?? null,
           lng: raw.geo_lng ?? null,
           schedule: raw.working_schedule ?? null,
+          name: raw.company_name ?? null,
         }}
       />
-      <OnlineProductsManager />
       <StorePageEditor
         url={storeUrl}
         initialBio={raw.store_bio ?? ''}

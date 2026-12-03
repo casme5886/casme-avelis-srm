@@ -5,11 +5,11 @@ import { useTranslation } from '@/lib/i18n/language-context';
 import type { TranslationKey } from '@/lib/i18n/translations';
 
 /** Sozlamalarning ichki sahifasi: iOS sarlavha + oq karta ichida panel. */
-export function SettingsSectionPage({ titleKey, children }: { titleKey: TranslationKey; children: React.ReactNode }) {
+export function SettingsSectionPage({ titleKey, children, backHref = '/settings' }: { titleKey: TranslationKey; children: React.ReactNode; backHref?: string }) {
   const { t } = useTranslation();
   return (
     <div className="mx-auto max-w-2xl space-y-3 pb-8 animate-fade-in">
-      <SubpageHeader title={t(titleKey)} backHref="/settings" />
+      <SubpageHeader title={t(titleKey)} backHref={backHref} />
       {children}
     </div>
   );

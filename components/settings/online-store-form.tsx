@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { createPortal } from 'react-dom';
-import { ChevronRight, LocateFixed, MapPin, Phone, Search } from 'lucide-react';
+import { ChevronRight, LocateFixed, MapPin, Package, Search } from 'lucide-react';
 import { coordsFromMapUrl } from '@/lib/store-page/platforms';
 import { defaultSchedule, parseSchedule, scheduleSummary, type WeekSchedule } from '@/lib/store-page/schedule';
 import { ScheduleEditor } from '@/components/settings/schedule-editor';
@@ -22,7 +22,7 @@ const input =
 export function OnlineStoreForm({
   initial,
 }: {
-  initial: { catalogPublic: boolean; hours: string; mapUrl: string; address: string | null; phone: string | null; productCount: number; lat: number | null; lng: number | null; schedule: unknown };
+  initial: { catalogPublic: boolean; hours: string; mapUrl: string; address: string | null; phone: string | null; productCount: number; lat: number | null; lng: number | null; schedule: unknown; name: string | null };
 }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -35,6 +35,8 @@ export function OnlineStoreForm({
   );
   const [locating, setLocating] = useState(false);
   const [address, setAddress] = useState(initial.address ?? '');
+  const [name, setName] = useState(initial.name ?? '');
+  const [phone, setPhone] = useState(initial.phone ?? '');
   const [picking, setPicking] = useState(false);
   const [searchQ, setSearchQ] = useState(initial.address ?? '');
   const [pinLabel, setPinLabel] = useState('');
@@ -101,6 +103,8 @@ export function OnlineStoreForm({
     try {
       await updateCompanySettingsAction({
         catalogPublic: next?.visible ?? visible,
+        companyName: name.trim() || undefined,
+        companyPhone: phone.trim(),
         companyAddress: address.trim(),
         workingHours: scheduleSummary(schedule),
         workingSchedule: schedule,
@@ -149,15 +153,17 @@ export function OnlineStoreForm({
         <h2 className="border-b border-ink/[0.06] px-5 py-4 text-[20px] font-bold text-ink">{t('os_info')}</h2>
         <div className="space-y-3 p-4">
           <label className="block">
+            <span className="mb-1.5 block px-1 text-[14px] font-medium text-warm-gray">{t('company_name')}</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} className={input} />
+          </label>
+          <label className="block">
             <span className="mb-1.5 block px-1 text-[14px] font-medium text-warm-gray">{t('os_address')}</span>
             <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder={t('co_address_ph')} className={input} />
           </label>
-          <Link href="/settings/company" className="flex items-center gap-3 rounded-2xl bg-ink/[0.04] px-4 py-3">
-            <Phone size={16} className="shrink-0 text-rose" />
-            <span className="min-w-0 flex-1 truncate font-data text-[15px] text-ink">{initial.phone || t('os_no_phone')}</span>
-            <span className="shrink-0 text-[13px] font-semibold text-rose">{t('pd_edit')}</span>
-            <ChevronRight size={18} className="shrink-0 text-warm-gray" />
-          </Link>
+          <label className="block">
+            <span className="mb-1.5 block px-1 text-[14px] font-medium text-warm-gray">{t('phone')}</span>
+            <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+998 90 123 45 67" className={`${input} font-data`} />
+          </label>
           <div>
             <span className="mb-1.5 block px-1 text-[14px] font-medium text-warm-gray">{t('co_hours')}</span>
             <ScheduleEditor
@@ -190,6 +196,17 @@ export function OnlineStoreForm({
           </button>
         </div>
       </section>
+
+      <Link href="/settings/online-store/products" className="flex items-center gap-3 rounded-[28px] bg-surface px-5 py-5">
+        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-rose/[0.08] text-rose">
+          <Package size={22} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[17px] font-bold text-ink">{t('op_title')}</span>
+          <span className="block text-[13px] text-warm-gray">{t('op_btn_sub')}</span>
+        </span>
+        <ChevronRight size={20} className="text-warm-gray" />
+      </Link>
 
       {picking &&
         createPortal(
