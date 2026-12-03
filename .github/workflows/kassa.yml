@@ -61,7 +61,8 @@ jobs:
             APK=build/app/outputs/flutter-apk/app-release.apk
             if [ -n "$KS" ] && [ -n "$PW" ]; then
               echo "Kalit uzunligi: ${#KS} belgi, parol uzunligi: ${#PW} belgi"
-              printf '%s' "$KS" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/merko.keystore" || { echo "XATO: ANDROID_KEYSTORE_B64 base64 emas (noto'g'ri nusxalangan)"; exit 1; }
+              # Secret'ga ortiqcha yozuv ham tushib qolgan bo'lishi mumkin — faqat uzun base64 qismini olamiz
+              printf '%s' "$KS" | tr -d '\r\n' | grep -oE '[A-Za-z0-9+/=]{200,}' | head -1 | base64 -d > "$RUNNER_TEMP/merko.keystore" || { echo "XATO: ANDROID_KEYSTORE_B64 ichida kalit topilmadi"; exit 1; }
               ls -la "$RUNNER_TEMP/merko.keystore"
               keytool -list -keystore "$RUNNER_TEMP/merko.keystore" -storepass "$PW" 2>&1 | grep -E "Alias|alias|error|Keystore type|entries" || true
               BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
