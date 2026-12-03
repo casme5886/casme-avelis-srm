@@ -10,6 +10,7 @@ import { listSuppliersAction } from '@/lib/actions/suppliers';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { ProductsHeader } from '@/components/products/products-header';
 import { ProductExplorer } from '@/components/products/product-explorer';
+import { CatalogStatsStrip } from '@/components/products/catalog-stats';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,6 +55,23 @@ async function renderProductsPage() {
 
   // ✅ YANGI: har bir mahsulot uchun jami ombor qoldig'i (barcha
   // omborlar bo'yicha yig'ilgan) — ro'yxatda ko'rsatish uchun.
+  // 📊 Katalog statistikasi (har bir sotiladigan mahsulot/variant bo'yicha — asosiy mahsulot ikki marta sanalmaydi)
+  const rawStock: Record<string, number> = {};
+  (warehouseStock as any[]).forEach((row) => {
+    rawStock[row.product_id] = (rawStock[row.product_id] ?? 0) + Number(row.total_quantity);
+  });
+  const catalogStats = { names: 0, units: 0, cost: 0 as number | null, sale: 0 };
+  (products as any[]).forEach((p) => {
+    if (p.is_variant_parent) return;
+    const q = Math.max(0, rawStock[p.id] ?? 0);
+    if (!q) return;
+    catalogStats.names += 1;
+    catalogStats.units += q;
+    catalogStats.cost = (catalogStats.cost ?? 0) + q * Number(p.cost_price ?? 0);
+    catalogStats.sale += q * Number(p.sale_price ?? 0);
+  });
+  if (!user?.canSeeCost) catalogStats.cost = null;
+
   const stockByProduct: Record<string, number> = {};
   const productsByWarehouse: Record<string, string[]> = {};
   (warehouseStock as any[]).forEach((row) => {
@@ -90,6 +108,8 @@ async function renderProductsPage() {
         expiringCount={expiring.length}
         archivedCount={archivedCount}
       />
+
+      <CatalogStatsStrip stats={catalogStats} />
 
       <ProductExplorer
         products={listProducts as any}

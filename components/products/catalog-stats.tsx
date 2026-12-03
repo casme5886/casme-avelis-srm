@@ -1,0 +1,115 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { BarChart3, Boxes, Package, Banknote, Wallet, TrendingUp } from 'lucide-react';
+
+const KEY = 'merko:catalog-stats';
+const EVT = 'merko:catalog-stats';
+
+function readOpen() {
+  try {
+    return localStorage.getItem(KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Topbar: profil oldidagi statistika tugmasi (faqat Katalog sahifasida). */
+export function CatalogStatsButton() {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    setOpen(readOpen());
+    const on = () => setOpen(readOpen());
+    window.addEventListener(EVT, on);
+    return () => window.removeEventListener(EVT, on);
+  }, []);
+  if (pathname !== '/products') return null;
+  const toggle = () => {
+    const next = !open;
+    try {
+      localStorage.setItem(KEY, next ? '1' : '0');
+    } catch {}
+    setOpen(next);
+    window.dispatchEvent(new Event(EVT));
+  };
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-pressed={open}
+      aria-label="Katalog statistikasi"
+      title="Katalog statistikasi"
+      className={`flex h-12 w-12 items-center justify-center rounded-full transition-colors sm:h-10 sm:w-10 ${
+        open ? 'bg-rose text-white' : 'bg-ink/[0.06] text-rose hover:bg-ink/10'
+      }`}
+    >
+      <BarChart3 size={22} />
+    </button>
+  );
+}
+
+export type CatalogStats = {
+  names: number;
+  units: number;
+  cost: number | null;
+  sale: number;
+};
+
+const fmt = (n: number) => {
+  const a = Math.abs(n);
+  if (a >= 1e9) return { v: (n / 1e9).toFixed(1).replace('.0', '').replace('.', ','), u: 'mlrd' };
+  if (a >= 1e6) return { v: Math.round(n / 1e6).toLocaleString('ru-RU'), u: 'mln' };
+  if (a >= 1e3) return { v: Math.round(n / 1e3).toLocaleString('ru-RU'), u: 'ming' };
+  return { v: Math.round(n).toLocaleString('ru-RU'), u: '' };
+};
+
+/** Katalog sahifasi: statistika tugmasi bosilganda ochiladigan gorizontal kartalar. */
+export function CatalogStatsStrip({ stats }: { stats: CatalogStats }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    setOpen(readOpen());
+    const on = () => setOpen(readOpen());
+    window.addEventListener(EVT, on);
+    return () => window.removeEventListener(EVT, on);
+  }, []);
+  if (!open) return null;
+
+  const cards: { icon: React.ReactNode; label: string; value: string; unit: string; hint?: string }[] = [
+    { icon: <Boxes size={22} />, label: 'Tovar nomlari', value: stats.names.toLocaleString('ru-RU'), unit: 'ta', hint: 'Qoldig‘i bor' },
+    { icon: <Package size={22} />, label: 'Tovar birligi', value: stats.units.toLocaleString('ru-RU'), unit: 'ta', hint: 'Jami dona' },
+  ];
+  if (stats.cost != null) {
+    const c = fmt(stats.cost);
+    cards.push({ icon: <Banknote size={22} />, label: 'Kirib kelish narxi summasi', value: c.v, unit: `${c.u} UZS`.trim() });
+  }
+  const s = fmt(stats.sale);
+  cards.push({ icon: <Wallet size={22} />, label: 'Sotish narxi summasi', value: s.v, unit: `${s.u} UZS`.trim() });
+  if (stats.cost != null) {
+    const p = fmt(stats.sale - stats.cost);
+    cards.push({ icon: <TrendingUp size={22} />, label: 'Kutilayotgan foyda', value: p.v, unit: `${p.u} UZS`.trim() });
+  }
+
+  return (
+    <div className="-mx-4 animate-fade-in sm:mx-0" role="region" aria-label="Katalog statistikasi">
+      <div className="flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:px-0 [&::-webkit-scrollbar]:hidden">
+        {cards.map((c) => (
+          <div
+            key={c.label}
+            className="flex min-w-[200px] shrink-0 snap-start items-center gap-3 rounded-2xl bg-surface px-4 py-3.5 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_2px_10px_-2px_rgb(0_0_0/0.06)]"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-rose/10 text-rose">{c.icon}</span>
+            <span className="min-w-0">
+              <span className="block whitespace-nowrap text-[15px] font-semibold text-ink">{c.label}</span>
+              <span className="block whitespace-nowrap">
+                <b className="font-display text-[19px] font-bold text-rose">{c.value}</b>
+                <span className="ml-1 text-[14px] text-warm-gray">{c.unit}</span>
+              </span>
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

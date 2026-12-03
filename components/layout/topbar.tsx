@@ -10,6 +10,7 @@ import { LanguageSwitcher } from '@/components/layout/language-switcher';
 import { TopbarSearch } from '@/components/layout/topbar-search';
 import { AccountSheet } from '@/components/account/account-sheet';
 import { getAccountSummaryAction } from '@/lib/actions/account';
+import { CatalogStatsButton } from '@/components/products/catalog-stats';
 
 export async function Topbar() {
   const user = await getCurrentUser();
@@ -54,6 +55,7 @@ export async function Topbar() {
 
 
         {user && <TopbarSettingsLink />}
+        {user && <CatalogStatsButton />}
 
         <div className="mx-1 hidden h-6 w-px bg-ink/10 sm:block" aria-hidden="true" />
 
