@@ -15,9 +15,11 @@ export default async function IntegrationSettingsPage() {
   return (
     <SettingsSectionPage titleKey="set_apps">
       <MarketHubCard connected={mh.connected} lastUsed={mh.lastUsed} apiOn={mh.apiOn} />
-      <SectionCard>
-        <IntegrationConfigPanel configs={configs} />
-      </SectionCard>
+      {configs.some((c) => !c.provider.endsWith('_webhook')) ? (
+        <SectionCard>
+          <IntegrationConfigPanel configs={configs} />
+        </SectionCard>
+      ) : null}
     </SettingsSectionPage>
   );
 }

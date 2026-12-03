@@ -26,7 +26,6 @@ export function IntegrationConfigPanel({ configs }: { configs: IntegrationConfig
       {configs.filter((c) => !c.provider.endsWith('_webhook')).map((cfg) => (
         <IntegrationRow key={cfg.provider} config={cfg} label={PROVIDER_LABEL[cfg.provider] ?? cfg.provider} />
       ))}
-      <p className="text-xs text-warm-gray">{t('integrations_secret_note')}</p>
     </div>
   );
 }
