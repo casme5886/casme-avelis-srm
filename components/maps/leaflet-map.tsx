@@ -10,13 +10,26 @@ const TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const TASHKENT: [number, number] = [41.311, 69.279];
 
-function pinHtml(logo?: string | null) {
+const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+/** Zamonaviy belgi: tepada dumaloq oq "bosh" ichida do'kon logosi, pastda uchli dum va nom yorlig'i. */
+function pinHtml(logo: string | null | undefined, title: string) {
+  const initials = esc(
+    title
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]!.toUpperCase())
+      .join('') || '•'
+  );
   const inner = logo
-    ? `<img src="${logo.replace(/"/g, '')}" style="width:26px;height:26px;object-fit:contain;border-radius:999px;background:#fff" />`
-    : `<div style="width:12px;height:12px;border-radius:999px;background:#fff"></div>`;
-  return `<div style="position:relative;width:40px;height:52px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.25))">
-    <svg width="40" height="52" viewBox="0 0 44 56" style="position:absolute;inset:0"><path d="M22 55c0 0 20-19.6 20-33C42 10.4 33 1 22 1S2 10.4 2 22c0 13.4 20 33 20 33z" fill="#4745DB" stroke="#fff" stroke-width="2.5"/></svg>
-    <div style="position:absolute;left:50%;top:20px;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;width:30px;height:30px">${inner}</div>
+    ? `<img src="${esc(logo)}" alt="" style="width:100%;height:100%;object-fit:contain;padding:5px;box-sizing:border-box" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'${initials}',style:'font:700 16px system-ui;color:#4745DB'}))" />`
+    : `<span style="font:700 16px/1 system-ui,-apple-system,sans-serif;color:#4745DB">${initials}</span>`;
+  return `<div style="position:relative;width:56px;height:76px;display:flex;flex-direction:column;align-items:center">
+    <div style="width:52px;height:52px;border-radius:999px;background:#fff;border:3px solid #4745DB;box-shadow:0 6px 16px rgba(71,69,219,.35),0 2px 4px rgba(0,0,0,.15);overflow:hidden;display:flex;align-items:center;justify-content:center;box-sizing:border-box">${inner}</div>
+    <div style="width:0;height:0;margin-top:-2px;border-left:8px solid transparent;border-right:8px solid transparent;border-top:12px solid #4745DB;filter:drop-shadow(0 3px 2px rgba(0,0,0,.18))"></div>
+    <div style="width:8px;height:4px;margin-top:2px;border-radius:999px;background:rgba(0,0,0,.22);filter:blur(1px)"></div>
+    <div style="position:absolute;top:78px;left:50%;transform:translateX(-50%);white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis;padding:3px 9px;border-radius:999px;background:#fff;color:#0f172a;font:600 12px/1.3 system-ui,-apple-system,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.18)">${esc(title)}</div>
   </div>`;
 }
 
@@ -33,9 +46,8 @@ export function StoresMap({ points, onSelect, className = '' }: { points: MapPoi
       L.tileLayer(TILE, { attribution: ATTR, maxZoom: 19 }).addTo(map);
       const bounds: [number, number][] = [];
       for (const p of points) {
-        const icon = L.divIcon({ html: pinHtml(p.logo), className: '', iconSize: [40, 52], iconAnchor: [20, 52] });
+        const icon = L.divIcon({ html: pinHtml(p.logo, p.title), className: '', iconSize: [56, 70], iconAnchor: [28, 62] });
         const m = L.marker([p.lat, p.lng], { icon }).addTo(map);
-        m.bindTooltip(p.title, { direction: 'top', offset: [0, -52] });
         m.on('click', () => onSelect?.(p.id));
         bounds.push([p.lat, p.lng]);
       }
