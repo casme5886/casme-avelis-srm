@@ -967,3 +967,20 @@ export async function sendBroadcastAction(input: { text: string; audience: 'all'
   revalidatePath('/superadmin/marketing');
   return { sent, recipients: chats.length };
 }
+
+
+/** Biznes ma'lumotlarini to'liq tozalash (sozlamalar, tuzilma, adminlar va obuna qoladi). */
+export async function resetTenantDataAction(tenantId: string, confirmSlug: string): Promise<{ error?: string; staffRemoved?: number }> {
+  const actor = await requireSuper('tenants');
+  if (actor.superPerms != null) return { error: 'Faqat asosiy admin' };
+  const db = createAdminClient();
+  const { data: t } = await db.from('tenants').select('id, slug, name').eq('id', tenantId).maybeSingle();
+  if (!t) return { error: 'Topilmadi' };
+  if ((confirmSlug ?? '').trim().toLowerCase() !== (t as any).slug) return { error: 'Tasdiqlash uchun manzilni aniq yozing' };
+  const { data, error } = await db.rpc('reset_tenant_data' as any, { p_tenant: tenantId } as any);
+  if (error) return { error: error.message };
+  clearTenantCache();
+  await (await import('@/lib/superadmin/audit')).logSuperAction(actor, "Biznes ma'lumotlarini tozaladi", tenantId, (t as any).name);
+  revalidatePath(`/superadmin/${tenantId}`);
+  return { staffRemoved: Array.isArray(data) ? data.length : 0 };
+}

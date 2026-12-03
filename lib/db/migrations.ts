@@ -1472,4 +1472,47 @@ alter table public.superadmin_otp enable row level security;
 grant select, insert, update, delete on public.superadmin_otp to service_role;
 `,
   },
+  {
+    // Biznesni "yangidek" qilish: ma'lumotlar o'chadi, sozlamalar, do'kon/ombor/kassa
+    // tuzilmasi, adminlar va obuna qoladi. Faqat bosh admin paneli (service_role) chaqiradi.
+    id: '2026-12-03-19-reset-tenant',
+    sql: String.raw`
+create or replace function public.reset_tenant_data(p_tenant uuid)
+returns uuid[]
+language plpgsql security definer set search_path = public as $f$
+declare
+  t text;
+  drop_users uuid[];
+begin
+  if p_tenant is null or not exists (select 1 from public.tenants where id = p_tenant and slug <> 'system') then
+    raise exception 'biznes topilmadi';
+  end if;
+  select coalesce(array_agg(id), '{}') into drop_users
+    from public.profiles where tenant_id = p_tenant and role <> 'admin' and not coalesce(is_superadmin, false);
+
+  set local session_replication_role = replica;
+  for t in
+    select c.relname from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' and not a.attisdropped
+    where n.nspname = 'public' and c.relkind = 'r'
+      and c.relname not in ('_app_migrations', 'tenants', 'tenant_payments', 'learn_videos', 'currencies', 'exchange_rates',
+                            'company_settings', 'payment_methods', 'role_discount_limits', 'integration_configs',
+                            'loyalty_tiers', 'loyalty_cards', 'expense_categories', 'api_keys', 'webhook_endpoints',
+                            'branches', 'warehouses', 'tills', 'profiles', 'telegram_users',
+                            'support_tickets', 'app_errors', 'superadmin_audit', 'billing_reminders')
+  loop
+    execute format('delete from public.%I where tenant_id = %L', t, p_tenant);
+  end loop;
+  delete from public.telegram_users where employee_id = any(drop_users);
+  delete from public.profiles where id = any(drop_users);
+  set local session_replication_role = origin;
+  delete from auth.users where id = any(drop_users);
+  return drop_users;
+end
+$f$;
+revoke all on function public.reset_tenant_data(uuid) from public, anon, authenticated;
+grant execute on function public.reset_tenant_data(uuid) to service_role;
+`,
+  },
 ];

@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { ExternalLink, Lock, Unlock, Plus, KeyRound, LogIn } from 'lucide-react';
-import { updateTenantAction, addTenantPaymentAction, resetTenantUserPasswordAction, enterTenantAsSuperadminAction } from '@/lib/actions/superadmin';
+import { updateTenantAction, addTenantPaymentAction, resetTenantUserPasswordAction, enterTenantAsSuperadminAction, resetTenantDataAction } from '@/lib/actions/superadmin';
 import { Modal } from '@/components/ui/modal';
 import { PLANS, TRIAL_PLAN, TRIAL_MAX_STORES, TRIAL_DAYS, YEARLY_PAID_MONTHS, planModules, suggestedPrice } from '@/lib/tenant/plans';
 import { ModulesPicker } from './modules-picker';
@@ -83,6 +83,8 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
   const [payNote, setPayNote] = useState('');
   const [payPromo, setPayPromo] = useState('');
   const [grace, setGrace] = useState(String(t.grace_days ?? 7));
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetSlug, setResetSlug] = useState('');
 
   const [pwFor, setPwFor] = useState<{ id: string; name: string } | null>(null);
   const [newPw, setNewPw] = useState('');
@@ -378,6 +380,40 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
           ))}
         </div>
       </Section>
+      <section className="overflow-hidden rounded-[24px] border-2 border-danger/25 bg-surface">
+        <div className="flex flex-wrap items-center gap-3 px-5 py-4">
+          <div className="min-w-0 flex-1">
+            <p className="text-[17px] font-bold text-danger">Ma&apos;lumotlarni tozalash</p>
+            <p className="text-[13px] leading-snug text-warm-gray">
+              Biznes yangidek bo&apos;ladi: mahsulotlar, qoldiq, sotuvlar, qaytarishlar, mijozlar, xarajatlar va xodimlar (admindan boshqa) o&apos;chadi. Sozlamalar,
+              do&apos;kon/ombor/kassa, admin akkaunti va obuna qoladi. Ortga qaytarib bo&apos;lmaydi.
+            </p>
+          </div>
+          <button type="button" onClick={() => setResetOpen(true)} className="h-11 rounded-full bg-danger px-5 text-[14px] font-semibold text-white">
+            Tozalash…
+          </button>
+        </div>
+      </section>
+      <Modal isOpen={resetOpen} onClose={() => setResetOpen(false)} title="Ma'lumotlarni tozalash" size="sm">
+        <div className="space-y-3">
+          <p className="text-[15px] text-ink">
+            <b>{t.name}</b> biznesining barcha ma&apos;lumotlari o&apos;chiriladi. Tasdiqlash uchun manzilni yozing: <b className="font-data">{t.slug}</b>
+          </p>
+          <input value={resetSlug} onChange={(e) => setResetSlug(e.target.value)} placeholder={t.slug} autoComplete="off" className={`${fieldCls} font-data`} />
+          <button
+            type="button"
+            disabled={pending || resetSlug.trim().toLowerCase() !== t.slug}
+            onClick={() => {
+              run(() => resetTenantDataAction(t.id, resetSlug), "Ma'lumotlar tozalandi — biznes yangidek");
+              setResetOpen(false);
+              setResetSlug('');
+            }}
+            className="h-12 w-full rounded-xl bg-danger text-[16px] font-semibold text-white disabled:opacity-40"
+          >
+            Ha, hammasini o&apos;chirish
+          </button>
+        </div>
+      </Modal>
       <Modal isOpen={!!pwFor} onClose={() => setPwFor(null)} title="Yangi parol" size="sm">
         <div className="space-y-3">
           <p className="text-[15px] text-warm-gray">{pwFor?.name}</p>
