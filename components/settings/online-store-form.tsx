@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
@@ -37,6 +37,26 @@ export function OnlineStoreForm({
   const [address, setAddress] = useState(initial.address ?? '');
   const [picking, setPicking] = useState(false);
   const [searchQ, setSearchQ] = useState(initial.address ?? '');
+  const [pinLabel, setPinLabel] = useState('');
+  const revReq = useRef(0);
+  const geoBefore = useRef<{ lat: number; lng: number } | null>(null);
+
+  // Belgi turgan joyning manzili (OpenStreetMap, kalitsiz).
+  async function reverse(v: { lat: number; lng: number }) {
+    const id = ++revReq.current;
+    try {
+      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&lat=${v.lat}&lon=${v.lng}`, {
+        headers: { 'Accept-Language': 'uz,ru' },
+      });
+      const j = (await r.json()) as { address?: Record<string, string>; display_name?: string };
+      if (id !== revReq.current) return;
+      const a = j.address ?? {};
+      const parts = [a.city || a.town || a.village || a.state, a.suburb || a.neighbourhood, [a.road, a.house_number].filter(Boolean).join(' ')].filter(Boolean);
+      setPinLabel(parts.join(', ') || j.display_name || '');
+    } catch {
+      /* manzil topilmasa ham joy saqlanadi */
+    }
+  }
 
   function locateMe() {
     if (!navigator.geolocation) return;
@@ -152,7 +172,10 @@ export function OnlineStoreForm({
 
           <button
             type="button"
-            onClick={() => setPicking(true)}
+            onClick={() => {
+              geoBefore.current = geo;
+              setPicking(true);
+            }}
             className={`flex h-14 w-full items-center gap-3 rounded-2xl px-4 text-left ${geo ? 'bg-sage/[0.08]' : 'bg-rose/[0.06]'}`}
           >
             <MapPin size={20} className={geo ? 'text-sage' : 'text-rose'} />
@@ -172,13 +195,18 @@ export function OnlineStoreForm({
         createPortal(
           <div className="fixed inset-0 z-[90] flex flex-col bg-surface">
             <div className="flex items-center justify-between px-5 pb-3" style={{ paddingTop: 'max(env(safe-area-inset-top), 1rem)' }}>
-              <button type="button" onClick={() => setPicking(false)} className="text-[17px] text-ink/70">
+              <button
+                type="button"
+                onClick={() => {
+                  setGeo(geoBefore.current);
+                  setPicking(false);
+                }}
+                className="text-[17px] text-ink/70"
+              >
                 {t('cancel')}
               </button>
               <p className="text-[18px] font-semibold text-ink">{t('os_pin')}</p>
-              <button type="button" onClick={() => setPicking(false)} className="text-[17px] font-semibold text-rose">
-                {t('os_done')}
-              </button>
+              <span className="w-[60px]" />
             </div>
             <div className="flex gap-2 px-4 pb-3">
               <form
@@ -207,11 +235,25 @@ export function OnlineStoreForm({
               </button>
             </div>
             <div className="relative flex-1 px-4">
-              <LocationPicker value={geo} onChange={setGeo} className="h-full w-full" />
+              <LocationPicker value={geo} onChange={(v) => { setGeo(v); void reverse(v); }} className="h-full w-full" />
             </div>
-            <p className="px-5 py-3 text-center text-[13px] text-warm-gray" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 0.75rem)' }}>
-              {geo ? t('os_pin_set') : t('os_pin_hint')}
-            </p>
+            <div className="space-y-2 px-4 pt-3" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 0.75rem)' }}>
+              <div className="flex items-center gap-3 rounded-2xl bg-ink/[0.04] px-4 py-3">
+                <MapPin size={18} className="shrink-0 text-rose" />
+                <span className="min-w-0 flex-1 text-[15px] leading-snug text-ink">{pinLabel || t('os_pin_move_hint')}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (pinLabel && !address.trim()) setAddress(pinLabel);
+                  setPicking(false);
+                }}
+                disabled={!geo}
+                className="h-14 w-full rounded-2xl bg-rose text-[17px] font-semibold text-white disabled:opacity-50"
+              >
+                {t('os_pick_here')}
+              </button>
+            </div>
           </div>,
           document.body
         )}
