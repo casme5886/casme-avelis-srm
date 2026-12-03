@@ -61,7 +61,6 @@ export function CompanyInfoForm({ settings, mode = 'company' }: { settings: Sett
     workingHours: settings.working_hours ?? '',
     mapUrl: settings.map_url ?? '',
   });
-  const [catalogPublic, setCatalogPublic] = useState(settings.catalog_public !== false);
   const [saving, setSaving] = useState(false);
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setV((s) => ({ ...s, [k]: e.target.value }));
 
@@ -77,9 +76,6 @@ export function CompanyInfoForm({ settings, mode = 'company' }: { settings: Sett
               defaultCurrency: v.defaultCurrency,
               companyAddress: v.companyAddress.trim(),
               companyPhone: v.companyPhone.trim(),
-              workingHours: v.workingHours.trim(),
-              mapUrl: v.mapUrl.trim(),
-              catalogPublic,
             }
           : {
               taxId: v.taxId.trim(),
@@ -136,31 +132,8 @@ export function CompanyInfoForm({ settings, mode = 'company' }: { settings: Sett
         <F label={t('phone')}>
           <input type="tel" value={v.companyPhone} onChange={set('companyPhone')} placeholder="+998 90 123 45 67" className={`${input} font-data`} />
         </F>
-        <F label={t('co_hours')}>
-          <input value={v.workingHours} onChange={set('workingHours')} placeholder={t('co_hours_ph')} className={input} />
-        </F>
-        <F label={t('co_map')} hint={t('co_map_hint')}>
-          <input value={v.mapUrl} onChange={set('mapUrl')} placeholder="https://maps.app.goo.gl/..." className={input} />
-        </F>
       </Group>
 
-      <Group title={t('co_catalog')}>
-        <label className="flex items-center justify-between gap-4">
-          <span>
-            <span className="block text-[16px] font-medium text-ink">{t('co_catalog_show')}</span>
-            <span className="block text-[13px] leading-snug text-warm-gray">{t('co_catalog_hint')}</span>
-          </span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={catalogPublic}
-            onClick={() => setCatalogPublic((x) => !x)}
-            className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${catalogPublic ? 'bg-rose' : 'bg-ink/15'}`}
-          >
-            <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${catalogPublic ? 'left-[22px]' : 'left-0.5'}`} />
-          </button>
-        </label>
-      </Group>
 
       </>
       )}
