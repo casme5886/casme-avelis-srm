@@ -1305,4 +1305,8 @@ end $$;
     id: '2026-12-03-11-tg-last-msgs',
     sql: String.raw`alter table public.tg_profiles add column if not exists last_msg_ids bigint[];`,
   },
+  {
+    id: '2026-12-03-12-tg-lang',
+    sql: String.raw`alter table public.tg_profiles add column if not exists lang text;`,
+  },
 ];

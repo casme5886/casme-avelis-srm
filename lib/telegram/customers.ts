@@ -13,46 +13,116 @@ export const BTN_BONUS = '🎁 Bonuslarim';
 export const BTN_PURCHASES = '🧾 Xaridlarim';
 export const BTN_DEBT = '💳 Qarzim';
 export const BTN_QR = '🔳 QR kodim';
-const BTN_CONTACT = '📱 Raqamni yuborish';
-const BTN_MALE = '👨 Erkak';
-const BTN_FEMALE = '👩 Ayol';
-const BTN_SKIP = "⏭ O'tkazib yuborish";
-const GENDER_KB = { inline_keyboard: [[{ text: BTN_MALE, callback_data: 'cg:erkak' }, { text: BTN_FEMALE, callback_data: 'cg:ayol' }]] };
-const MONTHS = ['Yan', 'Fev', 'Mar', 'Apr', 'May', 'Iyun', 'Iyul', 'Avg', 'Sen', 'Okt', 'Noy', 'Dek'];
-const BIRTH_TEXT = "<b>4/4.</b> Tug'ilgan sanangiz (ixtiyoriy) — tug'ilgan kuningizda do'konlar sovg'a bonus berishi mumkin 🎂";
+export type Lang = 'uz' | 'ru';
+const L = (lang: string | null | undefined): Lang => (lang === 'ru' ? 'ru' : 'uz');
+
+const TX = {
+  uz: {
+    contact: '📱 Raqamni yuborish',
+    male: '👨 Erkak',
+    female: '👩 Ayol',
+    skip: "⏭ O'tkazib yuborish",
+    back: '⬅️ Orqaga',
+    months: ['Yan', 'Fev', 'Mar', 'Apr', 'May', 'Iyun', 'Iyul', 'Avg', 'Sen', 'Okt', 'Noy', 'Dek'],
+    birth: "<b>4/4.</b> Tug'ilgan sanangiz (ixtiyoriy) — tug'ilgan kuningizda do'konlar sovg'a bonus berishi mumkin 🎂",
+    dec: "Tug'ilgan yilingiz qaysi oraliqda?",
+    year: 'Yilni tanlang:',
+    month: (y: string) => `${y} — oyni tanlang:`,
+    day: (m: string, y: number) => `${m} ${y} — kunni tanlang:`,
+    welcome:
+      "Assalomu alaykum! 👋\n\nMerko ishlatuvchi do'konlardan xarid qilib, bonuslaringizni oling! 🎁\n\nBir marta ro'yxatdan o'ting — keyin kassada QR kodingizni ko'rsatsangiz, bonuslar va cheklar shu yerga keladi.\n\n<b>1/4.</b> Telefon raqamingizni yuboring (tugma orqali yoki yozib):",
+    badPhone: "Raqam noto'g'ri ko'rinadi. Pastdagi tugmani bosing yoki raqamni shunday yozing: <b>90 123 45 67</b>",
+    name: '<b>2/4.</b> Ismingizni yozing (familiya shart emas):',
+    ownPhone: "Iltimos, aynan o'zingizning raqamingizni yuboring.",
+    phoneUpdated: '✅ Raqamingiz yangilandi.',
+    badName: "Iltimos, ismingizni to'g'ri yozing (masalan: Dilnoza):",
+    gender: '<b>3/4.</b> Jinsingizni tanlang:',
+    pickBtn: 'Yuqoridagi tugmalardan birini tanlang:',
+    pickDate: 'Sanani yuqoridagi tugmalardan tanlang 👇\n\n',
+    done: "✅ Ro'yxatdan o'tdingiz!",
+    already: (n: number) => `\n\nSiz allaqachon ${n} ta do'kon mijozisiz — bonus va xaridlaringiz shu yerda.`,
+    qrTitle: '🔳 <b>Sizning Merko QR kodingiz</b>',
+    qrBody:
+      "Merko tizimidan foydalanuvchi istalgan do'konda xarid qilganingizda kassirga shu QR kodni ko'rsating — sizni mijozlar ro'yxatiga bir zumda qo'shadi, bonuslar va cheklaringiz shu botga keladi.",
+    kbBonus: '🎁 Bonuslarim va xaridlarim',
+    kbRefresh: '🔄 Botni yangilash',
+    menu: 'Bonuslarim',
+  },
+  ru: {
+    contact: '📱 Отправить номер',
+    male: '👨 Мужской',
+    female: '👩 Женский',
+    skip: '⏭ Пропустить',
+    back: '⬅️ Назад',
+    months: ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'],
+    birth: '<b>4/4.</b> Дата рождения (необязательно) — в день рождения магазины могут подарить бонус 🎂',
+    dec: 'В каком промежутке ваш год рождения?',
+    year: 'Выберите год:',
+    month: (y: string) => `${y} — выберите месяц:`,
+    day: (m: string, y: number) => `${m} ${y} — выберите день:`,
+    welcome:
+      'Здравствуйте! 👋\n\nПокупайте в магазинах, работающих на Merko, и получайте бонусы! 🎁\n\nЗарегистрируйтесь один раз — затем покажите QR-код на кассе, и бонусы и чеки будут приходить сюда.\n\n<b>1/4.</b> Отправьте номер телефона (кнопкой или текстом):',
+    badPhone: 'Номер выглядит неверно. Нажмите кнопку ниже или напишите так: <b>90 123 45 67</b>',
+    name: '<b>2/4.</b> Напишите ваше имя (фамилия не обязательна):',
+    ownPhone: 'Пожалуйста, отправьте именно свой номер.',
+    phoneUpdated: '✅ Номер обновлён.',
+    badName: 'Пожалуйста, напишите имя правильно (например: Дилноза):',
+    gender: '<b>3/4.</b> Выберите пол:',
+    pickBtn: 'Выберите одну из кнопок выше:',
+    pickDate: 'Выберите дату кнопками выше 👇\n\n',
+    done: '✅ Вы зарегистрированы!',
+    already: (n: number) => `\n\nВы уже клиент ${n} магазин(а/ов) — бонусы и покупки здесь.`,
+    qrTitle: '🔳 <b>Ваш QR-код Merko</b>',
+    qrBody:
+      'Покажите этот QR-код кассиру при покупке в любом магазине на Merko — вас сразу добавят в клиенты, а бонусы и чеки будут приходить в этот бот.',
+    kbBonus: '🎁 Мои бонусы и покупки',
+    kbRefresh: '🔄 Обновить бота',
+    menu: 'Бонусы',
+  },
+} as const;
+
+const LANG_TEXT = 'Пожалуйста, выберите язык 👇\nIltimos, tilni tanlang 👇';
+const LANG_KB = {
+  inline_keyboard: [[{ text: '🇷🇺 Русский', callback_data: 'lg:ru' }, { text: "🇺🇿 O'zbekcha", callback_data: 'lg:uz' }]],
+};
+const BTN_MALE = TX.uz.male;
+const BTN_FEMALE = TX.uz.female;
+const genderKb = (l: Lang) => ({
+  inline_keyboard: [[{ text: TX[l].male, callback_data: 'cg:erkak' }, { text: TX[l].female, callback_data: 'cg:ayol' }]],
+});
 
 type Btn = { text: string; callback_data: string };
 const chunk = (a: Btn[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
-const skipRow: Btn[] = [{ text: BTN_SKIP, callback_data: 'cb:skip' }];
 
 /** Sana tanlash tugmalari: o'n yillik → yil → oy → kun. */
-function birthKeyboard(level: 'dec' | 'year' | 'month' | 'day', v?: string) {
+function birthKeyboard(level: 'dec' | 'year' | 'month' | 'day', v: string | undefined, l: Lang) {
+  const t = TX[l];
   const now = new Date().getFullYear();
   let rows: Btn[][] = [];
   let hint = '';
   if (level === 'dec') {
-    hint = 'Tug\'ilgan yilingiz qaysi oraliqda?';
+    hint = t.dec;
     const decs: Btn[] = [];
     for (let d = 1950; d <= now - 10; d += 10) decs.push({ text: `${d}–${Math.min(d + 9, now)}`, callback_data: `bd:y:${d}` });
     rows = chunk(decs.reverse(), 2);
   } else if (level === 'year') {
     const d = +v!;
-    hint = 'Yilni tanlang:';
+    hint = t.year;
     const ys: Btn[] = [];
     for (let y = d; y <= Math.min(d + 9, now); y++) ys.push({ text: String(y), callback_data: `bd:m:${y}` });
-    rows = [...chunk(ys, 5), [{ text: '⬅️ Orqaga', callback_data: 'bd:dec' }]];
+    rows = [...chunk(ys, 5), [{ text: t.back, callback_data: 'bd:dec' }]];
   } else if (level === 'month') {
-    hint = `${v} — oyni tanlang:`;
-    const ms = MONTHS.map((m, i) => ({ text: m, callback_data: `bd:d:${v}-${String(i + 1).padStart(2, '0')}` }));
-    rows = [...chunk(ms, 4), [{ text: '⬅️ Orqaga', callback_data: `bd:y:${Math.floor(+v! / 10) * 10}` }]];
+    hint = t.month(v!);
+    const ms = t.months.map((m, i) => ({ text: m, callback_data: `bd:d:${v}-${String(i + 1).padStart(2, '0')}` }));
+    rows = [...chunk(ms, 4), [{ text: t.back, callback_data: `bd:y:${Math.floor(+v! / 10) * 10}` }]];
   } else {
     const [y, m] = v!.split('-').map(Number);
-    hint = `${MONTHS[m - 1]} ${y} — kunni tanlang:`;
+    hint = t.day(t.months[m - 1], y);
     const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
     const ds = Array.from({ length: days }, (_, i) => ({ text: String(i + 1), callback_data: `bd:ok:${v}-${String(i + 1).padStart(2, '0')}` }));
-    rows = [...chunk(ds, 7), [{ text: '⬅️ Orqaga', callback_data: `bd:m:${y}` }]];
+    rows = [...chunk(ds, 7), [{ text: t.back, callback_data: `bd:m:${y}` }]];
   }
-  return { text: `${BIRTH_TEXT}\n\n${hint}`, markup: { inline_keyboard: [...rows, skipRow] } };
+  return { text: `${t.birth}\n\n${hint}`, markup: { inline_keyboard: [...rows, [{ text: t.skip, callback_data: 'cb:skip' }]] } };
 }
 
 /** QR ichidagi matn: do'kon skaneri shu prefiksni taniydi. */
@@ -65,11 +135,12 @@ function appUrl() {
 }
 
 /** Xabar ostidagi yagona tugma — mijoz kabinetini (Mini App) ochadi. */
-export function customerKeyboard() {
+export function customerKeyboard(lang?: string | null) {
+  const t = TX[L(lang)];
   return {
     inline_keyboard: [
-      [{ text: '🎁 Bonuslarim va xaridlarim', style: 'primary', web_app: { url: `${appUrl()}/c` } }],
-      [{ text: '🔄 Botni yangilash', callback_data: 'cm:refresh' }],
+      [{ text: t.kbBonus, style: 'primary', web_app: { url: `${appUrl()}/c` } }],
+      [{ text: t.kbRefresh, callback_data: 'cm:refresh' }],
     ],
   };
 }
@@ -106,6 +177,7 @@ type TgProfile = {
   step: string;
   qr_token: string | null;
   last_msg_ids?: number[] | null;
+  lang?: string | null;
 };
 
 async function getProfile(chatId: number): Promise<TgProfile | null> {
@@ -181,11 +253,12 @@ async function sendMyQr(chatId: number, p: TgProfile, startMsgId?: number | null
   }
   const prev = (await getProfile(chatId))?.last_msg_ids ?? p.last_msg_ids ?? [];
   if (prev.length) await deleteMessages(chatId, prev.map(Number));
+  const t = TX[L(p.lang)];
   const qrId = await sendPhoto(
     chatId,
     await customerQrPng(token),
-    `🔳 <b>Sizning Merko QR kodingiz</b>\n\n${p.full_name ?? ''} · ${p.phone ?? ''}\n\nMerko tizimidan foydalanuvchi istalgan do'konda xarid qilganingizda kassirga shu QR kodni ko'rsating — sizni mijozlar ro'yxatiga bir zumda qo'shadi, bonuslar va cheklaringiz shu botga keladi.`,
-    customerKeyboard()
+    `${t.qrTitle}\n\n${p.full_name ?? ''} · ${p.phone ?? ''}\n\n${t.qrBody}`,
+    customerKeyboard(p.lang)
   );
   const keep = [startMsgId, qrId].filter((x): x is number => typeof x === 'number');
   await saveProfile(chatId, { last_msg_ids: keep });
@@ -207,47 +280,46 @@ async function linkExistingByPhone(chatId: number, phone: string, username?: str
   return (customers ?? []).length;
 }
 
-function askPhone(chatId: number, again = false) {
-  return sendTelegramMessage(
-    chatId,
-    again
-      ? "Raqam noto'g'ri ko'rinadi. Pastdagi tugmani bosing yoki raqamni shunday yozing: <b>90 123 45 67</b>"
-      : `Assalomu alaykum! 👋\n\nMerko ishlatuvchi do'konlardan xarid qilib, bonuslaringizni oling! 🎁\n\nBir marta ro'yxatdan o'ting — keyin kassada QR kodingizni ko'rsatsangiz, bonuslar va cheklar shu yerga keladi.\n\n<b>1/4.</b> Telefon raqamingizni yuboring (tugma orqali yoki yozib):`,
-    { replyMarkup: { keyboard: [[{ text: BTN_CONTACT, request_contact: true, style: 'primary' }]], resize_keyboard: true, one_time_keyboard: true } }
-  );
+function askPhone(chatId: number, lang: string | null | undefined, again = false) {
+  const t = TX[L(lang)];
+  return sendTelegramMessage(chatId, again ? t.badPhone : t.welcome, {
+    replyMarkup: { keyboard: [[{ text: t.contact, request_contact: true, style: 'primary' }]], resize_keyboard: true, one_time_keyboard: true },
+  });
 }
 
-/** /start (havolasiz) — xodim bo'lmagan foydalanuvchi uchun. */
+/** /start (havolasiz) — xodim bo'lmagan foydalanuvchi uchun. Yangi mijozdan avval til so'raladi. */
 export async function startCustomerFlow(chatId: number, startMsgId?: number | null) {
   const p = await getProfile(chatId);
   if (p && p.step === 'done') {
     await saveProfile(chatId, { kb_v2: true } as any);
-    await setMenuButton(chatId, 'Bonuslarim', `${appUrl()}/c`);
+    await setMenuButton(chatId, TX[L(p.lang)].menu, `${appUrl()}/c`);
     await sendMyQr(chatId, p, startMsgId);
     return;
   }
-  await saveProfile(chatId, { step: 'phone' });
-  await askPhone(chatId);
+  await saveProfile(chatId, { step: 'lang' });
+  await sendTelegramMessage(chatId, LANG_TEXT, { replyMarkup: LANG_KB });
 }
 
 async function acceptPhone(chatId: number, phone: string, username?: string | null) {
   await saveProfile(chatId, { phone, step: 'name', username: username ?? null });
-  await sendTelegramMessage(chatId, '<b>2/4.</b> Ismingizni yozing (familiya shart emas):', { replyMarkup: { remove_keyboard: true } });
+  const p = await getProfile(chatId);
+  await sendTelegramMessage(chatId, TX[L(p?.lang)].name, { replyMarkup: { remove_keyboard: true } });
 }
 
 /** Kontakt tugmasi bosilganda. */
 export async function handleContact(chatId: number, contact: { phone_number: string; user_id?: number }, fromId?: number, username?: string) {
+  const p = await getProfile(chatId);
+  const t = TX[L(p?.lang)];
   if (!contact.user_id || contact.user_id !== fromId) {
-    await sendTelegramMessage(chatId, "Iltimos, aynan o'zingizning raqamingizni yuboring.");
+    await sendTelegramMessage(chatId, t.ownPhone);
     return;
   }
   const phone = normalizePhone(contact.phone_number);
-  if (!phone) return askPhone(chatId, true);
-  const p = await getProfile(chatId);
+  if (!phone) return askPhone(chatId, p?.lang, true);
   if (p?.step === 'done') {
     await saveProfile(chatId, { phone });
     await linkExistingByPhone(chatId, phone, username);
-    await sendTelegramMessage(chatId, '✅ Raqamingiz yangilandi.', { replyMarkup: customerKeyboard() });
+    await sendTelegramMessage(chatId, t.phoneUpdated, { replyMarkup: customerKeyboard(p.lang) });
     return;
   }
   await acceptPhone(chatId, phone, username);
@@ -261,11 +333,17 @@ export async function handleCustomerText(chatId: number, text: string, username?
   if (text.startsWith('/')) return false;
   const p = await getProfile(chatId);
   if (!p || p.step === 'done') return false;
+  const t = TX[L(p.lang)];
+
+  if (p.step === 'lang') {
+    await sendTelegramMessage(chatId, LANG_TEXT, { replyMarkup: LANG_KB });
+    return true;
+  }
 
   if (p.step === 'phone') {
     const phone = normalizePhone(text);
     if (!phone) {
-      await askPhone(chatId, true);
+      await askPhone(chatId, p.lang, true);
       return true;
     }
     await acceptPhone(chatId, phone, username);
@@ -275,23 +353,23 @@ export async function handleCustomerText(chatId: number, text: string, username?
   if (p.step === 'name') {
     const name = text.replace(/\s+/g, ' ').trim();
     if (name.length < 2 || name.length > 80 || /\d{3,}/.test(name)) {
-      await sendTelegramMessage(chatId, 'Iltimos, ismingizni to\'g\'ri yozing (masalan: Dilnoza):');
+      await sendTelegramMessage(chatId, t.badName);
       return true;
     }
     await saveProfile(chatId, { full_name: name, step: 'gender' });
-    await sendTelegramMessage(chatId, '<b>3/4.</b> Jinsingizni tanlang:', { replyMarkup: GENDER_KB });
+    await sendTelegramMessage(chatId, t.gender, { replyMarkup: genderKb(L(p.lang)) });
     return true;
   }
 
   if (p.step === 'gender') {
-    const g = text === BTN_MALE ? 'erkak' : text === BTN_FEMALE ? 'ayol' : null;
-    if (!g) await sendTelegramMessage(chatId, 'Yuqoridagi tugmalardan birini tanlang:', { replyMarkup: GENDER_KB });
-    else await applyGender(chatId, g);
+    const g = text === BTN_MALE || text === TX.ru.male ? 'erkak' : text === BTN_FEMALE || text === TX.ru.female ? 'ayol' : null;
+    if (!g) await sendTelegramMessage(chatId, t.pickBtn, { replyMarkup: genderKb(L(p.lang)) });
+    else await applyGender(chatId, g, p.lang);
     return true;
   }
 
   if (p.step === 'birth') {
-    if (text === BTN_SKIP) {
+    if (text === TX.uz.skip || text === TX.ru.skip) {
       await finishRegistration(chatId, p, null, username);
       return true;
     }
@@ -299,8 +377,8 @@ export async function handleCustomerText(chatId: number, text: string, username?
     const d = m ? new Date(Date.UTC(+m[3], +m[2] - 1, +m[1])) : null;
     const ok = d && d.getUTCDate() === +m![1] && +m![3] >= 1920 && d < new Date();
     if (!ok) {
-      const kb = birthKeyboard('dec');
-      await sendTelegramMessage(chatId, "Sanani yuqoridagi tugmalardan tanlang 👇\n\n" + kb.text, { replyMarkup: kb.markup });
+      const kb = birthKeyboard('dec', undefined, L(p.lang));
+      await sendTelegramMessage(chatId, t.pickDate + kb.text, { replyMarkup: kb.markup });
       return true;
     }
     await finishRegistration(chatId, p, d!.toISOString().slice(0, 10), username);
@@ -309,9 +387,9 @@ export async function handleCustomerText(chatId: number, text: string, username?
   return false;
 }
 
-async function applyGender(chatId: number, g: 'erkak' | 'ayol') {
+async function applyGender(chatId: number, g: 'erkak' | 'ayol', lang?: string | null) {
   await saveProfile(chatId, { gender: g, step: 'birth' });
-  const kb = birthKeyboard('dec');
+  const kb = birthKeyboard('dec', undefined, L(lang));
   await sendTelegramMessage(chatId, kb.text, { replyMarkup: kb.markup });
 }
 
@@ -319,17 +397,28 @@ async function finishRegistration(chatId: number, p: TgProfile, birth: string | 
   const token = p.qr_token ?? newToken();
   await saveProfile(chatId, { birth_date: birth, step: 'done', qr_token: token, kb_v2: true } as any);
   const linked = p.phone ? await linkExistingByPhone(chatId, p.phone, username) : 0;
-  await sendTelegramMessage(
-    chatId,
-    `✅ Ro'yxatdan o'tdingiz!` + (linked ? `\n\nSiz allaqachon ${linked} ta do'kon mijozisiz — bonus va xaridlaringiz shu yerda.` : ''),
-    { replyMarkup: { remove_keyboard: true } }
-  );
-  await setMenuButton(chatId, 'Bonuslarim', `${appUrl()}/c`);
+  const t = TX[L(p.lang)];
+  await sendTelegramMessage(chatId, t.done + (linked ? t.already(linked) : ''), { replyMarkup: { remove_keyboard: true } });
+  await setMenuButton(chatId, t.menu, `${appUrl()}/c`);
   await sendMyQr(chatId, { ...p, birth_date: birth, step: 'done', qr_token: token });
 }
 
 /** Xabar ostidagi (inline) tugmalar: jins tanlash va sanani o'tkazib yuborish. */
 export async function handleCustomerCallback(q: { id: string; data?: string; chatId: number; messageId?: number; messageText?: string; username?: string }) {
+  if (q.data === 'lg:uz' || q.data === 'lg:ru') {
+    await answerCallbackQuery(q.id);
+    const lang: Lang = q.data === 'lg:ru' ? 'ru' : 'uz';
+    const cur = await getProfile(q.chatId);
+    if (q.messageId) await editTelegramMessage(q.chatId, q.messageId, lang === 'ru' ? '🇷🇺 Русский' : "🇺🇿 O'zbekcha");
+    if (cur?.step === 'done') {
+      await saveProfile(q.chatId, { lang });
+      await startCustomerFlow(q.chatId);
+      return true;
+    }
+    await saveProfile(q.chatId, { lang, step: 'phone' });
+    await askPhone(q.chatId, lang);
+    return true;
+  }
   if (q.data === 'cm:refresh') {
     await answerCallbackQuery(q.id);
     await startCustomerFlow(q.chatId);
@@ -343,24 +432,25 @@ export async function handleCustomerCallback(q: { id: string; data?: string; cha
   if (!q.data?.startsWith('cg:') && !q.data?.startsWith('bd:') && q.data !== 'cb:skip') return false;
   await answerCallbackQuery(q.id);
   const p = await getProfile(q.chatId);
+  const t = TX[L(p?.lang)];
   const done = (label: string) =>
     q.messageId ? editTelegramMessage(q.chatId, q.messageId, `${q.messageText ?? ''}\n\n<b>${label}</b>`, { parseMode: 'HTML' }) : null;
   if (q.data.startsWith('cg:') && p?.step === 'gender') {
     const g = q.data === 'cg:ayol' ? 'ayol' : 'erkak';
-    await done(g === 'ayol' ? BTN_FEMALE : BTN_MALE);
-    await applyGender(q.chatId, g);
+    await done(g === 'ayol' ? t.female : t.male);
+    await applyGender(q.chatId, g, p.lang);
   } else if (q.data.startsWith('bd:') && p?.step === 'birth' && q.messageId) {
     const [, lvl, val] = q.data.split(':');
     if (lvl === 'ok') {
       const [y, m, d] = val.split('-').map(Number);
-      await editTelegramMessage(q.chatId, q.messageId, `${BIRTH_TEXT}\n\n<b>🎂 ${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}.${y}</b>`);
+      await editTelegramMessage(q.chatId, q.messageId, `${t.birth}\n\n<b>🎂 ${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}.${y}</b>`);
       await finishRegistration(q.chatId, p, val, q.username);
     } else {
-      const kb = birthKeyboard(lvl === 'y' ? 'year' : lvl === 'm' ? 'month' : lvl === 'd' ? 'day' : 'dec', val);
+      const kb = birthKeyboard(lvl === 'y' ? 'year' : lvl === 'm' ? 'month' : lvl === 'd' ? 'day' : 'dec', val, L(p.lang));
       await editTelegramMessage(q.chatId, q.messageId, kb.text, { replyMarkup: kb.markup });
     }
   } else if (q.data === 'cb:skip' && p?.step === 'birth') {
-    if (q.messageId) await editTelegramMessage(q.chatId, q.messageId, `${BIRTH_TEXT}\n\n<b>${BTN_SKIP}</b>`);
+    if (q.messageId) await editTelegramMessage(q.chatId, q.messageId, `${t.birth}\n\n<b>${t.skip}</b>`);
     await finishRegistration(q.chatId, p, null, q.username);
   }
   return true;
