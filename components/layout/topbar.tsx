@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { MobileTopbarStart } from '@/components/layout/mobile-topbar-start';
 import { Bell } from 'lucide-react';
 import { TopbarSettingsLink } from '@/components/layout/topbar-settings-link';
