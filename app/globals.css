@@ -200,3 +200,10 @@ textarea,
 [contenteditable='true'] {
   caret-color: #4745DB !important;
 }
+
+/* type="search" — brauzerning o'z "x" tugmasi o'rniga bizniki ishlatiladi */
+input[type='search']::-webkit-search-cancel-button,
+input[type='search']::-webkit-search-decoration {
+  -webkit-appearance: none;
+  display: none;
+}

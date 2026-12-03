@@ -44,6 +44,32 @@ export default function CustomerPortal() {
 
   const initData = () => ((window as any).Telegram?.WebApp?.initData as string) ?? '';
 
+  // Telegram iOS'da klaviaturada "Tayyor" tugmasi yo'q: maydondan tashqariga
+  // tegilganda yoki sahifa varaqlanganda klaviatura yopiladi.
+  useEffect(() => {
+    const isField = (el: EventTarget | null) => el instanceof HTMLElement && !!el.closest('input, textarea, select, [contenteditable="true"]');
+    const blur = () => {
+      const a = document.activeElement as HTMLElement | null;
+      if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA')) a.blur();
+    };
+    const onTouchStart = (e: TouchEvent) => {
+      if (!isField(e.target)) blur();
+    };
+    let startY = 0;
+    const onStart = (e: TouchEvent) => (startY = e.touches[0]?.clientY ?? 0);
+    const onMove = (e: TouchEvent) => {
+      if (Math.abs((e.touches[0]?.clientY ?? 0) - startY) > 12 && !isField(e.target)) blur();
+    };
+    document.addEventListener('touchstart', onTouchStart, { passive: true });
+    document.addEventListener('touchstart', onStart, { passive: true });
+    document.addEventListener('touchmove', onMove, { passive: true });
+    return () => {
+      document.removeEventListener('touchstart', onTouchStart);
+      document.removeEventListener('touchstart', onStart);
+      document.removeEventListener('touchmove', onMove);
+    };
+  }, []);
+
   useEffect(() => {
     if (!loaded) return;
     const wa = (window as any).Telegram?.WebApp;

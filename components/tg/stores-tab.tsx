@@ -63,6 +63,8 @@ export function StoresTab({ initData }: { initData: () => string }) {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Do'kon nomi yoki manzil"
+            enterKeyHint="search"
+            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
             className="h-12 w-full rounded-2xl bg-surface pl-11 pr-4 text-[16px] text-ink outline-none placeholder:text-warm-gray"
           />
         </div>
@@ -371,14 +373,20 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
           <p className="text-[20px] font-bold text-ink">Mahsulotlar</p>
           {loading && <span className="mb-1 h-4 w-4 animate-spin rounded-full border-2 border-rose/25 border-t-rose" />}
         </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            (document.activeElement as HTMLElement | null)?.blur();
+          }}
+        >
         <label className="group flex h-[52px] items-center gap-2.5 rounded-full bg-surface pl-4 pr-1.5 shadow-[0_2px_12px_rgba(15,23,42,0.06)] ring-1 ring-ink/[0.06] transition-shadow focus-within:shadow-[0_4px_18px_rgba(71,69,219,0.18)] focus-within:ring-2 focus-within:ring-rose/40">
           <Search size={20} className="shrink-0 text-warm-gray transition-colors group-focus-within:text-rose" />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder={`${store?.name ?? "Do'kon"} mahsulotlari bo'yicha qidirish`}
+            type="search"
             enterKeyHint="search"
-            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
             className="h-full min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-warm-gray/80"
           />
           {q && (
@@ -392,6 +400,7 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
             </button>
           )}
         </label>
+        </form>
       </div>
 
       {products.length === 0 && !loading && <div className="flex flex-col items-center rounded-[22px] bg-surface px-6 py-10 text-center">
