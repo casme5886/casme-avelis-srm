@@ -89,6 +89,17 @@ export function InstallAppCard({ className = '' }: { className?: string }) {
           <X size={18} />
         </button>
       </div>
+      {mode === 'android' && (
+        <a href="/download/kassa" className={`mt-2 flex items-center gap-3 rounded-[18px] bg-surface px-4 py-3 ${className}`}>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#4745DB]/10 text-[#4745DB]">
+            <Download size={18} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold text-ink">Merko Kassa</span>
+            <span className="block text-[13px] leading-snug text-warm-gray">Internetsiz sotuv va Bluetooth printer uchun kassa ilovasi</span>
+          </span>
+        </a>
+      )}
 
       {sheet && (
         <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/40" onClick={() => setSheet(false)}>
