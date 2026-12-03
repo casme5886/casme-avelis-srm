@@ -348,19 +348,19 @@ export async function resetEmployeePasswordAction(input: z.input<typeof resetPas
   const parsed = resetPasswordSchema.safeParse(input);
   if (!parsed.success) throw formatZodError(parsed.error);
 
+  // ✅ Faqat O'Z do'konining xodimi (boshqa do'kon/superadmin hisobiga tegib bo'lmaydi).
+  const adminClient = createAdminClient();
+  const { data: target } = await adminClient
+    .from('profiles')
+    .select('branch_id, tenant_id, is_superadmin')
+    .eq('id', parsed.data.employeeId)
+    .maybeSingle();
+  if (!target || !admin.tenantId || (target as any).tenant_id !== admin.tenantId || (target as any).is_superadmin) {
+    throw new Error('Xodim topilmadi');
+  }
   // ✅ FILIAL CHEKLOVI: do'kon boshqaruvchisi faqat o'z filiali
   // xodimining parolini tiklay oladi.
-  if (admin.branchId !== null) {
-    const supabase = await createClient();
-    const { data: target } = await supabase
-      .from('profiles')
-      .select('branch_id')
-      .eq('id', parsed.data.employeeId)
-      .single();
-    assertOwnBranch(admin, target?.branch_id ?? null);
-  }
-
-  const adminClient = createAdminClient();
+  if (admin.branchId !== null) assertOwnBranch(admin, (target as any).branch_id ?? null);
 
   const { error } = await adminClient.auth.admin.updateUserById(parsed.data.employeeId, {
     password: parsed.data.newPassword,

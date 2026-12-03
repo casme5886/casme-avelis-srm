@@ -11,10 +11,15 @@ import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { ProductsHeader } from '@/components/products/products-header';
 import { ProductExplorer } from '@/components/products/product-explorer';
 
+export const dynamic = 'force-dynamic';
+
 export default async function ProductsPage() {
   try {
     return await renderProductsPage();
   } catch (e) {
+    // Next'ning ichki signallari (yo'naltirish, dinamik sahifa) — o'tkazib yuboriladi.
+    const digest = String((e as { digest?: unknown } | null)?.digest ?? '');
+    if (/^(DYNAMIC_SERVER_USAGE|NEXT_REDIRECT|NEXT_NOT_FOUND)/.test(digest)) throw e;
     // Server xatosi production'da yashiriladi — sababini ko'rsatib qo'yamiz (diagnostika).
     const m = e instanceof Error ? e.message : String(e);
     console.error('[products page]', e);

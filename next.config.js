@@ -3,6 +3,8 @@ const nextConfig = {
   // Docker (uy serveri) uchun: kichik mustaqil build
   ...(process.env.BUILD_STANDALONE ? { output: 'standalone' } : {}),
   images: {
+    // next/image ishlatilmaydi — rasm optimallashtirgich (Next 14'da xavfsizlik zaifliklari bor) o'chirilgan.
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: 'https',

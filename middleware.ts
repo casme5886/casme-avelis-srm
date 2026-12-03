@@ -14,6 +14,10 @@ import { NextResponse, type NextRequest } from 'next/server';
  * kelishmovchilik xavfini oshiradi.
  */
 export async function middleware(request: NextRequest) {
+  // Rasm optimallashtirgich ishlatilmaydi; Next 14'dagi zaifliklar tufayli butunlay yopiq.
+  if (request.nextUrl.pathname.startsWith('/_next/image')) {
+    return new NextResponse(null, { status: 404 });
+  }
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -53,6 +57,6 @@ export const config = {
      * Statik fayllar va rasm optimallashtirishdan tashqari barcha
      * so'rovlarga ishlaydi.
      */
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|wasm)$).*)',
+    '/((?!_next/static|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|wasm)$).*)',
   ],
 };

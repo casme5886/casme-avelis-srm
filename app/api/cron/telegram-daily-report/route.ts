@@ -7,7 +7,7 @@ import { listActiveTenants } from '@/lib/tenant/server';
 /** Kunlik savdo hisoboti adminlarga — har bir mijoz alohida. */
 export async function GET(request: NextRequest) {
   const authHeader = request.headers.get('authorization');
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: 'Ruxsat yo\'q' }, { status: 401 });
   }
 

@@ -57,9 +57,10 @@ export async function POST(req: Request) {
     if (corrected.length) {
       try {
         const { notifyManagers, safeNotify } = await import('@/lib/telegram/notify');
+        const { escapeHtml } = await import('@/lib/telegram/templates');
         await safeNotify(() =>
           notifyManagers(
-            `⚠️ <b>Oflayn sotuv: qoldiq yetmagan</b>\nKassa internetsiz sotgan, ombor qoldig'i tuzatildi:\n${corrected.map((c) => `• ${c.name}: +${c.qty}`).join('\n')}\n\nChek: ${r.out_order_number ?? ''}. Omborni tekshiring.`,
+            `⚠️ <b>Oflayn sotuv: qoldiq yetmagan</b>\nKassa internetsiz sotgan, ombor qoldig'i tuzatildi:\n${corrected.map((c) => `• ${escapeHtml(c.name)}: +${c.qty}`).join('\n')}\n\nChek: ${r.out_order_number ?? ''}. Omborni tekshiring.`,
             { relatedType: 'offline_stock', relatedId: r.out_order_id } as any
           )
         );

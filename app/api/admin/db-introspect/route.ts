@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getCurrentUser } from '@/lib/auth/get-current-user';
+import { requireSuperAccess } from '@/lib/superadmin/guard';
 import { pgQuery } from '@/lib/db/run-migrations';
 
 export const dynamic = 'force-dynamic';
@@ -22,8 +22,9 @@ const QUERIES: Record<string, string> = {
 };
 
 export async function GET(req: Request) {
-  const user = await getCurrentUser();
-  if (!user || !user.isSuperadmin) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+  // Faqat asosiy bosh admin (yordamchi adminlar emas) + Telegram 2FA.
+  const user = await requireSuperAccess().catch(() => null);
+  if (!user || user.superPerms != null) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   const which = new URL(req.url).searchParams.get('q') ?? 'tables';
   const name = new URL(req.url).searchParams.get('name') ?? '';
   const sql =

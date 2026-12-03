@@ -7,6 +7,8 @@ export async function POST(req: Request) {
   try {
     const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
     const u = await getCurrentUser().catch(() => null);
+    // Faqat tizimga kirgan foydalanuvchilardan — begonalar jurnalni to'ldira olmasin.
+    if (!u) return NextResponse.json({ ok: true });
     const s = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : null);
     await createAdminClient()
       .from('app_errors')
