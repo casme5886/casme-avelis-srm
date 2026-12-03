@@ -266,6 +266,9 @@ const updateCompanySettingsSchema = z.object({
   telegramBotToken: z.string().optional(),
   smsProviderConfig: z.record(z.unknown()).optional(),
   receiptFooterText: z.string().optional(),
+  workingHours: z.string().max(120).optional(),
+  mapUrl: z.string().max(500).optional(),
+  catalogPublic: z.boolean().optional(),
 });
 
 /** RISK: 🟡 O'rta — company_name/telegram/sms kabi sozlamalar butun
@@ -292,6 +295,9 @@ export async function updateCompanySettingsAction(
   if (d.telegramBotToken !== undefined) updatePayload.telegram_bot_token = d.telegramBotToken;
   if (d.smsProviderConfig !== undefined) updatePayload.sms_provider_config = d.smsProviderConfig;
   if (d.receiptFooterText !== undefined) updatePayload.receipt_footer_text = d.receiptFooterText;
+  if (d.workingHours !== undefined) updatePayload.working_hours = d.workingHours;
+  if (d.mapUrl !== undefined) updatePayload.map_url = d.mapUrl && !/^https?:\/\//i.test(d.mapUrl) ? `https://${d.mapUrl}` : d.mapUrl;
+  if (d.catalogPublic !== undefined) updatePayload.catalog_public = d.catalogPublic;
 
   const supabase = await createClient();
 

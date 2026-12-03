@@ -5,6 +5,7 @@ import Script from 'next/script';
 import { Gift, Wallet, Receipt, ChevronRight, Store, X, Stamp } from 'lucide-react';
 import { tgCustomerPortalAction, tgCustomerReceiptAction } from '@/lib/actions/telegram-webapp';
 import { MerkoLogo } from '@/components/brand/merko-logo';
+import { StoresTab } from '@/components/tg/stores-tab';
 
 type Data = Awaited<ReturnType<typeof tgCustomerPortalAction>>;
 type ReceiptData = NonNullable<Awaited<ReturnType<typeof tgCustomerReceiptAction>>>;
@@ -38,6 +39,7 @@ export default function CustomerPortal() {
   const [data, setData] = useState<Data | null>(null);
   const [sheet, setSheet] = useState<'bonus' | 'debt' | null>(null);
   const [receipt, setReceipt] = useState<ReceiptData | 'loading' | null>(null);
+  const [tab, setTab] = useState<'me' | 'stores'>('me');
 
   const initData = () => ((window as any).Telegram?.WebApp?.initData as string) ?? '';
 
@@ -74,6 +76,28 @@ export default function CustomerPortal() {
           {data?.name && <span className="text-[15px] text-warm-gray">Salom, {data.name}!</span>}
         </div>
 
+        <div className="grid grid-cols-2 gap-1 rounded-2xl bg-ink/[0.06] p-1">
+          {(
+            [
+              ['me', 'Mening kabinetim'],
+              ['stores', "Merko do'konlari"],
+            ] as const
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setTab(k)}
+              className={`h-11 rounded-xl text-[15px] font-semibold transition-colors ${tab === k ? 'bg-surface text-rose shadow-sm' : 'text-ink/60'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === 'stores' && loaded && <StoresTab initData={initData} />}
+
+        {tab === 'me' && (
+        <>
         {!data && <p className="pt-20 text-center text-warm-gray">Yuklanmoqda…</p>}
         {data && 'error' in data && data.error && <p className="rounded-2xl bg-danger/[0.08] p-4 text-center text-danger">{data.error}</p>}
 
@@ -183,6 +207,8 @@ export default function CustomerPortal() {
               )}
             </div>
           </>
+        )}
+        </>
         )}
       </div>
 
