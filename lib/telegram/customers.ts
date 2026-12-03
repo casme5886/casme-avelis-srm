@@ -245,11 +245,27 @@ async function deleteMessages(chatId: number, ids: number[]) {
   } catch {}
 }
 
+/** Ro'yxatdan o'tish xabarlarini eslab qoladi — QR kelganda hammasi o'chiriladi. */
+async function track(chatId: number, ...ids: (number | null | undefined)[]) {
+  const add = ids.filter((x): x is number => typeof x === 'number' && x > 0);
+  if (!add.length) return;
+  const p = await getProfile(chatId);
+  const cur = (p?.last_msg_ids ?? []).map(Number);
+  await saveProfile(chatId, { last_msg_ids: [...cur, ...add].slice(-60) });
+}
+
+/** Xabar yuboradi va uni "o'chiriladiganlar" ro'yxatiga qo'shadi. */
+async function sendT(chatId: number, text: string, opts?: Parameters<typeof sendTelegramMessage>[2]) {
+  const r = await sendTelegramMessage(chatId, text, opts);
+  if (r.ok) await track(chatId, (r.result as any)?.message_id);
+  return r;
+}
+
 /**
  * QR xabarini yuboradi. Avvalgi QR (va avvalgi /start) xabarlari o'chiriladi —
  * chatda doim faqat eng yangi QR qoladi.
  */
-async function sendMyQr(chatId: number, p: TgProfile, startMsgId?: number | null) {
+async function sendMyQr(chatId: number, p: TgProfile, startMsgId?: number | null, header?: string) {
   let token = p.qr_token;
   if (!token) {
     token = newToken();
@@ -261,7 +277,7 @@ async function sendMyQr(chatId: number, p: TgProfile, startMsgId?: number | null
   const qrId = await sendPhoto(
     chatId,
     await customerQrPng(token),
-    `${t.qrTitle}\n\n${p.full_name ?? ''} · ${p.phone ?? ''}\n\n${t.qrBody}`,
+    `${header ? header + '\n\n' : ''}${t.qrTitle}\n\n${p.full_name ?? ''} · ${p.phone ?? ''}\n\n${t.qrBody}`,
     customerKeyboard(p.lang)
   );
   const keep = [startMsgId, qrId].filter((x): x is number => typeof x === 'number');
@@ -286,7 +302,7 @@ async function linkExistingByPhone(chatId: number, phone: string, username?: str
 
 function askPhone(chatId: number, lang: string | null | undefined, again = false) {
   const t = TX[L(lang)];
-  return sendTelegramMessage(chatId, again ? t.badPhone : t.welcome, {
+  return sendT(chatId, again ? t.badPhone : t.welcome, {
     replyMarkup: { keyboard: [[{ text: t.contact, request_contact: true, style: 'primary' }]], resize_keyboard: true, one_time_keyboard: true },
   });
 }
@@ -300,15 +316,18 @@ export async function startCustomerFlow(chatId: number, startMsgId?: number | nu
     await sendMyQr(chatId, p, startMsgId);
     return;
   }
-  await saveProfile(chatId, { step: 'lang' });
-  await sendTelegramMessage(chatId, LANG_TEXT, { replyMarkup: LANG_KB });
+  // Chala qolgan avvalgi ro'yxatdan o'tish xabarlari tozalanadi.
+  const old = (p?.last_msg_ids ?? []).map(Number);
+  if (old.length) await deleteMessages(chatId, old);
+  await saveProfile(chatId, { step: 'lang', last_msg_ids: startMsgId ? [startMsgId] : [] });
+  await sendT(chatId, LANG_TEXT, { replyMarkup: LANG_KB });
 }
 
 async function acceptPhone(chatId: number, phone: string, username?: string | null) {
   await saveProfile(chatId, { phone, step: 'form', username: username ?? null });
   const p = await getProfile(chatId);
   const t = TX[L(p?.lang)];
-  await sendTelegramMessage(chatId, t.phoneOk, { replyMarkup: { remove_keyboard: true } });
+  await sendT(chatId, t.phoneOk, { replyMarkup: { remove_keyboard: true } });
   await setMenuButton(chatId, t.menu, `${appUrl()}/c`);
   await sendFormButton(chatId, p?.lang);
 }
@@ -316,7 +335,7 @@ async function acceptPhone(chatId: number, phone: string, username?: string | nu
 /** Ro'yxatdan o'tishning qolgan qismi (ism, jins, sana) — Mini App'da. */
 function sendFormButton(chatId: number, lang: string | null | undefined) {
   const t = TX[L(lang)];
-  return sendTelegramMessage(chatId, t.formMsg, {
+  return sendT(chatId, t.formMsg, {
     replyMarkup: { inline_keyboard: [[{ text: t.formBtn, style: 'primary', web_app: { url: `${appUrl()}/c` } }]] },
   });
 }
@@ -345,11 +364,12 @@ export async function completeRegistrationFromApp(
 }
 
 /** Kontakt tugmasi bosilganda. */
-export async function handleContact(chatId: number, contact: { phone_number: string; user_id?: number }, fromId?: number, username?: string) {
+export async function handleContact(chatId: number, contact: { phone_number: string; user_id?: number }, fromId?: number, username?: string, messageId?: number) {
   const p = await getProfile(chatId);
+  if (p && p.step !== 'done') await track(chatId, messageId);
   const t = TX[L(p?.lang)];
   if (!contact.user_id || contact.user_id !== fromId) {
-    await sendTelegramMessage(chatId, t.ownPhone);
+    await sendT(chatId, t.ownPhone);
     return;
   }
   const phone = normalizePhone(contact.phone_number);
@@ -367,14 +387,15 @@ export async function handleContact(chatId: number, contact: { phone_number: str
  * Ro'yxatdan o'tish bosqichlaridagi matnli javoblar. true — xabar shu
  * yerda qayta ishlandi (buyruqlarga uzatilmaydi).
  */
-export async function handleCustomerText(chatId: number, text: string, username?: string): Promise<boolean> {
+export async function handleCustomerText(chatId: number, text: string, username?: string, messageId?: number): Promise<boolean> {
   if (text.startsWith('/')) return false;
   const p = await getProfile(chatId);
   if (!p || p.step === 'done') return false;
   const t = TX[L(p.lang)];
+  await track(chatId, messageId);
 
   if (p.step === 'lang') {
-    await sendTelegramMessage(chatId, LANG_TEXT, { replyMarkup: LANG_KB });
+    await sendT(chatId, LANG_TEXT, { replyMarkup: LANG_KB });
     return true;
   }
   if (p.step === 'form') {
@@ -395,17 +416,17 @@ export async function handleCustomerText(chatId: number, text: string, username?
   if (p.step === 'name') {
     const name = text.replace(/\s+/g, ' ').trim();
     if (name.length < 2 || name.length > 80 || /\d{3,}/.test(name)) {
-      await sendTelegramMessage(chatId, t.badName);
+      await sendT(chatId, t.badName);
       return true;
     }
     await saveProfile(chatId, { full_name: name, step: 'gender' });
-    await sendTelegramMessage(chatId, t.gender, { replyMarkup: genderKb(L(p.lang)) });
+    await sendT(chatId, t.gender, { replyMarkup: genderKb(L(p.lang)) });
     return true;
   }
 
   if (p.step === 'gender') {
     const g = text === BTN_MALE || text === TX.ru.male ? 'erkak' : text === BTN_FEMALE || text === TX.ru.female ? 'ayol' : null;
-    if (!g) await sendTelegramMessage(chatId, t.pickBtn, { replyMarkup: genderKb(L(p.lang)) });
+    if (!g) await sendT(chatId, t.pickBtn, { replyMarkup: genderKb(L(p.lang)) });
     else await applyGender(chatId, g, p.lang);
     return true;
   }
@@ -420,7 +441,7 @@ export async function handleCustomerText(chatId: number, text: string, username?
     const ok = d && d.getUTCDate() === +m![1] && +m![3] >= 1920 && d < new Date();
     if (!ok) {
       const kb = birthKeyboard('dec', undefined, L(p.lang));
-      await sendTelegramMessage(chatId, t.pickDate + kb.text, { replyMarkup: kb.markup });
+      await sendT(chatId, t.pickDate + kb.text, { replyMarkup: kb.markup });
       return true;
     }
     await finishRegistration(chatId, p, d!.toISOString().slice(0, 10), username);
@@ -432,7 +453,7 @@ export async function handleCustomerText(chatId: number, text: string, username?
 async function applyGender(chatId: number, g: 'erkak' | 'ayol', lang?: string | null) {
   await saveProfile(chatId, { gender: g, step: 'birth' });
   const kb = birthKeyboard('dec', undefined, L(lang));
-  await sendTelegramMessage(chatId, kb.text, { replyMarkup: kb.markup });
+  await sendT(chatId, kb.text, { replyMarkup: kb.markup });
 }
 
 async function finishRegistration(chatId: number, p: TgProfile, birth: string | null, username?: string | null) {
@@ -440,9 +461,9 @@ async function finishRegistration(chatId: number, p: TgProfile, birth: string | 
   await saveProfile(chatId, { birth_date: birth, step: 'done', qr_token: token, kb_v2: true } as any);
   const linked = p.phone ? await linkExistingByPhone(chatId, p.phone, username) : 0;
   const t = TX[L(p.lang)];
-  await sendTelegramMessage(chatId, t.done + (linked ? t.already(linked) : ''), { replyMarkup: { remove_keyboard: true } });
   await setMenuButton(chatId, t.menu, `${appUrl()}/c`);
-  await sendMyQr(chatId, { ...p, birth_date: birth, step: 'done', qr_token: token });
+  // Ro'yxatdan o'tish xabarlari o'chiriladi; chatda faqat QR (tabrik bilan) qoladi.
+  await sendMyQr(chatId, { ...p, birth_date: birth, step: 'done', qr_token: token }, null, `<b>${t.done}</b>${linked ? t.already(linked) : ''}`);
 }
 
 /** Xabar ostidagi (inline) tugmalar: jins tanlash va sanani o'tkazib yuborish. */

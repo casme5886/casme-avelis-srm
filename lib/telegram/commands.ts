@@ -431,7 +431,7 @@ export async function handleTelegramUpdate(input: {
   // Mijoz tugmalari (Bonuslarim / Xaridlarim / Qarzim)
   if (await handleCustomerButton(input.chatId, text)) return;
   // Mijoz ro'yxatdan o'tish bosqichlari (raqam / ism / jins / sana)
-  if (await handleCustomerText(input.chatId, text, input.username)) return;
+  if (await handleCustomerText(input.chatId, text, input.username, input.messageId)) return;
 
   // Saytdan ro'yxatdan o'tish: /start su_<token>
   if (text.startsWith('/start su_')) {

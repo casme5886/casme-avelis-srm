@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
       const done = await handleSignupContact(message.chat.id, anyMsg.contact, anyMsg.from?.id, anyMsg.from?.username);
       if (!done) {
         const { handleContact } = await import('@/lib/telegram/customers');
-        await handleContact(message.chat.id, anyMsg.contact, anyMsg.from?.id, anyMsg.from?.username);
+        await handleContact(message.chat.id, anyMsg.contact, anyMsg.from?.id, anyMsg.from?.username, anyMsg.message_id);
       }
     } else if (message?.text && message.chat?.id) {
       await handleTelegramUpdate({
