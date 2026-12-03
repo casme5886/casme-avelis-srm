@@ -5,8 +5,9 @@ import 'leaflet/dist/leaflet.css';
 
 export type MapPoint = { id: string; lat: number; lng: number; title: string; subtitle?: string | null; logo?: string | null };
 
-const TILE = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-const ATTR = '&copy; OpenStreetMap &copy; CARTO';
+// OpenStreetMap'ning o'z xarita plitkalari — kalit talab qilmaydi (atributsiya majburiy).
+const TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const TASHKENT: [number, number] = [41.311, 69.279];
 
 function pinHtml(logo?: string | null) {
@@ -26,7 +27,7 @@ export function StoresMap({ points, onSelect, className = '' }: { points: MapPoi
       const L = (await import('leaflet')).default;
       if (cancelled || !el.current) return;
       map = L.map(el.current, { zoomControl: true, attributionControl: true }).setView(TASHKENT, 11);
-      L.tileLayer(TILE, { attribution: ATTR, maxZoom: 19, subdomains: 'abcd' }).addTo(map);
+      L.tileLayer(TILE, { attribution: ATTR, maxZoom: 19 }).addTo(map);
       const bounds: [number, number][] = [];
       for (const p of points) {
         const icon = L.divIcon({ html: pinHtml(p.logo), className: '', iconSize: [40, 40], iconAnchor: [20, 20] });
@@ -70,7 +71,7 @@ export function LocationPicker({
       if (cancelled || !el.current) return;
       const start: [number, number] = value ? [value.lat, value.lng] : TASHKENT;
       const map = L.map(el.current).setView(start, value ? 16 : 11);
-      L.tileLayer(TILE, { attribution: ATTR, maxZoom: 19, subdomains: 'abcd' }).addTo(map);
+      L.tileLayer(TILE, { attribution: ATTR, maxZoom: 19 }).addTo(map);
       const icon = L.divIcon({ html: pinHtml(null), className: '', iconSize: [40, 40], iconAnchor: [20, 20] });
       const place = (lat: number, lng: number) => {
         if (!markerRef.current) {
