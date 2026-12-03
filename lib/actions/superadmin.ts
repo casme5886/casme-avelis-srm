@@ -309,6 +309,7 @@ export async function getRevenueAction() {
 
 // ------------------------------------------------------------ faollik
 export type ActivityRow = {
+  setup: { key: string; label: string; done: boolean }[];
   id: string;
   name: string;
   plan_name: string;
@@ -330,28 +331,41 @@ export async function getActivityAction() {
   const since30 = new Date(Date.now() - 30 * 86400000).toISOString();
   const since7 = new Date(Date.now() - 7 * 86400000).toISOString();
   const { data: tenants } = await db.from('tenants').select('id, name, slug, status, plan_name, is_trial, contact_phone, created_at').neq('slug', SYSTEM_TENANT_SLUG).eq('is_demo', false).order('created_at');
-  const [{ data: orders }, { data: profiles }, users] = await Promise.all([
+  const [{ data: orders }, { data: profiles }, users, { data: cs }, { data: tg }] = await Promise.all([
     db.from('orders').select('tenant_id, created_at').gte('created_at', since30).eq('status', 'completed'),
     db.from('profiles').select('id, tenant_id').eq('is_active', true).eq('is_superadmin', false),
     db.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+    db.from('company_settings').select('tenant_id, company_logo_url, company_phone, company_address'),
+    db.from('telegram_users').select('tenant_id').eq('is_active', true),
   ]);
   const lastSign = new Map<string, string>();
   for (const u of users.data?.users ?? []) if (u.last_sign_in_at) lastSign.set(u.id, u.last_sign_in_at);
 
   const rows = await Promise.all(
     ((tenants ?? []) as any[]).map(async (t): Promise<ActivityRow> => {
-      const [p, c, lastOrder] = await Promise.all([
+      const [p, c, lastOrder, stock] = await Promise.all([
         db.from('products').select('id', { count: 'exact', head: true }).eq('tenant_id', t.id),
         db.from('customers').select('id', { count: 'exact', head: true }).eq('tenant_id', t.id).is('deleted_at', null),
         db.from('orders').select('created_at').eq('tenant_id', t.id).eq('status', 'completed').order('created_at', { ascending: false }).limit(1),
+        db.from('warehouse_stock').select('product_id', { count: 'exact', head: true }).eq('tenant_id', t.id).gt('total_quantity', 0),
       ]);
+      const co = ((cs ?? []) as any[]).find((r) => r.tenant_id === t.id) ?? {};
       const o = ((orders ?? []) as any[]).filter((r) => r.tenant_id === t.id);
       const staff = ((profiles ?? []) as any[]).filter((r) => r.tenant_id === t.id);
       const lastLogin = staff.map((s) => lastSign.get(s.id)).filter(Boolean).sort().pop() ?? null;
       const lastOrderAt = (lastOrder.data?.[0] as any)?.created_at ?? null;
       const lastActive = [lastLogin, lastOrderAt].filter(Boolean).sort().pop() ?? null;
       const idleDays = lastActive ? Math.floor((Date.now() - Date.parse(lastActive)) / 86400000) : null;
+      const setup = [
+        { key: 'company', label: "Kompaniya ma'lumotlari (logo, telefon)", done: !!(co.company_logo_url || co.company_phone) },
+        { key: 'products', label: "Mahsulot qo'shilgan", done: (p.count ?? 0) > 0 },
+        { key: 'stock', label: 'Qoldiq (kirim) kiritilgan', done: (stock.count ?? 0) > 0 },
+        { key: 'staff', label: "Xodim qo'shilgan", done: staff.length > 1 },
+        { key: 'sale', label: 'Birinchi savdo qilingan', done: !!lastOrderAt },
+        { key: 'telegram', label: 'Telegram bot ulangan', done: ((tg ?? []) as any[]).some((r) => r.tenant_id === t.id) },
+      ];
       return {
+        setup,
         products: p.count ?? 0,
         customers: c.count ?? 0,
         staff: staff.length,
@@ -611,4 +625,42 @@ export async function getPaymentReceiptAction(paymentId: string) {
   if (!p) return null;
   const { data: t } = await db.from('tenants').select('name, slug, plan_name, contact_name, contact_phone').eq('id', (p as any).tenant_id).single();
   return { payment: p as any, tenant: t as any };
+}
+
+
+/** Biznes kartasi: oxirgi 30 kun kunlik savdo va asosiy ko'rsatkichlar. */
+export async function getTenantStatsAction(tenantId: string) {
+  await requireSuper();
+  const db = createAdminClient();
+  const since = new Date(Date.now() - 29 * 86400000);
+  since.setUTCHours(0, 0, 0, 0);
+  const [{ data: orders }, prods, custs, staff, stores] = await Promise.all([
+    db.from('orders').select('total_amount, created_at').eq('tenant_id', tenantId).eq('status', 'completed').gte('created_at', since.toISOString()),
+    db.from('products').select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId),
+    db.from('customers').select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId).is('deleted_at', null),
+    db.from('profiles').select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId).eq('is_active', true),
+    db.from('branches').select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId).eq('is_active', true),
+  ]);
+  const days: { date: string; total: number; count: number }[] = [];
+  for (let i = 0; i < 30; i++) {
+    const d = new Date(since.getTime() + i * 86400000).toISOString().slice(0, 10);
+    days.push({ date: d, total: 0, count: 0 });
+  }
+  for (const o of (orders ?? []) as any[]) {
+    const d = new Date(Date.parse(o.created_at) + 5 * 3600000).toISOString().slice(0, 10);
+    const row = days.find((x) => x.date === d);
+    if (row) {
+      row.total += Number(o.total_amount);
+      row.count += 1;
+    }
+  }
+  return {
+    days,
+    total30: days.reduce((s, d) => s + d.total, 0),
+    orders30: days.reduce((s, d) => s + d.count, 0),
+    products: prods.count ?? 0,
+    customers: custs.count ?? 0,
+    staff: staff.count ?? 0,
+    stores: stores.count ?? 0,
+  };
 }
