@@ -42,7 +42,7 @@ export async function superChats(userId: string): Promise<number[]> {
 export async function twoFactorState(u: CurrentUser): Promise<'ok' | 'need' | 'no_telegram'> {
   // Favqulodda holat uchun (masalan bot ishlamasa): serverda SUPERADMIN_2FA=off.
   if (process.env.SUPERADMIN_2FA === 'off') return 'ok';
-  const raw = cookies().get(COOKIE)?.value ?? '';
+  const raw = (await cookies()).get(COOKIE)?.value ?? '';
   const [uid, expS, sig] = raw.split('.');
   const exp = Number(expS);
   if (uid === u.id && exp > Date.now() && sig) {
@@ -52,9 +52,9 @@ export async function twoFactorState(u: CurrentUser): Promise<'ok' | 'need' | 'n
   return (await superChats(u.id)).length ? 'need' : 'no_telegram';
 }
 
-export function setTwoFactorCookie(userId: string) {
+export async function setTwoFactorCookie(userId: string) {
   const exp = Date.now() + TTL_H * 3600_000;
-  cookies().set(COOKIE, `${userId}.${exp}.${sign(userId, exp)}`, {
+  (await cookies()).set(COOKIE, `${userId}.${exp}.${sign(userId, exp)}`, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',

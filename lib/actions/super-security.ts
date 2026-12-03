@@ -46,7 +46,7 @@ export async function verifySuperOtpAction(code: string): Promise<{ error?: stri
     return { error: "Kod noto'g'ri" };
   }
   await db.from('superadmin_otp').delete().eq('user_id', u.id);
-  setTwoFactorCookie(u.id);
+  await setTwoFactorCookie(u.id);
   await (await import('@/lib/superadmin/audit')).logSuperAction(u, 'Admin panelga kirdi (Telegram kod)');
   return { ok: true };
 }

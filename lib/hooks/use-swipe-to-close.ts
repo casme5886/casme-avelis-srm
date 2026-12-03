@@ -12,9 +12,9 @@ import { useRef, type RefObject } from 'react';
  * Faqat sensorli ekranda (telefon/planshet) ishlaydi.
  */
 export function useSwipeToClose(
-  panelRef: RefObject<HTMLElement>,
+  panelRef: RefObject<HTMLElement | null>,
   onClose: () => void,
-  scrollRef?: RefObject<HTMLElement>
+  scrollRef?: RefObject<HTMLElement | null>
 ) {
   const start = useRef<{ y: number; t: number; active: boolean } | null>(null);
   const dy = useRef(0);

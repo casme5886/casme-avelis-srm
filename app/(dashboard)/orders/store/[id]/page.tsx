@@ -4,7 +4,8 @@ import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { OrdersHeader } from '@/components/orders/orders-header';
 import { OrdersExplorer } from '@/components/orders/orders-explorer';
 
-export default async function StoreOrdersPage({ params }: { params: { id: string } }) {
+export default async function StoreOrdersPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const [{ store, orders }, user] = await Promise.all([listStoreOrdersAction(params.id), getCurrentUser()]);
   if (!store) notFound();
 

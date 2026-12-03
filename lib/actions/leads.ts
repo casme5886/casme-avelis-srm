@@ -26,7 +26,7 @@ export async function submitLeadAction(input: {
   if (digits.length < 9 || digits.length > 15) return { error: "Telefon raqamini to'g'ri yozing" };
   const phone = digits.length === 9 ? '+998' + digits : '+' + digits;
 
-  const ip = headers().get('x-forwarded-for')?.split(',')[0]?.trim() || 'x';
+  const ip = (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() || 'x';
   const key = ip + phone;
   const last = recent.get(key);
   if (last && Date.now() - last < 60_000) return { ok: true };

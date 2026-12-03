@@ -6,7 +6,7 @@ import { getTenantByHost, hostToSlug, ADMIN_SUBDOMAIN } from '@/lib/tenant/serve
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
   // Manzilga qarab do'kon nomi (masalan lola.merko.uz → "Lola Kosmetika").
-  const host = headers().get('x-forwarded-host') || headers().get('host') || '';
+  const host = (await headers()).get('x-forwarded-host') || (await headers()).get('host') || '';
   let subtitle: string | null = null;
   try {
     subtitle = hostToSlug(host) === ADMIN_SUBDOMAIN ? 'Admin panel' : (await getTenantByHost(host))?.name ?? null;

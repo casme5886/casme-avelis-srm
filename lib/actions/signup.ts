@@ -27,7 +27,7 @@ export async function startSignupAction(input: {
   if (digits.length < 9 || digits.length > 15) return { error: "Telefon raqamini to'g'ri yozing" };
   const phone = digits.length === 9 ? '+998' + digits : '+' + digits;
 
-  const ip = headers().get('x-forwarded-for')?.split(',')[0]?.trim() || 'x';
+  const ip = (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() || 'x';
   const hits = (recent.get(ip) ?? 0) + 1;
   recent.set(ip, hits);
   setTimeout(() => recent.set(ip, Math.max((recent.get(ip) ?? 1) - 1, 0)), 3600_000);

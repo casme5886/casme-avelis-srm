@@ -11,7 +11,7 @@ import { useEffect, type RefObject } from 'react';
  * `Modal`/`Dropdown` bilan BIRGA shu yerdan qayta ishlatiladi (DRY).
  */
 export function useFocusTrap(
-  panelRef: RefObject<HTMLElement>,
+  panelRef: RefObject<HTMLElement | null>,
   isOpen: boolean,
   onClose: () => void
 ) {

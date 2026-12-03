@@ -778,6 +778,7 @@ export function MobilePos({
     <>
       {sheet === 'more' && (
         <ActionSheet title={t('pm_more_actions')} onClose={() => setSheet(null)} backLabel={t('pm_return')}>
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a
             href="/returns"
             className="flex h-[60px] w-full items-center gap-3.5 rounded-2xl bg-ink/[0.05] px-5 text-[17px] font-medium text-ink/80"

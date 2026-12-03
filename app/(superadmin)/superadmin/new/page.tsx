@@ -4,7 +4,8 @@ import { getLeadAction } from '@/lib/actions/leads';
 
 export const dynamic = 'force-dynamic';
 
-export default async function NewTenantPage({ searchParams }: { searchParams: { lead?: string } }) {
+export default async function NewTenantPage(props: { searchParams: Promise<{ lead?: string }> }) {
+  const searchParams = await props.searchParams;
   let prefill: NewTenantPrefill = {};
   if (searchParams.lead) {
     const l = await getLeadAction(searchParams.lead);

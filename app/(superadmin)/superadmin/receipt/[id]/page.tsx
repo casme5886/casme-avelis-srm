@@ -8,7 +8,8 @@ export const dynamic = 'force-dynamic';
 const fmt = (n: number) => Math.round(n).toLocaleString('ru-RU');
 
 /** Obuna to'lovi uchun chek (chop etish yoki PDF sifatida saqlash). */
-export default async function ReceiptPage({ params }: { params: { id: string } }) {
+export default async function ReceiptPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const r = await getPaymentReceiptAction(params.id);
   if (!r) notFound();
   const p = r.payment;

@@ -16,7 +16,7 @@ export type GateResult =
 export async function checkTenantGate(user: CurrentUser): Promise<GateResult> {
   try {
     if (!user.tenantId) return { ok: false, reason: 'no_tenant', tenant: null };
-    const host = headers().get('x-forwarded-host') || headers().get('host') || '';
+    const host = (await headers()).get('x-forwarded-host') || (await headers()).get('host') || '';
     const hostTenant = host ? await getTenantByHost(host) : null;
     if (hostTenant && hostTenant.id !== user.tenantId) return { ok: false, reason: 'wrong_tenant', tenant: hostTenant };
     const tenant = hostTenant ?? (await getTenantById(user.tenantId));

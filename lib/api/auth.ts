@@ -164,7 +164,7 @@ export function withApi<P = Record<string, string>>(
   opts: { scope?: ApiScope; resource?: ApiResource },
   handler: (req: NextRequest, ctx: ApiContext, params: P) => Promise<Response>
 ) {
-  return async (req: NextRequest, route: { params: P }) => {
+  return async (req: NextRequest, route: { params: Promise<P> }) => {
     const t0 = Date.now();
     const a = await authenticateApi(req, opts.scope ?? 'read', opts.resource);
     if ('res' in a) {
@@ -174,7 +174,7 @@ export function withApi<P = Record<string, string>>(
     let res: Response;
     let err: string | undefined;
     try {
-      res = await handler(req, a.ctx, route?.params);
+      res = await handler(req, a.ctx, (await route?.params) as P);
     } catch (e) {
       err = e instanceof Error ? e.message : String(e);
       console.error('[api]', req.nextUrl.pathname, err);

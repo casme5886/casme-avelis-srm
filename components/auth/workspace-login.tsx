@@ -183,6 +183,7 @@ export function WorkspaceLogin({ baseDomain, supportPhone, supportTelegram }: { 
 
       {!ws ? (
         <form onSubmit={submit} className="w-full max-w-[570px] rounded-[48px] bg-[#1B1B36] px-7 py-12 sm:px-[88px] sm:py-[72px]">
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- bosh sahifa boshqa host bo'lishi mumkin */}
           <a href="/" className="inline-flex items-center gap-2.5" aria-label="Merko">
             <MerkoMark height={38} />
             <img src="/brand/merko-word-light.png" alt="" aria-hidden="true" style={{ height: 28, width: 'auto' }} draggable={false} />
@@ -260,6 +261,7 @@ export function WorkspaceLogin({ baseDomain, supportPhone, supportTelegram }: { 
         </form>
       ) : (
         <form onSubmit={signIn} className="w-full max-w-[570px] rounded-[48px] bg-[#1B1B36] px-7 py-12 sm:px-[88px] sm:py-[72px]">
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- bosh sahifa boshqa host bo'lishi mumkin */}
           <a href="/" className="inline-flex items-center gap-2.5" aria-label="Merko">
             <MerkoMark height={38} />
             <img src="/brand/merko-word-light.png" alt="" aria-hidden="true" style={{ height: 28, width: 'auto' }} draggable={false} />

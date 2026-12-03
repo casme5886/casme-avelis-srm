@@ -6,13 +6,15 @@ import { Landing } from '@/components/landing/landing';
 
 const BASE = (process.env.APP_BASE_DOMAIN || 'merko.uz').toLowerCase();
 
-function isMarketingHost() {
-  const host = (headers().get('x-forwarded-host') || headers().get('host') || '').toLowerCase().split(':')[0];
+async function isMarketingHost() {
+  const h = await headers();
+  const host = (h.get('x-forwarded-host') || h.get('host') || '').toLowerCase().split(':')[0];
   return host === BASE || host === `www.${BASE}`;
 }
 
-export async function generateMetadata({ searchParams }: { searchParams: { landing?: string } }): Promise<Metadata> {
-  if (!isMarketingHost() && searchParams.landing === undefined) return {};
+export async function generateMetadata(props: { searchParams: Promise<{ landing?: string }> }): Promise<Metadata> {
+  const searchParams = await props.searchParams;
+  if (!(await isMarketingHost()) && searchParams.landing === undefined) return {};
   return {
     title: "Merko — do'kon uchun kassa, ombor va mijozlar bitta telefonda",
     description:
@@ -28,8 +30,9 @@ export async function generateMetadata({ searchParams }: { searchParams: { landi
   };
 }
 
-export default async function RootPage({ searchParams }: { searchParams: { landing?: string } }) {
-  if (isMarketingHost() || searchParams.landing !== undefined) {
+export default async function RootPage(props: { searchParams: Promise<{ landing?: string }> }) {
+  const searchParams = await props.searchParams;
+  if ((await isMarketingHost()) || searchParams.landing !== undefined) {
     return (
       <Landing
         supportPhone={process.env.SUPPORT_PHONE || '+998979494499'}
