@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Check, ChevronDown } from 'lucide-react';
 
 /** MDH davlatlari telefon kodlari. `mask` — raqam guruhlari (bo'sh joy bilan ajratiladi). */
 export const PHONE_COUNTRIES = [
@@ -41,14 +42,17 @@ export function formatLocal(digits: string, c: PhoneCountry) {
 export function PhoneInput({
   onChange,
   className = '',
+  title = 'Davlat kodi',
+  closeLabel = 'Yopish',
 }: {
   onChange: (v: { full: string; valid: boolean }) => void;
   className?: string;
+  title?: string;
+  closeLabel?: string;
 }) {
   const [country, setCountry] = useState<PhoneCountry>(PHONE_COUNTRIES[0]);
   const [digits, setDigits] = useState('');
   const [open, setOpen] = useState(false);
-  const boxRef = useRef<HTMLDivElement>(null);
   const max = lenOf(country);
 
   useEffect(() => {
@@ -56,19 +60,11 @@ export function PhoneInput({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [country, digits]);
 
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (!boxRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [open]);
 
   const placeholder = country.mask.map((n) => 'X'.repeat(n)).join(' ');
 
   return (
-    <div ref={boxRef} className={`relative ${className}`}>
+    <div className={`relative ${className}`}>
       <div className="flex h-14 items-center overflow-hidden rounded-2xl bg-ink/[0.05] focus-within:ring-2 focus-within:ring-rose/30">
         <button
           type="button"
@@ -90,26 +86,47 @@ export function PhoneInput({
           className="h-full min-w-0 flex-1 bg-transparent px-4 font-data text-[17px] tracking-wide text-ink outline-none placeholder:text-warm-gray/70"
         />
       </div>
-      {open && (
-        <div className="absolute left-0 top-[60px] z-30 max-h-72 w-64 overflow-y-auto rounded-2xl bg-surface p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.16)] ring-1 ring-ink/5">
-          {PHONE_COUNTRIES.map((c) => (
-            <button
-              key={c.iso}
-              type="button"
-              onClick={() => {
-                setCountry(c);
-                setDigits((d) => d.slice(0, lenOf(c)));
-                setOpen(false);
-              }}
-              className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[15px] ${c.iso === country.iso ? 'bg-rose/[0.08] text-rose' : 'text-ink hover:bg-ink/[0.04]'}`}
+      {open &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/40 animate-fade-in" onClick={() => setOpen(false)}>
+            <div
+              className="flex max-h-[80vh] w-full max-w-lg flex-col rounded-t-[36px] bg-surface pt-6 animate-slide-up"
+              style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1rem)' }}
+              onClick={(e) => e.stopPropagation()}
             >
-              <span className="text-[20px] leading-none">{c.flag}</span>
-              <span className="flex-1">{c.name}</span>
-              <span className="font-data text-warm-gray">+{c.code}</span>
-            </button>
-          ))}
-        </div>
-      )}
+              <p className="pb-3 text-center text-[20px] font-bold text-ink">{title}</p>
+              <div className="flex-1 space-y-1.5 overflow-y-auto px-4">
+                {PHONE_COUNTRIES.map((c) => {
+                  const active = c.iso === country.iso;
+                  return (
+                    <button
+                      key={c.iso}
+                      type="button"
+                      onClick={() => {
+                        setCountry(c);
+                        setDigits((d) => d.slice(0, lenOf(c)));
+                        setOpen(false);
+                      }}
+                      className={`flex h-14 w-full items-center gap-3 rounded-2xl px-4 text-left text-[17px] ${active ? 'bg-rose/[0.08] text-rose' : 'bg-ink/[0.04] text-ink'}`}
+                    >
+                      <span className="text-[22px] leading-none">{c.flag}</span>
+                      <span className="flex-1">{c.name}</span>
+                      <span className="font-data text-warm-gray">+{c.code}</span>
+                      {active && <Check size={18} className="text-rose" />}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="px-4 pt-3">
+                <button type="button" onClick={() => setOpen(false)} className="h-14 w-full rounded-2xl bg-ink/[0.05] text-[17px] font-semibold text-ink/80">
+                  {closeLabel}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

@@ -123,7 +123,7 @@ export function EmployeeCreateForm({ branches }: { branches: Option[] }) {
           <input value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder={t('ne_first_name')} className={input} />
           <input value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder={t('ne_last_name')} className={input} />
         </div>
-        <PhoneInput onChange={setPhone} />
+        <PhoneInput onChange={setPhone} title={t('ne_country_code')} closeLabel={t('close')} />
         <div className="flex h-14 items-center overflow-hidden rounded-2xl bg-ink/[0.05] focus-within:ring-2 focus-within:ring-rose/30">
           <input
             type={showPass ? 'text' : 'password'}
