@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 export type AccountSummary = {
   fullName: string;
@@ -26,10 +27,29 @@ export async function getAccountSummaryAction(): Promise<AccountSummary | null> 
   ]);
 
   const branches = (branchesRes.data ?? []) as { id: string; name: string }[];
+  // Bosh admin (superadmin) do'kon SRM'ida ishlayotganda — o'z raqami emas,
+  // shu do'konning bosh administratori ko'rsatiladi
+  let fullName = user.fullName;
+  let phone: string | null = (profileRes.data as any)?.phone ?? null;
+  if (user.isSuperadmin && user.tenantId) {
+    const { data: owner } = await createAdminClient()
+      .from('profiles')
+      .select('full_name, phone')
+      .eq('tenant_id', user.tenantId)
+      .eq('role', 'admin')
+      .or('is_superadmin.is.null,is_superadmin.eq.false')
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (owner) {
+      fullName = (owner as any).full_name || fullName;
+      phone = (owner as any).phone ?? null;
+    }
+  }
   return {
-    fullName: user.fullName,
+    fullName,
     role: user.role,
-    phone: (profileRes.data as any)?.phone ?? null,
+    phone,
     branchId: user.branchId,
     branchName: user.branchId ? (branches.find((b) => b.id === user.branchId)?.name ?? null) : null,
     companyName: (companyRes.data as any)?.company_name ?? null,
