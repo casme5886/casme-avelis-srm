@@ -22,6 +22,7 @@ export type Tenant = {
   note: string | null;
   is_trial?: boolean;
   is_demo?: boolean;
+  grace_days?: number | null;
   created_at: string;
 };
 
@@ -82,9 +83,16 @@ export async function listActiveTenants(): Promise<Tenant[]> {
 }
 
 /** Obuna holati: faol / muddati o'tgan / bloklangan. */
-export function tenantAccess(t: Pick<Tenant, 'status' | 'expires_at'>): 'ok' | 'blocked' | 'expired' {
+export function tenantAccess(t: Pick<Tenant, 'status' | 'expires_at'> & { grace_days?: number | null }): 'ok' | 'limited' | 'blocked' | 'expired' {
   if (t.status === 'blocked') return 'blocked';
-  if (t.expires_at && new Date(t.expires_at + 'T23:59:59+05:00').getTime() < Date.now()) return 'expired';
+  if (t.expires_at) {
+    const end = new Date(t.expires_at + 'T23:59:59+05:00').getTime();
+    if (end < Date.now()) {
+      // Imtiyozli davr: muddat o'tgach N kun qisman bloklanadi (ko'rish mumkin, sotuv yo'q).
+      const grace = Math.max(0, Number(t.grace_days ?? 7));
+      return end + grace * 86400000 >= Date.now() ? 'limited' : 'expired';
+    }
+  }
   return 'ok';
 }
 

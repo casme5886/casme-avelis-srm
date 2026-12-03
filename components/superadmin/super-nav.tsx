@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Building2, PlayCircle, Inbox, Wallet, Activity, Megaphone, LogOut } from 'lucide-react';
+import { Building2, PlayCircle, Inbox, Wallet, Activity, Megaphone, LogOut, CreditCard } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 
 const LINKS = [
   { href: '/superadmin', label: 'Mijozlar', icon: Building2, exact: true },
+  { href: '/superadmin/billing', label: 'Obuna', icon: CreditCard },
   { href: '/superadmin/revenue', label: 'Daromad', icon: Wallet },
   { href: '/superadmin/activity', label: 'Faollik', icon: Activity },
   { href: '/superadmin/leads', label: 'Arizalar', icon: Inbox },
@@ -24,7 +25,7 @@ export function SuperNav() {
     router.refresh();
   }
   return (
-    <nav className="flex items-center gap-1">
+    <nav className="no-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto">
       {LINKS.map((l) => {
         const active = l.exact ? path === l.href || /^\/superadmin\/(new|[0-9a-f-]{36})/.test(path) : path.startsWith(l.href);
         const Icon = l.icon;

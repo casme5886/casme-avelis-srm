@@ -16,8 +16,8 @@ export default async function SuperadminLayout({ children }: { children: React.R
   return (
     <ToastProvider>
       <div className="min-h-screen bg-porcelain">
-        <header className="sticky top-0 z-40 border-b border-ink/[0.06] bg-surface/90 backdrop-blur">
-          <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
+        <header className="sticky top-0 z-40 print:hidden border-b border-ink/[0.06] bg-surface/90 backdrop-blur">
+          <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 [&>a]:shrink-0">
             <Link href="/superadmin" className="flex items-center gap-2.5">
               <MerkoLogo height={30} />
               <span className="rounded-full bg-rose/[0.12] px-2.5 py-1 text-[12px] font-semibold text-rose">Admin</span>

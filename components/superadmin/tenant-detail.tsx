@@ -29,6 +29,7 @@ type Detail = {
     note: string | null;
     billing_period?: 'monthly' | 'yearly';
     is_trial?: boolean;
+    grace_days?: number | null;
   };
   payments: {
     id: string;
@@ -36,6 +37,8 @@ type Detail = {
     months: number;
     paid_at: string;
     note: string | null;
+    promo_code?: string | null;
+    discount?: number | null;
   }[];
   users: {
     id: string;
@@ -78,6 +81,8 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
   const [payAmount, setPayAmount] = useState(String((t.billing_period ?? 'monthly') === 'yearly' ? monthly0 * 12 : monthly0));
   const [payMonths, setPayMonths] = useState((t.billing_period ?? 'monthly') === 'yearly' ? '12' : '1');
   const [payNote, setPayNote] = useState('');
+  const [payPromo, setPayPromo] = useState('');
+  const [grace, setGrace] = useState(String(t.grace_days ?? 7));
 
   const [pwFor, setPwFor] = useState<{ id: string; name: string } | null>(null);
   const [newPw, setNewPw] = useState('');
@@ -115,6 +120,7 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
           contactName,
           contactPhone,
           note,
+          graceDays: Math.max(0, Math.min(60, Number(grace) || 0)),
         }),
       'Saqlandi',
     );
@@ -192,6 +198,9 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
             <input value={payNote} onChange={(e) => setPayNote(e.target.value)} placeholder="Click, naqd…" className={fieldCls} />
           </Field>
         </div>
+        <Field label="Promokod (ixtiyoriy)">
+          <input value={payPromo} onChange={(e) => setPayPromo(e.target.value.toUpperCase())} placeholder="MERKO50" className={`${fieldCls} font-data uppercase`} />
+        </Field>
         <button
           type="button"
           disabled={pending || !(Number(payMonths) > 0)}
@@ -203,6 +212,7 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
                   amount: Number(payAmount) || 0,
                   months: Number(payMonths) || 1,
                   note: payNote,
+                  promoCode: payPromo.trim() || undefined,
                 }),
               "To'lov qo'shildi",
             )
@@ -219,8 +229,14 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
                 <span className="text-ink/80">
                   {p.paid_at.split('-').reverse().join('.')} · {p.months} oy
                   {p.note ? ` · ${p.note}` : ''}
+                  {p.promo_code ? ` · 🎟 ${p.promo_code}` : ''}
                 </span>
-                <span className="font-semibold text-ink">{formatNumber(p.amount)}</span>
+                <span className="flex items-center gap-3">
+                  <span className="font-semibold text-ink">{formatNumber(p.amount)}</span>
+                  <a href={`/superadmin/receipt/${p.id}`} target="_blank" rel="noreferrer" className="text-[13px] font-semibold text-rose">
+                    Chek
+                  </a>
+                </span>
               </div>
             ))}
           </div>
@@ -297,6 +313,9 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
             <input type="date" value={expires} onChange={(e) => setExpires(e.target.value)} className={fieldCls} />
           </Field>
         </div>
+        <Field label="Qisman bloklash (kun)" hint="Muddat o'tgach shuncha kun faqat ko'rish rejimi (sotuv yopiq), keyin to'liq bloklanadi. 0 — darhol to'liq.">
+          <input inputMode="numeric" value={grace} onChange={(e) => setGrace(e.target.value.replace(/\D/g, '').slice(0, 2))} className={fieldCls} />
+        </Field>
         <Field label="O'z domenlari" hint="Vergul bilan: kassa.dokon.uz, pos.mening.uz">
           <input value={domains} onChange={(e) => setDomains(e.target.value)} className={fieldCls} />
         </Field>

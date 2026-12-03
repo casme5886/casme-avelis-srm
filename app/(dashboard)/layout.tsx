@@ -14,6 +14,7 @@ import { NoticeBar, type Announcement } from '@/components/tenant/notice-bar';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { SuperadminActingBar } from '@/components/superadmin/acting-bar';
 import { SubscriptionNoticeProvider, PaymentReminderBanner } from '@/components/tenant/payment-reminder';
+import { LimitedGuard } from '@/components/tenant/limited-guard';
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
@@ -48,6 +49,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
     const daysLeft = Math.round((Date.parse(t.expires_at) - Date.parse(todayTk)) / 86400000);
     if (daysLeft <= 10) subscription = { daysLeft: Math.max(daysLeft, 0), trial: !!t.is_trial, expires: t.expires_at };
   }
+  let limitedUntil: string | null = null;
+  if (gate.ok && gate.limited && t?.expires_at) {
+    const d = new Date(t.expires_at + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + Math.max(0, Number(t.grace_days ?? 7)));
+    limitedUntil = d.toISOString().slice(0, 10).split('-').reverse().join('.');
+  }
   let announcements: Announcement[] = [];
   try {
     const today = new Date().toISOString().slice(0, 10);
@@ -75,7 +82,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <Topbar />
           <main className="flex-1 overflow-y-auto p-4 pb-36 sm:p-6 md:pb-6">
             <NoticeBar subscription={null} announcements={announcements} supportPhone={process.env.SUPPORT_PHONE || '+998979494499'} />
-            {children}
+            <LimitedGuard limited={gate.ok && !!gate.limited} blockDate={limitedUntil}>
+              {children}
+            </LimitedGuard>
           </main>
         </div>
       </div>

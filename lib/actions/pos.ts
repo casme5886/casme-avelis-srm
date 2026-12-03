@@ -42,6 +42,7 @@ type CreatePosSaleInput = {
  * ikki qatlamli himoya).
  */
 export async function createPosSaleAction(input: CreatePosSaleInput) {
+  await (await import('@/lib/tenant/limits')).assertTenantWritable();
   const user = await requireRole(['admin', 'menejer', 'kassir']);
   const supabase = await createClient();
 

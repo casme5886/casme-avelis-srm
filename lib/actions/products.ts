@@ -60,6 +60,7 @@ function generateSku(): string {
  * oqimi shart emas).
  */
 export async function createProductAction(input: CreateProductInput) {
+  await (await import('@/lib/tenant/limits')).assertTenantWritable();
   const user = await requireRole(['admin', 'menejer']);
   const supabase = await createClient();
 
@@ -667,6 +668,11 @@ export async function createProductWithVariantsAction(input: {
   warehouseId?: string;
 }): Promise<{ id?: string; error?: string; created?: number }> {
   const user = await requireRole(['admin', 'menejer']);
+  try {
+    await (await import('@/lib/tenant/limits')).assertTenantWritable();
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
   const supabase = await createClient();
   if (!input.variants.length) return { error: 'Kamida bitta variant kerak' };
   if (input.variants.length > 300) return { error: "Variantlar soni juda ko'p (300 tagacha)" };

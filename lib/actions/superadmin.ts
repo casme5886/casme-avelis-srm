@@ -118,6 +118,7 @@ const updateSchema = z.object({
   contactName: z.string().optional(),
   contactPhone: z.string().optional(),
   note: z.string().optional(),
+  graceDays: z.number().int().min(0).max(60).optional(),
 });
 
 export async function updateTenantAction(input: z.input<typeof updateSchema>): Promise<{ error?: string }> {
@@ -138,6 +139,7 @@ export async function updateTenantAction(input: z.input<typeof updateSchema>): P
   if (d.contactName !== undefined) patch.contact_name = d.contactName;
   if (d.contactPhone !== undefined) patch.contact_phone = d.contactPhone;
   if (d.note !== undefined) patch.note = d.note;
+  if (d.graceDays !== undefined) patch.grace_days = d.graceDays;
   const { error } = await createAdminClient().from('tenants').update(patch).eq('id', d.id);
   if (error) return { error: error.message };
   clearTenantCache();
@@ -151,6 +153,7 @@ const paymentSchema = z.object({
   amount: z.number().min(0),
   months: z.number().int().min(1).max(36),
   note: z.string().optional(),
+  promoCode: z.string().trim().toUpperCase().max(40).optional(),
 });
 
 /** To'lov qo'shish — obuna muddati shuncha oyga uzayadi. */
@@ -161,12 +164,31 @@ export async function addTenantPaymentAction(input: z.input<typeof paymentSchema
   const d = parsed.data;
   const db = createAdminClient();
   const { data: t } = await db.from('tenants').select('expires_at').eq('id', d.tenantId).single();
+  // Promokod: foiz chegirma va/yoki bonus oy.
+  let amount = d.amount;
+  let months = d.months;
+  let discount = 0;
+  let promo: any = null;
+  if (d.promoCode) {
+    const { data: pc } = await db.from('promo_codes').select('*').eq('code', d.promoCode).maybeSingle();
+    const today = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
+    if (!pc || !pc.is_active) return { error: 'Promokod topilmadi' };
+    if (pc.expires_at && pc.expires_at < today) return { error: "Promokod muddati o'tgan" };
+    if (pc.max_uses != null && pc.used >= pc.max_uses) return { error: 'Promokod limiti tugagan' };
+    promo = pc;
+    discount = Math.round((amount * Number(pc.percent || 0)) / 100);
+    amount = amount - discount;
+    months = months + Number(pc.bonus_months || 0);
+  }
   const base = t?.expires_at && new Date(t.expires_at) > new Date() ? new Date(t.expires_at) : new Date();
-  base.setMonth(base.getMonth() + d.months);
+  base.setMonth(base.getMonth() + months);
   const expiresAt = base.toISOString().slice(0, 10);
 
-  const ins = await db.from('tenant_payments').insert({ tenant_id: d.tenantId, amount: d.amount, months: d.months, note: d.note || null });
+  const ins = await db
+    .from('tenant_payments')
+    .insert({ tenant_id: d.tenantId, amount, months, note: d.note || null, promo_code: promo?.code ?? null, discount } as any);
   if (ins.error) return { error: ins.error.message };
+  if (promo) await db.from('promo_codes').update({ used: Number(promo.used) + 1 } as any).eq('id', promo.id);
   const up = await db.from('tenants').update({ expires_at: expiresAt, status: 'active', is_trial: false }).eq('id', d.tenantId);
   if (up.error) return { error: up.error.message };
   clearTenantCache();
@@ -447,4 +469,146 @@ export async function rebuildDemoAction(): Promise<{ error?: string }> {
   if ('error' in r) return { error: r.error };
   revalidatePath('/superadmin');
   return {};
+}
+
+
+// =====================================================================
+// OBUNA: muddati yaqin / o'tgan bizneslar, eslatma, promokodlar, chek
+// =====================================================================
+export type BillingRow = {
+  id: string;
+  name: string;
+  slug: string;
+  plan: string;
+  price: number;
+  period: string;
+  expires: string | null;
+  daysLeft: number | null;
+  trial: boolean;
+  status: string;
+  access: 'ok' | 'limited' | 'blocked' | 'expired';
+  contactName: string | null;
+  contactPhone: string | null;
+  lastReminder: string | null;
+  lastPayment: string | null;
+};
+
+export async function getBillingAction(): Promise<BillingRow[]> {
+  await requireSuper();
+  const db = createAdminClient();
+  const { tenantAccess } = await import('@/lib/tenant/server');
+  const [{ data: tenants }, { data: rem }, { data: pays }] = await Promise.all([
+    db.from('tenants').select('*').neq('slug', SYSTEM_TENANT_SLUG).eq('is_demo', false),
+    db.from('billing_reminders').select('tenant_id, sent_at').order('sent_at', { ascending: false }).limit(500),
+    db.from('tenant_payments').select('tenant_id, paid_at').order('paid_at', { ascending: false }).limit(1000),
+  ]);
+  const today = Date.parse(new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10));
+  return ((tenants ?? []) as any[]).map((t) => ({
+    id: t.id,
+    name: t.name,
+    slug: t.slug,
+    plan: t.plan_name,
+    price: Number(t.monthly_price ?? 0) * ((t.billing_period ?? 'monthly') === 'yearly' ? 12 : 1),
+    period: t.billing_period ?? 'monthly',
+    expires: t.expires_at,
+    daysLeft: t.expires_at ? Math.round((Date.parse(t.expires_at) - today) / 86400000) : null,
+    trial: !!t.is_trial,
+    status: t.status,
+    access: tenantAccess(t),
+    contactName: t.contact_name,
+    contactPhone: t.contact_phone,
+    lastReminder: ((rem ?? []) as any[]).find((r) => r.tenant_id === t.id)?.sent_at ?? null,
+    lastPayment: ((pays ?? []) as any[]).find((r) => r.tenant_id === t.id)?.paid_at ?? null,
+  }));
+}
+
+/** Biznes adminlariga Telegram orqali to'lov eslatmasi. */
+export async function sendBillingReminderAction(tenantId: string): Promise<{ error?: string; sent?: number }> {
+  await requireSuper();
+  const db = createAdminClient();
+  const { data: t } = await db.from('tenants').select('id, name, expires_at, is_trial').eq('id', tenantId).single();
+  if (!t) return { error: 'Topilmadi' };
+  const { data: admins } = await db.from('profiles').select('id').eq('tenant_id', tenantId).eq('role', 'admin').eq('is_active', true);
+  const ids = ((admins ?? []) as any[]).map((a) => a.id);
+  if (!ids.length) return { error: "Biznesda faol admin yo'q" };
+  const { data: links } = await db.from('telegram_users').select('chat_id').in('employee_id', ids).eq('is_active', true);
+  const chats = ((links ?? []) as any[]).map((l) => Number(l.chat_id));
+  if (!chats.length) return { error: 'Adminlar Telegram botga ulanmagan' };
+  const date = t.expires_at ? String(t.expires_at).split('-').reverse().join('.') : '';
+  const msg = `🔔 <b>To'lov eslatmasi</b>\n\nMerko ${t.is_trial ? 'sinov muddati' : 'obunasi'} ${date ? `<b>${date}</b> da tugaydi` : 'tugayapti'}. Ishni to'xtatmaslik uchun to'lovni amalga oshiring.\n\nSavollar bo'lsa: ${process.env.SUPPORT_PHONE || '+998979494499'}`;
+  const { sendTelegramMessage } = await import('@/lib/telegram/client');
+  let sent = 0;
+  for (const c of chats) {
+    const r = await sendTelegramMessage(c, msg);
+    if (r.ok) sent++;
+  }
+  await db.from('billing_reminders').insert({ tenant_id: tenantId } as any);
+  revalidatePath('/superadmin/billing');
+  return { sent };
+}
+
+export type PromoRow = {
+  id: string;
+  code: string;
+  percent: number;
+  bonus_months: number;
+  max_uses: number | null;
+  used: number;
+  expires_at: string | null;
+  note: string | null;
+  is_active: boolean;
+};
+
+export async function listPromoCodesAction(): Promise<PromoRow[]> {
+  await requireSuper();
+  const { data } = await createAdminClient().from('promo_codes').select('*').order('created_at', { ascending: false });
+  return (data ?? []) as PromoRow[];
+}
+
+export async function savePromoCodeAction(input: {
+  id?: string;
+  code: string;
+  percent: number;
+  bonusMonths: number;
+  maxUses: number | null;
+  expiresAt: string | null;
+  note?: string;
+  isActive?: boolean;
+}): Promise<{ error?: string }> {
+  await requireSuper();
+  const code = (input.code ?? '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+  if (code.length < 3) return { error: 'Kod kamida 3 belgi (lotin harf/raqam)' };
+  const row = {
+    code,
+    percent: Math.max(0, Math.min(100, Math.round(input.percent || 0))),
+    bonus_months: Math.max(0, Math.min(24, Math.round(input.bonusMonths || 0))),
+    max_uses: input.maxUses && input.maxUses > 0 ? Math.round(input.maxUses) : null,
+    expires_at: input.expiresAt || null,
+    note: input.note?.trim() || null,
+    is_active: input.isActive ?? true,
+  };
+  if (!row.percent && !row.bonus_months) return { error: 'Chegirma foizi yoki bonus oy kiriting' };
+  const db = createAdminClient();
+  const q = input.id ? db.from('promo_codes').update(row as any).eq('id', input.id) : db.from('promo_codes').insert(row as any);
+  const { error } = await q;
+  if (error) return { error: error.message.includes('duplicate') ? 'Bunday kod bor' : error.message };
+  revalidatePath('/superadmin/billing');
+  return {};
+}
+
+export async function deletePromoCodeAction(id: string): Promise<{ error?: string }> {
+  await requireSuper();
+  const { error } = await createAdminClient().from('promo_codes').delete().eq('id', id);
+  if (error) return { error: error.message };
+  revalidatePath('/superadmin/billing');
+  return {};
+}
+
+export async function getPaymentReceiptAction(paymentId: string) {
+  await requireSuper();
+  const db = createAdminClient();
+  const { data: p } = await db.from('tenant_payments').select('*').eq('id', paymentId).maybeSingle();
+  if (!p) return null;
+  const { data: t } = await db.from('tenants').select('name, slug, plan_name, contact_name, contact_phone').eq('id', (p as any).tenant_id).single();
+  return { payment: p as any, tenant: t as any };
 }

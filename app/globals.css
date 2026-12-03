@@ -207,3 +207,6 @@ input[type='search']::-webkit-search-decoration {
   -webkit-appearance: none;
   display: none;
 }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }

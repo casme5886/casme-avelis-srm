@@ -4,7 +4,7 @@ import type { CurrentUser } from '@/lib/auth/get-current-user';
 import { getTenantByHost, getTenantById, tenantAccess, type Tenant } from './server';
 
 export type GateResult =
-  | { ok: true; tenant: Tenant | null }
+  | { ok: true; tenant: Tenant | null; limited?: boolean }
   | { ok: false; reason: 'wrong_tenant' | 'blocked' | 'expired' | 'no_tenant'; tenant: Tenant | null };
 
 /**
@@ -22,6 +22,7 @@ export async function checkTenantGate(user: CurrentUser): Promise<GateResult> {
     const tenant = hostTenant ?? (await getTenantById(user.tenantId));
     if (!tenant) return { ok: true, tenant: null };
     const access = tenantAccess(tenant);
+    if (access === 'limited') return { ok: true, tenant, limited: true };
     if (access !== 'ok' && !user.isSuperadmin) return { ok: false, reason: access, tenant };
     return { ok: true, tenant };
   } catch (e) {

@@ -1313,4 +1313,35 @@ end $$;
     id: '2026-12-03-13-store-category',
     sql: String.raw`alter table public.company_settings add column if not exists store_category text;`,
   },
+  {
+    id: '2026-12-03-14-billing',
+    sql: String.raw`
+alter table public.tenants add column if not exists grace_days integer not null default 7;
+alter table public.tenant_payments add column if not exists promo_code text;
+alter table public.tenant_payments add column if not exists discount numeric(14,2) not null default 0;
+alter table public.tenant_payments add column if not exists receipt_no serial;
+create table if not exists public.promo_codes (
+  id uuid primary key default gen_random_uuid(),
+  code text not null unique,
+  percent integer not null default 0 check (percent between 0 and 100),
+  bonus_months integer not null default 0 check (bonus_months between 0 and 24),
+  max_uses integer,
+  used integer not null default 0,
+  expires_at date,
+  note text,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+alter table public.promo_codes enable row level security;
+grant select, insert, update, delete on public.promo_codes to service_role;
+create table if not exists public.billing_reminders (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null references public.tenants(id) on delete cascade,
+  sent_at timestamptz not null default now(),
+  channel text not null default 'telegram'
+);
+alter table public.billing_reminders enable row level security;
+grant select, insert, update, delete on public.billing_reminders to service_role;
+`,
+  },
 ];

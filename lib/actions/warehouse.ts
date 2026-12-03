@@ -30,6 +30,7 @@ type ReceiveStockBatchInput = {
 
 /** Qo'lda (Purchase Order'siz) ombor kirimi — masalan qoldiqni tuzatish uchun. */
 export async function receiveStockBatchAction(input: ReceiveStockBatchInput) {
+  await (await import('@/lib/tenant/limits')).assertTenantWritable();
   const user = await requireRole(['admin', 'omborchi']);
   const supabase = await createClient();
   await assertOwnWarehouse(supabase, user, input.warehouseId);

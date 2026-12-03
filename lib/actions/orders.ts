@@ -135,6 +135,7 @@ export async function getOrderByIdAction(orderId: string) {
 // =====================================================================
 
 export async function createOnlineOrderAction(input: z.input<typeof createOnlineOrderSchema>) {
+  await (await import('@/lib/tenant/limits')).assertTenantWritable();
   await requireRole(['admin', 'menejer', 'operator']);
 
   const parsed = createOnlineOrderSchema.safeParse(input);
