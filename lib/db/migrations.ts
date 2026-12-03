@@ -1515,4 +1515,25 @@ revoke all on function public.reset_tenant_data(uuid) from public, anon, authent
 grant execute on function public.reset_tenant_data(uuid) to service_role;
 `,
   },
+  {
+    // BIR MARTALIK (egasi so'rovi, 2026-12-03): "Avelis" biznesini yangidek qilish.
+    // Faqat nomi aynan "Avelis" bo'lgan BITTA biznes topilsa bajariladi, aks holda o'tkazib yuboriladi.
+    id: '2026-12-03-20-reset-avelis',
+    sql: String.raw`
+do $$
+declare
+  ids uuid[];
+begin
+  select coalesce(array_agg(id), '{}') into ids
+    from public.tenants where lower(trim(name)) = 'avelis' and slug <> 'system' and not coalesce(is_demo, false);
+  if array_length(ids, 1) is distinct from 1 then
+    raise notice 'Avelis: % ta mos biznes — tozalash o''tkazib yuborildi', coalesce(array_length(ids, 1), 0);
+    return;
+  end if;
+  perform public.reset_tenant_data(ids[1]);
+  insert into public.superadmin_audit (actor_name, tenant_id, action, details)
+  values ('Tizim (egasi so''rovi)', ids[1], 'Biznes ma''lumotlarini tozaladi', 'Avelis');
+end $$;
+`,
+  },
 ];
