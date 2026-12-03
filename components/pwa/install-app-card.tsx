@@ -12,6 +12,8 @@ function detect(): Mode {
   const nav = navigator as Navigator & { standalone?: boolean };
   const standalone = window.matchMedia('(display-mode: standalone)').matches || nav.standalone === true;
   if (standalone) return null;
+  // O'zimizning Merko ilovasi ichida — taklif kerak emas.
+  if ((window as any).MerkoApp) return null;
   const ua = navigator.userAgent;
   // Telegram ichida (Mini App) — o'rnatish taklif qilinmaydi.
   if ((window as any).Telegram?.WebApp?.initData || /Telegram/i.test(ua)) return null;
@@ -59,7 +61,7 @@ export function InstallAppCard({ className = '' }: { className?: string }) {
 
   async function install() {
     if (mode === 'android') {
-      window.location.href = '/download/android';
+      window.location.href = '/download/kassa';
       return;
     }
     if (mode === 'prompt' && window.__merkoInstall) {
@@ -89,18 +91,6 @@ export function InstallAppCard({ className = '' }: { className?: string }) {
           <X size={18} />
         </button>
       </div>
-      {mode === 'android' && (
-        <a href="/download/kassa" className={`mt-2 flex items-center gap-3 rounded-[18px] bg-surface px-4 py-3 ${className}`}>
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#4745DB]/10 text-[#4745DB]">
-            <Download size={18} />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-semibold text-ink">Merko Kassa</span>
-            <span className="block text-[13px] leading-snug text-warm-gray">Internetsiz sotuv va Bluetooth printer uchun kassa ilovasi</span>
-          </span>
-        </a>
-      )}
-
       {sheet && (
         <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/40" onClick={() => setSheet(false)}>
           <div className="w-full max-w-md rounded-t-[28px] bg-surface px-5 pb-10 pt-3" onClick={(e) => e.stopPropagation()}>

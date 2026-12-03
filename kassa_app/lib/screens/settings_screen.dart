@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../services/api.dart';
 
 import '../models.dart';
 import '../services/app_state.dart';
@@ -98,6 +101,13 @@ class SettingsScreen extends StatelessWidget {
                   title: Text(s.userName),
                   subtitle: Text(s.tenantName),
                 ),
+                if (ReceiptPrinter.I.isWindows)
+                  ListTile(
+                    leading: const Icon(Icons.open_in_browser, color: kAccent),
+                    title: const Text('Merko boshqaruvi (ombor, hisobotlar...)'),
+                    subtitle: const Text('Brauzerda ochiladi'),
+                    onTap: () => launchUrl(Uri.parse('${Api.base}/dashboard'), mode: LaunchMode.externalApplication),
+                  ),
                 ListTile(
                   leading: const Icon(Icons.logout, color: kRed),
                   title: const Text('Chiqish', style: TextStyle(color: kRed)),

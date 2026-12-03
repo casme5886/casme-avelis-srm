@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'dart:io' show Platform;
+
+import 'screens/kassa_flow.dart';
 import 'screens/login_screen.dart';
-import 'screens/pos_screen.dart';
-import 'screens/shift_screen.dart';
-import 'screens/till_screen.dart';
+import 'screens/web_home.dart';
 import 'services/app_state.dart';
 
 const kAccent = Color(0xFF4745DB);
@@ -30,7 +31,7 @@ class MerkoKassa extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = ColorScheme.fromSeed(seedColor: kAccent, primary: kAccent, surface: Colors.white);
     return MaterialApp(
-      title: 'Merko Kassa',
+      title: 'Merko',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -69,7 +70,8 @@ class MerkoKassa extends StatelessWidget {
   }
 }
 
-/// Holatga qarab ekran: kirish → kassa tanlash → smena → sotuv.
+/// Holatga qarab ekran: kirish → telefonda sayt (hamma bo'limlar) + internetsiz kassa.
+/// Windows'da hozircha faqat kassa (sayt brauzerda ochiladi).
 class Root extends StatelessWidget {
   const Root({super.key});
 
@@ -81,9 +83,8 @@ class Root extends StatelessWidget {
         final s = AppState.I;
         if (!s.ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
         if (!s.loggedIn) return const LoginScreen();
-        if (s.till == null) return const TillScreen();
-        if (s.shiftId == null) return const ShiftScreen();
-        return const PosScreen();
+        if (Platform.isAndroid || Platform.isIOS) return const WebHome();
+        return const KassaFlow();
       },
     );
   }

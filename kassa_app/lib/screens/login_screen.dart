@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -52,9 +54,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 children: [
                   Center(child: Image.asset('assets/mark.png', height: 64)),
                   const SizedBox(height: 18),
-                  const Text('Merko Kassa', textAlign: TextAlign.center, style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: kInk)),
+                  Text(Platform.isWindows ? 'Merko Kassa' : 'Merko', textAlign: TextAlign.center, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: kInk)),
                   const SizedBox(height: 6),
-                  const Text('Internetsiz ham ishlaydigan kassa', textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: kGray)),
+                  Text(Platform.isWindows ? 'Internetsiz ham ishlaydigan kassa' : 'Do\'kon boshqaruvi va internetsiz kassa', textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, color: kGray)),
                   const SizedBox(height: 32),
                   TextField(
                     controller: _phone,

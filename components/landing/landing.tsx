@@ -566,9 +566,9 @@ export function Landing({ supportPhone, supportTelegram }: { supportPhone: strin
             {
               icon: <Smartphone size={26} />,
               title: 'Android',
-              text: "Telefon va planshet uchun. Kamera bilan shtrix-kod o'qiydi, Bluetooth chek printeri (58 va 80 mm) bilan ishlaydi.",
+              text: "Telefon va planshet uchun. Saytdagi hamma bo'limlar, internetsiz kassa, kamera bilan shtrix-kod va Bluetooth chek printeri (58 va 80 mm).",
               href: '/download/kassa',
-              cta: 'APK yuklab olish',
+              cta: 'Ilovani yuklab olish',
             },
             {
               icon: <Monitor size={26} />,

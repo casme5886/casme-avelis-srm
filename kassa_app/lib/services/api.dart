@@ -24,6 +24,17 @@ class Api {
 
   bool get hasSession => _jar.isNotEmpty;
 
+  Map<String, String> get cookies => Map.of(_jar);
+
+  /// Ilova ichidagi sayt sessiyani yangilaganda — kassa ham shu sessiyani oladi.
+  Future<void> replaceAuthCookies(Map<String, String> sb) async {
+    final before = jsonEncode(_jar);
+    _jar.removeWhere((k, _) => k.startsWith('sb-'));
+    _jar.addAll(sb);
+    final after = jsonEncode(_jar);
+    if (after != before) await _prefs?.setString('cookies', after);
+  }
+
   Future<void> clearSession() async {
     _jar.clear();
     await _prefs?.remove('cookies');

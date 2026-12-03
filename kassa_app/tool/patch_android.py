@@ -20,7 +20,18 @@ perms = """
 """
 if 'BLUETOOTH_CONNECT' not in s:
     s = re.sub(r'(<manifest[^>]*>)', r'\1' + perms, s, count=1)
-s = re.sub(r'android:label="[^"]*"', 'android:label="Merko Kassa"', s, count=1)
+s = re.sub(r'android:label="[^"]*"', 'android:label="Merko"', s, count=1)
+# Tashqi havolalar (telefon, Telegram, xarita) — url_launcher uchun
+queries = '''
+        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>
+        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="tel"/></intent>
+        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="geo"/></intent>
+        <intent><action android:name="android.intent.action.DIAL"/></intent>
+'''
+if '<queries>' in s:
+    s = s.replace('<queries>', '<queries>' + queries, 1)
+else:
+    s = s.replace('</manifest>', '    <queries>' + queries + '    </queries>\n</manifest>', 1)
 m.write_text(s)
 
 # 2) Eski plaginlarda namespace bo'lmasa (AGP 8 talabi) — avtomatik qo'yiladi.
