@@ -676,3 +676,143 @@ export async function getTenantStatsAction(tenantId: string) {
     stores: stores.count ?? 0,
   };
 }
+
+
+// =====================================================================
+// MERKO MIJOZLARI (bot) va ONLAYN KATALOG NAZORATI
+// =====================================================================
+export async function getBotStatsAction() {
+  await requireSuper();
+  const db = createAdminClient();
+  const since = new Date(Date.now() - 29 * 86400000);
+  since.setUTCHours(0, 0, 0, 0);
+  const [{ data: profiles }, { data: links }, { data: tenants }, { data: bonus }, { data: custs }] = await Promise.all([
+    db.from('tg_profiles').select('step, lang, gender, created_at').limit(100000),
+    db.from('customer_telegram').select('tenant_id, chat_id').limit(100000),
+    db.from('tenants').select('id, name').neq('slug', SYSTEM_TENANT_SLUG),
+    db.from('customer_bonus_history').select('type, amount, created_at').gte('created_at', since.toISOString()).limit(100000),
+    db.from('customers').select('bonus_balance').gt('bonus_balance', 0).limit(100000),
+  ]);
+  const P = (profiles ?? []) as any[];
+  const done = P.filter((p) => p.step === 'done');
+  const days: { date: string; n: number }[] = [];
+  for (let i = 0; i < 30; i++) days.push({ date: new Date(since.getTime() + i * 86400000).toISOString().slice(0, 10), n: 0 });
+  for (const p of done) {
+    const d = new Date(Date.parse(p.created_at) + 5 * 3600000).toISOString().slice(0, 10);
+    const r = days.find((x) => x.date === d);
+    if (r) r.n++;
+  }
+  const L = (links ?? []) as any[];
+  const byTenant = new Map<string, Set<number>>();
+  for (const l of L) {
+    if (!byTenant.has(l.tenant_id)) byTenant.set(l.tenant_id, new Set());
+    byTenant.get(l.tenant_id)!.add(Number(l.chat_id));
+  }
+  const top = Array.from(byTenant.entries())
+    .map(([id, s]) => ({ id, name: ((tenants ?? []) as any[]).find((t) => t.id === id)?.name ?? '—', customers: s.size }))
+    .sort((a, b) => b.customers - a.customers)
+    .slice(0, 10);
+  const B = (bonus ?? []) as any[];
+  const earned = B.filter((b) => b.type === 'earn' || b.type === 'cashback').reduce((s, b) => s + Number(b.amount), 0);
+  const spent = B.filter((b) => b.type !== 'earn' && b.type !== 'cashback').reduce((s, b) => s + Math.abs(Number(b.amount)), 0);
+  const week = Date.now() - 7 * 86400000;
+  return {
+    registered: done.length,
+    inProgress: P.length - done.length,
+    newWeek: done.filter((p) => Date.parse(p.created_at) >= week).length,
+    linkedChats: new Set(L.map((l) => Number(l.chat_id))).size,
+    lang: { uz: done.filter((p) => (p.lang ?? 'uz') === 'uz').length, ru: done.filter((p) => p.lang === 'ru').length },
+    gender: { male: done.filter((p) => p.gender === 'erkak').length, female: done.filter((p) => p.gender === 'ayol').length },
+    days,
+    top,
+    bonus: { earned30: earned, spent30: spent, balance: ((custs ?? []) as any[]).reduce((s, c) => s + Number(c.bonus_balance), 0) },
+  };
+}
+
+export async function listCatalogStoresAction() {
+  await requireSuper();
+  const db = createAdminClient();
+  const [{ data: tenants }, { data: cs }] = await Promise.all([
+    db.from('tenants').select('id, name, slug, catalog_banned, status').neq('slug', SYSTEM_TENANT_SLUG).eq('is_demo', false).order('name'),
+    db.from('company_settings').select('tenant_id, catalog_public, company_logo_url, store_category'),
+  ]);
+  return ((tenants ?? []) as any[]).map((t) => {
+    const c = ((cs ?? []) as any[]).find((x) => x.tenant_id === t.id) ?? {};
+    return {
+      id: t.id as string,
+      name: t.name as string,
+      slug: t.slug as string,
+      banned: !!t.catalog_banned,
+      ownerOn: c.catalog_public !== false,
+      logo: (c.company_logo_url as string) ?? null,
+      category: (c.store_category as string) ?? null,
+    };
+  });
+}
+
+export async function setCatalogBannedAction(tenantId: string, banned: boolean): Promise<{ error?: string }> {
+  const actor = await requireSuper();
+  const { error } = await createAdminClient().from('tenants').update({ catalog_banned: banned } as any).eq('id', tenantId);
+  if (error) return { error: error.message };
+  await (await import('@/lib/superadmin/audit')).logSuperAction(actor, banned ? "Do'konni katalogdan olib tashladi" : "Do'konni katalogga qaytardi", tenantId);
+  revalidatePath('/superadmin/customers');
+  return {};
+}
+
+export async function searchCatalogProductsAction(q: string) {
+  await requireSuper();
+  const term = (q ?? '').trim().replace(/[%,()]/g, ' ').slice(0, 60);
+  const db = createAdminClient();
+  let query = db
+    .from('products')
+    .select('id, tenant_id, name_i18n, sale_price, online_hidden, moderation_hidden')
+    .is('deleted_at', null)
+    .eq('is_variant_parent', false)
+    .order('created_at', { ascending: false })
+    .limit(60);
+  if (term) query = query.or(`name_i18n->>uz.ilike.%${term}%,sku.ilike.%${term}%`);
+  else query = query.eq('moderation_hidden', true);
+  const { data } = await query;
+  const rows = (data ?? []) as any[];
+  const ids = Array.from(new Set(rows.map((r) => r.tenant_id)));
+  const [{ data: tn }, covers] = await Promise.all([
+    ids.length ? db.from('tenants').select('id, name').in('id', ids) : Promise.resolve({ data: [] as any[] }),
+    (async () => {
+      const { data: imgs } = rows.length
+        ? await db
+            .from('product_images')
+            .select('product_id, storage_path, path_thumb_small, is_cover, display_order')
+            .in('product_id', rows.map((r) => r.id))
+            .is('deleted_at', null)
+        : { data: [] as any[] };
+      const { getR2PublicUrl } = await import('@/lib/utils/r2-client');
+      const m = new Map<string, string>();
+      for (const i of ((imgs ?? []) as any[]).sort((a, b) => Number(b.is_cover) - Number(a.is_cover) || a.display_order - b.display_order))
+        if (!m.has(i.product_id)) m.set(i.product_id, getR2PublicUrl(i.path_thumb_small || i.storage_path));
+      return m;
+    })(),
+  ]);
+  return rows.map((r) => ({
+    id: r.id as string,
+    name: (r.name_i18n?.uz as string) ?? '—',
+    price: Number(r.sale_price),
+    store: ((tn ?? []) as any[]).find((t) => t.id === r.tenant_id)?.name ?? '',
+    tenantId: r.tenant_id as string,
+    image: covers.get(r.id) ?? null,
+    hidden: !!r.moderation_hidden,
+  }));
+}
+
+export async function setProductModerationAction(productId: string, hidden: boolean): Promise<{ error?: string }> {
+  const actor = await requireSuper();
+  const db = createAdminClient();
+  const { data: p, error } = await db.from('products').update({ moderation_hidden: hidden } as any).eq('id', productId).select('tenant_id, name_i18n').maybeSingle();
+  if (error) return { error: error.message };
+  await (await import('@/lib/superadmin/audit')).logSuperAction(
+    actor,
+    hidden ? 'Mahsulotni katalogdan yashirdi' : 'Mahsulotni katalogga qaytardi',
+    (p as any)?.tenant_id,
+    (p as any)?.name_i18n?.uz
+  );
+  return {};
+}

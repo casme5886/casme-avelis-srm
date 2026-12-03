@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Building2, PlayCircle, Inbox, Wallet, Activity, Megaphone, LogOut, CreditCard, LifeBuoy } from 'lucide-react';
+import { Building2, PlayCircle, Inbox, Wallet, Activity, Megaphone, LogOut, CreditCard, LifeBuoy, Users } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 
@@ -11,6 +11,7 @@ const LINKS = [
   { href: '/superadmin/billing', label: 'Obuna', icon: CreditCard },
   { href: '/superadmin/revenue', label: 'Daromad', icon: Wallet },
   { href: '/superadmin/activity', label: 'Faollik', icon: Activity },
+  { href: '/superadmin/customers', label: 'Bot mijozlari', icon: Users },
   { href: '/superadmin/leads', label: 'Arizalar', icon: Inbox },
   { href: '/superadmin/support', label: 'Yordam', icon: LifeBuoy },
   { href: '/superadmin/announcements', label: "E'lonlar", icon: Megaphone },

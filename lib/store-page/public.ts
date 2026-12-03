@@ -30,7 +30,7 @@ type Row = PublicStore & { tenantId: string; pageEnabled: boolean };
 /** Barcha faol do'konlar (onlayn yoqilgan/yoqilmaganidan qat'i nazar). */
 export async function loadStores(): Promise<Row[]> {
   const db = createAdminClient();
-  const { data: tenants } = await db.from('tenants').select('id, slug, name, status, is_demo').eq('status', 'active');
+  const { data: tenants } = await db.from('tenants').select('id, slug, name, status, is_demo, catalog_banned').eq('status', 'active');
   const list = ((tenants ?? []) as any[]).filter((t) => t.slug !== 'system' && !t.is_demo);
   if (!list.length) return [];
   const { data: cs } = await db
@@ -56,7 +56,7 @@ export async function loadStores(): Promise<Row[]> {
         mapUrl: (c.map_url as string) ?? null,
         bio: (c.store_bio as string) ?? null,
         links: Array.isArray(c.store_links) ? c.store_links : [],
-        online: c.catalog_public !== false,
+        online: c.catalog_public !== false && !t.catalog_banned,
         pageEnabled: c.store_page_enabled !== false,
         category: (c.store_category as string) ?? null,
         ...(() => {
