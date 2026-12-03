@@ -1558,4 +1558,21 @@ begin
 end $$;
 `,
   },
+  {
+    // Ilovalar → MarketHub: bir martalik ulash kodi (10 daqiqa). Kod almashtirilganda API kalit yaratiladi.
+    id: '2026-12-04-01-integration-connect',
+    sql: String.raw`
+create table if not exists public.integration_connect_codes (
+  code_hash text primary key,
+  tenant_id uuid not null references public.tenants(id) on delete cascade,
+  app text not null,
+  created_by uuid,
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  created_at timestamptz not null default now()
+);
+alter table public.integration_connect_codes enable row level security;
+grant select, insert, update, delete on public.integration_connect_codes to service_role;
+`,
+  },
 ];

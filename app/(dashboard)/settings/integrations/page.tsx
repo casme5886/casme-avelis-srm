@@ -4,14 +4,17 @@ import { listIntegrationConfigsAction } from '@/lib/actions/admin';
 import { AdminOnlyCard } from '@/components/settings/admin-only-card';
 import { IntegrationConfigPanel } from '@/components/settings/integration-config-panel';
 import { SettingsSectionPage, SectionCard } from '@/components/settings/settings-section-page';
+import { MarketHubCard } from '@/components/settings/markethub-card';
+import { marketHubStatusAction } from '@/lib/actions/markethub';
 
 export default async function IntegrationSettingsPage() {
   const user = await getCurrentUser();
   if (!user) redirect('/login');
   if (user.role !== 'admin') return <AdminOnlyCard />;
-  const configs = await listIntegrationConfigsAction();
+  const [configs, mh] = await Promise.all([listIntegrationConfigsAction(), marketHubStatusAction()]);
   return (
     <SettingsSectionPage titleKey="set_apps">
+      <MarketHubCard connected={mh.connected} lastUsed={mh.lastUsed} apiOn={mh.apiOn} />
       <SectionCard>
         <IntegrationConfigPanel configs={configs} />
       </SectionCard>
