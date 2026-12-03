@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
   for (const t of await listActiveTenants()) {
     if (!t.expires_at) continue;
     const days = Math.round((new Date(t.expires_at + 'T00:00:00').getTime() - today.getTime()) / 86400000);
-    if (![7, 3, 1, 0].includes(days)) continue;
+    if (![10, 7, 3, 1, 0].includes(days)) continue;
     const what = t.is_trial ? 'bepul sinov muddatingiz' : 'obunangiz';
     list.push(`• ${t.name} (${t.slug})${t.is_trial ? ' [sinov]' : ''} — ${days === 0 ? 'bugun tugaydi' : `${days} kun qoldi`}`);
     const msg =
