@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { Boxes, Link2, Unlink } from 'lucide-react';
+import { Boxes, ExternalLink, Link2, Unlink } from 'lucide-react';
 import { connectMarketHubAction, disconnectMarketHubAction } from '@/lib/actions/markethub';
 
 /** Ilovalar → MarketHub: Uzum / Ozon / WB FBS qoldig'ini Merko omboridan boshqarish. */
@@ -10,13 +10,20 @@ export function MarketHubCard({ connected, lastUsed, apiOn }: { connected: boole
   const [msg, setMsg] = useState<string | null>(null);
   const [isConnected, setConnected] = useState(connected);
 
-  const connect = () =>
+  const open = (mode: 'web' | 'telegram') =>
     start(async () => {
       setMsg(null);
-      const r = await connectMarketHubAction();
-      if (r.error || !r.url) return setMsg(r.error ?? 'Xatolik');
-      window.open(r.url, '_blank', 'noopener');
-      setMsg("MarketHub Telegram'da ochildi. U yerda ulanishni tasdiqlang (havola 10 daqiqa amal qiladi).");
+      // Yangi oyna darhol ochiladi (brauzer bloklamasligi uchun), manzil keyin beriladi
+      const w = mode === 'web' ? window.open('about:blank', '_blank') : null;
+      const r = await connectMarketHubAction(mode);
+      if (r.error || !r.url) {
+        w?.close();
+        return setMsg(r.error ?? 'Xatolik');
+      }
+      if (w) w.location.href = r.url;
+      else window.open(r.url, '_blank', 'noopener');
+      setConnected(true);
+      if (mode === 'telegram') setMsg("MarketHub Telegram'da ochildi.");
     });
 
   const disconnect = () =>
@@ -42,7 +49,7 @@ export function MarketHubCard({ connected, lastUsed, apiOn }: { connected: boole
             ) : null}
           </div>
           <p className="mt-1 text-[14px] leading-relaxed text-warm-gray">
-            Uzum, Ozon va Wildberries'dagi FBS qoldiq shu Merko omboridan avtomatik yangilanadi. Marketda sotilgan mahsulotlar Merko'ga sotuv bo'lib tushadi.
+            Uzum, Ozon va Wildberries do&apos;konlaringizni bitta joydan boshqaring. FBS qoldiq Merko omboridan avtomatik yangilanadi, marketdagi sotuvlar Merko&apos;ga tushadi. Ro&apos;yxatdan o&apos;tish shart emas — Merko hisobingiz bilan kirasiz.
           </p>
           {isConnected && lastUsed ? (
             <p className="mt-1 text-[12px] text-warm-gray">Oxirgi sinxronlash: {new Date(lastUsed).toLocaleString('ru-RU')}</p>
@@ -53,11 +60,19 @@ export function MarketHubCard({ connected, lastUsed, apiOn }: { connected: boole
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={connect}
+              onClick={() => open('web')}
               disabled={pending || !apiOn}
               className="flex h-10 items-center gap-2 rounded-full bg-[#4745DB] px-4 text-[14px] font-semibold text-white disabled:opacity-50"
             >
-              <Link2 size={16} /> {isConnected ? 'Qayta ulash' : 'Ulash'}
+              <ExternalLink size={16} /> MarketHub&apos;ni ochish
+            </button>
+            <button
+              type="button"
+              onClick={() => open('telegram')}
+              disabled={pending || !apiOn}
+              className="flex h-10 items-center gap-2 rounded-full bg-ink/[0.06] px-4 text-[14px] font-semibold text-ink disabled:opacity-50"
+            >
+              <Link2 size={16} /> Telegram&apos;da
             </button>
             {isConnected ? (
               <button

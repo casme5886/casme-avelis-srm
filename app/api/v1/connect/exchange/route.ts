@@ -46,5 +46,10 @@ export async function POST(req: Request) {
     created_by: (row as any).created_by ?? null,
   } as any);
   if (error) return apiError(500, 'db_error', error.message);
-  return NextResponse.json({ api_key: k.key, tenant: { id: tid, name: (tenant as any).name, slug: (tenant as any).slug } });
+  let userName = '';
+  if ((row as any).created_by) {
+    const { data: p } = await db.from('profiles').select('full_name').eq('id', (row as any).created_by).maybeSingle();
+    userName = String((p as any)?.full_name ?? '');
+  }
+  return NextResponse.json({ api_key: k.key, tenant: { id: tid, name: (tenant as any).name, slug: (tenant as any).slug }, user: { name: userName } });
 }

@@ -4,10 +4,10 @@ import { requireRole } from '@/lib/auth/require-role';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { apiModuleOn } from '@/lib/api/auth';
 import { getTenantById } from '@/lib/tenant/server';
-import { CONNECT_TTL_MIN, MARKETHUB_APP, hashCode, markethubLink, newConnectCode } from '@/lib/integrations/markethub';
+import { CONNECT_TTL_MIN, MARKETHUB_APP, hashCode, markethubLink, markethubWebLink, newConnectCode } from '@/lib/integrations/markethub';
 
 /** Ilovalar → MarketHub: bir martalik ulash havolasini yaratadi (10 daqiqa amal qiladi). */
-export async function connectMarketHubAction(): Promise<{ url?: string; error?: string }> {
+export async function connectMarketHubAction(mode: 'web' | 'telegram' = 'web'): Promise<{ url?: string; error?: string }> {
   const user = await requireRole(['admin']);
   if (!user.tenantId) return { error: 'Biznes topilmadi' };
   const tenant = await getTenantById(user.tenantId);
@@ -23,7 +23,7 @@ export async function connectMarketHubAction(): Promise<{ url?: string; error?: 
     expires_at: new Date(Date.now() + CONNECT_TTL_MIN * 60_000).toISOString(),
   } as any);
   if (error) return { error: error.message };
-  return { url: markethubLink(code) };
+  return { url: mode === 'telegram' ? markethubLink(code) : markethubWebLink(code) };
 }
 
 /** Ilovalar sahifasi uchun: MarketHub ulanganmi (faol "MarketHub" kaliti bormi). */
