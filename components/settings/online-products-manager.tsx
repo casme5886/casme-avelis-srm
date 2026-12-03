@@ -1,13 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { EyeOff, ScanBarcode, Search, X } from 'lucide-react';
+import { EyeOff, ImageOff, ScanBarcode, Search, X } from 'lucide-react';
 import { BarcodeScannerModal } from '@/components/products/barcode-scanner-modal';
 import { listOnlineProductsAction, setProductsOnlineHiddenAction } from '@/lib/actions/admin';
 import { useToast } from '@/lib/hooks/use-toast';
 import { useTranslation } from '@/lib/i18n/language-context';
 
-type Row = { id: string; sku: string; barcode: string | null; name: string; price: number; hidden: boolean };
+type Row = { id: string; image: string | null; sku: string; barcode: string | null; name: string; price: number; hidden: boolean };
 
 /** Onlayn do'konda qaysi mahsulot ko'rinadi — har biri uchun tugma. */
 export function OnlineProductsManager() {
@@ -65,7 +65,7 @@ export function OnlineProductsManager() {
             onChange={(e) => setQ(e.target.value)}
             placeholder={t('op_search')}
             inputMode="search"
-            className="h-12 w-full rounded-2xl bg-ink/[0.05] pl-11 pr-24 text-[16px] text-ink outline-none placeholder:text-warm-gray/70"
+            className="h-12 w-full rounded-2xl bg-ink/[0.05] pl-11 pr-12 text-[16px] text-ink outline-none placeholder:text-warm-gray/70"
           />
           <div className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
             {q && (
@@ -73,14 +73,6 @@ export function OnlineProductsManager() {
                 <X size={18} />
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setScan(true)}
-              aria-label={t('quick_search')}
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose text-white active:scale-95"
-            >
-              <ScanBarcode size={19} />
-            </button>
           </div>
         </div>
         <div className="flex gap-2">
@@ -99,7 +91,20 @@ export function OnlineProductsManager() {
         <div className="overflow-hidden rounded-2xl border border-ink/[0.08]">
           {rows.length === 0 && !loading && <p className="px-4 py-6 text-center text-[15px] text-warm-gray">{t('emp_nothing_found')}</p>}
           {rows.map((r, i) => (
-            <div key={r.id} className={`flex items-center gap-3 px-4 py-3 ${i ? 'border-t border-ink/[0.06]' : ''}`}>
+            <div key={r.id} className={`flex items-center gap-3 px-3 py-3 ${i ? 'border-t border-ink/[0.06]' : ''}`}>
+              {r.image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={r.image}
+                  alt=""
+                  loading="lazy"
+                  className={`h-14 w-14 shrink-0 rounded-xl border border-ink/10 object-cover ${r.hidden ? 'opacity-40 grayscale' : ''}`}
+                />
+              ) : (
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-ink/5 text-warm-gray">
+                  <ImageOff size={18} />
+                </div>
+              )}
               <div className="min-w-0 flex-1">
                 <p className={`truncate text-[15px] font-medium ${r.hidden ? 'text-ink/45' : 'text-ink'}`}>{r.name}</p>
                 <p className="flex items-center gap-1.5 truncate font-data text-[12px] text-warm-gray">
@@ -127,6 +132,17 @@ export function OnlineProductsManager() {
           </button>
         )}
       </div>
+      <div aria-hidden className="h-20 md:hidden" />
+      <button
+        type="button"
+        onClick={() => setScan(true)}
+        className="fixed inset-x-0 z-30 mx-auto flex h-[60px] w-fit items-center gap-3 rounded-full bg-rose px-9 text-[19px] font-semibold text-white shadow-[0_10px_30px_rgba(71,69,219,0.35)] transition-transform active:scale-95 md:bottom-8"
+        style={{ bottom: 'calc(5.75rem + max(env(safe-area-inset-bottom), 30px))' }}
+      >
+        <ScanBarcode size={26} strokeWidth={2.2} />
+        {t('quick_search')}
+      </button>
+
       <BarcodeScannerModal
         open={scan}
         onClose={() => setScan(false)}

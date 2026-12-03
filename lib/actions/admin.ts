@@ -733,9 +733,15 @@ export async function listOnlineProductsAction(input: { q: string; onlyHidden: b
     .select('id', { count: 'exact', head: true })
     .is('deleted_at', null)
     .eq('online_hidden', true);
+  const { getCoverImagesForProductsAction } = await import('@/lib/actions/product-images');
+  const covers = ((await getCoverImagesForProductsAction(((data ?? []) as any[]).map((p) => p.id)).catch(() => ({}))) ?? {}) as Record<
+    string,
+    { url: string } | undefined
+  >;
   return {
     rows: ((data ?? []) as any[]).map((p) => ({
       id: p.id as string,
+      image: covers[p.id]?.url ?? null,
       sku: p.sku as string,
       barcode: (p.barcode as string | null) ?? null,
       name: (p.name_i18n?.uz as string) ?? '—',
