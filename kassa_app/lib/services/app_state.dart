@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
@@ -112,13 +112,46 @@ class AppState extends ChangeNotifier {
     ready = true;
     notifyListeners();
 
-    _net = Connectivity().onConnectivityChanged.listen((_) => syncNow(quiet: true));
-    _timer = Timer.periodic(const Duration(minutes: 2), (_) => syncNow(quiet: true));
+    // Internet qaytsa: avval oflayn sotuvlar yuboriladi, keyin qoldiqlar serverdan yangilanadi.
+    _net = Connectivity().onConnectivityChanged.listen((_) {
+      Future.delayed(const Duration(seconds: 3), autoRefresh);
+    });
+    var tick = 0;
+    _timer = Timer.periodic(const Duration(minutes: 2), (_) {
+      tick++;
+      if (tick % 5 == 0) {
+        autoRefresh(); // har 10 daqiqada qoldiqlar ham
+      } else {
+        syncNow(quiet: true);
+      }
+    });
+    _life = AppLifecycleListener(onResume: autoRefresh);
     if (loggedIn) unawaited(refreshAll(quiet: true));
+  }
+
+  AppLifecycleListener? _life;
+  DateTime? _lastAuto;
+
+  /// Sotuvlarni yuborib, keyin katalog (qoldiq, narx) va mijozlarni serverdan yangilaydi.
+  Future<void> autoRefresh() async {
+    if (!loggedIn) return;
+    final now = DateTime.now();
+    if (_lastAuto != null && now.difference(_lastAuto!) < const Duration(seconds: 20)) return;
+    _lastAuto = now;
+    try {
+      await syncNow(quiet: true);
+      await loadCatalog();
+      await loadCustomers();
+      online = true;
+      notifyListeners();
+    } catch (_) {
+      // Internet hali yo'q — keyingi safar.
+    }
   }
 
   @override
   void dispose() {
+    _life?.dispose();
     _net?.cancel();
     _timer?.cancel();
     super.dispose();
