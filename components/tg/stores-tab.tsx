@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { ChevronLeft, ChevronRight, Clock, ImageOff, LayoutGrid, Map as MapIcon, MapPin, Phone, Search, Store } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, ImageOff, LayoutGrid, Map as MapIcon, MapPin, Navigation, Phone, Search, Share2, Store } from 'lucide-react';
 
 const StoresMap = dynamic(() => import('@/components/maps/leaflet-map').then((m) => m.StoresMap), { ssr: false });
 import { tgStoreCatalogAction, tgStoresAction, type PublicProduct, type PublicStore } from '@/lib/actions/telegram-webapp';
 import { openNow } from '@/lib/store-page/schedule';
-import { AddressRow } from '@/components/maps/open-in-maps';
+import { OpenInMapsSheet } from '@/components/maps/open-in-maps';
 
 const fmt = (n: number) => Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ');
 
@@ -195,6 +195,7 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
   const [photo, setPhoto] = useState<PublicProduct | null>(null);
+  const [mapSheet, setMapSheet] = useState(false);
   const reqId = useRef(0);
 
   async function load(reset: boolean, query = q) {
@@ -226,7 +227,25 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
-  const tel = store?.phone ? `tel:+${store.phone.replace(/\D/g, '')}` : null;
+  const digits = store?.phone ? store.phone.replace(/\D/g, '') : '';
+  const prettyPhone = digits.length === 12 ? `+${digits.slice(0, 3)} ${digits.slice(3, 5)} ${digits.slice(5, 8)} ${digits.slice(8, 10)} ${digits.slice(10)}` : store?.phone ?? '';
+  const call = () => {
+    if (!digits) return;
+    const url = `${window.location.origin}/call?p=${digits}`;
+    const wa = (window as any).Telegram?.WebApp;
+    if (wa?.openLink && wa.initData) wa.openLink(url);
+    else window.location.href = `tel:+${digits}`;
+  };
+  const share = () => {
+    if (!store) return;
+    const url = `${window.location.origin}/s/${store.slug}`;
+    const wa = (window as any).Telegram?.WebApp;
+    const tg = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(store.name)}`;
+    if (wa?.openTelegramLink && wa.initData) wa.openTelegramLink(tg);
+    else if (navigator.share) void navigator.share({ title: store.name, url }).catch(() => {});
+    else window.open(tg, '_blank');
+  };
+  const hasGeo = !!store && (store.lat != null || !!store.address);
 
   return (
     <div className="space-y-3">
@@ -234,36 +253,82 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
         <ChevronLeft size={22} /> Do&apos;konlar
       </button>
 
-      <div className="rounded-[22px] bg-surface p-4">
-        <div className="flex items-center gap-3">
-          <Logo src={store?.logo ?? null} size={64} />
-          <p className="min-w-0 flex-1 text-[22px] font-bold leading-tight text-ink">{store?.name ?? '…'}</p>
+      <div className="overflow-hidden rounded-[26px] bg-surface">
+        <div className="flex items-center gap-4 p-4 pb-3">
+          <span className="overflow-hidden rounded-[20px] shadow-[0_4px_14px_rgba(15,23,42,0.10)] ring-1 ring-black/5">
+            <Logo src={store?.logo ?? null} size={76} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[24px] font-bold leading-tight text-ink">{store?.name ?? '…'}</p>
+            {store?.schedule ? (
+              <div className="mt-1">
+                <OpenBadge schedule={store.schedule} />
+              </div>
+            ) : null}
+          </div>
         </div>
-        <div className="mt-3 space-y-2">
-          {(store?.address || store?.lat != null) && store && (
-            <AddressRow
-              target={{ lat: store.lat, lng: store.lng, name: store.name, address: store.address }}
-              className="rounded-2xl bg-ink/[0.04] px-4 py-3 text-[15px] text-ink"
-            />
-          )}
-          {tel && (
-            <a href={tel} className="flex items-center gap-3 rounded-2xl bg-ink/[0.04] px-4 py-3 font-data text-[15px] text-ink">
-              <Phone size={19} className="shrink-0 text-rose" />
-              <span className="flex-1">{store?.phone}</span>
-            </a>
+
+        <div className="grid grid-cols-3 gap-2 px-4 pb-4">
+          {[
+            { key: 'call', icon: Phone, label: "Qo'ng'iroq", on: call, ok: !!digits },
+            { key: 'map', icon: Navigation, label: "Yo'l", on: () => setMapSheet(true), ok: hasGeo },
+            { key: 'share', icon: Share2, label: 'Ulashish', on: share, ok: !!store },
+          ].map(({ key, icon: Icon, label, on, ok }) => (
+            <button
+              key={key}
+              type="button"
+              disabled={!ok}
+              onClick={on}
+              className="flex h-[68px] flex-col items-center justify-center gap-1 rounded-2xl bg-rose/[0.08] text-rose transition-transform active:scale-95 disabled:opacity-35"
+            >
+              <Icon size={21} strokeWidth={2.2} />
+              <span className="text-[13px] font-semibold">{label}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="border-t border-ink/[0.06]">
+          {store && hasGeo && (
+            <button type="button" onClick={() => setMapSheet(true)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-ink/[0.03]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink/[0.05] text-ink/70">
+                <MapPin size={18} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[12px] text-warm-gray">Manzil</span>
+                <span className="line-clamp-2 text-[15px] leading-snug text-ink">{store.address || "Xaritada ko'rish"}</span>
+              </span>
+              <ChevronRight size={18} className="shrink-0 text-ink/25" />
+            </button>
           )}
           {store?.hours && (
-            <div className="flex items-start gap-3 rounded-2xl bg-ink/[0.04] px-4 py-3 text-[15px] text-ink">
-              <Clock size={19} className="mt-0.5 shrink-0 text-rose" />
-              <span className="flex-1">
-                {store.schedule && <OpenBadge schedule={store.schedule} big />}
-                <span className="block">{store.hours}</span>
+            <div className="flex items-center gap-3 border-t border-ink/[0.06] px-4 py-3.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink/[0.05] text-ink/70">
+                <Clock size={18} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[12px] text-warm-gray">Ish vaqti</span>
+                <span className="block text-[15px] text-ink">{store.hours}</span>
               </span>
             </div>
+          )}
+          {digits && (
+            <button type="button" onClick={call} className="flex w-full items-center gap-3 border-t border-ink/[0.06] px-4 py-3.5 text-left active:bg-ink/[0.03]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink/[0.05] text-ink/70">
+                <Phone size={18} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[12px] text-warm-gray">Telefon</span>
+                <span className="block font-data text-[15px] text-rose">{prettyPhone}</span>
+              </span>
+              <ChevronRight size={18} className="shrink-0 text-ink/25" />
+            </button>
           )}
         </div>
       </div>
 
+      {mapSheet && store && (
+        <OpenInMapsSheet target={{ lat: store.lat, lng: store.lng, name: store.name, address: store.address }} onClose={() => setMapSheet(false)} />
+      )}
 
       <div className="relative">
         <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-warm-gray" />
