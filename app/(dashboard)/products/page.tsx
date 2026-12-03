@@ -12,6 +12,22 @@ import { ProductsHeader } from '@/components/products/products-header';
 import { ProductExplorer } from '@/components/products/product-explorer';
 
 export default async function ProductsPage() {
+  try {
+    return await renderProductsPage();
+  } catch (e) {
+    // Server xatosi production'da yashiriladi — sababini ko'rsatib qo'yamiz (diagnostika).
+    const m = e instanceof Error ? e.message : String(e);
+    console.error('[products page]', e);
+    return (
+      <div className="mx-auto mt-10 max-w-xl rounded-2xl border border-danger/20 bg-danger/[0.05] p-5 text-[14px] text-danger">
+        <p className="font-semibold">Mahsulotlar sahifasi ochilmadi</p>
+        <p className="mt-2 break-words font-data text-[13px]">{m}</p>
+      </div>
+    );
+  }
+}
+
+async function renderProductsPage() {
   const [products, categories, brands, archivedCount, lowStock, expiring, user, warehouseStock, warehouses, suppliers] =
     await Promise.all([
       listProductsAction(),
