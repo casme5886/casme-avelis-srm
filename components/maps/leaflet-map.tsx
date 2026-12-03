@@ -36,6 +36,7 @@ export function StoresMap({ points, onSelect, className = '' }: { points: MapPoi
         m.on('click', () => onSelect?.(p.id));
         bounds.push([p.lat, p.lng]);
       }
+      setTimeout(() => map.invalidateSize(), 150);
       if (bounds.length === 1) map.setView(bounds[0], 15);
       else if (bounds.length > 1) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
     })();
@@ -88,6 +89,8 @@ export function LocationPicker({
         cb.current({ lat: e.latlng.lat, lng: e.latlng.lng });
       });
       mapRef.current = { map, place };
+      // To'liq ekranli oynada konteyner o'lchami keyin aniqlanadi.
+      setTimeout(() => map.invalidateSize(), 150);
     })();
     return () => {
       cancelled = true;

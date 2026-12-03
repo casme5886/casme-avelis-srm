@@ -4,7 +4,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
-import { ChevronRight, LocateFixed, MapPin, Phone } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { ChevronRight, LocateFixed, MapPin, Phone, Search } from 'lucide-react';
 import { coordsFromMapUrl } from '@/lib/store-page/platforms';
 import { defaultSchedule, parseSchedule, scheduleSummary, type WeekSchedule } from '@/lib/store-page/schedule';
 import { ScheduleEditor } from '@/components/settings/schedule-editor';
@@ -33,6 +34,42 @@ export function OnlineStoreForm({
     initial.lat != null && initial.lng != null ? { lat: initial.lat, lng: initial.lng } : coordsFromMapUrl(initial.mapUrl)
   );
   const [locating, setLocating] = useState(false);
+  const [address, setAddress] = useState(initial.address ?? '');
+  const [picking, setPicking] = useState(false);
+  const [searchQ, setSearchQ] = useState(initial.address ?? '');
+
+  function locateMe() {
+    if (!navigator.geolocation) return;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        setGeo({ lat: p.coords.latitude, lng: p.coords.longitude });
+        setLocating(false);
+      },
+      () => {
+        setLocating(false);
+        showToast(t('os_geo_denied'), 'error');
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
+  // Manzilni xaritadan topish (OpenStreetMap Nominatim — kalitsiz).
+  async function findAddress(text: string) {
+    const v = text.trim();
+    if (!v) return;
+    try {
+      const r = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=uz,kz,kg,tj,tm,ru&q=${encodeURIComponent(v)}`,
+        { headers: { 'Accept-Language': 'uz,ru' } }
+      );
+      const j = (await r.json()) as { lat: string; lon: string }[];
+      if (j[0]) setGeo({ lat: Number(j[0].lat), lng: Number(j[0].lon) });
+      else showToast(t('os_not_found'), 'error');
+    } catch {
+      showToast(t('os_not_found'), 'error');
+    }
+  }
   const initialSchedule = parseSchedule(initial.schedule);
   const [schedule, setSchedule] = useState<WeekSchedule>(initialSchedule ?? defaultSchedule());
   const [sameEveryDay, setSameEveryDay] = useState(
@@ -44,6 +81,7 @@ export function OnlineStoreForm({
     try {
       await updateCompanySettingsAction({
         catalogPublic: next?.visible ?? visible,
+        companyAddress: address.trim(),
         workingHours: scheduleSummary(schedule),
         workingSchedule: schedule,
         mapUrl: mapUrl.trim(),
@@ -90,17 +128,13 @@ export function OnlineStoreForm({
       <section className="overflow-hidden rounded-[28px] bg-surface">
         <h2 className="border-b border-ink/[0.06] px-5 py-4 text-[20px] font-bold text-ink">{t('os_info')}</h2>
         <div className="space-y-3 p-4">
+          <label className="block">
+            <span className="mb-1.5 block px-1 text-[14px] font-medium text-warm-gray">{t('os_address')}</span>
+            <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder={t('co_address_ph')} className={input} />
+          </label>
           <Link href="/settings/company" className="flex items-center gap-3 rounded-2xl bg-ink/[0.04] px-4 py-3">
-            <span className="min-w-0 flex-1 space-y-1">
-              <span className="flex items-center gap-2 text-[15px] text-ink">
-                <MapPin size={16} className="shrink-0 text-rose" />
-                <span className="truncate">{initial.address || t('os_no_address')}</span>
-              </span>
-              <span className="flex items-center gap-2 font-data text-[15px] text-ink">
-                <Phone size={16} className="shrink-0 text-rose" />
-                <span className="truncate">{initial.phone || t('os_no_phone')}</span>
-              </span>
-            </span>
+            <Phone size={16} className="shrink-0 text-rose" />
+            <span className="min-w-0 flex-1 truncate font-data text-[15px] text-ink">{initial.phone || t('os_no_phone')}</span>
             <span className="shrink-0 text-[13px] font-semibold text-rose">{t('pd_edit')}</span>
             <ChevronRight size={18} className="shrink-0 text-warm-gray" />
           </Link>
@@ -115,45 +149,72 @@ export function OnlineStoreForm({
             />
             <span className="mt-1.5 block px-1 text-[13px] text-sage">{scheduleSummary(schedule)}</span>
           </div>
-          <label className="block">
-            <span className="mb-1.5 block px-1 text-[14px] font-medium text-warm-gray">{t('co_map')}</span>
-            <input value={mapUrl} onChange={(e) => setMapUrl(e.target.value)} placeholder="https://maps.app.goo.gl/..." className={input} />
-            <span className="mt-1 block px-1 text-[12px] text-warm-gray">{t('co_map_hint')}</span>
-          </label>
-          <div>
-            <div className="mb-1.5 flex items-center justify-between px-1">
-              <span className="text-[14px] font-medium text-warm-gray">{t('os_pin')}</span>
-              <button
-                type="button"
-                disabled={locating}
-                onClick={() => {
-                  if (!navigator.geolocation) return;
-                  setLocating(true);
-                  navigator.geolocation.getCurrentPosition(
-                    (p) => {
-                      setGeo({ lat: p.coords.latitude, lng: p.coords.longitude });
-                      setLocating(false);
-                    },
-                    () => {
-                      setLocating(false);
-                      showToast(t('os_geo_denied'), 'error');
-                    },
-                    { enableHighAccuracy: true, timeout: 10000 }
-                  );
-                }}
-                className="flex items-center gap-1.5 text-[14px] font-semibold text-rose disabled:opacity-50"
-              >
-                <LocateFixed size={16} /> {t('os_my_location')}
-              </button>
-            </div>
-            <LocationPicker value={geo} onChange={setGeo} className="h-64 w-full" />
-            <span className="mt-1 block px-1 text-[12px] text-warm-gray">{geo ? t('os_pin_set') : t('os_pin_hint')}</span>
-          </div>
+
+          <button
+            type="button"
+            onClick={() => setPicking(true)}
+            className={`flex h-14 w-full items-center gap-3 rounded-2xl px-4 text-left ${geo ? 'bg-sage/[0.08]' : 'bg-rose/[0.06]'}`}
+          >
+            <MapPin size={20} className={geo ? 'text-sage' : 'text-rose'} />
+            <span className="min-w-0 flex-1">
+              <span className={`block text-[16px] font-semibold ${geo ? 'text-sage' : 'text-rose'}`}>{geo ? t('os_pin_done') : t('os_pin_btn')}</span>
+              {geo && <span className="block truncate font-data text-[12px] text-warm-gray">{geo.lat.toFixed(5)}, {geo.lng.toFixed(5)}</span>}
+            </span>
+            <ChevronRight size={18} className="text-warm-gray" />
+          </button>
           <button type="button" onClick={() => save()} disabled={saving} className="h-14 w-full rounded-2xl bg-rose text-[17px] font-semibold text-white disabled:opacity-60">
             {saving ? t('saving') : t('save')}
           </button>
         </div>
       </section>
+
+      {picking &&
+        createPortal(
+          <div className="fixed inset-0 z-[90] flex flex-col bg-surface">
+            <div className="flex items-center justify-between px-5 pb-3" style={{ paddingTop: 'max(env(safe-area-inset-top), 1rem)' }}>
+              <button type="button" onClick={() => setPicking(false)} className="text-[17px] text-ink/70">
+                {t('cancel')}
+              </button>
+              <p className="text-[18px] font-semibold text-ink">{t('os_pin')}</p>
+              <button type="button" onClick={() => setPicking(false)} className="text-[17px] font-semibold text-rose">
+                {t('os_done')}
+              </button>
+            </div>
+            <div className="flex gap-2 px-4 pb-3">
+              <form
+                className="relative flex-1"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  await findAddress(searchQ);
+                }}
+              >
+                <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-warm-gray" />
+                <input
+                  value={searchQ}
+                  onChange={(e) => setSearchQ(e.target.value)}
+                  placeholder={t('os_find_address')}
+                  className="h-12 w-full rounded-2xl bg-ink/[0.05] pl-11 pr-4 text-[16px] text-ink outline-none"
+                />
+              </form>
+              <button
+                type="button"
+                disabled={locating}
+                onClick={locateMe}
+                aria-label={t('os_my_location')}
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-rose text-white disabled:opacity-50"
+              >
+                <LocateFixed size={20} />
+              </button>
+            </div>
+            <div className="relative flex-1 px-4">
+              <LocationPicker value={geo} onChange={setGeo} className="h-full w-full" />
+            </div>
+            <p className="px-5 py-3 text-center text-[13px] text-warm-gray" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 0.75rem)' }}>
+              {geo ? t('os_pin_set') : t('os_pin_hint')}
+            </p>
+          </div>,
+          document.body
+        )}
     </>
   );
 }
