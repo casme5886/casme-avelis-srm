@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { ChevronLeft, ChevronRight, Clock, ImageOff, LayoutGrid, Map as MapIcon, MapPin, Navigation, Phone, Search, Share2, Store } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, ImageOff, LayoutGrid, Map as MapIcon, MapPin, Navigation, Phone, Search, Share2, Store, X } from 'lucide-react';
 
 const StoresMap = dynamic(() => import('@/components/maps/leaflet-map').then((m) => m.StoresMap), { ssr: false });
 import { tgStoreCatalogAction, tgStoresAction, type PublicProduct, type PublicStore } from '@/lib/actions/telegram-webapp';
@@ -366,17 +366,41 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
         <OpenInMapsSheet target={{ lat: store.lat, lng: store.lng, name: store.name, address: store.address }} onClose={() => setMapSheet(false)} />
       )}
 
-      <div className="relative">
-        <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-warm-gray" />
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Mahsulot qidirish"
-          className="h-12 w-full rounded-2xl bg-surface pl-11 pr-4 text-[16px] text-ink outline-none placeholder:text-warm-gray"
-        />
+      <div className="sticky top-0 z-20 -mx-4 bg-porcelain/85 px-4 pb-2 pt-2 backdrop-blur-xl">
+        <div className="mb-2 flex items-end justify-between px-1">
+          <p className="text-[20px] font-bold text-ink">Mahsulotlar</p>
+          {loading && <span className="mb-1 h-4 w-4 animate-spin rounded-full border-2 border-rose/25 border-t-rose" />}
+        </div>
+        <label className="group flex h-[52px] items-center gap-2.5 rounded-full bg-surface pl-4 pr-1.5 shadow-[0_2px_12px_rgba(15,23,42,0.06)] ring-1 ring-ink/[0.06] transition-shadow focus-within:shadow-[0_4px_18px_rgba(71,69,219,0.18)] focus-within:ring-2 focus-within:ring-rose/40">
+          <Search size={20} className="shrink-0 text-warm-gray transition-colors group-focus-within:text-rose" />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={`${store?.name ?? "Do'kon"} mahsulotlari bo'yicha qidirish`}
+            enterKeyHint="search"
+            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+            className="h-full min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-warm-gray/80"
+          />
+          {q && (
+            <button
+              type="button"
+              onClick={() => setQ('')}
+              aria-label="clear"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink/[0.06] text-ink/60 active:scale-90"
+            >
+              <X size={17} />
+            </button>
+          )}
+        </label>
       </div>
 
-      {products.length === 0 && !loading && <p className="rounded-[22px] bg-surface p-6 text-center text-warm-gray">Mahsulot topilmadi</p>}
+      {products.length === 0 && !loading && <div className="flex flex-col items-center rounded-[22px] bg-surface px-6 py-10 text-center">
+          <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-rose/[0.08] text-rose">
+            <Search size={24} />
+          </span>
+          <p className="text-[16px] font-semibold text-ink">{q ? `«${q}» topilmadi` : 'Mahsulot topilmadi'}</p>
+          {q && <p className="mt-1 text-[14px] text-warm-gray">Boshqa so&apos;z bilan qidirib ko&apos;ring</p>}
+        </div>}
 
       <div className="grid grid-cols-2 gap-2.5">
         {products.map((p) => (
