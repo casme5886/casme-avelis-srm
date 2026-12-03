@@ -12,6 +12,7 @@ import { BrandIcon, linkHandle } from '@/components/store/brand-icon';
 import { STORE_PLATFORMS } from '@/lib/store-page/platforms';
 import { STORE_CATEGORIES, storeCategory } from '@/lib/store-page/categories';
 import { createPortal } from 'react-dom';
+import { matchesQuery } from '@/lib/search';
 
 const fmt = (n: number) => Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ');
 
@@ -46,7 +47,7 @@ export function StoresTab({ initData }: { initData: () => string }) {
   if (open) return <StoreView slug={open} initData={initData} onBack={() => setOpen(null)} />;
 
   const list = (stores ?? []).filter((s) => !cat || s.category === cat).filter(
-    (s) => !q.trim() || s.name.toLowerCase().includes(q.trim().toLowerCase()) || (s.address ?? '').toLowerCase().includes(q.trim().toLowerCase())
+    (s) => !q.trim() || matchesQuery(q, s.name, s.address)
   );
   const points = list
     .filter((s) => s.lat != null && s.lng != null)

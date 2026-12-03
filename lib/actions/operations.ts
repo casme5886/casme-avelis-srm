@@ -1,5 +1,6 @@
 'use server';
 
+import { tokenOrFilters } from '@/lib/search';
 import { formatZodError } from '@/lib/utils/zod-error';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
@@ -74,7 +75,7 @@ export async function listReturnsAction(filters: z.input<typeof listReturnsSchem
 
   if (d.productId) query = query.eq('product_id', d.productId);
   if (d.orderId) query = query.eq('order_id', d.orderId);
-  if (d.reasonSearch) query = query.ilike('reason', `%${d.reasonSearch}%`);
+  if (d.reasonSearch) for (const f of tokenOrFilters(d.reasonSearch, ['reason'])) query = query.or(f);
   if (d.fromDate) query = query.gte('created_at', d.fromDate);
   if (d.toDate) query = query.lte('created_at', d.toDate);
 
@@ -201,7 +202,7 @@ export async function listDefectsAction(filters: z.input<typeof listDefectsSchem
 
   if (d.productId) query = query.eq('product_id', d.productId);
   if (d.warehouseId) query = query.eq('warehouse_id', d.warehouseId);
-  if (d.reasonSearch) query = query.ilike('reason', `%${d.reasonSearch}%`);
+  if (d.reasonSearch) for (const f of tokenOrFilters(d.reasonSearch, ['reason'])) query = query.or(f);
   if (d.fromDate) query = query.gte('created_at', d.fromDate);
   if (d.toDate) query = query.lte('created_at', `${d.toDate}T23:59:59.999`);
 

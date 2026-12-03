@@ -1,5 +1,6 @@
 'use server';
 
+import { tokenOrFilters } from '@/lib/search';
 import { formatZodError } from '@/lib/utils/zod-error';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
@@ -65,8 +66,7 @@ export async function listCustomersAction(input: z.input<typeof listCustomersSch
     .order(sortColumn, { ascending: d.sortBy ? d.sortDir !== 'desc' : false });
 
   if (d.searchTerm) {
-    const safe = sanitizeSearchTerm(d.searchTerm);
-    query = query.or(`full_name.ilike.%${safe}%,phone.ilike.%${safe}%`);
+    for (const f of tokenOrFilters(sanitizeSearchTerm(d.searchTerm), ['full_name', 'phone'])) query = query.or(f);
   }
   if (d.source) query = query.eq('source', d.source);
   if (d.tierId) query = query.eq('tier_id', d.tierId);

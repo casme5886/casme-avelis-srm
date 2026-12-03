@@ -1,5 +1,6 @@
 'use server';
 
+import { tokenOrFilters } from '@/lib/search';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -781,7 +782,7 @@ export async function searchCatalogProductsAction(q: string) {
     .eq('is_variant_parent', false)
     .order('created_at', { ascending: false })
     .limit(60);
-  if (term) query = query.or(`name_i18n->>uz.ilike.%${term}%,sku.ilike.%${term}%`);
+  if (term) for (const f of tokenOrFilters(term, ['name_i18n->>uz', 'sku', 'barcode'])) query = query.or(f);
   else query = query.eq('moderation_hidden', true);
   const { data } = await query;
   const rows = (data ?? []) as any[];

@@ -4,6 +4,7 @@ import { usePerms } from '@/lib/auth/perms-context';
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n/language-context';
+import { matchesQuery } from '@/lib/search';
 
 export type ProductFilters = {
   warehouseId: string;
@@ -101,7 +102,7 @@ export function ProductFilterSheet({
 
   const current = picker ? pickers[picker] : null;
   const pickerItems = current
-    ? current.items.filter((i) => i.label.toLowerCase().includes(pickerSearch.trim().toLowerCase()))
+    ? current.items.filter((i) => matchesQuery(pickerSearch, i.label))
     : [];
 
   return (

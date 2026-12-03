@@ -1,5 +1,6 @@
 'use server';
 
+import { tokenOrFilters } from '@/lib/search';
 import { formatZodError } from '@/lib/utils/zod-error';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
@@ -80,8 +81,7 @@ export async function listPromotionsAction(input: z.input<typeof listPromotionsS
     .order('created_at', { ascending: false });
 
   if (d.searchTerm) {
-    const safe = sanitizeSearchTerm(d.searchTerm);
-    query = query.or(`code.ilike.%${safe}%,name.ilike.%${safe}%`);
+    for (const f of tokenOrFilters(sanitizeSearchTerm(d.searchTerm), ['code', 'name'])) query = query.or(f);
   }
   if (d.isActive !== undefined) query = query.eq('is_active', d.isActive);
 
@@ -375,7 +375,7 @@ export async function listGiftCardsAction(input: z.input<typeof listGiftCardsSch
     .select('*, customers(full_name)', { count: 'exact' })
     .order(d.sortBy === 'balance' ? 'remaining_balance' : 'created_at', { ascending: d.sortDir === 'asc' });
 
-  if (d.searchTerm) query = query.ilike('code', `%${d.searchTerm}%`);
+  if (d.searchTerm) for (const f of tokenOrFilters(d.searchTerm, ['code'])) query = query.or(f);
   if (d.status) query = query.eq('status', d.status);
 
   const from = (d.page - 1) * d.pageSize;

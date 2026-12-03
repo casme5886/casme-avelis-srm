@@ -323,9 +323,11 @@ class AppState extends ChangeNotifier {
   List<Customer> searchCustomers(String q) {
     final s = q.trim().toLowerCase();
     if (s.isEmpty) return customers.take(50).toList();
+    // Qisqartirib yozish: har bir so'z ism yoki telefonda uchrasa topiladi.
+    final words = s.split(RegExp(r'\s+'));
     final digits = s.replaceAll(RegExp(r'\D'), '');
     return customers
-        .where((c) => c.search.contains(s) || (digits.length >= 3 && c.search.contains(digits)))
+        .where((c) => words.every((w) => c.search.contains(w)) || (digits.length >= 3 && c.search.contains(digits)))
         .take(50)
         .toList();
   }

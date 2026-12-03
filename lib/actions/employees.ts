@@ -1,5 +1,6 @@
 'use server';
 
+import { tokenOrFilters } from '@/lib/search';
 import { formatZodError } from '@/lib/utils/zod-error';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
@@ -63,8 +64,7 @@ export async function listEmployeesAction(input: z.input<typeof listEmployeesSch
     .order(d.sortBy === 'role' ? 'role' : 'full_name', { ascending: d.sortDir !== 'desc' });
 
   if (d.searchTerm) {
-    const safe = sanitizeSearchTerm(d.searchTerm);
-    query = query.or(`full_name.ilike.%${safe}%,phone.ilike.%${safe}%`);
+    for (const f of tokenOrFilters(sanitizeSearchTerm(d.searchTerm), ['full_name', 'phone'])) query = query.or(f);
   }
   if (d.role) query = query.eq('role', d.role);
   if (effectiveBranchId) query = query.eq('branch_id', effectiveBranchId);

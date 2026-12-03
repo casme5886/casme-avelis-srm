@@ -12,6 +12,7 @@ import { ExportButtons } from '@/components/reports/export-buttons';
 import { ReportLineChart } from '@/components/reports/report-chart';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { formatNumber, formatDateTime, formatDate } from '@/lib/utils/format';
+import { matchesQuery } from '@/lib/search';
 
 const LOCALE_MAP = { uz: 'uz-UZ', ru: 'ru-RU', en: 'en-US' } as const;
 
@@ -51,12 +52,7 @@ export function SalesReportBody({
   const filteredData = useMemo(() => {
     const term = mobileSearch.trim().toLowerCase();
     if (!term) return data;
-    return data.filter((o: any) => {
-      const orderNo = String(o.order_number ?? '').toLowerCase();
-      const customer = String(o.customers?.full_name ?? '').toLowerCase();
-      const cashier = String(o.cashier?.full_name ?? '').toLowerCase();
-      return orderNo.includes(term) || customer.includes(term) || cashier.includes(term);
-    });
+    return data.filter((o: any) => matchesQuery(term, String(o.order_number ?? ''), o.customers?.full_name, o.cashier?.full_name));
   }, [data, mobileSearch]);
 
   const groupedByDay = useMemo(() => {

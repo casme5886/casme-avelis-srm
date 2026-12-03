@@ -6,6 +6,7 @@ import { getCountries, getCountryCallingCode, AsYouType, type CountryCode } from
 import { listCustomersAction, createCustomerAction } from '@/lib/actions/customers';
 import { CustomerQrScan, QrIcon } from '@/components/customers/customer-qr-scan';
 import { useTranslation } from '@/lib/i18n/language-context';
+import { matchesQuery } from '@/lib/search';
 
 // ---------------------------------------------------------------------
 // Telefon kassasining to'liq ekranli oynalari (Billz uslubi):
@@ -420,7 +421,7 @@ export function SellerPage({
 }) {
   const { t } = useTranslation();
   const [q, setQ] = useState('');
-  const list = (sellers ?? []).filter((s) => s.fullName.toLowerCase().includes(q.trim().toLowerCase()));
+  const list = (sellers ?? []).filter((s) => matchesQuery(q, s.fullName));
   return (
     <FullPage title={t('pm_seller')} left={<BackButton onClick={onBack} label={t('pm_back')} />}>
       <div className={card}>

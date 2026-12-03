@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ChevronRight, Clock, Search, Store } from 'lucide-react';
 import { onlineStores } from '@/lib/store-page/public';
 import { storeQrKey } from '@/lib/store-page/qr-key';
+import { matchesQuery } from '@/lib/search';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: "Merko do'konlari" };
@@ -11,7 +12,7 @@ export const metadata: Metadata = { title: "Merko do'konlari" };
 export default async function StoresDirectoryPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q = '' } = await searchParams;
   const s = q.trim().toLowerCase();
-  const stores = (await onlineStores()).filter((x) => !s || x.name.toLowerCase().includes(s) || (x.address ?? '').toLowerCase().includes(s));
+  const stores = (await onlineStores()).filter((x) => !s || matchesQuery(s, x.name, x.address));
 
   return (
     <main className="min-h-screen bg-gradient-to-b from-[#ECEBFF] via-[#F6F5FF] to-white px-4 pb-12 pt-10 text-slate-900">

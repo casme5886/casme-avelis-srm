@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Plus, Search, X, Loader2 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n/language-context';
+import { matchesQuery } from '@/lib/search';
 
 export type PickerOption = { id: string; name: string };
 
@@ -53,7 +54,7 @@ export function PickerField({
 
   const current = list.find((o) => o.id === selected);
   const term = q.trim().toLowerCase();
-  const filtered = useMemo(() => (term ? list.filter((o) => o.name.toLowerCase().includes(term)) : list), [list, term]);
+  const filtered = useMemo(() => (term ? list.filter((o) => matchesQuery(term, o.name)) : list), [list, term]);
   const exact = list.some((o) => o.name.trim().toLowerCase() === term);
 
   function pick(id: string) {

@@ -12,6 +12,7 @@ import { useTranslation } from '@/lib/i18n/language-context';
 import type { TranslationKey } from '@/lib/i18n/translations';
 import { formatNumber, formatDateTime } from '@/lib/utils/format';
 import { exportToExcel } from '@/lib/utils/export';
+import { matchesQuery } from '@/lib/search';
 
 const ROLE_KEY: Record<string, TranslationKey> = {
   admin: 'role_admin',
@@ -76,7 +77,7 @@ export function EmployeesPageBody({
       (e) =>
         (status === 'all' || (status === 'active' ? e.is_active : !e.is_active)) &&
         (!role || e.role === role) &&
-        (!s || String(e.full_name ?? '').toLowerCase().includes(s) || String(e.phone ?? '').includes(s))
+        (!s || matchesQuery(s, e.full_name, e.phone))
     );
   }, [employees, q, status, role]);
 

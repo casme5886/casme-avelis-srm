@@ -1,5 +1,6 @@
 'use server';
 
+import { tokenOrFilters } from '@/lib/search';
 import { formatZodError } from '@/lib/utils/zod-error';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
@@ -795,8 +796,7 @@ export async function getWarehouseReportAction(
     query = query.in('warehouse_id', safeInList(ids));
   }
   if (input.searchTerm) {
-    const safe = input.searchTerm.replace(/[%_,()]/g, '');
-    query = query.or(`sku.ilike.%${safe}%`, { foreignTable: 'products' });
+    for (const f of tokenOrFilters(input.searchTerm.replace(/[%_,()]/g, ''), ['sku', 'name_i18n->>uz'])) query = query.or(f, { foreignTable: 'products' });
   }
 
   const from = (d.page - 1) * d.pageSize;

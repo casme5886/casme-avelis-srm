@@ -1,5 +1,6 @@
 'use server';
 
+import { tokenOrFilters } from '@/lib/search';
 import { createClient } from '@/lib/supabase/server';
 import { requireRole, requireAuth } from '@/lib/auth/require-role';
 import { assertOwnWarehouse } from '@/lib/utils/branch-scope';
@@ -470,8 +471,7 @@ export async function listProductsAction(searchTerm?: string) {
     .order('created_at', { ascending: false });
 
   if (searchTerm) {
-    const safe = sanitizeSearchTerm(searchTerm);
-    query = query.or(`sku.ilike.%${safe}%,barcode.ilike.%${safe}%`);
+    for (const f of tokenOrFilters(sanitizeSearchTerm(searchTerm), ['sku', 'barcode', 'name_i18n->>uz'])) query = query.or(f);
   }
 
   const { data, error } = await query;

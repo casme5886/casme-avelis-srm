@@ -1,3 +1,4 @@
+import { tokenOrFilters } from '@/lib/search';
 import { dbError, isoParam, list, paging, tdb, withApi } from '@/lib/api/auth';
 import { CUSTOMER_SELECT, shapeCustomer } from '@/lib/api/shape';
 
@@ -18,8 +19,7 @@ export const GET = withApi({ resource: 'customers' }, async (req, ctx) => {
 
   const phone = sp.get('phone')?.replace(/[^\d]/g, '');
   if (phone) q = q.like('phone', `%${phone.slice(-9)}`);
-  const text = sp.get('q')?.trim().replace(/[%,()]/g, ' ');
-  if (text) q = q.ilike('full_name', `%${text}%`);
+  for (const f of tokenOrFilters(sp.get('q') ?? '', ['full_name'])) q = q.or(f);
   const since = isoParam(req, 'updated_since');
   if (since) q = q.gte('updated_at', since);
 

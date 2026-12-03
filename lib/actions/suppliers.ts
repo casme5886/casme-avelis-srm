@@ -1,5 +1,6 @@
 'use server';
 
+import { tokenOrFilters } from '@/lib/search';
 import { formatZodError } from '@/lib/utils/zod-error';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
@@ -64,8 +65,7 @@ export async function listSuppliersAction(input: z.input<typeof listSuppliersSch
   });
 
   if (d.searchTerm) {
-    const safe = sanitizeSearchTerm(d.searchTerm);
-    query = query.or(`name.ilike.%${safe}%,phone.ilike.%${safe}%`);
+    for (const f of tokenOrFilters(sanitizeSearchTerm(d.searchTerm), ['name', 'phone'])) query = query.or(f);
   }
 
   const from = (d.page - 1) * d.pageSize;

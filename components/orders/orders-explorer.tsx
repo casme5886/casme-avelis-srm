@@ -23,6 +23,7 @@ import { TableScroll } from '@/components/ui/table-scroll';
 import { EmptyState } from '@/components/ui/empty-state';
 import { OrderQuickViewDrawer } from './order-quick-view-drawer';
 import { formatNumber, formatDate } from '@/lib/utils/format';
+import { matchesQuery } from '@/lib/search';
 
 type Order = {
   id: string;
@@ -97,13 +98,7 @@ export function OrdersExplorer({ orders, canManage }: { orders: Order[]; canMana
     let result = orders;
 
     if (searchTerm.trim()) {
-      const q = searchTerm.trim().toLowerCase();
-      result = result.filter(
-        (o) =>
-          o.order_number.toLowerCase().includes(q) ||
-          o.customers?.full_name?.toLowerCase().includes(q) ||
-          o.customers?.phone?.includes(q)
-      );
+      result = result.filter((o) => matchesQuery(searchTerm, o.order_number, o.customers?.full_name, o.customers?.phone));
     }
     if (fromDate) result = result.filter((o) => o.created_at >= fromDate);
     if (toDate) result = result.filter((o) => o.created_at <= `${toDate}T23:59:59`);

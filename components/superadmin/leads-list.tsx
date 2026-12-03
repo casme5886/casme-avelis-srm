@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Phone, Send, UserPlus, Search, Plus, ChevronDown, CalendarClock, MessageSquare, PhoneCall, X } from 'lucide-react';
 import { updateLeadAction, addLeadNoteAction, createLeadManualAction, type Lead, type LeadNote, type LeadStatus } from '@/lib/actions/leads';
 import { fieldCls } from './tenant-form-bits';
+import { matchesQuery } from '@/lib/search';
 
 const STATUS: Record<LeadStatus, { label: string; cls: string; dot: string }> = {
   new: { label: 'Yangi', cls: 'bg-rose text-white', dot: 'bg-rose' },
@@ -57,8 +58,7 @@ export function LeadsList({ leads, notes, plans }: { leads: Lead[]; notes: LeadN
       .filter(
         (l) =>
           !term ||
-          l.name.toLowerCase().includes(term) ||
-          (l.business ?? '').toLowerCase().includes(term) ||
+          matchesQuery(term, l.name, l.business) ||
           (digits.length >= 3 && l.phone.replace(/\D/g, '').includes(digits)),
       )
       .sort((a, b) => {

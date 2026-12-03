@@ -9,6 +9,7 @@ import { useTranslation } from '@/lib/i18n/language-context';
 import { formatNumber, formatDate } from '@/lib/utils/format';
 import { DashboardDatePickerModal, parseDateKey, type DateRangeKey } from '@/components/dashboard/dashboard-date-picker';
 import type { TransactionFilters, TransactionRow } from '@/lib/actions/transactions';
+import { matchesQuery } from '@/lib/search';
 
 type Options = {
   warehouses: { id: string; name: string }[];
@@ -68,9 +69,7 @@ export function TransactionsView({
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase();
     if (!term) return rows;
-    return rows.filter((r) =>
-      [r.order_number, r.customer, r.customer_phone, r.cashier].some((v) => v?.toLowerCase().includes(term))
-    );
+    return rows.filter((r) => matchesQuery(term, r.order_number, r.customer, r.customer_phone, r.cashier));
   }, [rows, search]);
 
   const groups = useMemo(() => {
