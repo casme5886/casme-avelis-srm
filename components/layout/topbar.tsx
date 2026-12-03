@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { MobileTopbarStart } from '@/components/layout/mobile-topbar-start';
-import { Bell, Settings } from 'lucide-react';
+import { Bell } from 'lucide-react';
+import { TopbarSettingsLink } from '@/components/layout/topbar-settings-link';
 import { listNotificationsAction } from '@/lib/actions/operations';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { Badge } from '@/components/ui/badge';
@@ -53,15 +54,7 @@ export async function Topbar() {
         </div>
 
 
-        {user && (
-          <Link
-            href="/settings"
-            aria-label="Sozlamalar"
-            className="flex h-12 w-12 items-center justify-center rounded-full bg-ink/[0.06] text-rose sm:hidden"
-          >
-            <Settings size={24} />
-          </Link>
-        )}
+        {user && <TopbarSettingsLink />}
 
         <div className="mx-1 hidden h-6 w-px bg-ink/10 sm:block" aria-hidden="true" />
 
