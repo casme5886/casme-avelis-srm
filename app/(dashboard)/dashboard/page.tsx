@@ -6,6 +6,7 @@ import { listNotificationsAction } from "@/lib/actions/operations";
 import { listPaymentMethodsAction } from "@/lib/actions/payment-methods";
 import { DashboardView } from "@/components/dashboard/dashboard-view";
 import { InstallAppCard } from "@/components/pwa/install-app-card";
+import { PaymentReminderCard } from "@/components/tenant/payment-reminder";
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
@@ -25,6 +26,7 @@ export default async function DashboardPage() {
 
   return (
     <>
+      <PaymentReminderCard />
       <InstallAppCard className="mb-4" />
       <DashboardView
         fullName={user?.fullName}

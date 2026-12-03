@@ -13,6 +13,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { NoticeBar, type Announcement } from '@/components/tenant/notice-bar';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { SuperadminActingBar } from '@/components/superadmin/acting-bar';
+import { SubscriptionNoticeProvider, PaymentReminderBanner } from '@/components/tenant/payment-reminder';
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
@@ -45,7 +46,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (t?.expires_at && user.role === 'admin') {
     const todayTk = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
     const daysLeft = Math.round((Date.parse(t.expires_at) - Date.parse(todayTk)) / 86400000);
-    if (daysLeft <= 7) subscription = { daysLeft: Math.max(daysLeft, 0), trial: !!t.is_trial, expires: t.expires_at };
+    if (daysLeft <= 10) subscription = { daysLeft: Math.max(daysLeft, 0), trial: !!t.is_trial, expires: t.expires_at };
   }
   let announcements: Announcement[] = [];
   try {
@@ -66,19 +67,22 @@ export default async function DashboardLayout({ children }: { children: React.Re
       value={{ role: user.role, canSeeCost: user.canSeeCost, canWholesale: user.canWholesale, isAdmin: user.role === 'admin' }}
     >
     <ToastProvider>
+    <SubscriptionNoticeProvider value={subscription}>
       {user.isSuperadmin && gate.tenant && <SuperadminActingBar tenantName={gate.tenant.name} />}
       <div className="flex min-h-screen">
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <Topbar />
           <main className="flex-1 overflow-y-auto p-4 pb-36 sm:p-6 md:pb-6">
-            <NoticeBar subscription={subscription} announcements={announcements} supportPhone={process.env.SUPPORT_PHONE || '+998979494499'} />
+            <NoticeBar subscription={null} announcements={announcements} supportPhone={process.env.SUPPORT_PHONE || '+998979494499'} />
             {children}
           </main>
         </div>
       </div>
+      <PaymentReminderBanner />
       <BottomNav role={user.role} modules={modules} />
       <Toaster />
+    </SubscriptionNoticeProvider>
     </ToastProvider>
     </PermsProvider>
   );
