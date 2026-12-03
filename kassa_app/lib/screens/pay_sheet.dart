@@ -22,7 +22,7 @@ class _PaySheetState extends State<PaySheet> {
   late final Map<String, TextEditingController> _amounts;
   bool _busy = false;
 
-  double get _subtotal => widget.cart.fold(0, (a, l) => a + l.sum);
+  double get _subtotal => widget.cart.fold<double>(0, (a, l) => a + l.sum);
   double get _disc => parseNum(_discount.text).clamp(0, _subtotal).toDouble();
   double get _bonusUsed {
     final c = _customer;

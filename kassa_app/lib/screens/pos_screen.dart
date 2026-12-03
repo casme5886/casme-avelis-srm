@@ -45,8 +45,8 @@ class _PosScreenState extends State<PosScreen> {
     if (mounted) setState(() => _found = AppState.I.searchProducts(_q.text));
   }
 
-  double get _total => _cart.fold(0, (a, l) => a + l.sum);
-  double get _count => _cart.fold(0, (a, l) => a + l.qty);
+  double get _total => _cart.fold<double>(0, (a, l) => a + l.sum);
+  double get _count => _cart.fold<double>(0, (a, l) => a + l.qty);
 
   void _add(Product p, {double qty = 1}) {
     setState(() {
