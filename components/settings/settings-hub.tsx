@@ -16,7 +16,7 @@ import {
   ReceiptText,
   Send,
   Gift,
-  KeyRound, ArrowRightLeft } from 'lucide-react';
+  KeyRound, ArrowRightLeft, Receipt } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { SubpageHeader, SettingsGroup, SettingsRow, initialsOf } from '@/components/settings/ios-list';
 import type { AccountSummary } from '@/lib/actions/account';
@@ -62,6 +62,7 @@ export function SettingsHub({
       {isAdmin && (
         <SettingsGroup>
           <SettingsRow href="/settings/company" icon={<Building2 size={24} />} title={t('set_company')} subtitle={t('set_company_sub')} />
+          <SettingsRow href="/settings/receipt" icon={<Receipt size={24} />} title={t('set_receipt')} subtitle={t('set_receipt_sub')} />
           {globalAdmin && (
             <SettingsRow href="/settings/branches" icon={<Store size={24} />} title={t('set_stores')} subtitle={t('set_stores_sub')} />
           )}

@@ -41,7 +41,7 @@ function F({ label, hint, children }: { label: string; hint?: string; children: 
 }
 
 /** Kompaniya ma'lumotlari: bo'limlarga ajratilgan, chek ko'rinishi jonli ko'rsatiladi. */
-export function CompanyInfoForm({ settings }: { settings: Settings }) {
+export function CompanyInfoForm({ settings, mode = 'company' }: { settings: Settings; mode?: 'company' | 'receipt' }) {
   const router = useRouter();
   const { t } = useTranslation();
   const { showToast } = useToast();
@@ -62,17 +62,23 @@ export function CompanyInfoForm({ settings }: { settings: Settings }) {
   async function save() {
     setSaving(true);
     try {
-      await updateCompanySettingsAction({
-        companyName: v.companyName.trim(),
-        taxPercent: Number(v.taxPercent) || 0,
-        defaultCurrency: v.defaultCurrency,
-        companyAddress: v.companyAddress.trim() || undefined,
-        companyPhone: v.companyPhone.trim() || undefined,
-        taxId: v.taxId.trim() || undefined,
-        legalEntityInfo: v.legalEntityInfo.trim() || undefined,
-        receiptQrContent: v.receiptQrContent.trim() || undefined,
-        receiptFooterText: v.receiptFooterText.trim() || undefined,
-      });
+      // Bo'sh qoldirilgan maydon tozalanadi ('' yuboriladi).
+      await updateCompanySettingsAction(
+        mode === 'company'
+          ? {
+              companyName: v.companyName.trim() || undefined,
+              taxPercent: Number(v.taxPercent) || 0,
+              defaultCurrency: v.defaultCurrency,
+              companyAddress: v.companyAddress.trim(),
+              companyPhone: v.companyPhone.trim(),
+            }
+          : {
+              taxId: v.taxId.trim(),
+              legalEntityInfo: v.legalEntityInfo.trim(),
+              receiptQrContent: v.receiptQrContent.trim(),
+              receiptFooterText: v.receiptFooterText.trim(),
+            }
+      );
       showToast(t('saved'), 'success');
       router.refresh();
     } catch (e) {
@@ -84,6 +90,8 @@ export function CompanyInfoForm({ settings }: { settings: Settings }) {
 
   return (
     <div className="space-y-3">
+      {mode === 'company' && (
+      <>
       <Group title={t('co_main')}>
         <F label={t('company_name')}>
           <input value={v.companyName} onChange={set('companyName')} className={input} />
@@ -121,6 +129,11 @@ export function CompanyInfoForm({ settings }: { settings: Settings }) {
         </F>
       </Group>
 
+      </>
+      )}
+
+      {mode === 'receipt' && (
+      <>
       <Group title={t('co_legal')}>
         <F label={t('legal_entity_label')} hint={t('legal_entity_hint')}>
           <input value={v.legalEntityInfo} onChange={set('legalEntityInfo')} placeholder="YaTT / MChJ" className={input} />
@@ -168,6 +181,8 @@ export function CompanyInfoForm({ settings }: { settings: Settings }) {
           </div>
         </div>
       </Group>
+      </>
+      )}
 
       <div className="h-20 md:hidden" />
       <div
