@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Script from 'next/script';
 import { Gift, Wallet, Receipt, ChevronRight, Store, X, Stamp } from 'lucide-react';
 import { tgCustomerPortalAction, tgCustomerReceiptAction } from '@/lib/actions/telegram-webapp';
+import { RegisterForm } from '@/components/tg/register-form';
 import { MerkoLogo } from '@/components/brand/merko-logo';
 import { StoresTab } from '@/components/tg/stores-tab';
 
@@ -52,6 +53,7 @@ export default function CustomerPortal() {
   }, [loaded]);
 
   const stores = useMemo(() => data?.stores ?? [], [data]);
+  const needsReg = !!data?.reg && data.reg.step !== 'done' && !('error' in data && data.error);
   const totalBonus = stores.reduce((s, c) => s + c.bonus, 0);
   const totalDebt = stores.reduce((s, c) => s + c.debt, 0);
   const orders = useMemo(
@@ -76,6 +78,21 @@ export default function CustomerPortal() {
           {data?.name && <span className="text-[15px] text-warm-gray">Salom, {data.name}!</span>}
         </div>
 
+        {needsReg && data?.reg && (
+          <RegisterForm
+            lang={data.reg.lang}
+            phone={data.reg.phone}
+            defaultName={(window as any).Telegram?.WebApp?.initDataUnsafe?.user?.first_name ?? ''}
+            initData={initData}
+            onDone={() => {
+              setData(null);
+              tgCustomerPortalAction(initData()).then(setData);
+            }}
+          />
+        )}
+
+        {!needsReg && (
+        <>
         <div className="grid grid-cols-2 gap-1 rounded-2xl bg-ink/[0.06] p-1">
           {(
             [
@@ -207,6 +224,8 @@ export default function CustomerPortal() {
               )}
             </div>
           </>
+        )}
+        </>
         )}
         </>
         )}

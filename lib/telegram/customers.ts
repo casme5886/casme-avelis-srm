@@ -29,8 +29,10 @@ const TX = {
     year: 'Yilni tanlang:',
     month: (y: string) => `${y} — oyni tanlang:`,
     day: (m: string, y: number) => `${m} ${y} — kunni tanlang:`,
-    welcome:
-      "Assalomu alaykum! 👋\n\nMerko ishlatuvchi do'konlardan xarid qilib, bonuslaringizni oling! 🎁\n\nBir marta ro'yxatdan o'ting — keyin kassada QR kodingizni ko'rsatsangiz, bonuslar va cheklar shu yerga keladi.\n\n<b>1/4.</b> Telefon raqamingizni yuboring (tugma orqali yoki yozib):",
+    welcome: '📱 Telefon raqamingizni yuboring — pastdagi tugmani bosing yoki raqamni yozing:',
+    phoneOk: '✅ Raqam qabul qilindi.',
+    formMsg: "Endi ro'yxatdan o'tishni yakunlang — ism, jins va tug'ilgan sanani kiriting 👇",
+    formBtn: "📝 Ro'yxatdan o'tish",
     badPhone: "Raqam noto'g'ri ko'rinadi. Pastdagi tugmani bosing yoki raqamni shunday yozing: <b>90 123 45 67</b>",
     name: '<b>2/4.</b> Ismingizni yozing (familiya shart emas):',
     ownPhone: "Iltimos, aynan o'zingizning raqamingizni yuboring.",
@@ -60,8 +62,10 @@ const TX = {
     year: 'Выберите год:',
     month: (y: string) => `${y} — выберите месяц:`,
     day: (m: string, y: number) => `${m} ${y} — выберите день:`,
-    welcome:
-      'Здравствуйте! 👋\n\nПокупайте в магазинах, работающих на Merko, и получайте бонусы! 🎁\n\nЗарегистрируйтесь один раз — затем покажите QR-код на кассе, и бонусы и чеки будут приходить сюда.\n\n<b>1/4.</b> Отправьте номер телефона (кнопкой или текстом):',
+    welcome: '📱 Отправьте номер телефона — нажмите кнопку ниже или напишите номер:',
+    phoneOk: '✅ Номер принят.',
+    formMsg: 'Теперь завершите регистрацию — укажите имя, пол и дату рождения 👇',
+    formBtn: '📝 Регистрация',
     badPhone: 'Номер выглядит неверно. Нажмите кнопку ниже или напишите так: <b>90 123 45 67</b>',
     name: '<b>2/4.</b> Напишите ваше имя (фамилия не обязательна):',
     ownPhone: 'Пожалуйста, отправьте именно свой номер.',
@@ -301,9 +305,43 @@ export async function startCustomerFlow(chatId: number, startMsgId?: number | nu
 }
 
 async function acceptPhone(chatId: number, phone: string, username?: string | null) {
-  await saveProfile(chatId, { phone, step: 'name', username: username ?? null });
+  await saveProfile(chatId, { phone, step: 'form', username: username ?? null });
   const p = await getProfile(chatId);
-  await sendTelegramMessage(chatId, TX[L(p?.lang)].name, { replyMarkup: { remove_keyboard: true } });
+  const t = TX[L(p?.lang)];
+  await sendTelegramMessage(chatId, t.phoneOk, { replyMarkup: { remove_keyboard: true } });
+  await setMenuButton(chatId, t.menu, `${appUrl()}/c`);
+  await sendFormButton(chatId, p?.lang);
+}
+
+/** Ro'yxatdan o'tishning qolgan qismi (ism, jins, sana) — Mini App'da. */
+function sendFormButton(chatId: number, lang: string | null | undefined) {
+  const t = TX[L(lang)];
+  return sendTelegramMessage(chatId, t.formMsg, {
+    replyMarkup: { inline_keyboard: [[{ text: t.formBtn, style: 'primary', web_app: { url: `${appUrl()}/c` } }]] },
+  });
+}
+
+/** Mini App'dagi ro'yxatdan o'tish formasi yuborilganda. */
+export async function completeRegistrationFromApp(
+  chatId: number,
+  input: { name: string; gender: 'erkak' | 'ayol' | null; birth: string | null },
+  username?: string | null
+): Promise<{ ok: true } | { error: string }> {
+  const p = await getProfile(chatId);
+  if (!p?.phone) return { error: 'phone' };
+  if (p.step === 'done') return { ok: true };
+  const name = (input.name ?? '').replace(/\s+/g, ' ').trim();
+  if (name.length < 2 || name.length > 80 || /\d{3,}/.test(name)) return { error: 'name' };
+  let birth: string | null = null;
+  if (input.birth) {
+    const d = new Date(input.birth + 'T00:00:00Z');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.birth) || isNaN(+d) || d.getUTCFullYear() < 1920 || d >= new Date()) return { error: 'birth' };
+    birth = input.birth;
+  }
+  const gender = input.gender === 'ayol' || input.gender === 'erkak' ? input.gender : null;
+  await saveProfile(chatId, { full_name: name, gender });
+  await finishRegistration(chatId, { ...p, full_name: name, gender }, birth, username);
+  return { ok: true };
 }
 
 /** Kontakt tugmasi bosilganda. */
@@ -337,6 +375,10 @@ export async function handleCustomerText(chatId: number, text: string, username?
 
   if (p.step === 'lang') {
     await sendTelegramMessage(chatId, LANG_TEXT, { replyMarkup: LANG_KB });
+    return true;
+  }
+  if (p.step === 'form') {
+    await sendFormButton(chatId, p.lang);
     return true;
   }
 
@@ -462,6 +504,12 @@ export async function getProfileByQr(code: string) {
   if (!token) return null;
   const { data } = await createAdminClient().from('tg_profiles').select('*').eq('qr_token', token).eq('step', 'done').maybeSingle();
   return (data as TgProfile & { username: string | null }) ?? null;
+}
+
+/** Mini App uchun ro'yxatdan o'tish holati. */
+export async function getRegistrationState(chatId: number) {
+  const p = await getProfile(chatId);
+  return { step: p?.step ?? null, lang: L(p?.lang), phone: p?.phone ?? null };
 }
 
 export async function getMyQrDataUrl(chatId: number) {

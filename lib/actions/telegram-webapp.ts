@@ -2,7 +2,7 @@
 
 import { createAdminClient } from '@/lib/supabase/admin';
 import { verifyInitData } from '@/lib/telegram/webapp';
-import { getCustomerSummary, getMyQrDataUrl, getCustomerReceipt } from '@/lib/telegram/customers';
+import { getCustomerSummary, getMyQrDataUrl, getCustomerReceipt, getRegistrationState, completeRegistrationFromApp } from '@/lib/telegram/customers';
 
 /**
  * Telegram Mini App orqali xodimni parolsiz tizimga kiritish:
@@ -34,9 +34,25 @@ export async function tgStaffLoginAction(initData: string): Promise<{ tokenHash?
 export async function tgCustomerPortalAction(initData: string) {
   const tgUser = verifyInitData(initData);
   if (!tgUser)
-    return { error: "Telegram ma'lumoti tasdiqlanmadi", stores: [] as Awaited<ReturnType<typeof getCustomerSummary>>, name: '', qr: null as Awaited<ReturnType<typeof getMyQrDataUrl>> };
-  const [stores, qr] = await Promise.all([getCustomerSummary(tgUser.id), getMyQrDataUrl(tgUser.id)]);
-  return { stores, name: qr?.name || tgUser.first_name || '', qr };
+    return {
+      error: "Telegram ma'lumoti tasdiqlanmadi",
+      stores: [] as Awaited<ReturnType<typeof getCustomerSummary>>,
+      name: '',
+      qr: null as Awaited<ReturnType<typeof getMyQrDataUrl>>,
+      reg: null as Awaited<ReturnType<typeof getRegistrationState>> | null,
+    };
+  const [stores, qr, reg] = await Promise.all([getCustomerSummary(tgUser.id), getMyQrDataUrl(tgUser.id), getRegistrationState(tgUser.id)]);
+  return { stores, name: qr?.name || tgUser.first_name || '', qr, reg };
+}
+
+/** Mini App: ro'yxatdan o'tishni yakunlash (ism, jins, tug'ilgan sana). */
+export async function tgCompleteRegistrationAction(
+  initData: string,
+  input: { name: string; gender: 'erkak' | 'ayol' | null; birth: string | null }
+): Promise<{ ok: true } | { error: string }> {
+  const tgUser = verifyInitData(initData);
+  if (!tgUser) return { error: 'auth' };
+  return completeRegistrationFromApp(tgUser.id, input, (tgUser as any).username ?? null);
 }
 
 /** Mijoz kabineti: bitta xarid cheki. */
