@@ -196,7 +196,7 @@ class _PosScreenState extends State<PosScreen> {
                 _search(v);
                 if (_desktop) _qFocus.requestFocus();
               },
-              textInputAction: TextInputAction.search,
+              textInputAction: TextInputAction.done,
               decoration: InputDecoration(
                 hintText: 'Nomi, SKU yoki shtrix-kod',
                 prefixIcon: const Icon(Icons.search),

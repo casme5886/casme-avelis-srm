@@ -76,7 +76,7 @@ export function StoresTab({ initData }: { initData: () => string }) {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Do'kon yoki manzil"
-            enterKeyHint="search"
+            enterKeyHint="done"
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
             className="h-12 w-full rounded-2xl bg-surface pl-11 pr-4 text-[16px] text-ink outline-none placeholder:text-warm-gray"
           />
@@ -457,7 +457,7 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
             onChange={(e) => setQ(e.target.value)}
             placeholder={`${store?.name ?? "Do'kon"} mahsulotlari bo'yicha qidirish`}
             type="search"
-            enterKeyHint="search"
+            enterKeyHint="done"
             className="h-full min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-warm-gray/80"
           />
           {q && (

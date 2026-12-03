@@ -7,6 +7,7 @@ import { ScrollLockWatcher } from '@/components/ui/scroll-lock-watcher';
 import { ConfirmHost } from '@/components/ui/confirm-dialog';
 import { PwaRegister } from '@/components/pwa/pwa-register';
 import { Splash } from '@/components/brand/splash';
+import { KeyboardDone } from '@/components/layout/keyboard-done';
 
 // iOS uslubi: asosiy shrift — qurilmaning tizim shrifti (iPhone/Mac'da SF Pro).
 // Inter faqat SF yo'q qurilmalar (Windows/Android) uchun zaxira.
@@ -63,6 +64,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="font-sans antialiased">
         <Splash />
+        <KeyboardDone />
         <LanguageProvider>
           {children}
           <ConfirmHost />
