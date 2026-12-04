@@ -762,3 +762,38 @@ export async function linkNewCustomerToBot(tenantId: string, customerId: string,
   ).catch(() => null);
   return true;
 }
+
+/**
+ * Ommaviy import (Billz, Excel) dan keyin: botda ro'yxatdan o'tgan raqamlar shu do'kon mijozlariga
+ * bog'lanadi va har bir xaridorga bittadan xabar boradi. Bot profilidagi ism o'zgarmaydi.
+ */
+export async function linkImportedCustomersToBot(tenantId: string, list: { id: string; phone: string | null }[]) {
+  const items = list.filter((c) => c.phone && phoneTail(c.phone).length === 9);
+  if (!items.length) return 0;
+  const db = createAdminClient();
+  const { data: profs } = await db.from('tg_profiles').select('chat_id, phone, username, lang').eq('step', 'done').not('phone', 'is', null).limit(200000);
+  const byTail = new Map<string, { chat_id: number; username: string | null; lang: string | null }>();
+  for (const p of (profs ?? []) as any[]) byTail.set(phoneTail(p.phone), p);
+  const rows: { tenant_id: string; customer_id: string; chat_id: number; username: string | null }[] = [];
+  const notify = new Map<number, string | null>();
+  for (const c of items) {
+    const p = byTail.get(phoneTail(c.phone!));
+    if (!p) continue;
+    rows.push({ tenant_id: tenantId, customer_id: c.id, chat_id: p.chat_id, username: p.username ?? null });
+    notify.set(p.chat_id, p.lang);
+  }
+  if (!rows.length) return 0;
+  await db.from('customer_telegram').upsert(rows as any, { onConflict: 'customer_id,chat_id', ignoreDuplicates: true });
+  const { data: t } = await db.from('tenants').select('name').eq('id', tenantId).maybeSingle();
+  const shop = (t as any)?.name ?? "do'kon";
+  for (const [chatId, lang] of notify) {
+    await sendTelegramMessage(
+      chatId,
+      lang === 'ru'
+        ? `✅ Вы добавлены в клиенты магазина <b>${shop}</b>!\n\nТеперь бонусы и чеки этого магазина будут приходить в этот бот.`
+        : `✅ Siz <b>${shop}</b> mijozlari ro'yxatiga qo'shildingiz!\n\nEndi bu do'kondagi bonus va cheklaringiz shu botga keladi.`,
+    ).catch(() => null);
+    await new Promise((r) => setTimeout(r, 40));
+  }
+  return rows.length;
+}

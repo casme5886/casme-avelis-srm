@@ -1,5 +1,7 @@
 'use server';
 
+import { getCurrentUser } from '@/lib/auth/get-current-user';
+
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { requireRole } from '@/lib/auth/require-role';
@@ -318,6 +320,7 @@ export async function billzImportClientsPageAction(input: { token: string; page:
 
     const { data: ex } = await supabase.from('customers').select('billz_id').in('billz_id', clients.map((c) => c.id));
     const have = new Set((ex ?? []).map((r: any) => r.billz_id as string));
+    const created: { id: string; phone: string }[] = [];
 
     for (const c of clients as BillzClient[]) {
       if (have.has(c.id)) {
@@ -339,7 +342,7 @@ export async function billzImportClientsPageAction(input: { token: string; page:
       const g = String(c.gender ?? '').toLowerCase();
       const gender = g === '1' || g === 'male' ? 'erkak' : g === '2' || g === 'female' ? 'ayol' : null;
       const birth = /^\d{4}-\d{2}-\d{2}/.test(c.birth_date ?? '') && !String(c.birth_date).startsWith('0001') ? String(c.birth_date).slice(0, 10) : null;
-      const { error } = await supabase.from('customers').insert({
+      const { data: insRow, error } = await supabase.from('customers').insert({
         full_name: name,
         phone: phones[0],
         ...(phones.length > 1 ? { extra_phones: phones.slice(1, 6) } : {}),
@@ -347,11 +350,24 @@ export async function billzImportClientsPageAction(input: { token: string; page:
         ...(birth ? { birth_date: birth } : {}),
         source: 'offline',
         billz_id: c.id,
-      } as any);
+      } as any).select('id').single();
       if (error) res.errors.push(`${name}: ${error.message}`);
       else {
         have.add(c.id);
         res.created++;
+        if (insRow) created.push({ id: (insRow as any).id, phone: phones[0] });
+      }
+    }
+    // Botda ro'yxatdan o'tgan xaridorlar shu do'konga avtomatik bog'lanadi
+    if (created.length) {
+      try {
+        const u = await getCurrentUser();
+        if (u?.tenantId) {
+          const { linkImportedCustomersToBot } = await import('@/lib/telegram/customers');
+          await linkImportedCustomersToBot(u.tenantId, created);
+        }
+      } catch (e) {
+        console.error('[billz→bot link]', msg(e));
       }
     }
     revalidatePath('/customers');

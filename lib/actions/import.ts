@@ -168,6 +168,7 @@ export async function importCustomersAction(input: { rows: ImportCustomerRow[]; 
   const { data: ex } = await supabase.from('customers').select('phone').in('phone', phones).is('deleted_at', null);
   const existing = new Set((ex ?? []).map((c: any) => c.phone));
 
+  const createdRows: { id: string; phone: string }[] = [];
   for (let i = 0; i < input.rows.length; i++) {
     const rowNo = input.offset + i + 2;
     const parsed = customerRow.safeParse(input.rows[i]);
@@ -180,11 +181,25 @@ export async function importCustomersAction(input: { rows: ImportCustomerRow[]; 
       res.skipped++;
       continue;
     }
-    const { error } = await supabase.from('customers').insert({ full_name: r.name, phone: r.phone, address: r.address || null, source: 'offline' });
+    const { data: insRow, error } = await supabase.from('customers').insert({ full_name: r.name, phone: r.phone, address: r.address || null, source: 'offline' }).select('id').single();
     if (error) res.errors.push({ row: rowNo, message: error.message });
     else {
       existing.add(r.phone);
       res.created++;
+      if (insRow) createdRows.push({ id: (insRow as any).id, phone: r.phone });
+    }
+  }
+  // Botda ro'yxatdan o'tgan xaridorlar shu do'konga avtomatik bog'lanadi
+  if (createdRows.length) {
+    try {
+      const { getCurrentUser } = await import('@/lib/auth/get-current-user');
+      const u = await getCurrentUser();
+      if (u?.tenantId) {
+        const { linkImportedCustomersToBot } = await import('@/lib/telegram/customers');
+        await linkImportedCustomersToBot(u.tenantId, createdRows);
+      }
+    } catch (e) {
+      console.error('[excel→bot link]', e instanceof Error ? e.message : e);
     }
   }
   revalidatePath('/customers');
