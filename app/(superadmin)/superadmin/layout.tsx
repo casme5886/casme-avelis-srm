@@ -8,6 +8,7 @@ import { SuperNav } from '@/components/superadmin/super-nav';
 import { SuperTwoFactor } from '@/components/superadmin/two-factor';
 import { twoFactorState } from '@/lib/superadmin/guard';
 import { LinkTelegramButton } from '@/components/superadmin/link-telegram-button';
+import { getSuperBadgesAction } from '@/lib/actions/superadmin';
 
 export const metadata = { title: 'Merko · Admin panel' };
 
@@ -16,20 +17,22 @@ export default async function SuperadminLayout({ children }: { children: React.R
   // Begona odamga admin panel borligini ham bildirmaymiz — oddiy 404.
   if (!user?.isSuperadmin) notFound();
   const tfa = await twoFactorState(user);
+  const badges = tfa === 'need' ? { support: 0, leads: 0 } : await getSuperBadgesAction().catch(() => ({ support: 0, leads: 0 }));
 
   return (
     <ToastProvider>
       <div className="min-h-screen bg-porcelain">
-        <header className="sticky top-0 z-40 print:hidden border-b border-ink/[0.06] bg-surface/90 backdrop-blur">
-          <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 [&>a]:shrink-0">
+        {tfa !== 'need' && <div className="hidden lg:block"><SuperNav perms={user.superPerms} badges={badges} /></div>}
+        <header className="sticky top-0 z-30 border-b border-ink/[0.06] bg-surface/90 backdrop-blur print:hidden lg:hidden">
+          <div className="flex h-16 items-center justify-between gap-3 px-4">
             <Link href="/superadmin" className="flex items-center gap-2.5">
-              <MerkoLogo height={30} />
+              <MerkoLogo height={28} />
               <span className="rounded-full bg-rose/[0.12] px-2.5 py-1 text-[12px] font-semibold text-rose">Admin</span>
             </Link>
-            {tfa !== 'need' && <SuperNav perms={user.superPerms} />}
+            {tfa !== 'need' && <SuperNav perms={user.superPerms} badges={badges} />}
           </div>
         </header>
-        <main className="mx-auto max-w-6xl px-4 pb-16 pt-5">
+        <main className="lg:pl-[248px]"><div className="mx-auto max-w-6xl px-4 pb-16 pt-5 lg:px-8 lg:pt-7">
           {tfa === 'need' ? (
             <SuperTwoFactor />
           ) : (
@@ -43,7 +46,7 @@ export default async function SuperadminLayout({ children }: { children: React.R
               {children}
             </>
           )}
-        </main>
+        </div></main>
       </div>
       <Toaster />
     </ToastProvider>

@@ -67,6 +67,17 @@ export async function getSuperOverviewAction(): Promise<{
   };
 }
 
+/** Menyu belgilari: yangi murojaatlar va arizalar soni */
+export async function getSuperBadgesAction(): Promise<{ support: number; leads: number }> {
+  await requireSuper();
+  const db = createAdminClient();
+  const [t, l] = await Promise.all([
+    db.from('support_tickets').select('id', { count: 'exact', head: true }).or('status.eq.new,and(status.eq.open,last_from.eq.tenant)'),
+    db.from('leads').select('id', { count: 'exact', head: true }).eq('status', 'new'),
+  ]);
+  return { support: t.count ?? 0, leads: l.count ?? 0 };
+}
+
 const slugRe = /^[a-z0-9][a-z0-9-]{1,30}$/;
 const RESERVED = ['admin', 'www', 'api', 'app', 'merko', 'mail', 'support', 'help', 'static', 'system'];
 
