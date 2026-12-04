@@ -1575,4 +1575,11 @@ alter table public.integration_connect_codes enable row level security;
 grant select, insert, update, delete on public.integration_connect_codes to service_role;
 `,
   },
+  {
+    // Profil: foydalanuvchi rasmi (R2 manzili)
+    id: '2026-12-04-02-profile-avatar',
+    sql: String.raw`
+alter table public.profiles add column if not exists avatar_url text;
+`,
+  },
 ];
