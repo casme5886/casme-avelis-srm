@@ -78,7 +78,7 @@ export function ShoppersView({ initial, initialTenant = '' }: { initial: Data; i
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi icon={<Users size={20} />} label="Jami xaridorlar" value={formatNumber(s.people)} sub={`${formatNumber(s.customers)} ta yozuv · ${data.tenants.length} ta do‘kon`} />
         <Kpi icon={<Sparkles size={20} />} label="Yangi (7 kun)" value={formatNumber(s.new7)} />
-        <Kpi icon={<Bot size={20} />} label="Botga bog‘langan" value={formatNumber(s.linked)} sub={s.customers ? `${Math.round((s.linked / s.customers) * 100)}% xaridorlar` : undefined} />
+        <Kpi icon={<Bot size={20} />} label="Botga bog‘langan" value={formatNumber(s.linked)} sub={s.people ? `${Math.round((s.linked / s.people) * 100)}% xaridorlar` : undefined} />
         <Kpi icon={<UserRound size={20} />} label="Botda ro‘yxatdan o‘tgan" value={formatNumber(s.botUsers)} sub="telefon raqamini yuborganlar" />
       </div>
 
@@ -138,15 +138,18 @@ export function ShoppersView({ initial, initialTenant = '' }: { initial: Data; i
               <span className="min-w-0">
                 <span className="flex items-center gap-1.5">
                   <span className="truncate text-[15px] font-semibold text-ink">{c.full_name}</span>
-                  {c.stores > 1 && <span className="shrink-0 rounded-full bg-rose/[0.1] px-1.5 text-[11px] font-bold text-rose" title="Shu raqam boshqa do‘konlarda ham mijoz">{c.stores} do‘kon</span>}
                 </span>
                 <span className="block truncate text-[13px] text-warm-gray">
                   {c.phone || 'raqamsiz'}
-                  <span className="lg:hidden"> · {c.tenant_name}</span>
+                  <span className="lg:hidden"> · {c.stores_list.map((x) => x.name).join(', ')}</span>
                 </span>
               </span>
             </span>
-            <span className="hidden truncate text-[14px] text-ink/80 lg:block">{c.tenant_name}</span>
+            <span className="hidden min-w-0 flex-wrap gap-1 lg:flex">
+              {c.stores_list.map((x) => (
+                <span key={x.id} className="max-w-full truncate rounded-full bg-rose/[0.08] px-2.5 py-0.5 text-[13px] font-medium text-rose">{x.name}</span>
+              ))}
+            </span>
             <span className="text-right text-[14px] text-ink lg:block">
               <span className="lg:hidden">{formatNumber(c.spent)} so‘m · </span>
               {c.orders} ta
@@ -220,7 +223,10 @@ export function ShoppersView({ initial, initialTenant = '' }: { initial: Data; i
               <div className="divide-y divide-ink/[0.06] rounded-2xl bg-ink/[0.03]">
                 {detail.stores.map((s: any) => (
                   <Link key={s.id} href={`/superadmin/${s.tenant_id}`} className="flex items-center justify-between px-3 py-2.5 text-[14px]">
-                    <span className="font-medium text-ink">{s.tenant_name}</span>
+                    <span className="min-w-0">
+                      <span className="block font-medium text-ink">{s.tenant_name}</span>
+                      <span className="block text-[12px] text-warm-gray">do‘kondagi ismi: {s.full_name}</span>
+                    </span>
                     <span className="text-warm-gray">
                       bonus {formatNumber(Number(s.bonus_balance || 0))} · {d(s.created_at)}
                     </span>
