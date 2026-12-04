@@ -66,8 +66,8 @@ export function HelpView({
             <MessageSquare size={20} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[16px] font-semibold text-ink">Murojaat yozish</span>
-            <span className="block text-[13px] text-warm-gray">Savol yoki muammo — Merko jamoasi shu yerda javob beradi</span>
+            <span className="block text-[16px] font-semibold text-ink">Merko bilan chat</span>
+            <span className="block text-[13px] text-warm-gray">Savol yoki muammo bo‘lsa yozing — Merko jamoasi shu yerda javob beradi</span>
           </span>
           <ChevronRight size={20} className="text-rose" />
         </Link>

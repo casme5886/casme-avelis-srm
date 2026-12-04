@@ -1,9 +1,7 @@
 export const dynamic = 'force-dynamic';
 
-import { listMyTicketsAction } from '@/lib/actions/support';
-import { SupportView } from '@/components/support/support-view';
+import { TenantChat } from '@/components/support/tenant-chat';
 
-export default async function SupportPage() {
-  const tickets = await listMyTicketsAction().catch(() => []);
-  return <SupportView tickets={tickets} />;
+export default function SupportPage() {
+  return <TenantChat />;
 }

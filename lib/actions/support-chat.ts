@@ -1,0 +1,161 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { getCurrentUser } from '@/lib/auth/get-current-user';
+
+// =====================================================================
+// 💬 CHAT: biznes ↔ Merko. Har bir biznes bilan bitta suhbat — uning barcha
+// murojaatlari (support_tickets) xabarlari bitta oqimda ko'rsatiladi.
+// Yangi xabar ochiq murojaatga yoziladi, yo'q bo'lsa yangisi ochiladi.
+// =====================================================================
+
+export type ChatMsg = { id: string; ticket_id: string; from_merko: boolean; author_name: string | null; body: string; created_at: string; subject?: string };
+export type ChatThread = {
+  tenant_id: string;
+  tenant_name: string;
+  last_body: string;
+  last_at: string;
+  last_from_merko: boolean;
+  waiting: number; // javob kutayotgan biznes xabarlari
+  open: boolean;
+};
+
+const esc = (t: string) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+async function superUser() {
+  const { requireSuperAccess } = await import('@/lib/superadmin/guard');
+  return requireSuperAccess('support');
+}
+async function tenantUser() {
+  const u = await getCurrentUser();
+  if (!u?.tenantId) throw new Error("Ruxsat yo'q");
+  return u;
+}
+
+async function messagesOf(tenantId: string, limit = 300): Promise<ChatMsg[]> {
+  const db = createAdminClient();
+  const { data: ts } = await db.from('support_tickets').select('id, subject').eq('tenant_id', tenantId);
+  const tickets = (ts ?? []) as { id: string; subject: string }[];
+  if (!tickets.length) return [];
+  const { data: ms } = await db
+    .from('support_messages')
+    .select('id, ticket_id, from_merko, author_name, body, created_at')
+    .in('ticket_id', tickets.map((t) => t.id))
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  const subj = new Map(tickets.map((t) => [t.id, t.subject]));
+  return ((ms ?? []) as ChatMsg[]).reverse().map((m) => ({ ...m, subject: subj.get(m.ticket_id) }));
+}
+
+/** Ochiq murojaat (yo'q bo'lsa — yangisi) */
+async function openTicket(tenantId: string, authorId: string | null, authorName: string, subject: string): Promise<string> {
+  const db = createAdminClient();
+  const { data: t } = await db
+    .from('support_tickets')
+    .select('id')
+    .eq('tenant_id', tenantId)
+    .neq('status', 'resolved')
+    .order('updated_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (t) return (t as any).id;
+  const { data: n, error } = await db
+    .from('support_tickets')
+    .insert({ tenant_id: tenantId, created_by: authorId, author_name: authorName, subject, status: 'new', last_from: 'tenant' } as any)
+    .select('id')
+    .single();
+  if (error || !n) throw new Error(error?.message ?? 'Suhbat ochilmadi');
+  return (n as any).id;
+}
+
+// ---------- Merko (bosh admin) ----------
+export async function listChatThreadsAction(): Promise<ChatThread[]> {
+  await superUser();
+  const db = createAdminClient();
+  const { data: ts } = await db.from('support_tickets').select('id, tenant_id, status, last_from, updated_at').order('updated_at', { ascending: false }).limit(1000);
+  const tickets = (ts ?? []) as any[];
+  if (!tickets.length) return [];
+  const byTenant = new Map<string, any[]>();
+  for (const t of tickets) byTenant.set(t.tenant_id, [...(byTenant.get(t.tenant_id) ?? []), t]);
+  const tids = [...byTenant.keys()];
+  const [{ data: tn }, { data: ms }] = await Promise.all([
+    db.from('tenants').select('id, name').in('id', tids),
+    db.from('support_messages').select('ticket_id, from_merko, body, created_at').in('ticket_id', tickets.map((t) => t.id)).order('created_at', { ascending: false }).limit(3000),
+  ]);
+  const tOf = new Map(tickets.map((t) => [t.id, t.tenant_id]));
+  const msgs = new Map<string, any[]>();
+  for (const m of (ms ?? []) as any[]) {
+    const tid = tOf.get(m.ticket_id);
+    if (tid) msgs.set(tid, [...(msgs.get(tid) ?? []), m]);
+  }
+  const out: ChatThread[] = tids.map((tid) => {
+    const list = msgs.get(tid) ?? []; // yangidan eskiga
+    let waiting = 0;
+    for (const m of list) {
+      if (m.from_merko) break;
+      waiting++;
+    }
+    const last = list[0];
+    return {
+      tenant_id: tid,
+      tenant_name: ((tn ?? []) as any[]).find((x) => x.id === tid)?.name ?? '—',
+      last_body: last?.body ?? '',
+      last_at: last?.created_at ?? byTenant.get(tid)![0].updated_at,
+      last_from_merko: !!last?.from_merko,
+      waiting: byTenant.get(tid)!.some((t) => t.status !== 'resolved') ? waiting : 0,
+      open: byTenant.get(tid)!.some((t) => t.status !== 'resolved'),
+    };
+  });
+  return out.sort((a, b) => b.last_at.localeCompare(a.last_at));
+}
+
+export async function getChatAction(tenantId: string): Promise<{ tenant: { id: string; name: string; contact_phone: string | null; plan_name: string | null }; messages: ChatMsg[] }> {
+  await superUser();
+  const { data: t } = await createAdminClient().from('tenants').select('id, name, contact_phone, plan_name').eq('id', tenantId).maybeSingle();
+  if (!t) throw new Error('Biznes topilmadi');
+  return { tenant: t as any, messages: await messagesOf(tenantId) };
+}
+
+export async function sendMerkoChatAction(tenantId: string, body: string): Promise<{ error?: string }> {
+  const u = await superUser();
+  const text = String(body ?? '').trim().slice(0, 4000);
+  if (!text) return { error: "Xabar bo'sh" };
+  const db = createAdminClient();
+  const ticketId = await openTicket(tenantId, u.id, 'Merko', 'Merko jamoasi bilan suhbat');
+  await db.from('support_messages').insert({ ticket_id: ticketId, from_merko: true, author_name: 'Merko', body: text } as any);
+  await db.from('support_tickets').update({ status: 'open', last_from: 'merko', updated_at: new Date().toISOString() } as any).eq('id', ticketId);
+  const { notifyAdmins } = await import('@/lib/telegram/notify');
+  await notifyAdmins(`💬 <b>Merko</b>: ${esc(text.slice(0, 800))}\n\nJavob berish: Yordam → Merko bilan chat`, { tenantId, relatedType: 'support' } as any).catch(() => null);
+  revalidatePath('/superadmin/support');
+  return {};
+}
+
+export async function resolveChatAction(tenantId: string): Promise<{ error?: string }> {
+  await superUser();
+  const { error } = await createAdminClient().from('support_tickets').update({ status: 'resolved', updated_at: new Date().toISOString() } as any).eq('tenant_id', tenantId).neq('status', 'resolved');
+  if (error) return { error: error.message };
+  revalidatePath('/superadmin/support');
+  return {};
+}
+
+// ---------- Biznes tomoni ----------
+export async function getMyChatAction(): Promise<ChatMsg[]> {
+  const u = await tenantUser();
+  return messagesOf(u.tenantId!);
+}
+
+export async function sendMyChatAction(body: string): Promise<{ error?: string }> {
+  const u = await tenantUser();
+  const text = String(body ?? '').trim().slice(0, 4000);
+  if (!text) return { error: "Xabar bo'sh" };
+  const db = createAdminClient();
+  const ticketId = await openTicket(u.tenantId!, u.id, u.fullName, text.slice(0, 80));
+  await db.from('support_messages').insert({ ticket_id: ticketId, from_merko: false, author_name: u.fullName, body: text } as any);
+  await db.from('support_tickets').update({ status: 'open', last_from: 'tenant', updated_at: new Date().toISOString() } as any).eq('id', ticketId);
+  const { data: tn } = await db.from('tenants').select('name').eq('id', u.tenantId!).maybeSingle();
+  const { notifySuperadmins } = await import('@/lib/telegram/notify-super');
+  await notifySuperadmins(`💬 <b>${esc((tn as any)?.name ?? '')}</b> · ${esc(u.fullName)}\n${esc(text.slice(0, 800))}`);
+  revalidatePath('/help/support');
+  return {};
+}
