@@ -76,7 +76,7 @@ export function ShoppersView({ initial, initialTenant = '' }: { initial: Data; i
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi icon={<Users size={20} />} label="Jami xaridorlar" value={formatNumber(s.customers)} sub={`${data.tenants.length} ta do‘kon`} />
+        <Kpi icon={<Users size={20} />} label="Jami xaridorlar" value={formatNumber(s.people)} sub={`${formatNumber(s.customers)} ta yozuv · ${data.tenants.length} ta do‘kon`} />
         <Kpi icon={<Sparkles size={20} />} label="Yangi (7 kun)" value={formatNumber(s.new7)} />
         <Kpi icon={<Bot size={20} />} label="Botga bog‘langan" value={formatNumber(s.linked)} sub={s.customers ? `${Math.round((s.linked / s.customers) * 100)}% xaridorlar` : undefined} />
         <Kpi icon={<UserRound size={20} />} label="Botda ro‘yxatdan o‘tgan" value={formatNumber(s.botUsers)} sub="telefon raqamini yuborganlar" />
@@ -136,7 +136,10 @@ export function ShoppersView({ initial, initialTenant = '' }: { initial: Data; i
                 )}
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-[15px] font-semibold text-ink">{c.full_name}</span>
+                <span className="flex items-center gap-1.5">
+                  <span className="truncate text-[15px] font-semibold text-ink">{c.full_name}</span>
+                  {c.stores > 1 && <span className="shrink-0 rounded-full bg-rose/[0.1] px-1.5 text-[11px] font-bold text-rose" title="Shu raqam boshqa do‘konlarda ham mijoz">{c.stores} do‘kon</span>}
+                </span>
                 <span className="block truncate text-[13px] text-warm-gray">
                   {c.phone || 'raqamsiz'}
                   <span className="lg:hidden"> · {c.tenant_name}</span>

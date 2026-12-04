@@ -1014,12 +1014,13 @@ export type ShopperRow = {
   orders: number;
   spent: number;
   last_at: string | null;
+  stores: number; // shu raqam nechta do'konda mijoz
 };
 
 export async function listShoppersAction(input: { q?: string; tenantId?: string; bot?: 'all' | 'linked' | 'unlinked'; page?: number }): Promise<{
   rows: ShopperRow[];
   total: number;
-  stats: { customers: number; linked: number; botUsers: number; new7: number };
+  stats: { customers: number; people: number; linked: number; botUsers: number; new7: number };
   tenants: { id: string; name: string }[];
 }> {
   await requireSuper('customers');
@@ -1028,13 +1029,21 @@ export async function listShoppersAction(input: { q?: string; tenantId?: string;
   const PER = 50;
   const since7 = new Date(Date.now() - 7 * 86400000).toISOString();
 
-  const [{ data: tenants }, cAll, cNew, { data: linksAll }, botUsers] = await Promise.all([
+  const [{ data: tenants }, cAll, cNew, { data: linksAll }, botUsers, { data: allPhones }] = await Promise.all([
     db.from('tenants').select('id, name').neq('slug', SYSTEM_TENANT_SLUG).eq('is_demo', false).order('name'),
     db.from('customers').select('id', { count: 'exact', head: true }).is('deleted_at', null),
     db.from('customers').select('id', { count: 'exact', head: true }).is('deleted_at', null).gte('created_at', since7),
     db.from('customer_telegram').select('customer_id').limit(100000),
     db.from('tg_profiles').select('chat_id', { count: 'exact', head: true }).eq('step', 'done'),
+    db.from('customers').select('phone').is('deleted_at', null).not('phone', 'is', null).limit(200000),
   ]);
+  const tailOf = (p: string | null) => String(p ?? '').replace(/\D/g, '').slice(-9);
+  const perPhone = new Map<string, number>();
+  for (const r of (allPhones ?? []) as any[]) {
+    const t = tailOf(r.phone);
+    if (t.length >= 9) perPhone.set(t, (perPhone.get(t) ?? 0) + 1);
+  }
+  const noPhone = (cAll.count ?? 0) - ((allPhones ?? []) as any[]).length;
   const linkedIds = Array.from(new Set(((linksAll ?? []) as any[]).map((l) => l.customer_id)));
   const tName = new Map(((tenants ?? []) as any[]).map((t) => [t.id, t.name]));
 
@@ -1077,9 +1086,10 @@ export async function listShoppersAction(input: { q?: string; tenantId?: string;
       orders: agg.get(c.id)?.n ?? 0,
       spent: agg.get(c.id)?.s ?? 0,
       last_at: agg.get(c.id)?.last ?? null,
+      stores: perPhone.get(tailOf(c.phone)) ?? 1,
     })),
     total: count ?? 0,
-    stats: { customers: cAll.count ?? 0, linked: linkedIds.length, botUsers: botUsers.count ?? 0, new7: cNew.count ?? 0 },
+    stats: { customers: cAll.count ?? 0, people: perPhone.size + Math.max(0, noPhone), linked: linkedIds.length, botUsers: botUsers.count ?? 0, new7: cNew.count ?? 0 },
     tenants: ((tenants ?? []) as any[]).map((t) => ({ id: t.id, name: t.name })),
   };
 }
