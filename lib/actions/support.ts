@@ -153,6 +153,17 @@ export async function listAppErrorsAction() {
   }[];
 }
 
+/** Xatolarni tozalash (hammasi yoki tanlangan id'lar) */
+export async function clearAppErrorsAction(ids?: string[]): Promise<{ error?: string }> {
+  await requireSuper();
+  const db = createAdminClient();
+  const q = ids && ids.length ? db.from('app_errors').delete().in('id', ids.slice(0, 500)) : db.from('app_errors').delete().gte('created_at', '1970-01-01');
+  const { error } = await q;
+  if (error) return { error: error.message };
+  revalidatePath('/superadmin/support');
+  return {};
+}
+
 export async function listSuperAuditAction() {
   await requireSuper();
   const db = createAdminClient();

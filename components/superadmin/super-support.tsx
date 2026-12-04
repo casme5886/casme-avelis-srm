@@ -8,6 +8,7 @@ import { setTicketStatusAction, type Ticket } from '@/lib/actions/support';
 import { TicketThread } from '@/components/support/ticket-thread';
 import { TICKET_STATUS } from '@/components/support/support-view';
 import { SuperChat } from '@/components/superadmin/super-chat';
+import { ErrorList } from '@/components/superadmin/error-list';
 import type { ChatThread } from '@/lib/actions/support-chat';
 
 type Err = { id: string; tenant_name: string; path: string | null; message: string | null; digest: string | null; user_agent: string | null; created_at: string };
@@ -77,21 +78,7 @@ export function SuperSupport({
 
       {tab === 'tickets' && <SuperChat initial={chats} initialChat={initialChat} />}
 
-      {tab === 'errors' && (
-        <section className="overflow-hidden rounded-[24px] bg-surface">
-          {errors.length === 0 && <p className="px-5 py-8 text-center text-[14px] text-warm-gray">Xato yo&apos;q 🎉</p>}
-          {errors.map((e) => (
-            <div key={e.id} className="border-t border-ink/[0.06] px-5 py-3 first:border-t-0">
-              <p className="text-[14px] font-semibold text-danger">{e.message || "Noma'lum xato"}</p>
-              <p className="mt-0.5 text-[12px] text-warm-gray">
-                {when(e.created_at)} · {e.tenant_name || '—'} · <span className="font-data">{e.path}</span>
-                {e.digest ? ` · digest ${e.digest}` : ''}
-              </p>
-              {e.user_agent && <p className="truncate text-[11px] text-warm-gray/80">{e.user_agent}</p>}
-            </div>
-          ))}
-        </section>
-      )}
+      {tab === 'errors' && <ErrorList errors={errors} />}
 
       {tab === 'audit' && (
         <section className="overflow-hidden rounded-[24px] bg-surface">
