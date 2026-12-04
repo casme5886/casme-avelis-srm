@@ -43,6 +43,14 @@ export const viewport: Viewport = {
   ],
 };
 
+const ASSET_RECOVERY_SCRIPT = `(function(){
+  var K='merko:asset-reload';
+  function reload(){ try{ var t=+sessionStorage.getItem(K)||0; if(Date.now()-t<60000) return; sessionStorage.setItem(K, String(Date.now())); }catch(e){} location.reload(); }
+  window.addEventListener('error', function(e){ var el=e.target; if(el && (el.tagName==='LINK'||el.tagName==='SCRIPT')){ var u=el.href||el.src||''; if(u.indexOf('/_next/static/')>=0) reload(); } }, true);
+  window.addEventListener('unhandledrejection', function(e){ var m=String(e && e.reason && (e.reason.name||e.reason.message)||''); if(/ChunkLoadError|Loading chunk|Loading CSS chunk|Failed to fetch dynamically imported module/i.test(m)) reload(); });
+  window.addEventListener('load', function(){ setTimeout(function(){ try{ var v=getComputedStyle(document.documentElement).getPropertyValue('--rose'); if(!v || !v.trim()) reload(); }catch(e){} }, 300); });
+})();`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="uz" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
@@ -61,6 +69,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             __html: THEME_INIT_SCRIPT,
           }}
         />
+        {/*
+          🩹 Yangilanish (deploy) paytida sahifa eski/yangi versiya fayllarini aralash olsa,
+          dizayn (CSS) yuklanmay "oddiy matn" bo'lib qoladi. Shu holatda sahifa bir marta
+          o'zi qayta yuklanadi (60 soniyada ko'pi bilan 1 marta).
+        */}
+        <script dangerouslySetInnerHTML={{ __html: ASSET_RECOVERY_SCRIPT }} />
       </head>
       <body className="font-sans antialiased">
         <Splash />
