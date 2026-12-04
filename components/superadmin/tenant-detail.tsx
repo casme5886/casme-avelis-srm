@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { ExternalLink, Lock, Unlock, Plus, KeyRound, LogIn } from 'lucide-react';
+import Link from 'next/link';
+import { ExternalLink, Lock, Unlock, Plus, KeyRound, LogIn, MessageCircle, UserRound } from 'lucide-react';
 import { updateTenantAction, addTenantPaymentAction, resetTenantUserPasswordAction, enterTenantAsSuperadminAction, resetTenantDataAction } from '@/lib/actions/superadmin';
 import { Modal } from '@/components/ui/modal';
 import { PLANS, TRIAL_PLAN, TRIAL_MAX_STORES, TRIAL_DAYS, YEARLY_PAID_MONTHS, planModules, suggestedPrice } from '@/lib/tenant/plans';
@@ -170,6 +171,12 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
         >
           <LogIn size={17} /> SRM&apos;ga kirish
         </button>
+        <Link href={`/superadmin/support?chat=${t.id}`} className="flex h-11 items-center gap-2 rounded-full bg-ink/[0.06] px-4 text-[15px] font-semibold text-ink">
+          <MessageCircle size={17} /> Chat
+        </Link>
+        <Link href={`/superadmin/shoppers?tenant=${t.id}`} className="flex h-11 items-center gap-2 rounded-full bg-ink/[0.06] px-4 text-[15px] font-semibold text-ink">
+          <UserRound size={17} /> Xaridorlar
+        </Link>
         <button
           type="button"
           onClick={toggleBlock}

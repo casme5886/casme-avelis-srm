@@ -4,7 +4,7 @@ import { listChatThreadsAction } from '@/lib/actions/support-chat';
 
 export const dynamic = 'force-dynamic';
 
-export default async function SupportPage(props: { searchParams: Promise<{ tab?: string }> }) {
+export default async function SupportPage(props: { searchParams: Promise<{ tab?: string; chat?: string }> }) {
   const searchParams = await props.searchParams;
   const [tickets, chats, errors, audit] = await Promise.all([
     listAllTicketsAction().catch(() => []),
@@ -12,5 +12,5 @@ export default async function SupportPage(props: { searchParams: Promise<{ tab?:
     listAppErrorsAction().catch(() => []),
     listSuperAuditAction().catch(() => []),
   ]);
-  return <SuperSupport tickets={tickets} chats={chats} errors={errors} audit={audit} initialTab={(searchParams.tab as any) ?? 'tickets'} />;
+  return <SuperSupport tickets={tickets} chats={chats} errors={errors} audit={audit} initialTab={(searchParams.tab as any) ?? 'tickets'} initialChat={searchParams.chat ?? null} />;
 }

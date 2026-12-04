@@ -14,15 +14,25 @@ function when(d: string) {
 }
 
 /** Bosh admin: bizneslar bilan chatlar (messenjer ko'rinishi) */
-export function SuperChat({ initial }: { initial: ChatThread[] }) {
-  const [threads, setThreads] = useState(initial);
-  const [cur, setCur] = useState<string | null>(null);
+export function SuperChat({ initial, initialChat = null }: { initial: ChatThread[]; initialChat?: string | null }) {
+  const [threads, setThreads] = useState(() =>
+    initialChat && !initial.some((t) => t.tenant_id === initialChat)
+      ? [{ tenant_id: initialChat, tenant_name: 'Yangi suhbat', last_body: '', last_at: new Date().toISOString(), last_from_merko: true, waiting: 0, open: false }, ...initial]
+      : initial,
+  );
+  const [cur, setCur] = useState<string | null>(initialChat);
   const [q, setQ] = useState('');
   const [f, setF] = useState<'all' | 'waiting' | 'open'>('all');
   const [info, setInfo] = useState<{ name: string; contact_phone: string | null; plan_name: string | null } | null>(null);
   const [pending, start] = useTransition();
 
-  const reloadList = useCallback(() => listChatThreadsAction().then(setThreads).catch(() => null), []);
+  const reloadList = useCallback(
+    () =>
+      listChatThreadsAction()
+        .then((list) => setThreads((prev) => [...prev.filter((p) => p.tenant_name === 'Yangi suhbat' && !list.some((x) => x.tenant_id === p.tenant_id)), ...list]))
+        .catch(() => null),
+    [],
+  );
   useEffect(() => {
     const t = setInterval(() => {
       if (!document.hidden) void reloadList();
@@ -124,7 +134,7 @@ export function SuperChat({ initial }: { initial: ChatThread[] }) {
               </button>
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose text-[14px] font-semibold text-white">{thread.tenant_name.slice(0, 2).toUpperCase()}</span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[16px] font-semibold text-ink">{thread.tenant_name}</span>
+                <span className="block truncate text-[16px] font-semibold text-ink">{info?.name ?? thread.tenant_name}</span>
                 <span className="block truncate text-[12.5px] text-warm-gray">
                   {info?.plan_name ? `${info.plan_name} tarif` : ''}
                   {info?.contact_phone ? ` · ${info.contact_phone}` : ''}

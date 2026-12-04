@@ -22,12 +22,14 @@ export function SuperSupport({
   errors,
   audit,
   initialTab,
+  initialChat = null,
 }: {
   tickets: Ticket[];
   chats: ChatThread[];
   errors: Err[];
   audit: Audit[];
   initialTab: 'tickets' | 'errors' | 'audit';
+  initialChat?: string | null;
 }) {
   const router = useRouter();
   const [tab, setTab] = useState(initialTab);
@@ -73,7 +75,7 @@ export function SuperSupport({
         ))}
       </div>
 
-      {tab === 'tickets' && <SuperChat initial={chats} />}
+      {tab === 'tickets' && <SuperChat initial={chats} initialChat={initialChat} />}
 
       {tab === 'errors' && (
         <section className="overflow-hidden rounded-[24px] bg-surface">

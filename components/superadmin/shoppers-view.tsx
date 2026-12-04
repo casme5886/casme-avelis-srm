@@ -24,11 +24,11 @@ function Kpi({ icon, label, value, sub }: { icon: React.ReactNode; label: string
 }
 
 /** Bosh admin: barcha do'konlarning xaridorlari bitta ro'yxatda */
-export function ShoppersView({ initial }: { initial: Data }) {
+export function ShoppersView({ initial, initialTenant = '' }: { initial: Data; initialTenant?: string }) {
   const [data, setData] = useState(initial);
   const [rows, setRows] = useState<ShopperRow[]>(initial.rows);
   const [q, setQ] = useState('');
-  const [tenantId, setTenantId] = useState('');
+  const [tenantId, setTenantId] = useState(initialTenant);
   const [bot, setBot] = useState<'all' | 'linked' | 'unlinked'>('all');
   const [page, setPage] = useState(0);
   const [pending, start] = useTransition();
