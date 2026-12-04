@@ -10,6 +10,7 @@ import { useTranslation } from '@/lib/i18n/language-context';
 import type { TranslationKey } from '@/lib/i18n/translations';
 import {
   deleteMyAccountAction,
+  requestAccountDeletionAction,
   removeMyAvatarAction,
   updateMyNameAction,
   uploadMyAvatarAction,
@@ -215,7 +216,7 @@ export function ProfileBody({ profile }: { profile: MyProfile }) {
             <Trash2 size={18} /> Hisobni o‘chirish
           </span>
         </button>
-        {profile.isOwner ? <p className="mt-2 text-[12px] text-warm-gray">Bosh administrator hisobi biznes bilan bog‘langan — uni o‘chirish uchun qo‘llab-quvvatlash xizmatiga yozing.</p> : null}
+        {profile.isOwner ? <p className="mt-2 text-[12px] text-warm-gray">Bosh administrator hisobini o‘chirish so‘rovi Merko jamoasiga yuboriladi.</p> : null}
       </section>
 
       <Modal isOpen={modal === 'pin'} onClose={() => setModal(null)} title="Kassa PIN kodi" size="sm">
@@ -229,6 +230,7 @@ export function ProfileBody({ profile }: { profile: MyProfile }) {
 function DeleteModal({ open, onClose, isOwner }: { open: boolean; onClose: () => void; isOwner: boolean }) {
   const [txt, setTxt] = useState('');
   const [err, setErr] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
   const [pending, start] = useTransition();
   const submit = () =>
     start(async () => {
@@ -239,13 +241,42 @@ function DeleteModal({ open, onClose, isOwner }: { open: boolean; onClose: () =>
   return (
     <Modal isOpen={open} onClose={onClose} title="Hisobni o‘chirish" size="sm">
       {isOwner ? (
-        <div className="space-y-3 text-[15px] text-ink">
-          <p>Siz biznesning bosh administratorisiz. Bu hisob o‘chirilsa, biznes boshqaruvsiz qoladi.</p>
-          <p className="text-warm-gray">Biznesni yopish yoki egasini almashtirish uchun Merko qo‘llab-quvvatlash xizmatiga yozing.</p>
-          <button type="button" onClick={onClose} className="h-12 w-full rounded-2xl bg-ink/[0.06] font-semibold text-ink">
-            Tushunarli
-          </button>
-        </div>
+        sent ? (
+          <div className="space-y-3 text-[15px] text-ink">
+            <p>✅ So‘rovingiz Merko jamoasiga yuborildi. Tez orada siz bilan bog‘lanishadi.</p>
+            <button type="button" onClick={onClose} className="h-12 w-full rounded-2xl bg-ink/[0.06] font-semibold text-ink">
+              Yopish
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-3 text-[15px] text-ink">
+            <p>Siz biznesning bosh administratorisiz. Hisobingiz va biznes ma‘lumotlarini o‘chirish uchun so‘rov Merko jamoasiga yuboriladi.</p>
+            <label className="block rounded-2xl bg-ink/[0.04] px-5 py-3">
+              <span className="block text-[13px] text-warm-gray">Sabab (ixtiyoriy)</span>
+              <textarea value={txt} onChange={(e) => setTxt(e.target.value)} rows={3} className="w-full resize-none bg-transparent text-[16px] text-ink outline-none" />
+            </label>
+            {err ? <p className="text-sm text-danger">{err}</p> : null}
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={onClose} className="h-12 rounded-2xl bg-ink/[0.06] font-semibold text-ink">
+                Bekor qilish
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() =>
+                  start(async () => {
+                    const r = await requestAccountDeletionAction(txt);
+                    if (r.error) return setErr(r.error);
+                    setSent(true);
+                  })
+                }
+                className="h-12 rounded-2xl bg-danger font-semibold text-white disabled:opacity-50"
+              >
+                {pending ? '…' : 'So‘rov yuborish'}
+              </button>
+            </div>
+          </div>
+        )
       ) : (
         <div className="space-y-3">
           <p className="text-[15px] text-ink">Hisobingiz o‘chiriladi va bu telefon raqami bilan boshqa kira olmaysiz. Sotuvlar va boshqa yozuvlar biznesda saqlanib qoladi.</p>

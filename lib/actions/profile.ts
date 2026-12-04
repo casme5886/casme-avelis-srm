@@ -99,6 +99,39 @@ export async function removeMyAvatarAction(): Promise<Res> {
   return { ok: true };
 }
 
+const esc = (t: string) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Superadminga xabar: Telegram + qo'llab-quvvatlash murojaati (admin panelda ko'rinadi) */
+async function tellSuperadmins(user: { id: string; fullName: string; tenantId: string | null }, subject: string, body: string) {
+  const db = createAdminClient();
+  const { data: tn } = user.tenantId ? await db.from('tenants').select('name').eq('id', user.tenantId).maybeSingle() : { data: null };
+  const { data: pr } = await db.from('profiles').select('phone, role').eq('id', user.id).maybeSingle();
+  const biz = (tn as any)?.name ?? '—';
+  if (user.tenantId) {
+    const { data: t } = await db
+      .from('support_tickets')
+      .insert({ tenant_id: user.tenantId, created_by: user.id, author_name: user.fullName, subject, status: 'new', last_from: 'tenant' } as any)
+      .select('id')
+      .single();
+    if (t) await db.from('support_messages').insert({ ticket_id: (t as any).id, from_merko: false, author_name: user.fullName, body } as any);
+  }
+  const { notifySuperadmins } = await import('@/lib/telegram/notify-super');
+  await notifySuperadmins(`🗑 <b>${esc(subject)}</b>
+🏪 ${esc(biz)}
+👤 ${esc(user.fullName)} · ${esc((pr as any)?.role ?? '')}${(pr as any)?.phone ? ` · ${esc((pr as any).phone)}` : ''}
+
+${esc(body.slice(0, 600))}`);
+}
+
+/** Bosh administrator: hisob/biznesni o'chirish so'rovi superadminga yuboriladi */
+export async function requestAccountDeletionAction(reason: string): Promise<Res> {
+  const user = await me();
+  const r = String(reason ?? '').trim().slice(0, 1000);
+  await tellSuperadmins(user, "Hisobni o'chirish so'rovi", `Bosh administrator hisobini (biznesni) o'chirishni so'radi.
+Sabab: ${r || 'ko\'rsatilmagan'}`);
+  return { ok: true };
+}
+
 /** Hisobni o'chirish: xodim hisobi o'chiriladi (bloklanadi). Bosh administrator va superadmin o'chira olmaydi. */
 export async function deleteMyAccountAction(confirmText: string): Promise<Res> {
   const user = await me();
@@ -113,6 +146,7 @@ export async function deleteMyAccountAction(confirmText: string): Promise<Res> {
   const { error } = await db.from('profiles').update({ is_active: false }).eq('id', user.id);
   if (error) return { error: error.message };
   await db.auth.admin.updateUserById(user.id, { ban_duration: '876000h' }).catch(() => null);
+  await tellSuperadmins(user, "Xodim hisobini o'chirdi", "Xodim o'z hisobini profil sahifasidan o'chirdi (bloklandi). Kerak bo'lsa, Xodimlar bo'limidan qayta faollashtiriladi.").catch(() => null);
   const supabase = await createClient();
   await supabase.auth.signOut().catch(() => null);
   return { ok: true };
