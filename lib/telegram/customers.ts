@@ -326,6 +326,29 @@ export async function startCustomerFlow(chatId: number, startMsgId?: number | nu
 async function acceptPhone(chatId: number, phone: string, username?: string | null) {
   await saveProfile(chatId, { phone, step: 'form', username: username ?? null });
   const p = await getProfile(chatId);
+  // Raqam biror do'konda mijoz sifatida bor bo'lsa — forma so'ralmaydi:
+  // ism/jins/tug'ilgan sana do'kondagi ma'lumotdan olinadi va darhol ro'yxatdan o'tadi.
+  try {
+    const { data: known } = await createAdminClient()
+      .from('customers')
+      .select('full_name, gender, birth_date, created_at')
+      .like('phone', `%${phoneTail(phone)}`)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false })
+      .limit(5);
+    const rows = (known ?? []) as { full_name: string | null; gender: 'erkak' | 'ayol' | null; birth_date: string | null }[];
+    const name = rows.map((r) => (r.full_name ?? '').trim()).find((n) => n.length >= 2 && !/\d{3,}/.test(n));
+    if (p && rows.length && name) {
+      const gender = rows.find((r) => r.gender)?.gender ?? null;
+      const birth = rows.find((r) => r.birth_date)?.birth_date ?? null;
+      await saveProfile(chatId, { full_name: name, gender });
+      await sendT(chatId, TX[L(p.lang)].phoneOk, { replyMarkup: { remove_keyboard: true } });
+      await finishRegistration(chatId, { ...p, phone, full_name: name, gender }, birth, username);
+      return;
+    }
+  } catch (e) {
+    console.error('[bot auto-register]', e instanceof Error ? e.message : e);
+  }
   const t = TX[L(p?.lang)];
   await sendT(chatId, t.phoneOk, { replyMarkup: { remove_keyboard: true } });
   await setMenuButton(chatId, t.menu, `${appUrl()}/c`);
