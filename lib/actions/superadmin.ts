@@ -996,3 +996,112 @@ export async function resetTenantDataAction(tenantId: string, confirmSlug: strin
   revalidatePath(`/superadmin/${tenantId}`);
   return { staffRemoved: Array.isArray(data) ? data.length : 0 };
 }
+
+// =====================================================================
+// 🛍 XARIDORLAR: barcha bizneslarning mijozlari (bitta ro'yxatda)
+// =====================================================================
+export type ShopperRow = {
+  id: string;
+  full_name: string;
+  phone: string | null;
+  tenant_id: string;
+  tenant_name: string;
+  created_at: string;
+  bonus_balance: number;
+  total_debt: number;
+  gender: string | null;
+  bot: boolean;
+  orders: number;
+  spent: number;
+  last_at: string | null;
+};
+
+export async function listShoppersAction(input: { q?: string; tenantId?: string; bot?: 'all' | 'linked' | 'unlinked'; page?: number }): Promise<{
+  rows: ShopperRow[];
+  total: number;
+  stats: { customers: number; linked: number; botUsers: number; new7: number };
+  tenants: { id: string; name: string }[];
+}> {
+  await requireSuper('customers');
+  const db = createAdminClient();
+  const page = Math.max(0, Number(input.page ?? 0));
+  const PER = 50;
+  const since7 = new Date(Date.now() - 7 * 86400000).toISOString();
+
+  const [{ data: tenants }, cAll, cNew, { data: linksAll }, botUsers] = await Promise.all([
+    db.from('tenants').select('id, name').neq('slug', SYSTEM_TENANT_SLUG).eq('is_demo', false).order('name'),
+    db.from('customers').select('id', { count: 'exact', head: true }).is('deleted_at', null),
+    db.from('customers').select('id', { count: 'exact', head: true }).is('deleted_at', null).gte('created_at', since7),
+    db.from('customer_telegram').select('customer_id').limit(100000),
+    db.from('tg_profiles').select('chat_id', { count: 'exact', head: true }).eq('step', 'done'),
+  ]);
+  const linkedIds = Array.from(new Set(((linksAll ?? []) as any[]).map((l) => l.customer_id)));
+  const tName = new Map(((tenants ?? []) as any[]).map((t) => [t.id, t.name]));
+
+  let query = db
+    .from('customers')
+    .select('id, full_name, phone, tenant_id, created_at, bonus_balance, total_debt, gender', { count: 'exact' })
+    .is('deleted_at', null)
+    .order('created_at', { ascending: false });
+  const q = String(input.q ?? '').trim().replace(/[%,()]/g, ' ').slice(0, 60);
+  if (q) {
+    const digits = q.replace(/\D/g, '');
+    query = digits.length >= 4 ? query.or(`phone.like.%${digits.slice(-9)}%,full_name.ilike.%${q}%`) : query.ilike('full_name', `%${q}%`);
+  }
+  if (input.tenantId) query = query.eq('tenant_id', input.tenantId);
+  if (input.bot === 'linked') query = query.in('id', linkedIds.length ? linkedIds.slice(0, 5000) : ['00000000-0000-0000-0000-000000000000']);
+  if (input.bot === 'unlinked' && linkedIds.length) query = query.not('id', 'in', `(${linkedIds.slice(0, 2000).join(',')})`);
+  const { data, count } = await query.range(page * PER, page * PER + PER - 1);
+  const list = (data ?? []) as any[];
+
+  const ids = list.map((c) => c.id);
+  const { data: ords } = ids.length
+    ? await db.from('orders').select('customer_id, total_amount, created_at').in('customer_id', ids).eq('status', 'completed').limit(20000)
+    : { data: [] as any[] };
+  const agg = new Map<string, { n: number; s: number; last: string | null }>();
+  for (const o of (ords ?? []) as any[]) {
+    const a = agg.get(o.customer_id) ?? { n: 0, s: 0, last: null };
+    a.n++;
+    a.s += Number(o.total_amount || 0);
+    if (!a.last || o.created_at > a.last) a.last = o.created_at;
+    agg.set(o.customer_id, a);
+  }
+  const linked = new Set(linkedIds);
+  return {
+    rows: list.map((c) => ({
+      ...c,
+      bonus_balance: Number(c.bonus_balance || 0),
+      total_debt: Number(c.total_debt || 0),
+      tenant_name: tName.get(c.tenant_id) ?? '—',
+      bot: linked.has(c.id),
+      orders: agg.get(c.id)?.n ?? 0,
+      spent: agg.get(c.id)?.s ?? 0,
+      last_at: agg.get(c.id)?.last ?? null,
+    })),
+    total: count ?? 0,
+    stats: { customers: cAll.count ?? 0, linked: linkedIds.length, botUsers: botUsers.count ?? 0, new7: cNew.count ?? 0 },
+    tenants: ((tenants ?? []) as any[]).map((t) => ({ id: t.id, name: t.name })),
+  };
+}
+
+/** Bitta xaridor: ma'lumoti, bot profili, shu raqam boshqa qaysi do'konlarda mijoz, oxirgi xaridlar */
+export async function getShopperAction(id: string) {
+  await requireSuper('customers');
+  const db = createAdminClient();
+  const { data: c } = await db.from('customers').select('*').eq('id', id).maybeSingle();
+  if (!c) throw new Error('Topilmadi');
+  const tail = String((c as any).phone ?? '').replace(/\D/g, '').slice(-9);
+  const [{ data: same }, { data: tg }, { data: ords }, { data: tn }] = await Promise.all([
+    tail.length >= 7 ? db.from('customers').select('id, tenant_id, full_name, created_at, bonus_balance').like('phone', `%${tail}`).is('deleted_at', null) : Promise.resolve({ data: [] as any[] }),
+    tail.length >= 7 ? db.from('tg_profiles').select('chat_id, full_name, gender, birth_date, username, step, lang, created_at').like('phone', `%${tail}`).limit(1) : Promise.resolve({ data: [] as any[] }),
+    db.from('orders').select('order_number, total_amount, created_at, channel, tenant_id').eq('customer_id', id).eq('status', 'completed').order('created_at', { ascending: false }).limit(10),
+    db.from('tenants').select('id, name'),
+  ]);
+  const name = new Map(((tn ?? []) as any[]).map((t) => [t.id, t.name]));
+  return {
+    customer: { ...(c as any), tenant_name: name.get((c as any).tenant_id) ?? '—' },
+    stores: ((same ?? []) as any[]).map((s) => ({ ...s, tenant_name: name.get(s.tenant_id) ?? '—' })),
+    bot: ((tg ?? []) as any[])[0] ?? null,
+    orders: (ords ?? []) as any[],
+  };
+}

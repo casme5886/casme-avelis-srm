@@ -170,6 +170,16 @@ export async function createCustomerAction(input: z.input<typeof createCustomerS
     user_id: user.id,
   });
 
+  // Bot orqali ro'yxatdan o'tgan xaridor bo'lsa — avtomatik bog'lanadi
+  if (user.tenantId && data.phone) {
+    try {
+      const { linkNewCustomerToBot } = await import('@/lib/telegram/customers');
+      await linkNewCustomerToBot(user.tenantId, customer.id, data.phone);
+    } catch (e) {
+      console.error('[customer→bot link]', e instanceof Error ? e.message : e);
+    }
+  }
+
   revalidatePath('/customers');
   return { warning: null, existingCustomerId: null, customer };
 }

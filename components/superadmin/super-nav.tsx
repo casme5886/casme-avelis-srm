@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  Building2, PlayCircle, Inbox, Wallet, Activity, Megaphone, LogOut, CreditCard, LifeBuoy, Users, TrendingUp, ShieldCheck, Menu, X, ExternalLink,
+  Building2, PlayCircle, Inbox, Wallet, Activity, Megaphone, LogOut, CreditCard, LifeBuoy, Users, UserRound, TrendingUp, ShieldCheck, Menu, X, ExternalLink,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { MerkoLogo } from '@/components/brand/merko-logo';
@@ -24,7 +24,8 @@ const GROUPS: { title: string; links: L[] }[] = [
     links: [
       { href: '/superadmin/support', label: 'Yordam', icon: LifeBuoy, perm: 'support', badge: 'support' },
       { href: '/superadmin/leads', label: 'Arizalar', icon: Inbox, perm: 'marketing', badge: 'leads' },
-      { href: '/superadmin/customers', label: 'Bot mijozlari', icon: Users, perm: 'customers' },
+      { href: '/superadmin/shoppers', label: 'Xaridorlar', icon: UserRound, perm: 'customers' },
+      { href: '/superadmin/customers', label: 'Bot va katalog', icon: Users, perm: 'customers' },
       { href: '/superadmin/activity', label: 'Faollik', icon: Activity, perm: 'tenants' },
     ],
   },

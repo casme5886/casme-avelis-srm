@@ -713,3 +713,29 @@ export async function getCustomerReceipt(chatId: number, orderId: string) {
     payments: ((pays ?? []) as any[]).map((p) => ({ label: label(p.payment_type), amount: Number(p.amount) })),
   };
 }
+
+/**
+ * Do'kon yangi mijoz qo'shganda: shu raqam botda ro'yxatdan o'tgan bo'lsa —
+ * mijoz avtomatik botga bog'lanadi va xaridorga xabar boradi (bonus va cheklar endi botga keladi).
+ */
+export async function linkNewCustomerToBot(tenantId: string, customerId: string, phone: string | null | undefined) {
+  if (!phone) return false;
+  const tail = phoneTail(phone);
+  if (tail.length < 9) return false;
+  const db = createAdminClient();
+  const { data: prof } = await db.from('tg_profiles').select('chat_id, username, lang, step').like('phone', `%${tail}`).eq('step', 'done').limit(1).maybeSingle();
+  if (!prof) return false;
+  const p = prof as { chat_id: number; username: string | null; lang: string | null };
+  const { data: exists } = await db.from('customer_telegram').select('id').eq('customer_id', customerId).eq('chat_id', p.chat_id).maybeSingle();
+  if (exists) return true;
+  await db.from('customer_telegram').insert({ tenant_id: tenantId, customer_id: customerId, chat_id: p.chat_id, username: p.username ?? null } as any);
+  const { data: t } = await db.from('tenants').select('name').eq('id', tenantId).maybeSingle();
+  const shop = (t as any)?.name ?? "do'kon";
+  await sendTelegramMessage(
+    p.chat_id,
+    p.lang === 'ru'
+      ? `✅ Вы добавлены в клиенты магазина <b>${shop}</b>!\n\nТеперь бонусы и чеки этого магазина будут приходить в этот бот.`
+      : `✅ Siz <b>${shop}</b> mijozlari ro'yxatiga qo'shildingiz!\n\nEndi bu do'kondagi bonus va cheklaringiz shu botga keladi.`,
+  ).catch(() => null);
+  return true;
+}
