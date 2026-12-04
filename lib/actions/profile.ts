@@ -110,7 +110,7 @@ async function tellSuperadmins(user: { id: string; fullName: string; tenantId: s
   if (user.tenantId) {
     const { data: t } = await db
       .from('support_tickets')
-      .insert({ tenant_id: user.tenantId, created_by: user.id, author_name: user.fullName, subject, status: 'new', last_from: 'tenant' } as any)
+      .insert({ tenant_id: user.tenantId, created_by: user.id, author_name: user.fullName, subject: `🗑 ${subject}`, status: 'new', last_from: 'tenant' } as any)
       .select('id')
       .single();
     if (t) await db.from('support_messages').insert({ ticket_id: (t as any).id, from_merko: false, author_name: user.fullName, body } as any);
