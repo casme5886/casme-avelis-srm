@@ -432,6 +432,9 @@ export async function listAnnouncementsAction() {
     ends_at: string | null;
     is_active: boolean;
     created_at: string;
+    kind?: string | null;
+    starts_at?: string | null;
+    until_at?: string | null;
   }[];
 }
 
@@ -444,8 +447,35 @@ export async function saveAnnouncementAction(input: {
   linkText?: string;
   endsAt?: string;
   isActive: boolean;
+  /** Texnik ishlar: boshlanish va tugash vaqti (ISO) */
+  kind?: 'general' | 'maintenance';
+  startsAt?: string;
+  untilAt?: string;
 }): Promise<{ error?: string }> {
   await requireSuper('marketing');
+  if (input.kind === 'maintenance') {
+    const a = new Date(input.startsAt || ''), b = new Date(input.untilAt || '');
+    if (isNaN(+a) || isNaN(+b)) return { error: 'Boshlanish va tugash vaqtini tanlang' };
+    if (+b <= +a) return { error: 'Tugash vaqti boshlanishdan keyin bo\'lsin' };
+    if (+b < Date.now()) return { error: 'Tugash vaqti o\'tib ketgan' };
+    const row = {
+      kind: 'maintenance',
+      title: (input.title || '').trim().slice(0, 120) || 'Texnik ishlar',
+      body: input.body?.trim().slice(0, 600) || null,
+      level: 'warning',
+      link_url: null,
+      link_text: null,
+      starts_at: a.toISOString(),
+      until_at: b.toISOString(),
+      ends_at: new Date(+b + 5 * 3600e3).toISOString().slice(0, 10),
+      is_active: input.isActive,
+    };
+    const db = createAdminClient();
+    const { error } = input.id ? await db.from('announcements').update(row).eq('id', input.id) : await db.from('announcements').insert(row);
+    if (error) return { error: error.message };
+    revalidatePath('/superadmin/announcements');
+    return {};
+  }
   const title = input.title.trim();
   if (title.length < 3) return { error: 'Sarlavha yozing' };
   if (input.linkUrl && !/^https?:\/\//.test(input.linkUrl)) return { error: 'Havola https:// bilan boshlansin' };

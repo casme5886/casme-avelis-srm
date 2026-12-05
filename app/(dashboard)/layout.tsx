@@ -60,11 +60,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
     const today = new Date().toISOString().slice(0, 10);
     const { data } = await createAdminClient()
       .from('announcements')
-      .select('id, title, body, level, link_url, link_text, ends_at')
+      .select('id, title, body, level, link_url, link_text, ends_at, kind, starts_at, until_at')
       .eq('is_active', true)
       .order('created_at', { ascending: false })
       .limit(5);
-    announcements = ((data ?? []) as any[]).filter((a) => !a.ends_at || a.ends_at >= today);
+    announcements = ((data ?? []) as any[]).filter((a) =>
+      a.kind === 'maintenance' ? !!a.until_at && new Date(a.until_at).getTime() > Date.now() : !a.ends_at || a.ends_at >= today
+    );
   } catch {
     /* e'lonlar ixtiyoriy */
   }

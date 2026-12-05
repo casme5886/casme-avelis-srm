@@ -1582,4 +1582,13 @@ grant select, insert, update, delete on public.integration_connect_codes to serv
 alter table public.profiles add column if not exists avatar_url text;
 `,
   },
+  {
+    // E'lonlar: texnik ishlar ogohlantirishi (aniq sana-vaqt oralig'i)
+    id: '2026-12-05-01-announcement-maintenance',
+    sql: String.raw`
+alter table public.announcements add column if not exists kind text not null default 'general';
+alter table public.announcements add column if not exists starts_at timestamptz;
+alter table public.announcements add column if not exists until_at timestamptz;
+`,
+  },
 ];
