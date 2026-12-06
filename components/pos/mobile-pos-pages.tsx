@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronDown, Search, Plus, Check, CalendarDays, Tag, X } f
 import { getCountries, getCountryCallingCode, AsYouType, type CountryCode } from 'libphonenumber-js/min';
 import { listCustomersAction, createCustomerAction } from '@/lib/actions/customers';
 import { CustomerQrScan, QrIcon } from '@/components/customers/customer-qr-scan';
+import { useVisualViewport } from '@/lib/hooks/use-visual-viewport';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { matchesQuery } from '@/lib/search';
 
@@ -546,8 +547,9 @@ export function NotePage({ initial, onBack, onApply }: { initial: string; onBack
 export function PromoSheet({ initial, onClose, onApply }: { initial: string; onClose: () => void; onApply: (v: string) => void }) {
   const { t } = useTranslation();
   const [v, setV] = useState(initial);
+  const vv = useVisualViewport();
   return (
-    <div className="fixed inset-0 z-[55] flex flex-col justify-end">
+    <div className="fixed inset-0 z-[55] flex flex-col justify-end" style={vv ? { top: vv.top, height: vv.height, bottom: 'auto' } : undefined}>
       <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={onClose} aria-hidden="true" />
       <div
         className="relative rounded-t-[32px] bg-surface px-5 pt-7 animate-slide-up"
@@ -612,8 +614,9 @@ export function PayAmountSheet({
   const over = !allowOver && value > remaining + 0.01;
   const chips = remaining > 0 ? [remaining / 4, remaining / 2, remaining].map((v) => Math.round(v)) : [];
 
+  const vv = useVisualViewport();
   return (
-    <div className="fixed inset-0 z-[55] flex flex-col justify-end">
+    <div className="fixed inset-0 z-[55] flex flex-col justify-end" style={vv ? { top: vv.top, height: vv.height, bottom: 'auto' } : undefined}>
       <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={onClose} aria-hidden="true" />
       <div
         className="relative rounded-t-[32px] bg-surface px-5 pt-7 animate-slide-up"
@@ -683,8 +686,9 @@ export function FreePriceSheet({
   const { t } = useTranslation();
   const [raw, setRaw] = useState(suggested > 0 ? String(Math.round(suggested)) : '');
   const value = Number(raw) || 0;
+  const vv = useVisualViewport();
   return (
-    <div className="fixed inset-0 z-[60] flex flex-col justify-end sm:items-center sm:justify-center">
+    <div className="fixed inset-0 z-[60] flex flex-col justify-end sm:items-center sm:justify-center" style={vv ? { top: vv.top, height: vv.height, bottom: 'auto' } : undefined}>
       <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={onClose} aria-hidden="true" />
       <div
         className="relative w-full rounded-t-[32px] bg-surface px-5 pt-7 animate-slide-up sm:max-w-md sm:rounded-[28px] sm:pb-6"

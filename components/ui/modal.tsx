@@ -4,6 +4,7 @@ import { useTranslation } from '@/lib/i18n/language-context';
 import { useRef, useEffect } from 'react';
 import { useFocusTrap } from '@/lib/hooks/use-focus-trap';
 import { useSwipeToClose } from '@/lib/hooks/use-swipe-to-close';
+import { useVisualViewport } from '@/lib/hooks/use-visual-viewport';
 import { cn } from '@/lib/utils';
 
 export function Modal({
@@ -25,6 +26,7 @@ export function Modal({
 
   useFocusTrap(panelRef, isOpen, onClose);
   const swipe = useSwipeToClose(panelRef, onClose, panelRef);
+  const vv = useVisualViewport(isOpen);
 
   useEffect(() => {
     if (isOpen) {
@@ -45,7 +47,11 @@ export function Modal({
   const sizeClass = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl' }[size];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
+      // Klaviatura ochiq bo'lsa — varaq klaviatura ustida turadi
+      style={vv ? { top: vv.top, height: vv.height, bottom: 'auto' } : undefined}
+    >
       <div
         className="absolute inset-0 bg-black/40 animate-fade-in"
         onClick={onClose}
@@ -63,7 +69,7 @@ export function Modal({
           'relative max-h-[92vh] w-full overflow-y-auto rounded-t-[22px] bg-surface px-5 pb-6 pt-2 shadow-xl animate-slide-up sm:rounded-[22px] sm:p-6 sm:animate-scale-in',
           sizeClass
         )}
-        style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
+        style={{ paddingBottom: vv ? '1rem' : 'max(1.5rem, env(safe-area-inset-bottom))', maxHeight: vv ? vv.height - 8 : undefined }}
       >
         <div className="mx-auto mb-3 h-[5px] w-9 rounded-full bg-ink/20 sm:hidden" aria-hidden="true" />
         {title && (

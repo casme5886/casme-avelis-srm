@@ -31,6 +31,7 @@ import { Modal } from '@/components/ui/modal';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { formatNumber } from '@/lib/utils/format';
+import { useVisualViewport } from '@/lib/hooks/use-visual-viewport';
 import { matchesTokens, searchTokens } from '@/lib/search';
 
 // ---------------------------------------------------------------------
@@ -1206,15 +1207,16 @@ function LineDiscountSheet({ line, onClose, onApply }: { line: MobileCartLine; o
   const n = Number(value);
   const ok = value !== '' && Number.isFinite(n) && n >= 0 && (mode === 'amount' || n <= 100);
   const preview = ok ? (mode === 'percent' ? base * (1 - n / 100) : n) : null;
+  const vv = useVisualViewport();
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center" style={vv ? { top: vv.top, height: vv.height, bottom: 'auto' } : undefined}>
       <button type="button" aria-label={t('cancel')} className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={t('pos_line_disc_title')}
-        className="relative w-full max-w-lg rounded-t-[32px] bg-surface px-5 pt-7"
-        style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)' }}
+        className="relative max-h-full w-full max-w-lg overflow-y-auto rounded-t-[32px] bg-surface px-5 pt-7"
+        style={{ paddingBottom: vv ? 16 : 'max(env(safe-area-inset-bottom), 20px)' }}
       >
         <h3 className="text-center text-[24px] font-bold text-ink">{t('pos_line_disc_title')}</h3>
         <p className="mt-1 text-center text-[16px] text-warm-gray">{t('pos_line_disc_sub')}</p>
