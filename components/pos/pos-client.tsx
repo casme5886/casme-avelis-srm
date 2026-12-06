@@ -156,6 +156,44 @@ export function PosClient({
     { id: string; cart: CartLine[]; customer: SelectedCustomer | null; discountValue: string }[]
   >([]);
 
+  // ✅ Savat boshqa bo'limga o'tib qaytganda yo'qolmasin — shu qurilmada (kassa bo'yicha) saqlanadi.
+  const draftKey = `merko:pos:draft:${tillId}`;
+  const draftLoaded = useRef(false);
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (d && Date.now() - (d.at ?? 0) < 3 * 86400e3) {
+          if (Array.isArray(d.cart)) setCart(d.cart);
+          if (d.customer) setCustomer(d.customer);
+          if (d.discountMode === 'percent' || d.discountMode === 'amount') setDiscountMode(d.discountMode);
+          if (typeof d.discountValue === 'string') setDiscountValue(d.discountValue);
+          if (typeof d.amountBase === 'number') setAmountBase(d.amountBase);
+          if (Array.isArray(d.held)) setHeldSales(d.held);
+          if (typeof d.wholesale === 'boolean') setIsWholesaleMode(d.wholesale);
+        }
+      }
+    } catch {
+      /* saqlanmagan bo'lsa — bo'sh savat */
+    }
+    draftLoaded.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- faqat birinchi ochilishda
+  }, []);
+  useEffect(() => {
+    if (!draftLoaded.current) return;
+    try {
+      if (cart.length === 0 && heldSales.length === 0 && !customer) localStorage.removeItem(draftKey);
+      else
+        localStorage.setItem(
+          draftKey,
+          JSON.stringify({ at: Date.now(), cart, customer, discountMode, discountValue, amountBase, held: heldSales, wholesale: isWholesaleMode })
+        );
+    } catch {
+      /* xotira to'la yoki ruxsat yo'q — jim */
+    }
+  }, [draftKey, cart, customer, discountMode, discountValue, amountBase, heldSales, isWholesaleMode]);
+
   // ✅ Naqd to'lovda qaytim kalkulyatori
   const [tenderedAmount, setTenderedAmount] = useState('');
   const [allowDebt, setAllowDebt] = useState(false);

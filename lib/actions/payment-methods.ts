@@ -123,3 +123,17 @@ export async function deletePaymentMethodAction(id: string) {
   revalidatePath('/settings');
   revalidatePath('/pos');
 }
+
+/** Tartibni saqlash: ids — kassada ko'rinadigan ketma-ketlik */
+export async function reorderPaymentMethodsAction(ids: string[]) {
+  await requireRole(['admin']);
+  const parsed = z.array(z.string().uuid()).max(50).safeParse(ids);
+  if (!parsed.success) throw formatZodError(parsed.error);
+  const supabase = await createClient();
+  for (let i = 0; i < parsed.data.length; i++) {
+    const { error } = await supabase.from('payment_methods').update({ sort_order: i + 1 }).eq('id', parsed.data[i]);
+    if (error) throw new Error(error.message);
+  }
+  revalidatePath('/settings');
+  revalidatePath('/pos');
+}
