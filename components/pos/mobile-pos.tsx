@@ -61,6 +61,8 @@ export type MobileCartLine = {
   imageUrl?: string | null;
   barcode?: string | null;
   sku?: string;
+  /** Asl (chegirmasiz) narx — qo'lda chegirma foizi shundan hisoblanadi */
+  basePrice?: number;
 };
 
 type PaymentMethod = { id: string; code: string; display_name: string };
@@ -169,6 +171,7 @@ export function MobilePos({
   onSearch,
   onAdd,
   onQty,
+  onLinePrice,
   onClearCart,
   onOpenScanner,
   paymentMethods,
@@ -203,6 +206,7 @@ export function MobilePos({
   onSearch: (v: string) => void;
   onAdd: (p: Product) => void;
   onQty: (productId: string, qty: number) => void;
+  onLinePrice: (productId: string, price: number) => void;
   onClearCart: () => void;
   onOpenScanner: () => void;
   paymentMethods: PaymentMethod[];
@@ -233,6 +237,7 @@ export function MobilePos({
   const { t } = useTranslation();
   const { canWholesale } = usePerms();
   const [screen, setScreen] = useState<'cart' | 'checkout'>('cart');
+  const [lineEdit, setLineEdit] = useState<MobileCartLine | null>(null);
   const [tab, setTab] = useState<'details' | 'payment'>('details');
   const [sheet, setSheet] = useState<null | 'more' | 'held' | 'bonus' | 'close'>(null);
   const [page, setPage] = useState<null | 'customer' | 'seller' | 'discount' | 'promo' | 'note'>(null);
@@ -462,13 +467,18 @@ export function MobilePos({
             <SwipeRow key={l.productId} onDelete={() => onQty(l.productId, 0)} deleteLabel={t('pm_delete')}>
               <div className="flex items-center gap-3 px-4 py-4">
                 <Thumb url={l.imageUrl} alt={l.name} size={72} />
-                <div className="min-w-0 flex-1">
+                <button type="button" onClick={() => setLineEdit(l)} className="min-w-0 flex-1 text-left">
                   <p className="line-clamp-2 text-[17px] font-semibold leading-snug text-ink">{l.name}</p>
-                  <Money value={l.price} className="mt-0.5 block text-[16px] font-medium text-rose" />
+                  <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+                    <Money value={l.price} className="text-[16px] font-medium text-rose" />
+                    {l.basePrice != null && l.basePrice > 0 && Math.abs(l.basePrice - l.price) > 0.009 && (
+                      <Money value={l.basePrice} className="text-[13px] text-warm-gray line-through" />
+                    )}
+                  </span>
                   <p className="truncate text-[14px] text-warm-gray">
                     {[l.barcode, l.sku].filter(Boolean).join(' / ')}
                   </p>
-                </div>
+                </button>
                 <div className="flex h-14 shrink-0 items-center rounded-2xl bg-ink/[0.06]">
                   <button
                     type="button"
@@ -945,6 +955,17 @@ export function MobilePos({
           }}
         />
       )}
+      {lineEdit && (
+        <LineDiscountSheet
+          line={lineEdit}
+          onClose={() => setLineEdit(null)}
+          onApply={(price) => {
+            onLinePrice(lineEdit.productId, price);
+            setLineEdit(null);
+          }}
+        />
+      )}
+
       {page === 'discount' && (
         <DiscountPage
           initialMode={discountMode}
@@ -1169,6 +1190,97 @@ function VariantPickerSheet({
             className="h-[58px] rounded-full bg-rose text-[17px] font-semibold text-white disabled:opacity-40"
           >
             {chosen ? `${formatNumber(price(chosen))} UZS` : 'Tanlang'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Savatdagi mahsulotga qo'lda chegirma (Billz uslubida): % — asl narxdan minus; UZS — yozilgan summa yangi narx */
+function LineDiscountSheet({ line, onClose, onApply }: { line: MobileCartLine; onClose: () => void; onApply: (price: number) => void }) {
+  const { t } = useTranslation();
+  const base = line.basePrice && line.basePrice > 0 ? line.basePrice : line.price;
+  const [mode, setMode] = useState<'percent' | 'amount'>('percent');
+  const [value, setValue] = useState('');
+  const n = Number(value);
+  const ok = value !== '' && Number.isFinite(n) && n >= 0 && (mode === 'amount' || n <= 100);
+  const preview = ok ? (mode === 'percent' ? base * (1 - n / 100) : n) : null;
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center">
+      <button type="button" aria-label={t('cancel')} className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('pos_line_disc_title')}
+        className="relative w-full max-w-lg rounded-t-[32px] bg-surface px-5 pt-7"
+        style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 20px)' }}
+      >
+        <h3 className="text-center text-[24px] font-bold text-ink">{t('pos_line_disc_title')}</h3>
+        <p className="mt-1 text-center text-[16px] text-warm-gray">{t('pos_line_disc_sub')}</p>
+        <p className="mt-1 line-clamp-1 text-center text-[14px] text-warm-gray">
+          {line.name} · {formatNumber(base)} UZS
+        </p>
+        <div className="mt-5 flex gap-2.5">
+          <input
+            autoFocus
+            inputMode="decimal"
+            value={value}
+            onChange={(e) => setValue(e.target.value.replace(',', '.').replace(/[^\d.]/g, ''))}
+            placeholder={mode === 'percent' ? t('pos_line_disc_pct') : t('pos_line_disc_amt')}
+            className="h-14 min-w-0 flex-1 rounded-2xl border-2 border-ink/10 bg-ink/[0.04] px-4 text-[18px] font-data outline-none focus:border-rose"
+          />
+          <div className="grid w-[132px] shrink-0 grid-cols-2 rounded-2xl bg-ink/[0.06] p-1">
+            {(['percent', 'amount'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => {
+                  setMode(m);
+                  setValue('');
+                }}
+                className={`rounded-xl text-[15px] font-semibold ${mode === m ? 'bg-surface text-ink shadow-[0_2px_8px_rgba(0,0,0,0.08)]' : 'text-ink/60'}`}
+              >
+                {m === 'percent' ? '%' : 'UZS'}
+              </button>
+            ))}
+          </div>
+        </div>
+        {mode === 'percent' && (
+          <div className="mt-3 grid grid-cols-4 gap-2">
+            {[15, 30, 50, 75].map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setValue(String(p))}
+                className={`h-10 rounded-full border text-[15px] font-semibold ${value === String(p) ? 'border-rose bg-rose text-white' : 'border-ink/10 bg-ink/[0.04] text-rose'}`}
+              >
+                {p}%
+              </button>
+            ))}
+          </div>
+        )}
+        {preview != null && (
+          <p className="mt-3 text-center text-[15px] text-ink">
+            → <span className="font-data font-semibold text-rose">{formatNumber(Math.round(preview))} UZS</span>
+          </p>
+        )}
+        {Math.abs(base - line.price) > 0.009 && (
+          <button type="button" onClick={() => onApply(base)} className="mt-3 w-full text-center text-[14px] font-medium text-rose">
+            {t('pos_line_disc_reset')}
+          </button>
+        )}
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <button type="button" onClick={onClose} className="h-14 rounded-2xl bg-ink/[0.06] text-[17px] font-semibold text-ink/80">
+            {t('cancel')}
+          </button>
+          <button
+            type="button"
+            disabled={!ok}
+            onClick={() => preview != null && onApply(Math.round(preview))}
+            className="h-14 rounded-2xl bg-rose text-[17px] font-semibold text-white disabled:opacity-40"
+          >
+            {t('save')}
           </button>
         </div>
       </div>

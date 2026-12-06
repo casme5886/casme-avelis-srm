@@ -479,7 +479,7 @@ export function DiscountPage({
             inputMode="decimal"
             value={value}
             onChange={(e) => setValue(e.target.value.replace(',', '.').replace(/[^\d.]/g, ''))}
-            placeholder={t('pm_enter_discount')}
+            placeholder={mode === 'amount' ? t('pos_pay_amount_ph') : t('pm_enter_discount')}
             className={`${field} min-w-0 flex-1`}
           />
           <div className="grid w-[132px] shrink-0 grid-cols-2 rounded-2xl bg-ink/[0.06] p-1">

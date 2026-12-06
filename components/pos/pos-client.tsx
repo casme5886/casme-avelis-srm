@@ -119,6 +119,9 @@ export function PosClient({
   // ✅ Chegirma — foiz yoki summada, Billz uslubidagi tayyor foizlar bilan.
   const [discountMode, setDiscountMode] = useState<'percent' | 'amount'>('percent');
   const [discountValue, setDiscountValue] = useState('');
+  // So'mda chegirma: kiritilgan summa — mijoz to'laydigan summa. Shu payt savat summasi eslab qolinadi,
+  // chegirma = o'sha summa − kiritilgan; keyin qo'shilgan mahsulotlar to'liq narxda qo'shiladi.
+  const [amountBase, setAmountBase] = useState(0);
   const [bonusToUse, setBonusToUse] = useState('');
   const [promoCode, setPromoCode] = useState('');
   const [mobilePending, setMobilePending] = useState(false);
@@ -188,7 +191,8 @@ export function PosClient({
 
   const subtotal = cart.reduce((sum, line) => sum + line.price * line.quantity, 0);
   const discountPercent = discountMode === 'percent' ? Math.min(Math.max(Number(discountValue) || 0, 0), 100) : 0;
-  const discountAmountFixed = discountMode === 'amount' ? Math.max(Number(discountValue) || 0, 0) : 0;
+  const discountAmountFixed =
+    discountMode === 'amount' && discountValue !== '' ? Math.max(amountBase - (Number(discountValue) || 0), 0) : 0;
   const discountAmount =
     discountMode === 'percent'
       ? Math.round(subtotal * (discountPercent / 100) * 100) / 100
@@ -261,7 +265,8 @@ export function PosClient({
 
   function addToCart(p: Product, manualPrice?: number) {
     // Erkin narxli mahsulot — avval kassir narxni kiritadi.
-    if (p.free_price && manualPrice === undefined && !cart.some((l) => l.productId === p.id)) {
+    // Billz'dagidek: narxi bor mahsulotda so'ralmaydi (erkin narx — savatda bosib o'zgartirish mumkin)
+    if (p.free_price && !(Number(p.sale_price) > 0) && manualPrice === undefined && !cart.some((l) => l.productId === p.id)) {
       setFreePriceFor(p);
       return;
     }
@@ -289,6 +294,23 @@ export function PosClient({
         },
       ];
     });
+  }
+
+  /** Savatdagi qatorga qo'lda narx (chegirma): asl narx saqlanib qoladi */
+  function setLinePrice(productId: string, price: number) {
+    setCart((prev) =>
+      prev.map((l) =>
+        l.productId === productId
+          ? { ...l, price: Math.max(Math.round(price * 100) / 100, 0), originalPrice: l.originalPrice === -1 ? l.salePrice : l.originalPrice }
+          : l
+      )
+    );
+  }
+
+  function setDiscount(mode: 'percent' | 'amount', value: string) {
+    setDiscountMode(mode);
+    setDiscountValue(value);
+    if (mode === 'amount') setAmountBase(cart.reduce((sum, line) => sum + line.price * line.quantity, 0));
   }
 
   function updateQuantity(productId: string, quantity: number) {
@@ -414,6 +436,7 @@ export function PosClient({
     setCart(held.cart);
     setCustomer(held.customer);
     setDiscountValue(held.discountValue);
+    setAmountBase(held.cart.reduce((sum, l) => sum + l.price * l.quantity, 0));
     setHeldSales((prev) => prev.filter((h) => h.id !== id));
   }
 
@@ -681,8 +704,9 @@ export function PosClient({
     <MobilePos
       cart={cart.map((l) => {
         const p = products.find((x) => x.id === l.productId);
-        return { ...l, barcode: p?.barcode ?? null, sku: p?.sku };
+        return { ...l, barcode: p?.barcode ?? null, sku: p?.sku, basePrice: l.isWholesale ? l.wholesalePrice : l.salePrice };
       })}
+      onLinePrice={setLinePrice}
       products={products}
       wholesale={isWholesaleMode}
       search={search}
@@ -700,10 +724,7 @@ export function PosClient({
       }}
       discountMode={discountMode}
       discountValue={discountValue}
-      onDiscount={(mode, value) => {
-        setDiscountMode(mode);
-        setDiscountValue(value);
-      }}
+      onDiscount={setDiscount}
       discountAmount={discountAmount}
       bonusBalance={customer?.bonusBalance ?? 0}
       bonusUsed={bonusUsed}
@@ -1135,14 +1156,14 @@ export function PosClient({
                       type="number"
                       min={0}
                       value={discountValue}
-                      onChange={(e) => setDiscountValue(e.target.value)}
-                      placeholder={t('enter_discount')}
+                      onChange={(e) => setDiscount(discountMode, e.target.value)}
+                      placeholder={discountMode === 'amount' ? t('pos_pay_amount_ph') : t('enter_discount')}
                       className="min-w-0 flex-1 appearance-none rounded-lg border border-ink/10 bg-surface px-3 py-2 text-sm font-data outline-none focus:border-rose [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                       style={{ MozAppearance: 'textfield' }}
                     />
                     <div className="flex shrink-0 overflow-hidden rounded-xl border-2 border-ink/10">
                       <button
-                        onClick={() => setDiscountMode('percent')}
+                        onClick={() => setDiscount('percent', '')}
                         className={`px-3 py-2 text-sm font-semibold transition-all ${
                           discountMode === 'percent' ? 'bg-rose text-white shadow-sm' : 'bg-surface text-ink hover:bg-rose-soft/40'
                         }`}
@@ -1150,7 +1171,7 @@ export function PosClient({
                         %
                       </button>
                       <button
-                        onClick={() => setDiscountMode('amount')}
+                        onClick={() => setDiscount('amount', '')}
                         className={`px-3 py-2 text-sm font-semibold transition-all ${
                           discountMode === 'amount' ? 'bg-rose text-white shadow-sm' : 'bg-surface text-ink hover:bg-rose-soft/40'
                         }`}
