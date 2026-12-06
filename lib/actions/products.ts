@@ -176,6 +176,8 @@ type UpdateProductBasicInfoInput = {
   hasSerialTracking?: boolean;
   wholesalePrice?: number;
   primarySupplierId?: string | null;
+  /** Shtrix-kod (bo'sh satr — o'chiriladi) */
+  barcode?: string | null;
 };
 
 /**
@@ -209,6 +211,7 @@ export async function updateProductBasicInfoAction(input: UpdateProductBasicInfo
   if (rest.hasSerialTracking !== undefined) updatePayload.has_serial_tracking = rest.hasSerialTracking;
   if (rest.wholesalePrice !== undefined) updatePayload.wholesale_price = rest.wholesalePrice;
   if (rest.primarySupplierId !== undefined) updatePayload.primary_supplier_id = rest.primarySupplierId;
+  if (rest.barcode !== undefined) updatePayload.barcode = rest.barcode?.trim() ? rest.barcode.trim() : null;
 
   // Tarix uchun: o'zgarishdan oldingi qiymatlar.
   const { data: before } = await supabase.from('products').select('*').eq('id', productId).single();
@@ -221,6 +224,20 @@ export async function updateProductBasicInfoAction(input: UpdateProductBasicInfo
     .single();
 
   if (error) throw new Error(error.message);
+
+  // Tannarx o'zgarsa — hali sotilmagan partiyalar ham yangi tannarxda (eski tannarx hech qayerda qolmaydi)
+  if (updatePayload.cost_price !== undefined && Number((before as any)?.cost_price) !== Number(updatePayload.cost_price) && actor.tenantId) {
+    try {
+      const { createAdminClient } = await import('@/lib/supabase/admin');
+      await createAdminClient(actor.tenantId)
+        .from('stock_batches')
+        .update({ cost_price: updatePayload.cost_price })
+        .eq('product_id', productId)
+        .gt('remaining_quantity', 0);
+    } catch {
+      /* partiyalar yangilanmasa ham mahsulot tannarxi saqlangan */
+    }
+  }
 
   // Mahsulot tarixi: nima o'zgargan bo'lsa (eski → yangi) yoziladi.
   try {

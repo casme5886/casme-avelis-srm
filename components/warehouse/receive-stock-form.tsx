@@ -8,6 +8,7 @@ import { BarcodeScannerModal } from '@/components/products/barcode-scanner-modal
 import { useToast } from '@/lib/hooks/use-toast';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { Button } from '@/components/ui/button';
+import { Modal } from '@/components/ui/modal';
 import { Card, CardContent } from '@/components/ui/card';
 import { formatNumber } from '@/lib/utils/format';
 import type { Option } from '@/components/products/form-fields';
@@ -66,6 +67,31 @@ export function ReceiveStockForm({
   const [cart, setCart] = useState<CartLine[]>([]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [isCameraScannerOpen, setIsCameraScannerOpen] = useState(false);
+  // Tanlangan mahsulot uchun oyna: soni va (ixtiyoriy) yangi tannarx — keyin ro'yxatga qo'shiladi
+  const [pending, setPending] = useState<Product | null>(null);
+  const [pQty, setPQty] = useState('');
+  const [pCost, setPCost] = useState('');
+  const pQtyRef = useRef<HTMLInputElement>(null);
+  const cartRef = useRef<HTMLDivElement>(null);
+
+  function openPending(p: Product) {
+    const line = cart.find((l) => l.productId === p.id);
+    setPending(p);
+    setPQty('');
+    setPCost(line && Number(line.costPrice) !== Number(p.cost_price) ? line.costPrice : '');
+    setTimeout(() => pQtyRef.current?.focus(), 80);
+  }
+  function confirmPending(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (!pending) return;
+    const n = Number(pQty.replace(',', '.'));
+    if (!Number.isFinite(n) || n <= 0) return showToast(t('quantity_invalid'), 'error');
+    const c = pCost.trim() ? Number(pCost.replace(/\s/g, '').replace(',', '.')) : null;
+    if (c != null && (!Number.isFinite(c) || c < 0)) return showToast(t('price_invalid'), 'error');
+    addToCart(pending, n, c);
+    showToast(`${pending.name_i18n?.uz} — ${t('qr_added')}`, 'success');
+    setPending(null);
+  }
 
   // ✅ TUZATILDI: standart ombor endi ro'yxatdagi BIRINCHISI emas, aynan
   // "Markaziy ombor" — chunki kassadagi (POS) sotuvlar har doim shu
@@ -96,17 +122,19 @@ export function ReceiveStockForm({
     if (preselectDone.current || !preselectProductId) return;
     preselectDone.current = true;
     const p = products.find((x) => x.id === preselectProductId);
-    if (p) addToCart(p);
+    if (p) openPending(p);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preselectProductId]);
 
-  function addToCart(p: Product) {
+  function addToCart(p: Product, qty = 1, cost: number | null = null) {
     setCart((prev) => {
       const existing = prev.find((l) => l.productId === p.id);
       if (existing) {
         const currentQty = Number(existing.quantity);
         const safeQty = Number.isFinite(currentQty) ? currentQty : 0;
-        return prev.map((l) => (l.productId === p.id ? { ...l, quantity: String(safeQty + 1) } : l));
+        return prev.map((l) =>
+          l.productId === p.id ? { ...l, quantity: String(safeQty + qty), ...(cost != null ? { costPrice: String(cost) } : {}) } : l
+        );
       }
       return [
         ...prev,
@@ -115,8 +143,8 @@ export function ReceiveStockForm({
           sku: p.sku,
           name: p.name_i18n?.uz ?? '',
           imageUrl: coverImages[p.id]?.url ?? null,
-          quantity: '1',
-          costPrice: String(p.cost_price ?? 0),
+          quantity: String(qty),
+          costPrice: String(cost ?? p.cost_price ?? 0),
           lotNumber: '',
           batchNumber: '',
           manufactureDate: '',
@@ -143,8 +171,7 @@ export function ReceiveStockForm({
   function handleScannedCode(code: string) {
     const found = products.find((p) => p.barcode === code);
     if (found) {
-      addToCart(found);
-      showToast(`${found.name_i18n?.uz} — ${t('receive_cart_title')}`, 'success');
+      openPending(found);
     } else {
       showToast(t('barcode_scanned_not_found'), 'error');
     }
@@ -229,6 +256,7 @@ export function ReceiveStockForm({
           manufactureDate: line.manufactureDate || undefined,
           expirationDate: line.expirationDate || undefined,
           supplierId: supplierId || undefined,
+          updateProductCost: canSeeCost && cost !== Number(products.find((p) => p.id === line.productId)?.cost_price ?? cost),
         });
         successCount += 1;
       } catch (e) {
@@ -260,7 +288,17 @@ export function ReceiveStockForm({
               type="search"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder={t('search')}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return;
+                const code = searchTerm.trim();
+                const hit = products.find((p) => p.barcode === code) ?? (filteredProducts.length === 1 ? filteredProducts[0] : undefined);
+                if (hit) {
+                  e.preventDefault();
+                  openPending(hit);
+                  setSearchTerm('');
+                }
+              }}
+              placeholder={t('qr_scan_hint')}
               className="w-full rounded-lg border border-ink/10 bg-surface py-2 pl-9 pr-3 text-sm outline-none focus:border-rose"
             />
           </div>
@@ -300,7 +338,7 @@ export function ReceiveStockForm({
               return (
                 <button
                   key={p.id}
-                  onClick={() => addToCart(p)}
+                  onClick={() => openPending(p)}
                   className="group relative overflow-hidden rounded-lg border border-ink/10 bg-surface text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-rose hover:shadow-md"
                 >
                   {inCartQty && (
@@ -335,7 +373,7 @@ export function ReceiveStockForm({
         )}
       </div>
 
-      <div>
+      <div ref={cartRef}>
         <Card className="sticky top-6">
           <CardContent className="space-y-4 pt-6">
             <p className="flex items-center gap-2 font-medium">
@@ -492,14 +530,77 @@ export function ReceiveStockForm({
     </div>
     {/* ✅ Billz uslubidagi suzuvchi "Tezkor qidiruv" tugmasi — product-explorer.tsx
         dagi bilan bir xil naqsh. Faqat mobil ekranda ko'rinadi. */}
-    <button
-      onClick={() => setIsCameraScannerOpen(true)}
-      className="fixed inset-x-0 z-30 mx-auto flex w-fit items-center gap-2 rounded-full bg-rose px-5 py-3 text-sm font-medium text-white shadow-lg transition-transform active:scale-95 md:hidden"
+    <div
+      className="fixed inset-x-0 z-30 mx-auto flex w-fit items-center gap-2 md:hidden"
       style={{ bottom: 'calc(5.5rem + max(env(safe-area-inset-bottom), 30px))' }}
     >
-      <Search size={16} />
-      {t('quick_search')}
-    </button>
+      <button
+        onClick={() => setIsCameraScannerOpen(true)}
+        className="flex items-center gap-2 rounded-full bg-rose px-5 py-3 text-sm font-medium text-white shadow-lg transition-transform active:scale-95"
+      >
+        <Search size={16} />
+        {t('quick_search')}
+      </button>
+      {cart.length > 0 && (
+        <button
+          onClick={() => cartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          className="flex items-center gap-2 rounded-full bg-ink px-5 py-3 text-sm font-medium text-white shadow-lg transition-transform active:scale-95"
+        >
+          <PackagePlus size={16} />
+          {t('qr_list_bar').replace('{n}', String(cart.length))}
+        </button>
+      )}
+    </div>
+
+    <Modal isOpen={!!pending} onClose={() => setPending(null)} title={t('qr_title')} size="sm">
+      {pending && (
+        <form onSubmit={confirmPending} className="space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-ink/10 bg-ink/5">
+              {coverImages[pending.id] ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={coverImages[pending.id].url} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-warm-gray">
+                  <ImageOff size={16} />
+                </div>
+              )}
+            </div>
+            <div className="min-w-0">
+              <p className="line-clamp-2 text-[15px] font-semibold text-ink">{pending.name_i18n?.uz}</p>
+              <p className="font-data text-[12px] text-warm-gray">{pending.barcode || pending.sku}</p>
+            </div>
+          </div>
+          <label className="block">
+            <span className="mb-1.5 block text-[14px] font-medium text-ink">{t('qr_qty')}</span>
+            <input
+              ref={pQtyRef}
+              value={pQty}
+              onChange={(e) => setPQty(e.target.value)}
+              inputMode="decimal"
+              placeholder="0"
+              className="h-12 w-full rounded-2xl border border-ink/10 bg-surface px-4 text-[17px] font-data outline-none focus:border-rose"
+            />
+          </label>
+          {canSeeCost && (
+            <label className="block">
+              <span className="mb-1.5 block text-[14px] font-medium text-ink">{t('qr_cost')}</span>
+              <input
+                value={pCost}
+                onChange={(e) => setPCost(e.target.value)}
+                inputMode="decimal"
+                placeholder={formatNumber(Number(pending.cost_price ?? 0))}
+                className="h-12 w-full rounded-2xl border border-ink/10 bg-surface px-4 text-[17px] font-data outline-none focus:border-rose"
+              />
+              <span className="mt-1 block text-[12.5px] text-warm-gray">{t('qr_cost_hint')}</span>
+            </label>
+          )}
+          <Button type="submit" className="h-12 w-full text-[16px]">
+            {t('qr_add_list')}
+          </Button>
+        </form>
+      )}
+    </Modal>
 
     <BarcodeScannerModal
       open={isCameraScannerOpen}

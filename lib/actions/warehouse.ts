@@ -26,7 +26,45 @@ type ReceiveStockBatchInput = {
   manufactureDate?: string;
   expirationDate?: string;
   supplierId?: string;
+  /** Yangi tannarx mahsulotning asosiy tannarxi bo'lsinmi (eski tannarx o'rniga, hamma joyda) */
+  updateProductCost?: boolean;
 };
+
+/**
+ * Yangi tannarxni mahsulotga qo'llaydi: products.cost_price va hali sotilmagan partiyalar
+ * (stock_batches.remaining_quantity > 0) — hisobot va foyda hamma joyda yangi tannarx bilan.
+ * Faqat tannarxni ko'rish huquqi bor xodim uchun.
+ */
+async function applyNewCost(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  user: { id: string; tenantId: string | null; canSeeCost: boolean },
+  productId: string,
+  cost: number
+) {
+  if (!user.canSeeCost || !user.tenantId || !Number.isFinite(cost) || cost < 0) return false;
+  // Mahsulot shu foydalanuvchiga ko'rinadimi (RLS) — begona mahsulotga tegmaslik uchun
+  const { data: prod } = await supabase.from('products').select('id, cost_price').eq('id', productId).maybeSingle();
+  if (!prod) return false;
+  if (Number((prod as any).cost_price) === cost) return false;
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const admin = createAdminClient(user.tenantId);
+  const { error } = await admin.from('products').update({ cost_price: cost }).eq('id', productId).eq('tenant_id', user.tenantId);
+  if (error) throw new Error(error.message);
+  await admin.from('stock_batches').update({ cost_price: cost }).eq('product_id', productId).gt('remaining_quantity', 0);
+  try {
+    await admin.from('audit_logs').insert({
+      table_name: 'products',
+      record_id: productId,
+      action: 'update',
+      old_data: null,
+      new_data: { cost_price: { old: (prod as any).cost_price ?? null, new: cost } },
+      user_id: user.id,
+    });
+  } catch {
+    /* tarix yozilmasa ham tannarx yangilangan */
+  }
+  return true;
+}
 
 /** Qo'lda (Purchase Order'siz) ombor kirimi — masalan qoldiqni tuzatish uchun. */
 export async function receiveStockBatchAction(input: ReceiveStockBatchInput) {
@@ -50,9 +88,61 @@ export async function receiveStockBatchAction(input: ReceiveStockBatchInput) {
 
   if (error) throw new Error(error.message);
 
+  if (input.updateProductCost) await applyNewCost(supabase, user as any, input.productId, input.costPrice);
+
   revalidatePath('/warehouse/stock');
   revalidatePath('/warehouse/movements');
+  revalidatePath('/products');
+  revalidatePath(`/products/${input.productId}`);
   return data;
+}
+
+/**
+ * Mahsulot sahifasidan tezkor kirim: soni + (ixtiyoriy) yangi tannarx.
+ * Tannarx berilmasa — mahsulotning hozirgi tannarxi bilan kirim qilinadi.
+ */
+export async function quickReceiveAction(input: { productId: string; warehouseId?: string; quantity: number; costPrice?: number | null }) {
+  await (await import('@/lib/tenant/limits')).assertTenantWritable();
+  const user = await requireRole(['admin', 'omborchi']);
+  const supabase = await createClient();
+  const qty = Number(input.quantity);
+  if (!Number.isFinite(qty) || qty <= 0) throw new Error('Kirim soni 0 dan katta bo\'lsin');
+
+  let warehouseId = input.warehouseId;
+  if (!warehouseId) {
+    let q = supabase.from('warehouses').select('id, name').eq('is_active', true).order('name');
+    if (user.branchId !== null) q = q.eq('branch_id', user.branchId);
+    const { data: whs } = await q;
+    const list = (whs ?? []) as { id: string; name: string }[];
+    warehouseId = (list.find((w) => w.name === 'Markaziy ombor') ?? list[0])?.id;
+  }
+  if (!warehouseId) throw new Error('Ombor topilmadi');
+  await assertOwnWarehouse(supabase, user, warehouseId);
+
+  const { data: prod } = await supabase.from('products').select('cost_price').eq('id', input.productId).maybeSingle();
+  if (!prod) throw new Error('Mahsulot topilmadi');
+  const newCost = input.costPrice != null && Number.isFinite(Number(input.costPrice)) && user.canSeeCost ? Number(input.costPrice) : null;
+  const cost = newCost ?? Number((prod as any).cost_price ?? 0);
+
+  const { error } = await supabase.rpc('receive_stock_batch', {
+    p_product_id: input.productId,
+    p_warehouse_id: warehouseId,
+    p_quantity: qty,
+    p_cost_price: cost,
+    p_lot_number: null,
+    p_batch_number: null,
+    p_manufacture_date: null,
+    p_expiration_date: null,
+    p_supplier_id: null,
+    p_created_by: user.id,
+  });
+  if (error) throw new Error(error.message);
+  const costChanged = newCost != null ? await applyNewCost(supabase, user as any, input.productId, newCost) : false;
+
+  revalidatePath('/warehouse/stock');
+  revalidatePath('/products');
+  revalidatePath(`/products/${input.productId}`);
+  return { ok: true, costChanged };
 }
 
 type CreatePurchaseOrderInput = {

@@ -4,6 +4,7 @@ import { listProductImagesAction } from '@/lib/actions/product-images';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { createClient } from '@/lib/supabase/server';
 import { ProductDetailView } from '@/components/products/product-detail-view';
+import { listWarehousesAction } from '@/lib/actions/warehouse';
 
 export default async function ProductDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -18,7 +19,8 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
   }
 
   const supabase = await createClient();
-  const [images, stockRes, supplierRes] = await Promise.all([
+  const canReceive = user.role === 'admin' || user.role === 'omborchi';
+  const [images, stockRes, supplierRes, warehouses] = await Promise.all([
     listProductImagesAction(id).catch(() => []),
     supabase
       .from('warehouse_stock')
@@ -27,6 +29,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
     product.primary_supplier_id
       ? supabase.from('suppliers').select('name').eq('id', product.primary_supplier_id).maybeSingle()
       : Promise.resolve({ data: null }),
+    canReceive ? listWarehousesAction().catch(() => []) : Promise.resolve([]),
   ]);
 
   const stock = ((stockRes.data ?? []) as any[]).map((r) => ({
@@ -62,7 +65,8 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
       }))}
       stock={stock}
       canEdit={canManage}
-      canReceive={user.role === 'admin' || user.role === 'omborchi'}
+      canReceive={canReceive}
+      warehouses={(warehouses as any[]).map((w) => ({ id: w.id, name: w.name }))}
       showCost={user.canSeeCost}
     />
   );

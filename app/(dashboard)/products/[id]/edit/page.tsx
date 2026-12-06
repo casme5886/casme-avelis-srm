@@ -13,6 +13,8 @@ import Link from 'next/link';
 import { T } from '@/components/i18n/t-text';
 import { ProductEditHeader } from '@/components/products/product-edit-header';
 import { redirect } from 'next/navigation';
+import { createClient } from '@/lib/supabase/server';
+import { listWarehousesAction } from '@/lib/actions/warehouse';
 
 export default async function EditProductPage({
   params,
@@ -33,12 +35,24 @@ export default async function EditProductPage({
   if (!user) redirect('/login');
 
   const p = product as any;
+  const canReceive = user.role === 'admin' || user.role === 'omborchi';
+  const supabase = await createClient();
+  const [stockRes, warehouses] = await Promise.all([
+    supabase.from('warehouse_stock').select('total_quantity, min_quantity, warehouses(name)').eq('product_id', id),
+    canReceive ? listWarehousesAction().catch(() => []) : Promise.resolve([]),
+  ]);
+  const stockRows = (stockRes.data ?? []) as any[];
+  const stock = stockRows.map((r) => ({
+    store: (Array.isArray(r.warehouses) ? r.warehouses[0]?.name : r.warehouses?.name) ?? '—',
+    total: Number(r.total_quantity ?? 0),
+  }));
+  const minQ = stockRows.map((r) => r.min_quantity).find((v) => v != null);
   const variants = p.is_variant_parent ? await listVariantsAction(id) : [];
   const canManage = user.role === 'admin' || user.role === 'menejer';
 
   return (
     <div className="max-w-2xl space-y-6">
-      <ProductEditHeader name={product.name_i18n.uz} sku={product.sku} productId={id} images={images} />
+      <ProductEditHeader name={product.name_i18n.uz} sku={product.sku} />
 
       {p.parent_id && (
         <Link href={`/products/${p.parent_id}/edit`} className="inline-flex items-center gap-1.5 rounded-full bg-rose/[0.08] px-3 py-1.5 text-[13px] font-medium text-rose">
@@ -62,6 +76,11 @@ export default async function EditProductPage({
         brands={brands}
         suppliers={suppliers}
         currentUserRole={user.role}
+        images={images}
+        stock={stock}
+        minQuantity={minQ != null ? Number(minQ) : null}
+        warehouses={(warehouses as any[]).map((w) => ({ id: w.id, name: w.name }))}
+        canReceive={canReceive}
       />
     </div>
   );

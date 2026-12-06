@@ -20,8 +20,8 @@ import { Field, type Option } from './form-fields';
 import { QuickAddSelect } from './quick-add-select';
 import { BarcodeScannerModal } from './barcode-scanner-modal';
 
-const UNIT_KEYS = ['dona', 'kg', 'litr', 'metr', 'quti', 'flakon'] as const;
-const UNIT_LABEL_KEY: Record<(typeof UNIT_KEYS)[number], string> = {
+export const UNIT_KEYS = ['dona', 'kg', 'litr', 'metr', 'quti', 'flakon'] as const;
+export const UNIT_LABEL_KEY: Record<(typeof UNIT_KEYS)[number], string> = {
   dona: 'unit_dona',
   kg: 'unit_kg',
   litr: 'unit_litr',
@@ -30,16 +30,16 @@ const UNIT_LABEL_KEY: Record<(typeof UNIT_KEYS)[number], string> = {
   flakon: 'unit_flakon',
 };
 
-const INPUT_CLASS =
+export const INPUT_CLASS =
   'w-full rounded-lg border border-ink/10 bg-surface px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-rose focus:ring-4 focus:ring-rose-soft/40';
 
 /** margin% = (sale - cost) / sale * 100 — "sotuvdan qoladigan foiz". */
-function marginFromPrices(cost: number, sale: number): number | null {
+export function marginFromPrices(cost: number, sale: number): number | null {
   if (!Number.isFinite(cost) || !Number.isFinite(sale) || sale <= 0) return null;
   return ((sale - cost) / sale) * 100;
 }
 /** Teskari: berilgan tannarx va foizdan sotuv narxini hisoblaydi. */
-function saleFromMargin(cost: number, marginPercent: number): number | null {
+export function saleFromMargin(cost: number, marginPercent: number): number | null {
   if (!Number.isFinite(cost) || !Number.isFinite(marginPercent) || marginPercent >= 100) return null;
   return cost / (1 - marginPercent / 100);
 }
@@ -74,7 +74,7 @@ function formatPriceDisplay(value: string): string {
 /** Narx maydoni — yozayotganda minglik guruhlarini bo'shliq bilan ajratib
  * ko'rsatadi va oxirida "so'm" birligini chiqaradi (tashqi state har doim
  * "toza" raqam satrini saqlaydi, formatlash faqat ko'rinishda). */
-function PriceField({
+export function PriceField({
   label,
   name,
   value,

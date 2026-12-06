@@ -8,6 +8,7 @@ import { useTranslation } from '@/lib/i18n/language-context';
 import type { TranslationKey } from '@/lib/i18n/translations';
 import { formatNumber } from '@/lib/utils/format';
 import { ProductPhotoViewer } from '@/components/products/product-photo-viewer';
+import { QuickReceiveSheet } from '@/components/products/quick-receive-sheet';
 
 type Detail = {
   id: string;
@@ -62,6 +63,7 @@ export function ProductDetailView({
   canEdit,
   canReceive,
   showCost,
+  warehouses,
 }: {
   product: Detail;
   images: { thumb: string; full: string }[];
@@ -69,10 +71,12 @@ export function ProductDetailView({
   canEdit: boolean;
   canReceive: boolean;
   showCost: boolean;
+  warehouses?: { id: string; name: string }[];
 }) {
   const { t } = useTranslation();
   const router = useRouter();
   const [viewerAt, setViewerAt] = useState<number | null>(null);
+  const [receiveOpen, setReceiveOpen] = useState(false);
   const pieces = t('unit_pieces');
   const unitKey = `unit_${p.unit}` as TranslationKey;
   const unitLabel = t(unitKey) === unitKey ? p.unit : t(unitKey);
@@ -191,12 +195,13 @@ export function ProductDetailView({
             style={{ bottom: 'calc(5.25rem + max(env(safe-area-inset-bottom), 30px))' }}
           >
             {canReceive && (
-              <Link
-                href={`/warehouse/receive?product=${p.id}`}
+              <button
+                type="button"
+                onClick={() => setReceiveOpen(true)}
                 className="flex h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-surface text-[17px] font-semibold text-rose shadow-[0_6px_20px_rgba(0,0,0,0.10)] active:scale-[0.98]"
               >
-                <Plus size={21} /> {t('pd_add_stock')}
-              </Link>
+                <Plus size={21} /> {t('qr_title')}
+              </button>
             )}
             {canEdit && (
               <Link
@@ -208,6 +213,19 @@ export function ProductDetailView({
             )}
           </div>
         </>
+      )}
+
+      {canReceive && (
+        <QuickReceiveSheet
+          open={receiveOpen}
+          onClose={() => setReceiveOpen(false)}
+          productId={p.id}
+          productName={p.name}
+          currentStock={stock.reduce((a, s) => a + s.total, 0)}
+          currentCost={p.costPrice}
+          showCost={showCost}
+          warehouses={warehouses}
+        />
       )}
 
       {viewerAt !== null && (
