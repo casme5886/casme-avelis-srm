@@ -5,7 +5,10 @@ import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { ChevronDown, ChevronLeft, Download, ImageOff, MoreHorizontal, Pencil, Plus, Printer, Share2, Undo2, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, Download, ImageOff, MoreHorizontal, Pencil, Plus, Printer, Share2, Trash2, Undo2, X } from 'lucide-react';
+import { usePerms } from '@/lib/auth/perms-context';
+import { confirmDialog } from '@/components/ui/confirm-dialog';
+import { voidSaleAction } from '@/lib/actions/orders';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { formatNumber } from '@/lib/utils/format';
 import { editSaleAction } from '@/lib/actions/orders';
@@ -103,6 +106,24 @@ export function SaleDetailMobile({
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const { isAdmin } = usePerms();
+  const [voidErr, setVoidErr] = useState<string | null>(null);
+
+  async function voidSale() {
+    if (!(await confirmDialog(t('sd_void_confirm').replace('{n}', String(order.order_number))))) return;
+    setVoidErr(null);
+    const res = await voidSaleAction(order.id);
+    if ('error' in res) {
+      setVoidErr(res.error);
+      return;
+    }
+    if (window.history.length > 1) {
+      router.back();
+      setTimeout(() => router.refresh(), 150);
+    } else {
+      router.replace('/transactions');
+    }
+  }
   const pmName = (code: string) => paymentMethods.find((p) => p.code === code)?.display_name ?? code;
   const total = Number(order.total_amount);
   const payments = (order.payments ?? []) as { id: string; payment_type: string; amount: number }[];
@@ -235,6 +256,10 @@ export function SaleDetailMobile({
         </div>
       )}
 
+      {voidErr && (
+        <p className="mx-4 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{voidErr}</p>
+      )}
+
       {menuOpen && (
         <ActionSheet onClose={() => setMenuOpen(false)} title={t('sd_choose_action')}>
           {canEdit && (
@@ -250,6 +275,9 @@ export function SaleDetailMobile({
               danger
               onClick={() => { setMenuOpen(false); router.push(`/returns/new?order=${encodeURIComponent(order.order_number)}`); }}
             />
+          )}
+          {isAdmin && order.status === 'completed' && (
+            <SheetItem icon={<Trash2 size={20} />} label={t('sd_void')} danger onClick={() => { setMenuOpen(false); void voidSale(); }} />
           )}
         </ActionSheet>
       )}

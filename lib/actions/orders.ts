@@ -382,3 +382,18 @@ export async function listSaleEditsAction(orderId: string) {
     at: r.created_at as string,
   }));
 }
+
+/** "Tranzaksiyani o'chirish": yakunlangan sotuvni butunlay bekor qiladi (faqat admin). */
+export async function voidSaleAction(orderId: string): Promise<{ ok: true } | { error: string }> {
+  await requireRole(['admin']);
+  const parsed = z.string().uuid().safeParse(orderId);
+  if (!parsed.success) return { error: 'Noto\'g\'ri sotuv' };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('void_sale' as any, { p_order_id: orderId } as any);
+  if (error) return { error: error.message };
+  revalidatePath('/transactions');
+  revalidatePath('/orders');
+  revalidatePath('/products');
+  revalidatePath('/dashboard');
+  return { ok: true };
+}

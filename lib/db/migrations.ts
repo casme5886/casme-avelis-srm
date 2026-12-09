@@ -1644,4 +1644,93 @@ end;
 $$;
 `,
   },
+  {
+    // "Tranzaksiyani o'chirish" (Billz'dagidek): yakunlangan sotuvni butunlay bekor qilish —
+    // qoldiq omborga qaytadi, to'lovlar, bonus va qarz qaytariladi, sotuv hisobotlardan chiqadi.
+    id: '2026-12-10-04-void-sale',
+    sql: String.raw`
+create or replace function public.void_sale(p_order_id uuid, p_reason text default null)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  o record;
+  it record;
+  b record;
+  v_bonus_delta numeric(12,2) := 0;
+begin
+  perform require_role(v_uid, array['admin']::user_role[]);
+
+  select * into o from orders where id = p_order_id and tenant_id = current_tenant_id() for update;
+  if o is null then
+    raise exception 'Sotuv topilmadi';
+  end if;
+  if o.status = 'cancelled' then
+    raise exception 'Bu sotuv allaqachon o''chirilgan';
+  end if;
+  if o.status <> 'completed' then
+    raise exception 'Faqat yakunlangan sotuvni o''chirish mumkin';
+  end if;
+  if exists (select 1 from returns where order_id = p_order_id) then
+    raise exception 'Bu sotuvdan qaytarish qilingan — o''chirib bo''lmaydi';
+  end if;
+
+  -- 1) Mahsulotlar omborga qaytadi (sotuvdagi tannarx bilan)
+  for it in select * from order_items where order_id = p_order_id and quantity > 0 loop
+    perform receive_stock_batch(
+      p_product_id      => it.product_id,
+      p_warehouse_id    => o.warehouse_id,
+      p_quantity        => it.quantity,
+      p_cost_price      => coalesce(it.cost_price, 0),
+      p_created_by      => v_uid,
+      p_movement_reason => 'qaytarish'
+    );
+  end loop;
+
+  -- 2) Bonuslar: berilgani olinadi, ishlatilgani qaytariladi
+  if o.customer_id is not null then
+    for b in select * from customer_bonus_history where order_id = p_order_id loop
+      if b.type::text in ('earn', 'cashback') then
+        v_bonus_delta := v_bonus_delta - abs(b.amount);
+      else
+        v_bonus_delta := v_bonus_delta + abs(b.amount);
+      end if;
+    end loop;
+    if v_bonus_delta <> 0 then
+      update customers set bonus_balance = greatest(0, coalesce(bonus_balance, 0) + v_bonus_delta) where id = o.customer_id;
+    end if;
+    delete from customer_bonus_history where order_id = p_order_id;
+    begin
+      delete from loyalty_rewards where order_id = p_order_id;
+    exception when others then null;
+    end;
+  end if;
+
+  -- 3) Nasiya (qarz) bekor qilinadi
+  begin
+    delete from debts where order_id = p_order_id;
+  exception when others then
+    update debts set status = 'closed' where order_id = p_order_id;
+  end;
+
+  -- 4) To'lovlar olib tashlanadi (smena kassasi ham to'g'ri hisoblansin)
+  delete from payments where order_id = p_order_id;
+
+  -- 5) Sotuv bekor qilingan deb belgilanadi
+  insert into order_status_history (order_id, old_status, new_status, changed_by)
+  values (p_order_id, o.status, 'cancelled', v_uid);
+  update orders set status = 'cancelled' where id = p_order_id;
+
+  insert into audit_logs (table_name, record_id, action, new_data, user_id)
+  values ('orders', p_order_id, 'void_sale',
+    jsonb_build_object('order_number', o.order_number, 'total', o.total_amount, 'reason', p_reason), v_uid);
+end;
+$$;
+
+grant execute on function public.void_sale(uuid, text) to authenticated;
+`,
+  },
 ];
