@@ -137,6 +137,16 @@ export function ProductCreateForm({
   const [unit, setUnit] = useState('dona');
   const [variantPicker, setVariantPicker] = useState(false);
   const [qtyByWh, setQtyByWh] = useState<Record<string, string>>({});
+  const [brandId, setBrandId] = useState('');
+  const [supplierId, setSupplierId] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [description, setDescription] = useState('');
+  const [isWeighted, setIsWeighted] = useState(false);
+  const [freePrice, setFreePrice] = useState(true);
+  const [isMarked, setIsMarked] = useState(false);
+  // Qoralama: forma to'ldirilayotganda boshqa bo'limga o'tilsa (masalan, mijozga sotish uchun) yo'qolmasin.
+  const [draftReady, setDraftReady] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(false);
   const { t } = useTranslation();
   const { canSeeCost } = usePerms();
   const { showToast } = useToast();
@@ -196,6 +206,81 @@ export function ProductCreateForm({
       clearTimeout(timer);
     };
   }, [barcode]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (d && typeof d === 'object' && (d.nameUz || d.salePrice || d.costPrice || d.barcode)) {
+          setNameUz(d.nameUz ?? '');
+          setSkuInput(d.skuInput ?? '');
+          setBarcode(d.barcode ?? '');
+          setExtraBarcodes(Array.isArray(d.extraBarcodes) ? d.extraBarcodes : []);
+          setUnit(d.unit ?? 'dona');
+          setCostPrice(d.costPrice ?? '');
+          setSalePrice(d.salePrice ?? '');
+          setMarginInput(d.marginInput ?? '');
+          setWholesalePrice(d.wholesalePrice ?? '');
+          setQtyByWh(d.qtyByWh ?? {});
+          setBrandId(d.brandId ?? '');
+          setSupplierId(d.supplierId ?? '');
+          setCategoryId(d.categoryId ?? '');
+          setDescription(d.description ?? '');
+          setIsWeighted(!!d.isWeighted);
+          setFreePrice(d.freePrice !== false);
+          setIsMarked(!!d.isMarked);
+          if (!initialVariants && d.variantsOn) setVariantsOn(true);
+          setDraftRestored(true);
+        }
+      }
+    } catch {
+      /* qoralama ixtiyoriy */
+    }
+    setDraftReady(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!draftReady || isSubmitting) return;
+    const d = { nameUz, skuInput, barcode, extraBarcodes, unit, costPrice, salePrice, marginInput, wholesalePrice, qtyByWh, brandId, supplierId, categoryId, description, isWeighted, freePrice, isMarked, variantsOn };
+    try {
+      if (nameUz || salePrice || costPrice || barcode || skuInput || description) localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+      else localStorage.removeItem(DRAFT_KEY);
+    } catch {
+      /* ignore */
+    }
+  }, [draftReady, isSubmitting, nameUz, skuInput, barcode, extraBarcodes, unit, costPrice, salePrice, marginInput, wholesalePrice, qtyByWh, brandId, supplierId, categoryId, description, isWeighted, freePrice, isMarked, variantsOn]);
+
+  function clearDraft() {
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function resetForm() {
+    clearDraft();
+    setNameUz('');
+    setSkuInput('');
+    setBarcode('');
+    setExtraBarcodes([]);
+    setUnit('dona');
+    setCostPrice('');
+    setSalePrice('');
+    setMarginInput('');
+    setWholesalePrice('');
+    setQtyByWh({});
+    setBrandId('');
+    setSupplierId('');
+    setCategoryId('');
+    setDescription('');
+    setIsWeighted(false);
+    setFreePrice(true);
+    setIsMarked(false);
+    setDraftRestored(false);
+  }
 
   function handleCostChange(value: string) {
     setCostPrice(value);
@@ -292,7 +377,6 @@ export function ProductCreateForm({
     const cost = Number(costPrice);
     const sale = Number(salePrice);
     const wholesale = wholesalePrice ? Number(wholesalePrice) : 0;
-    const minQuantity = formData.get('minQuantity') ? Number(formData.get('minQuantity')) : undefined;
 
     const fieldErrors: Record<string, string> = {};
     if (!nameUz || nameUz.length < 2) fieldErrors.nameUz = t('v_title_min2');
@@ -339,6 +423,7 @@ export function ProductCreateForm({
         if (!res.id) throw new Error(res.error ?? t('error_occurred'));
         if (res.error) showToast(res.error, 'error');
         await uploadImagesFor(res.id);
+        clearDraft();
         showToast(t('saved'), 'success');
         router.replace('/products');
         router.refresh();
@@ -361,7 +446,6 @@ export function ProductCreateForm({
         freePrice: formData.get('freePrice') === 'on',
         hasSerialTracking: formData.get('isMarked') === 'on',
         primarySupplierId: (formData.get('primarySupplierId') as string) || undefined,
-        minQuantity,
         warehouseId: warehouseId || undefined,
       });
       if (!created.product) throw new Error(created.error);
@@ -392,6 +476,7 @@ export function ProductCreateForm({
 
       await uploadImagesFor(product.id);
 
+      clearDraft();
       showToast(t('saved'), 'success');
       // Yaratilgandan keyin katalogga qaytamiz (Billz'dagidek).
       router.replace('/products');
@@ -422,6 +507,15 @@ export function ProductCreateForm({
           {isSubmitting ? (uploadProgress ? `${uploadProgress}` : '…') : t('save')}
         </button>
       </div>
+
+      {draftRestored && (
+        <div className="mx-4 flex items-center justify-between gap-3 rounded-2xl bg-rose/[0.08] px-4 py-3 sm:mx-0">
+          <span className="text-[14px] text-ink">{t('np_draft_restored')}</span>
+          <button type="button" onClick={resetForm} className="shrink-0 text-[14px] font-semibold text-rose">
+            {t('np_draft_clear')}
+          </button>
+        </div>
+      )}
 
       {/* ---- RASMLAR ---- */}
       <section className={CARD + ' p-4'}>
@@ -583,9 +677,6 @@ export function ProductCreateForm({
               </span>
             </div>
           ))}
-          <Pill label={t('field_min_stock')}>
-            <input name="minQuantity" type="number" inputMode="decimal" min="0" placeholder={t('field_min_stock')} className={PILL_INPUT} />
-          </Pill>
         </Collapsible>
       )}
 
@@ -595,6 +686,8 @@ export function ProductCreateForm({
           row
           label={t('np_brand')}
           name="brandId"
+          value={brandId}
+          onChange={setBrandId}
           options={brands}
           onCreate={async (name) => {
             const b = await createBrandAction(name);
@@ -605,6 +698,8 @@ export function ProductCreateForm({
           row
           label={t('np_supplier')}
           name="primarySupplierId"
+          value={supplierId}
+          onChange={setSupplierId}
           options={suppliers}
           onCreate={async (name) => {
             const s = await createSupplierAction({ name });
@@ -615,21 +710,18 @@ export function ProductCreateForm({
           row
           label={t('np_category')}
           name="categoryId"
+          value={categoryId}
+          onChange={setCategoryId}
           options={categories}
           onCreate={async (name) => {
             const c = await createCategoryAction({ name });
             return { id: c.id, name: c.name };
           }}
         />
-        <textarea name="description" rows={3} placeholder={t('np_description')} className="w-full rounded-2xl bg-ink/[0.045] px-5 py-4 text-[16px] text-ink outline-none placeholder:text-warm-gray/80 focus:ring-2 focus:ring-rose/30" />
-        {(!canAddInitialStock || variantsOn) && (
-          <Pill label={t('field_min_stock')}>
-            <input name="minQuantity" type="number" inputMode="decimal" min="0" placeholder={t('field_min_stock')} className={PILL_INPUT} />
-          </Pill>
-        )}
-        <SwitchRow name="isWeighted" icon={<Scale size={18} />} label={t('is_weighted_label')} />
-        <SwitchRow name="freePrice" icon={<Tag size={18} />} label={t('free_price_label')} defaultChecked />
-        <SwitchRow name="isMarked" icon={<Tag size={18} />} label={t('is_marked_label')} />
+        <textarea name="description" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} placeholder={t('np_description')} className="w-full rounded-2xl bg-ink/[0.045] px-5 py-4 text-[16px] text-ink outline-none placeholder:text-warm-gray/80 focus:ring-2 focus:ring-rose/30" />
+        <SwitchRow name="isWeighted" icon={<Scale size={18} />} label={t('is_weighted_label')} on={isWeighted} onChange={setIsWeighted} />
+        <SwitchRow name="freePrice" icon={<Tag size={18} />} label={t('free_price_label')} on={freePrice} onChange={setFreePrice} />
+        <SwitchRow name="isMarked" icon={<Tag size={18} />} label={t('is_marked_label')} on={isMarked} onChange={setIsMarked} />
       </Collapsible>
 
       {submitError && <p className="mx-4 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700 sm:mx-0">{submitError}</p>}
@@ -692,6 +784,7 @@ export function ProductCreateForm({
 }
 
 const CARD = 'rounded-[24px] bg-surface';
+const DRAFT_KEY = 'merko:product:new-draft';
 const PILL_INPUT = 'h-full min-w-0 flex-1 bg-transparent px-5 text-[16px] text-ink outline-none placeholder:text-warm-gray/80';
 const PILL_ACTION = 'flex h-full shrink-0 items-center px-5 text-[16px] font-medium text-rose disabled:opacity-60';
 const PILL_SUFFIX = 'pointer-events-none shrink-0 pr-5 text-[16px] text-warm-gray';
@@ -722,8 +815,7 @@ function Pill({ label, error, note, children }: { label: string; error?: string;
   );
 }
 
-function SwitchRow({ name, label, icon, defaultChecked }: { name: string; label: string; icon: React.ReactNode; defaultChecked?: boolean }) {
-  const [on, setOn] = useState(!!defaultChecked);
+function SwitchRow({ name, label, icon, on, onChange: setOn }: { name: string; label: string; icon: React.ReactNode; on: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex h-14 cursor-pointer items-center justify-between gap-3 rounded-2xl bg-ink/[0.045] px-5">
       <span className="flex items-center gap-2.5 text-[16px] text-ink">
