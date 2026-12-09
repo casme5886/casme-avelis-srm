@@ -214,3 +214,12 @@ input[type='search']::-webkit-search-decoration {
 .no-scrollbar { scrollbar-width: none; }
 
 @keyframes slide-in-left { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+
+/* iPhone: 16px'dan kichik yozuvli maydonga bosilganda Safari sahifani kattalashtiradi — telefonda kamida 16px */
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}

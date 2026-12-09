@@ -37,6 +37,11 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  // iPhone'da yozish maydoniga bosilganda sahifa kattalashib (zoom) ketmasin — Billz'dagidek
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
+  viewportFit: 'cover',
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#FFFFFF' },
     { media: '(prefers-color-scheme: dark)', color: '#000000' },
