@@ -1616,4 +1616,32 @@ where o.status = 'completed'
 group by o.id, o.order_number, o.channel, o.created_at, o.tenant_id;
 `,
   },
+  {
+    // Rasmni o'chirish/almashtirish ishlamas edi: tozalash navbatiga yozuvchi trigger RLS'ga urilardi
+    id: '2026-12-10-03-image-cleanup-trigger-definer',
+    sql: String.raw`
+create or replace function public.queue_image_for_cleanup()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_paths text[];
+begin
+  if new.deleted_at is not null and old.deleted_at is null then
+    v_paths := array(select distinct x from unnest(array[old.storage_path, old.path_thumb_small, old.path_thumb_medium, old.path_thumb_large]) x where x is not null);
+    begin
+      insert into public.storage_cleanup_queue (storage_paths, reason, tenant_id)
+      values (v_paths, 'image_deleted', old.tenant_id);
+    exception when others then
+      -- navbat ixtiyoriy: rasmni o'chirishga xalaqit bermasin
+      null;
+    end;
+  end if;
+  return new;
+end;
+$$;
+`,
+  },
 ];
