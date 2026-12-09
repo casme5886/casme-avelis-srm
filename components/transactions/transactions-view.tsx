@@ -4,7 +4,7 @@ import { AccountSheet } from '@/components/account/account-sheet';
 import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { BarChart3, ChevronDown, ChevronLeft, ChevronRight, Filter, Search, User, CalendarDays } from 'lucide-react';
+import { BarChart3, Check, ChevronDown, ChevronLeft, ChevronRight, Filter, Search, User, CalendarDays } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { formatNumber, formatDate } from '@/lib/utils/format';
 import { DashboardDatePickerModal, parseDateKey, type DateRangeKey } from '@/components/dashboard/dashboard-date-picker';
@@ -286,14 +286,17 @@ function FilterSheet({
   onApply: (f: Partial<TransactionFilters>) => void;
 }) {
   const { t } = useTranslation();
-  const [wh, setWh] = useState(filters.warehouseId ?? '');
-  const [pay, setPay] = useState(filters.paymentType ?? '');
-  const [seller, setSeller] = useState(filters.cashierId ?? '');
+  const split = (v?: string) => (v ?? '').split(',').filter(Boolean);
+  const [wh, setWh] = useState<string[]>(split(filters.warehouseId));
+  const [pay, setPay] = useState<string[]>(split(filters.paymentType));
+  const [seller, setSeller] = useState<string[]>(split(filters.cashierId));
   const [min, setMin] = useState(filters.amountMin !== undefined ? String(filters.amountMin) : '');
   const [max, setMax] = useState(filters.amountMax !== undefined ? String(filters.amountMax) : '');
   const [picker, setPicker] = useState<null | 'wh' | 'pay' | 'seller'>(null);
+  const [draft, setDraft] = useState<string[]>([]);
+  const [q, setQ] = useState('');
 
-  const dirty = wh || pay || seller || min || max;
+  const dirty = wh.length || pay.length || seller.length || min || max;
   const toNum = (v: string) => {
     const n = Number(v.replace(/\s/g, ''));
     return v.trim() && Number.isFinite(n) ? n : undefined;
@@ -301,27 +304,29 @@ function FilterSheet({
 
   const pickerData =
     picker === 'wh'
-      ? { title: t('tx_store'), value: wh, set: setWh, items: options.warehouses.map((w) => ({ id: w.id, label: w.name })) }
+      ? { title: t('tx_store'), set: setWh, items: options.warehouses.map((w) => ({ id: w.id, label: w.name })) }
       : picker === 'pay'
-        ? {
-            title: t('tx_payment_type'),
-            value: pay,
-            set: setPay,
-            items: options.paymentMethods.map((p) => ({ id: p.code, label: p.display_name })),
-          }
+        ? { title: t('tx_payment_type'), set: setPay, items: options.paymentMethods.map((p) => ({ id: p.code, label: p.display_name })) }
         : picker === 'seller'
-          ? {
-              title: t('tx_seller'),
-              value: seller,
-              set: setSeller,
-              items: options.sellers.map((s) => ({ id: s.id, label: s.full_name })),
-            }
+          ? { title: t('tx_seller'), set: setSeller, items: options.sellers.map((s) => ({ id: s.id, label: s.full_name })) }
           : null;
 
+  function openPicker(kind: 'wh' | 'pay' | 'seller') {
+    setDraft(kind === 'wh' ? wh : kind === 'pay' ? pay : seller);
+    setQ('');
+    setPicker(kind);
+  }
+
   const labelOf = (kind: 'wh' | 'pay' | 'seller') => {
-    if (kind === 'wh') return options.warehouses.find((w) => w.id === wh)?.name;
-    if (kind === 'pay') return options.paymentMethods.find((p) => p.code === pay)?.display_name;
-    return options.sellers.find((s) => s.id === seller)?.full_name;
+    const ids = kind === 'wh' ? wh : kind === 'pay' ? pay : seller;
+    if (!ids.length) return undefined;
+    const name = (id: string) =>
+      kind === 'wh'
+        ? options.warehouses.find((w) => w.id === id)?.name
+        : kind === 'pay'
+          ? options.paymentMethods.find((p) => p.code === id)?.display_name
+          : options.sellers.find((x) => x.id === id)?.full_name;
+    return ids.length === 1 ? name(ids[0]) : `${name(ids[0]) ?? ''} +${ids.length - 1}`;
   };
 
   const rows: { kind: 'wh' | 'pay' | 'seller'; title: string }[] = [
@@ -341,28 +346,61 @@ function FilterSheet({
         >
           <ChevronLeft size={26} />
         </button>
-        <p className="flex-1 pr-10 text-center text-lg font-semibold text-ink">
+        <p className={`flex-1 text-center text-lg font-semibold text-ink ${pickerData ? '' : 'pr-10'}`}>
           {pickerData ? pickerData.title : t('tx_filters')}
         </p>
+        {pickerData && (
+          <button
+            type="button"
+            onClick={() => {
+              pickerData.set(draft);
+              setPicker(null);
+            }}
+            className="px-3 text-[16px] font-semibold text-rose"
+          >
+            {t('save')}
+          </button>
+        )}
       </div>
 
       <div className="flex-1 space-y-3 overflow-y-auto px-0 py-4">
         {pickerData ? (
           <div className="overflow-hidden rounded-3xl bg-surface">
-            {[{ id: '', label: t('tx_all') }, ...pickerData.items].map((it) => (
-              <button
-                key={it.id || 'all'}
-                type="button"
-                onClick={() => {
-                  pickerData.set(it.id);
-                  setPicker(null);
-                }}
-                className="flex w-full items-center justify-between border-b border-ink/[0.06] px-5 py-4 text-left text-[15px] text-ink last:border-0"
-              >
-                {it.label}
-                {pickerData.value === it.id && <span className="text-lg text-rose">✓</span>}
-              </button>
-            ))}
+            {pickerData.items.length > 6 && (
+              <div className="p-4">
+                <input
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder={t('search')}
+                  className="h-12 w-full rounded-2xl bg-ink/[0.05] px-4 text-[15px] text-ink outline-none placeholder:text-warm-gray focus:ring-2 focus:ring-rose/40"
+                />
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setDraft(draft.length === pickerData.items.length ? [] : pickerData.items.map((i) => i.id))}
+              className="flex w-full items-center justify-between border-b border-ink/[0.06] px-5 py-4 text-left text-[15px] font-medium text-rose"
+            >
+              {draft.length === pickerData.items.length ? t('tx_unselect_all') : t('tx_select_all')}
+            </button>
+            {pickerData.items
+              .filter((it) => !q.trim() || it.label.toLowerCase().includes(q.trim().toLowerCase()))
+              .map((it) => {
+                const on = draft.includes(it.id);
+                return (
+                  <button
+                    key={it.id}
+                    type="button"
+                    onClick={() => setDraft((d) => (on ? d.filter((x) => x !== it.id) : [...d, it.id]))}
+                    className="flex w-full items-center justify-between border-b border-ink/[0.06] px-5 py-4 text-left text-[15px] text-ink last:border-0"
+                  >
+                    {it.label}
+                    <span className={`flex h-6 w-6 items-center justify-center rounded-md ${on ? 'bg-rose text-white' : 'border-2 border-ink/15'}`}>
+                      {on && <Check size={15} strokeWidth={3} />}
+                    </span>
+                  </button>
+                );
+              })}
           </div>
         ) : (
           <>
@@ -370,7 +408,7 @@ function FilterSheet({
               <button
                 key={r.kind}
                 type="button"
-                onClick={() => setPicker(r.kind)}
+                onClick={() => openPicker(r.kind)}
                 className="flex w-full items-center justify-between rounded-3xl bg-surface px-5 py-6 text-left"
               >
                 <span className="text-lg font-semibold text-ink">{r.title}</span>
@@ -421,9 +459,9 @@ function FilterSheet({
             type="button"
             onClick={() =>
               onApply({
-                warehouseId: wh || undefined,
-                paymentType: pay || undefined,
-                cashierId: seller || undefined,
+                warehouseId: wh.length ? wh.join(',') : undefined,
+                paymentType: pay.length ? pay.join(',') : undefined,
+                cashierId: seller.length ? seller.join(',') : undefined,
                 amountMin: toNum(min),
                 amountMax: toNum(max),
               })

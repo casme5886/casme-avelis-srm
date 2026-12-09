@@ -23,9 +23,10 @@ const dateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const filtersSchema = z.object({
   from: dateKey,
   to: dateKey,
-  warehouseId: z.string().uuid().optional(),
-  paymentType: z.string().max(40).optional(),
-  cashierId: z.string().uuid().optional(),
+  // Bir nechta qiymat vergul bilan: "a,b,c"
+  warehouseId: z.string().max(2000).regex(/^[0-9a-f,-]+$/i).optional(),
+  paymentType: z.string().max(1000).optional(),
+  cashierId: z.string().max(2000).regex(/^[0-9a-f,-]+$/i).optional(),
   amountMin: z.number().nonnegative().optional(),
   amountMax: z.number().nonnegative().optional(),
 });
@@ -78,9 +79,10 @@ export async function listTransactionsAction(input: TransactionFilters): Promise
     .order('created_at', { ascending: false })
     .limit(MAX_ROWS + 1);
 
-  if (f.warehouseId) q = q.eq('warehouse_id', f.warehouseId);
-  if (f.cashierId) q = q.eq('cashier_id', f.cashierId);
-  if (f.paymentType) q = q.eq('payments.payment_type', f.paymentType);
+  const list = (v?: string) => (v ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+  if (f.warehouseId) q = q.in('warehouse_id', list(f.warehouseId));
+  if (f.cashierId) q = q.in('cashier_id', list(f.cashierId));
+  if (f.paymentType) q = q.in('payments.payment_type', list(f.paymentType));
   if (f.amountMin !== undefined) q = q.gte('total_amount', f.amountMin);
   if (f.amountMax !== undefined) q = q.lte('total_amount', f.amountMax);
   if (scoped) q = q.in('warehouse_id', safeInList(scoped));
@@ -88,8 +90,8 @@ export async function listTransactionsAction(input: TransactionFilters): Promise
   const { data, error } = await q;
   if (error) throw new Error(error.message);
 
-  const list = (data ?? []) as any[];
-  const rows: TransactionRow[] = list.slice(0, MAX_ROWS).map((o) => ({
+  const orders = (data ?? []) as any[];
+  const rows: TransactionRow[] = orders.slice(0, MAX_ROWS).map((o) => ({
     id: o.id,
     order_number: o.order_number,
     channel: o.channel,
@@ -104,7 +106,7 @@ export async function listTransactionsAction(input: TransactionFilters): Promise
     payment_types: Array.from(new Set((o.payments ?? []).map((p: any) => p.payment_type))),
   }));
 
-  return { rows, truncated: list.length > MAX_ROWS };
+  return { rows, truncated: orders.length > MAX_ROWS };
 }
 
 export type TransactionStats = {
