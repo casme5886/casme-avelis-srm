@@ -1,64 +1,86 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { z } from 'zod';
+import { Check, Minus, Plus, Search, Loader2, PackageX } from 'lucide-react';
 import { findOrderForReturnAction } from '@/lib/actions/operations';
 import { processReturnAction } from '@/lib/actions/warehouse';
 import { useTranslation } from '@/lib/i18n/language-context';
-import type { TranslationKey } from '@/lib/i18n/translations';
-import { Button } from '@/components/ui/button';
+import { useToast } from '@/lib/hooks/use-toast';
 import { isStaleVersionError } from '@/components/version-watcher';
-import { Card, CardContent } from '@/components/ui/card';
-
-const returnSchema = z.object({
-  quantity: z.coerce.number().positive('v_qty_pos'),
-  reason: z.string().min(3, 'v_reason_min3'),
-  refundAmount: z.coerce.number().min(0).default(0),
-});
+import { formatNumber } from '@/lib/utils/format';
 
 type OrderItem = {
   id: string;
   product_id: string;
   quantity: number;
+  price: number;
+  subtotal: number;
   already_returned: number;
-  products: { sku: string; name_i18n: { uz: string } };
+  products: { sku: string; barcode?: string | null; name_i18n: { uz: string } };
 };
 
 type Order = {
   id: string;
   order_number: string;
   channel: string;
+  status: string;
+  created_at: string;
+  total_amount: number;
+  customers: { full_name: string | null; phone: string | null } | null;
+  payments: { payment_type: string; amount: number }[];
   order_items: OrderItem[];
 };
 
-export function ReturnCreateForm({ initialOrderNumber }: { initialOrderNumber?: string } = {}) {
+const CARD = 'rounded-[24px] bg-surface';
+const REASONS = ['rt_reason_disliked', 'rt_reason_defect', 'rt_reason_wrong', 'rt_reason_other'] as const;
+
+/** Qaytarish (Billz uslubi): sotuvni topish → qaytariladigan mahsulotlar va sonini tanlash → summa avtomatik. */
+export function ReturnCreateForm({
+  initialOrderNumber,
+  paymentMethods = [],
+}: {
+  initialOrderNumber?: string;
+  paymentMethods?: { code: string; display_name: string }[];
+} = {}) {
   const router = useRouter();
   const { t } = useTranslation();
+  const { showToast } = useToast();
   const [orderNumber, setOrderNumber] = useState(initialOrderNumber ?? '');
   const [order, setOrder] = useState<Order | null>(null);
-  const [selectedItemId, setSelectedItemId] = useState('');
+  const [qty, setQty] = useState<Record<string, number>>({});
+  const [refund, setRefund] = useState<string>('');
+  const [refundTouched, setRefundTouched] = useState(false);
+  const [method, setMethod] = useState('naqd');
+  const [reasonKey, setReasonKey] = useState<(typeof REASONS)[number]>('rt_reason_disliked');
+  const [reasonText, setReasonText] = useState('');
   const [isResellable, setIsResellable] = useState(true);
   const [searchError, setSearchError] = useState<string | null>(null);
-  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  async function handleSearch() {
+  const pmName = (code: string) => paymentMethods.find((p) => p.code === code)?.display_name ?? code;
+
+  async function handleSearch(num?: string) {
+    const q = (num ?? orderNumber).trim();
     setSearchError(null);
     setOrder(null);
-    setSelectedItemId('');
-    if (!orderNumber.trim()) return;
-
+    setQty({});
+    setRefundTouched(false);
+    if (!q) return;
     setIsSearching(true);
     try {
-      const result = await findOrderForReturnAction(orderNumber.trim());
+      const result = (await findOrderForReturnAction(q)) as unknown as Order | null;
       if (!result) {
         setSearchError(t('order_not_found_by_number'));
       } else {
-        setOrder(result as Order);
-        setSelectedItemId(result.order_items[0]?.id ?? '');
+        setOrder(result);
+        const pays = (result.payments ?? []).filter((p) => Number(p.amount) > 0);
+        if (pays.length) setMethod(pays.sort((a, b) => Number(b.amount) - Number(a.amount))[0].payment_type);
+        // Bitta mahsulot bo'lsa — darhol tanlab qo'yamiz
+        const open = result.order_items.filter((i) => Number(i.quantity) - Number(i.already_returned) > 0);
+        if (open.length === 1) setQty({ [open[0].id]: 1 });
       }
     } catch (e) {
       setSearchError(e instanceof Error ? e.message : t('search_error'));
@@ -67,45 +89,70 @@ export function ReturnCreateForm({ initialOrderNumber }: { initialOrderNumber?: 
     }
   }
 
-  // Savdolar bo'limidagi «Qaytarish»dan kelganda — sotuv avtomatik topiladi.
   useEffect(() => {
-    if (initialOrderNumber) void handleSearch();
+    if (initialOrderNumber) void handleSearch(initialOrderNumber);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function handleSubmit(formData: FormData) {
+  // Chekdagi umumiy chegirma har bir mahsulotga mutanosib taqsimlanadi
+  const k = useMemo(() => {
+    if (!order) return 1;
+    const sum = order.order_items.reduce((a, i) => a + Number(i.subtotal ?? Number(i.price) * Number(i.quantity)), 0);
+    return sum > 0 ? Number(order.total_amount) / sum : 1;
+  }, [order]);
+  const unitPaid = (i: OrderItem) => (Number(i.subtotal ?? Number(i.price) * Number(i.quantity)) / Math.max(1, Number(i.quantity))) * k;
+
+  const selected = useMemo(
+    () => (order?.order_items ?? []).filter((i) => (qty[i.id] ?? 0) > 0),
+    [order, qty]
+  );
+  const autoRefund = Math.round(selected.reduce((a, i) => a + unitPaid(i) * (qty[i.id] ?? 0), 0));
+  const totalQty = selected.reduce((a, i) => a + (qty[i.id] ?? 0), 0);
+
+  useEffect(() => {
+    if (!refundTouched) setRefund(autoRefund ? String(autoRefund) : '');
+  }, [autoRefund, refundTouched]);
+
+  function setItemQty(i: OrderItem, v: number) {
+    const max = Number(i.quantity) - Number(i.already_returned);
+    setQty((m) => ({ ...m, [i.id]: Math.max(0, Math.min(max, v)) }));
+  }
+
+  async function submit() {
     setSubmitError(null);
-    setFormErrors({});
-
-    if (!selectedItemId) {
-      setSubmitError(t('no_product_selected'));
+    if (!order || selected.length === 0) {
+      setSubmitError(t('rt_pick_items'));
       return;
     }
-
-    const raw = {
-      quantity: formData.get('quantity'),
-      reason: formData.get('reason'),
-      refundAmount: formData.get('refundAmount') || 0,
-    };
-
-    const parsed = returnSchema.safeParse(raw);
-    if (!parsed.success) {
-      const fieldErrors: Record<string, string> = {};
-      parsed.error.errors.forEach((e) => (fieldErrors[e.path[0] as string] = t(e.message as TranslationKey)));
-      setFormErrors(fieldErrors);
-      return;
-    }
-
+    const reason = [t(reasonKey), reasonText.trim()].filter(Boolean).join(': ');
+    const refundTotal = Math.max(0, Number(refund) || 0);
     setIsSubmitting(true);
     try {
-      const result = await processReturnAction({
-        orderItemId: selectedItemId,
-        quantity: parsed.data.quantity,
-        reason: parsed.data.reason,
-        isResellable,
-        refundAmount: parsed.data.refundAmount,
-      });
-      router.push(`/returns/${result}`);
+      // Pul qaytarish summasi tanlangan mahsulotlarga ularning qiymatiga qarab taqsimlanadi
+      const values = selected.map((i) => unitPaid(i) * (qty[i.id] ?? 0));
+      const valSum = values.reduce((a, b) => a + b, 0) || 1;
+      let left = refundTotal;
+      let lastId: unknown = null;
+      for (let n = 0; n < selected.length; n++) {
+        const i = selected[n];
+        const share = n === selected.length - 1 ? left : Math.round((refundTotal * values[n]) / valSum);
+        left -= share;
+        lastId = await processReturnAction({
+          orderItemId: i.id,
+          quantity: qty[i.id],
+          reason,
+          isResellable,
+          refundAmount: Math.max(0, share),
+          refundPaymentType: method,
+        });
+      }
+      showToast(t('rt_done'), 'success');
+      if (initialOrderNumber && window.history.length > 1) {
+        router.back();
+        setTimeout(() => router.refresh(), 150);
+      } else {
+        router.replace(lastId ? `/returns/${lastId}` : '/returns');
+      }
     } catch (e) {
       if (isStaleVersionError(e)) {
         setSubmitError(t('app_updated_reload'));
@@ -113,123 +160,228 @@ export function ReturnCreateForm({ initialOrderNumber }: { initialOrderNumber?: 
         return;
       }
       setSubmitError(e instanceof Error ? e.message : t('return_register_error'));
-    } finally {
       setIsSubmitting(false);
     }
   }
 
-  const selectedItem = order?.order_items.find((i) => i.id === selectedItemId);
-  const maxReturnable = selectedItem
-    ? selectedItem.quantity - selectedItem.already_returned
-    : undefined;
+  const payTypes = Array.from(new Set([...(order?.payments ?? []).map((p) => p.payment_type), 'naqd']));
 
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardContent className="space-y-3 pt-6">
-          <label className="block text-sm font-medium text-ink">{t('return_step1')}</label>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={orderNumber}
-              onChange={(e) => setOrderNumber(e.target.value)}
-              placeholder={`${t('eg_prefix')} POS-000123`}
-              className="flex-1 rounded border border-ink/10 px-3 py-2 text-sm font-data outline-none focus:border-rose"
-            />
-            <Button variant="secondary" onClick={handleSearch} disabled={isSearching}>
-              {isSearching ? t('searching') : t('search')}
-            </Button>
-          </div>
-          {searchError && <p className="text-sm text-red-700">{searchError}</p>}
-        </CardContent>
-      </Card>
+    <div className="-mx-4 -mt-4 space-y-3 pb-40 sm:mx-auto sm:mt-0 sm:max-w-xl">
+      <div
+        data-own-header
+        className="flex items-center justify-between rounded-b-[24px] bg-surface px-5 pb-4 sm:rounded-[24px]"
+        style={{ paddingTop: 'max(env(safe-area-inset-top), 1rem)' }}
+      >
+        <button type="button" onClick={() => router.back()} className="text-[17px] text-ink/70">
+          {t('close')}
+        </button>
+        <p className="text-[18px] font-semibold text-ink">{t('new_return_title')}</p>
+        <span className="w-12" />
+      </div>
+
+      {/* Sotuvni topish */}
+      <section className={CARD + ' p-4'}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleSearch();
+          }}
+          className="flex h-14 items-center overflow-hidden rounded-2xl bg-ink/[0.045] focus-within:ring-2 focus-within:ring-rose/30"
+        >
+          <Search size={20} className="ml-4 shrink-0 text-warm-gray" />
+          <input
+            value={orderNumber}
+            onChange={(e) => setOrderNumber(e.target.value)}
+            placeholder={t('rt_order_placeholder')}
+            inputMode="text"
+            autoCapitalize="characters"
+            className="h-full min-w-0 flex-1 bg-transparent px-3 font-data text-[16px] text-ink outline-none placeholder:font-sans placeholder:text-warm-gray/80"
+          />
+          <button type="submit" disabled={isSearching} className="h-full shrink-0 px-5 text-[16px] font-semibold text-rose disabled:opacity-60">
+            {isSearching ? <Loader2 size={18} className="animate-spin" /> : t('search')}
+          </button>
+        </form>
+        {searchError && <p className="mt-2 px-1 text-sm text-red-700">{searchError}</p>}
+      </section>
 
       {order && (
-        <Card>
-          <CardContent className="space-y-4 pt-6">
-            <p className="text-sm text-warm-gray">
-              Order <span className="font-data text-ink">{order.order_number}</span> —{' '}
-              <span className="capitalize">{order.channel}</span>
-            </p>
-
-            <div>
-              <label className="mb-1 block text-sm font-medium text-ink">{t('return_step2')}</label>
-              <select
-                value={selectedItemId}
-                onChange={(e) => setSelectedItemId(e.target.value)}
-                className="w-full rounded border border-ink/10 px-3 py-2 text-sm outline-none focus:border-rose"
-              >
-                {order.order_items.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.products.name_i18n.uz} — {t('sold_label')}: {item.quantity}, {t('returnable_label')}:{' '}
-                    {item.quantity - item.already_returned}
-                  </option>
-                ))}
-              </select>
+        <>
+          {/* Sotuv haqida */}
+          <section className={CARD + ' space-y-1 px-5 py-4'}>
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="text-[20px] font-bold text-ink">
+                {t('sale_word')} <span className="font-data">#{order.order_number}</span>
+              </p>
+              <p className="shrink-0 font-data text-[17px] font-semibold text-rose">{formatNumber(Number(order.total_amount))} UZS</p>
             </div>
+            <p className="text-[14px] text-warm-gray">
+              {new Date(order.created_at).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })}
+              {order.customers ? ` · ${order.customers.full_name || order.customers.phone}` : ''}
+            </p>
+            {order.status !== 'completed' && <p className="pt-1 text-sm text-amber">{t('rt_not_completed')}</p>}
+          </section>
 
-            <form action={handleSubmit} className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-ink">
-                    {t('quantity')} {maxReturnable !== undefined && `(${t('max_short')} ${maxReturnable})`}
-                  </label>
-                  <input
-                    type="number"
-                    name="quantity"
-                    min={1}
-                    max={maxReturnable}
-                    className="w-full rounded border border-ink/10 px-3 py-2 text-sm font-data outline-none focus:border-rose"
-                  />
-                  {formErrors.quantity && (
-                    <p className="mt-1 text-xs text-red-700">{formErrors.quantity}</p>
-                  )}
-                </div>
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-ink">{t('refund_amount')}</label>
-                  <input
-                    type="number"
-                    name="refundAmount"
-                    min={0}
-                    className="w-full rounded border border-ink/10 px-3 py-2 text-sm font-data outline-none focus:border-rose"
-                  />
-                  <p className="mt-1 text-xs text-warm-gray">{t('refund_zero_hint')}</p>
-                </div>
+          {/* Mahsulotlar */}
+          <section className={CARD}>
+            <p className="border-b border-ink/[0.06] px-5 py-4 text-[22px] font-bold text-ink">{t('rt_what_returns')}</p>
+            <ul className="divide-y divide-ink/[0.06]">
+              {order.order_items.map((i) => {
+                const max = Number(i.quantity) - Number(i.already_returned);
+                const q = qty[i.id] ?? 0;
+                const on = q > 0;
+                const done = max <= 0;
+                return (
+                  <li key={i.id} className={`flex items-center gap-3 px-4 py-3 ${done ? 'opacity-50' : ''}`}>
+                    <button
+                      type="button"
+                      disabled={done}
+                      onClick={() => setItemQty(i, on ? 0 : 1)}
+                      aria-label="select"
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${on ? 'bg-rose text-white' : 'border-2 border-ink/15'}`}
+                    >
+                      {on && <Check size={16} strokeWidth={3} />}
+                    </button>
+                    <button type="button" disabled={done} onClick={() => setItemQty(i, on ? 0 : 1)} className="min-w-0 flex-1 text-left">
+                      <p className="line-clamp-2 text-[15px] font-semibold text-ink">{i.products?.name_i18n?.uz ?? '—'}</p>
+                      <p className="mt-0.5 font-data text-[14px] text-rose">{formatNumber(Math.round(unitPaid(i)))} UZS</p>
+                      <p className="text-[12px] text-warm-gray">
+                        {done
+                          ? t('rt_all_returned')
+                          : `${t('sold_label')}: ${formatNumber(Number(i.quantity))}${Number(i.already_returned) ? ` · ${t('rt_returned_before')}: ${formatNumber(Number(i.already_returned))}` : ''}`}
+                      </p>
+                    </button>
+                    {!done && (
+                      <div className={`flex shrink-0 items-center rounded-2xl ${on ? 'bg-rose/[0.08]' : 'bg-ink/[0.045]'}`}>
+                        <button type="button" onClick={() => setItemQty(i, q - 1)} disabled={q <= 0} className="flex h-11 w-10 items-center justify-center text-ink/70 disabled:opacity-30">
+                          <Minus size={18} />
+                        </button>
+                        <span className="min-w-[2ch] text-center font-data text-[17px] font-semibold text-ink">{q}</span>
+                        <button type="button" onClick={() => setItemQty(i, q + 1)} disabled={q >= max} className="flex h-11 w-10 items-center justify-center text-rose disabled:opacity-30">
+                          <Plus size={18} />
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            {order.order_items.length > 1 && (
+              <div className="flex gap-2 border-t border-ink/[0.06] px-4 py-3">
+                <button
+                  type="button"
+                  onClick={() => order.order_items.forEach((i) => setItemQty(i, Number(i.quantity) - Number(i.already_returned)))}
+                  className="h-10 flex-1 rounded-xl bg-ink/[0.045] text-[14px] font-medium text-rose"
+                >
+                  {t('rt_select_all')}
+                </button>
+                <button type="button" onClick={() => setQty({})} className="h-10 flex-1 rounded-xl bg-ink/[0.045] text-[14px] font-medium text-ink/70">
+                  {t('rt_clear')}
+                </button>
               </div>
+            )}
+          </section>
 
-              <div>
-                <label className="mb-1 block text-sm font-medium text-ink">{t('reason')}</label>
-                <input
-                  type="text"
-                  name="reason"
-                  placeholder={t('reason_placeholder')}
-                  className="w-full rounded border border-ink/10 px-3 py-2 text-sm outline-none focus:border-rose"
-                />
-                {formErrors.reason && <p className="mt-1 text-xs text-red-700">{formErrors.reason}</p>}
-              </div>
+          {/* Pul qaytarish */}
+          <section className={CARD + ' space-y-3 p-4'}>
+            <p className="px-1 text-[22px] font-bold text-ink">{t('rt_refund')}</p>
+            <div className="flex h-14 items-center overflow-hidden rounded-2xl bg-ink/[0.045] focus-within:ring-2 focus-within:ring-rose/30">
+              <input
+                inputMode="numeric"
+                value={refund ? formatNumber(Number(refund)) : ''}
+                onChange={(e) => {
+                  setRefundTouched(true);
+                  setRefund(e.target.value.replace(/\D/g, ''));
+                }}
+                placeholder="0"
+                className="h-full min-w-0 flex-1 bg-transparent px-5 font-data text-[18px] font-semibold text-ink outline-none"
+              />
+              <span className="pr-5 text-[16px] text-warm-gray">UZS</span>
+            </div>
+            <p className="px-1 text-[13px] text-warm-gray">
+              {refundTouched && Number(refund) !== autoRefund ? (
+                <button type="button" className="text-rose" onClick={() => setRefundTouched(false)}>
+                  {t('rt_use_auto').replace('{n}', formatNumber(autoRefund))}
+                </button>
+              ) : (
+                t('rt_refund_hint')
+              )}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {payTypes.map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => setMethod(code)}
+                  className={`h-11 rounded-full px-4 text-[15px] font-medium ${method === code ? 'bg-rose text-white' : 'bg-ink/[0.045] text-ink/80'}`}
+                >
+                  {pmName(code)}
+                </button>
+              ))}
+            </div>
+          </section>
 
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={isResellable}
-                  onChange={(e) => setIsResellable(e.target.checked)}
-                />
-                {t('resellable_checkbox')}
-              </label>
+          {/* Sabab */}
+          <section className={CARD + ' space-y-3 p-4'}>
+            <p className="px-1 text-[22px] font-bold text-ink">{t('reason')}</p>
+            <div className="flex flex-wrap gap-2">
+              {REASONS.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => {
+                    setReasonKey(r);
+                    if (r === 'rt_reason_defect') setIsResellable(false);
+                  }}
+                  className={`h-11 rounded-full px-4 text-[15px] font-medium ${reasonKey === r ? 'bg-rose text-white' : 'bg-ink/[0.045] text-ink/80'}`}
+                >
+                  {t(r)}
+                </button>
+              ))}
+            </div>
+            <input
+              value={reasonText}
+              onChange={(e) => setReasonText(e.target.value)}
+              placeholder={t('rt_comment')}
+              className="h-14 w-full rounded-2xl bg-ink/[0.045] px-5 text-[16px] text-ink outline-none placeholder:text-warm-gray/80 focus:ring-2 focus:ring-rose/30"
+            />
+            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl bg-ink/[0.045] px-5 py-3">
+              <span className="min-w-0">
+                <span className="block text-[16px] text-ink">{t('rt_resellable')}</span>
+                <span className="block text-[12px] text-warm-gray">{isResellable ? t('rt_resellable_on') : t('rt_resellable_off')}</span>
+              </span>
+              <input type="checkbox" className="sr-only" checked={isResellable} onChange={(e) => setIsResellable(e.target.checked)} />
+              <span className={`inline-flex h-[31px] w-[51px] shrink-0 items-center rounded-full p-[2px] transition-colors ${isResellable ? 'bg-rose' : 'bg-ink/[0.16]'}`}>
+                <span className={`block h-[27px] w-[27px] rounded-full bg-white shadow transition-transform ${isResellable ? 'translate-x-[20px]' : ''}`} />
+              </span>
+            </label>
+          </section>
 
-              {submitError && <p className="text-sm text-red-700">{submitError}</p>}
+          {submitError && <p className="mx-4 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700 sm:mx-0">{submitError}</p>}
+        </>
+      )}
 
-              <div className="flex justify-end gap-2 pt-2">
-                <Button type="button" variant="secondary" onClick={() => router.back()}>
-                  {t('cancel')}
-                </Button>
-                <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? t('registering') : t('register_return_button')}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
+      {!order && !isSearching && !searchError && (
+        <div className="flex flex-col items-center gap-2 px-8 py-10 text-center text-warm-gray">
+          <PackageX size={40} className="opacity-40" />
+          <p className="text-[15px]">{t('rt_empty_hint')}</p>
+        </div>
+      )}
+
+      {order && (
+        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-30 px-4 md:bottom-6 md:left-auto md:right-6 md:w-[420px]">
+          <button
+            type="button"
+            onClick={submit}
+            disabled={isSubmitting || selected.length === 0 || order.status !== 'completed'}
+            className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-rose text-[17px] font-semibold text-white shadow-lg transition-opacity active:opacity-80 disabled:opacity-50"
+          >
+            {isSubmitting && <Loader2 size={18} className="animate-spin" />}
+            {selected.length === 0
+              ? t('rt_pick_items')
+              : `${t('rt_submit')} · ${formatNumber(totalQty)} ${t('unit_pieces')} · ${formatNumber(Number(refund) || 0)} UZS`}
+          </button>
+        </div>
       )}
     </div>
   );

@@ -1,12 +1,8 @@
 import { ReturnCreateForm } from '@/components/operations/return-create-form';
-import { NewReturnHeader } from '@/components/operations/new-return-header';
+import { listEnabledPaymentMethodsAction } from '@/lib/actions/payment-methods';
 
 export default async function NewReturnPage({ searchParams }: { searchParams: Promise<{ order?: string }> }) {
   const { order } = await searchParams;
-  return (
-    <div className="max-w-xl space-y-6">
-      <NewReturnHeader />
-      <ReturnCreateForm initialOrderNumber={order} />
-    </div>
-  );
+  const paymentMethods = await listEnabledPaymentMethodsAction().catch(() => []);
+  return <ReturnCreateForm initialOrderNumber={order} paymentMethods={paymentMethods as { code: string; display_name: string }[]} />;
 }

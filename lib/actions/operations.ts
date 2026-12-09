@@ -134,7 +134,7 @@ export async function findOrderForReturnAction(orderNumber: string) {
 
   const { data, error } = await supabase
     .from('orders')
-    .select('id, order_number, channel, status, order_items(id, product_id, quantity, products(sku, name_i18n))')
+    .select('id, order_number, channel, status, created_at, total_amount, customers(full_name, phone), payments(payment_type, amount), order_items(id, product_id, quantity, price, subtotal, products(sku, barcode, name_i18n))')
     .eq('order_number', orderNumber.toUpperCase())
     .maybeSingle();
 
