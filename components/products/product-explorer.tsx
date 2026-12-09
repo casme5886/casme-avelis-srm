@@ -141,8 +141,9 @@ export function ProductExplorer({
       all: products.length,
       active: products.filter((p) => p.is_active).length,
       inactive: products.filter((p) => !p.is_active).length,
+      out: products.filter((p) => !(p as any).is_variant_parent && (stockByProduct[p.id] ?? 0) <= 0).length,
     }),
-    [products]
+    [products, stockByProduct]
   );
 
   // ✅ YANGI: arxivlangan mahsulotlarni ko'rish — avval bu funksiya
@@ -223,7 +224,8 @@ export function ProductExplorer({
         inRange(p.sale_price, pf.saleMin, pf.saleMax) &&
         inRange(p.wholesale_price, pf.wholesaleMin, pf.wholesaleMax)
     );
-    if (pf.status !== 'all') result = result.filter((p) => (pf.status === 'active' ? p.is_active : !p.is_active));
+    if (pf.status === 'out') result = result.filter((p) => !(p as any).is_variant_parent && (stockByProduct[p.id] ?? 0) <= 0);
+    else if (pf.status !== 'all') result = result.filter((p) => (pf.status === 'active' ? p.is_active : !p.is_active));
     if (pf.weighted !== 'all') result = result.filter((p) => !!p.is_weighted === (pf.weighted === 'yes'));
 
     const sorted = [...result].sort((a, b) => {
@@ -243,7 +245,7 @@ export function ProductExplorer({
     });
 
     return sorted;
-  }, [products, searchTerm, pf, productsByWarehouse, sortKey]);
+  }, [products, searchTerm, pf, productsByWarehouse, sortKey, stockByProduct]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const pageItems = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -292,7 +294,7 @@ export function ProductExplorer({
           boshqaradi — pastdagi to'liq filter panelidagi <select> bilan
           bir xil manba (DRY). */}
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:hidden">
-        {(['all', 'active', 'inactive'] as const).map((key) => (
+        {(['all', 'active', 'out', 'inactive'] as const).map((key) => (
           <button
             key={key}
             onClick={() => {
@@ -305,7 +307,7 @@ export function ProductExplorer({
                 : 'border-ink/10 bg-surface text-ink/70'
             }`}
           >
-            {t(key)}
+            {key === 'out' ? t('status_out') : t(key)}
             <span className="font-data text-xs opacity-70">({formatNumber(statusCounts[key])})</span>
           </button>
         ))}

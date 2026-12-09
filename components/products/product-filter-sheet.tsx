@@ -18,7 +18,7 @@ export type ProductFilters = {
   saleMax?: number;
   wholesaleMin?: number;
   wholesaleMax?: number;
-  status: 'all' | 'active' | 'inactive';
+  status: 'all' | 'active' | 'inactive' | 'out';
   weighted: 'all' | 'yes' | 'no';
   sort: 'newest' | 'name' | 'sku' | 'price_asc' | 'price_desc';
 };
@@ -199,6 +199,7 @@ export function ProductFilterSheet({
               onReset={() => set('status', 'all')}
               options={[
                 { id: 'active', label: t('active') },
+                { id: 'out', label: t('status_out') },
                 { id: 'inactive', label: t('inactive') },
               ]}
             />
