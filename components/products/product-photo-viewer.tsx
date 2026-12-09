@@ -55,15 +55,15 @@ export function ProductPhotoViewer({
       role="dialog"
       aria-modal="true"
     >
-      <div className="mt-4 max-w-md">
-        <p className="text-[19px] font-bold leading-snug">{title}</p>
-        {price && <p className="mt-1 font-data text-[17px] font-semibold">{price}</p>}
-        {meta && <p className="mt-0.5 font-data text-[16px] text-white/85">{meta}</p>}
+      <div className="mt-[14vh] max-w-xs">
+        <p className="line-clamp-2 text-[15px] font-semibold leading-snug">{title}</p>
+        {price && <p className="mt-0.5 font-data text-[14px] font-medium">{price}</p>}
+        {meta && <p className="mt-0.5 font-data text-[13px] text-white/85">{meta}</p>}
       </div>
 
-      <div className="flex w-full flex-1 items-center justify-center py-6">
+      <div className="flex w-full items-center justify-center py-5">
         <div
-          className="relative aspect-square w-full max-w-[420px] overflow-hidden rounded-[36px] bg-white/5"
+          className="relative aspect-square w-[66vw] max-w-[340px] overflow-hidden rounded-[28px] bg-white/5"
           onClick={(e) => e.stopPropagation()}
           onTouchStart={(e) => (startX.current = e.touches[0].clientX)}
           onTouchEnd={(e) => {
@@ -79,13 +79,13 @@ export function ProductPhotoViewer({
         </div>
       </div>
 
-      <p className="font-data text-[17px] font-semibold">
+      <p className="font-data text-[14px] font-medium">
         {i + 1} {t('of_word')} {images.length}
       </p>
       <button
         type="button"
         onClick={onClose}
-        className="mt-6 h-16 w-full max-w-[320px] rounded-[22px] bg-white text-[18px] font-semibold text-ink/80 active:scale-[0.98]"
+        className="mt-5 h-[52px] w-[64vw] max-w-[300px] rounded-[18px] bg-white text-[16px] font-semibold text-ink/80 active:scale-[0.98]"
       >
         {t('back')}
       </button>
