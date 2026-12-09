@@ -52,7 +52,8 @@ type CoverImage = { url: string; altText: string | null };
 
 type SortKey = 'newest' | 'name' | 'sku' | 'price_asc' | 'price_desc';
 
-const PAGE_SIZE = 15;
+const PAGE_SIZE = 40;
+const STATE_KEY = 'merko:catalog:state';
 const LOCALE_MAP = { uz: 'uz-UZ', ru: 'ru-RU', en: 'en-US' } as const;
 
 export function ProductExplorer({
@@ -292,8 +293,78 @@ export function ProductExplorer({
     return sorted;
   }, [products, searchTerm, pf, productsByWarehouse, sortKey, stockByProduct]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const pageItems = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  // Billz'dagidek: sahifalar yo'q — pastga tushgan sari mahsulotlar ketma-ket qo'shilib boradi
+  const pageItems = filtered.slice(0, page * PAGE_SIZE);
+  const hasMore = pageItems.length < filtered.length;
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || !hasMore) return;
+    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setPage((p) => p + 1), { rootMargin: '600px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasMore, pageItems.length]);
+
+  // Mahsulotga kirib qaytganda — katalog o'sha joyidan (qidiruv, filtr, aylantirish joyi) davom etadi
+  const restoredRef = useRef(false);
+  const pendingScroll = useRef<number | null>(null);
+  const [restoreTick, setRestoreTick] = useState(0);
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(STATE_KEY);
+      if (raw) {
+        const st = JSON.parse(raw);
+        if (typeof st.searchTerm === 'string') setSearchTerm(st.searchTerm);
+        if (st.pf) setPf({ ...EMPTY_PRODUCT_FILTERS, ...st.pf });
+        if (st.page > 1) setPage(st.page);
+        if (typeof st.y === 'number' && st.y > 0) pendingScroll.current = st.y;
+      }
+    } catch {
+      /* ignore */
+    }
+    restoredRef.current = true;
+    setRestoreTick(1);
+  }, []);
+  useEffect(() => {
+    if (pendingScroll.current == null) return;
+    const y = pendingScroll.current;
+    pendingScroll.current = null;
+    requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, y)));
+  }, [restoreTick]);
+  const stateRef = useRef({ searchTerm, pf, page });
+  stateRef.current = { searchTerm, pf, page };
+  useEffect(() => {
+    let tm: number | undefined;
+    const save = () => {
+      if (!restoredRef.current) return;
+      try {
+        sessionStorage.setItem(STATE_KEY, JSON.stringify({ ...stateRef.current, y: window.scrollY }));
+      } catch {
+        /* ignore */
+      }
+    };
+    const onScroll = () => {
+      window.clearTimeout(tm);
+      tm = window.setTimeout(save, 120);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('pagehide', save);
+    return () => {
+      window.clearTimeout(tm);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('pagehide', save);
+    };
+  }, []);
+  useEffect(() => {
+    if (!restoredRef.current) return;
+    try {
+      const raw = sessionStorage.getItem(STATE_KEY);
+      const y = raw ? JSON.parse(raw).y ?? 0 : 0;
+      sessionStorage.setItem(STATE_KEY, JSON.stringify({ searchTerm, pf, page, y }));
+    } catch {
+      /* ignore */
+    }
+  }, [searchTerm, pf, page]);
 
   const activeFilterCount = countProductFilters(pf);
 
@@ -755,25 +826,8 @@ export function ProductExplorer({
         )}
 
         {filtered.length > 0 && (
-          <div className="flex items-center justify-between border-t border-ink/10 px-4 py-3 text-sm">
-            <p className="text-warm-gray">
-              <span className="font-data">{filtered.length}</span> {t('of')}{' '}
-              <span className="font-data">{(page - 1) * PAGE_SIZE + 1}</span>–
-              <span className="font-data">{Math.min(page * PAGE_SIZE, filtered.length)}</span>
-            </p>
-            <div className="flex gap-2">
-              <Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-                {t('previous')}
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => p + 1)}
-              >
-                {t('next')}
-              </Button>
-            </div>
+          <div ref={sentinelRef} className="border-t border-ink/10 px-4 py-4 text-center text-sm text-warm-gray">
+            {hasMore ? t('loading') : `${formatNumber(filtered.length)} ${t('unit_pieces')}`}
           </div>
         )}
       </Card>
