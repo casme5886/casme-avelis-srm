@@ -8,6 +8,7 @@ import { processReturnAction } from '@/lib/actions/warehouse';
 import { useTranslation } from '@/lib/i18n/language-context';
 import type { TranslationKey } from '@/lib/i18n/translations';
 import { Button } from '@/components/ui/button';
+import { isStaleVersionError } from '@/components/version-watcher';
 import { Card, CardContent } from '@/components/ui/card';
 
 const returnSchema = z.object({
@@ -106,6 +107,11 @@ export function ReturnCreateForm({ initialOrderNumber }: { initialOrderNumber?: 
       });
       router.push(`/returns/${result}`);
     } catch (e) {
+      if (isStaleVersionError(e)) {
+        setSubmitError(t('app_updated_reload'));
+        setTimeout(() => window.location.reload(), 1200);
+        return;
+      }
       setSubmitError(e instanceof Error ? e.message : t('return_register_error'));
     } finally {
       setIsSubmitting(false);

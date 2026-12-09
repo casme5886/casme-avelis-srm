@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { VersionWatcher } from '@/components/version-watcher';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { Sidebar } from '@/components/layout/sidebar';
 import { Topbar } from '@/components/layout/topbar';
@@ -83,6 +84,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <div className="flex min-w-0 flex-1 flex-col">
           <Topbar />
           <main className="flex-1 overflow-y-auto p-4 pb-36 sm:p-6 md:pb-6">
+            <VersionWatcher />
             <NoticeBar subscription={null} announcements={announcements} supportPhone={process.env.SUPPORT_PHONE || '+998979494499'} />
             <LimitedGuard limited={gate.ok && !!gate.limited} blockDate={limitedUntil}>
               {children}

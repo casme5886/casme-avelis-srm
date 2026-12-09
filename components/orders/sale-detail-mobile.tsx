@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { ChevronRight } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { ChevronDown, ChevronLeft, Download, ImageOff, MoreHorizontal, Pencil, Plus, Printer, Share2, Undo2, X } from 'lucide-react';
@@ -199,7 +200,19 @@ export function SaleDetailMobile({
       <Section title={t('sd_details')}>
         <Row label={t('sd_datetime')} value={<span className="font-data">{dateStr}</span>} />
         <Row label={t('pd_store')} value={storeName} />
-        <Row label={t('customer_col')} value={order.customers?.full_name ?? '—'} />
+        <Row
+          label={t('customer_col')}
+          value={
+            order.customer_id && order.customers ? (
+              <Link href={`/customers/${order.customer_id}`} className="inline-flex items-center gap-1 font-medium text-rose">
+                {order.customers.full_name || order.customers.phone || '—'}
+                <ChevronRight size={18} />
+              </Link>
+            ) : (
+              '—'
+            )
+          }
+        />
         <Row label={t('sd_seller')} value={seller} />
         <Row label={t('pd_description')} value={order.comment || '—'} />
       </Section>

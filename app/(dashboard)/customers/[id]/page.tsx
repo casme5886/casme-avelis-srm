@@ -3,6 +3,7 @@ import {
   listLoyaltyTiersAction,
   getCustomerDebtHistoryAction,
   getCustomerBonusHistoryAction,
+  getCustomerOrdersAction,
 } from '@/lib/actions/customers';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { listEnabledPaymentMethodsAction } from '@/lib/actions/payment-methods';
@@ -16,13 +17,14 @@ export default async function CustomerDetailPage({
 }) {
   const { id } = await params;
 
-  const [customer, tiers, debtHistory, bonusHistory, user, paymentMethods] = await Promise.all([
+  const [customer, tiers, debtHistory, bonusHistory, user, paymentMethods, orders] = await Promise.all([
     getCustomerByIdAction(id),
     listLoyaltyTiersAction(),
     getCustomerDebtHistoryAction(id),
     getCustomerBonusHistoryAction(id).catch(() => []),
     getCurrentUser(),
     listEnabledPaymentMethodsAction(),
+    getCustomerOrdersAction(id).catch(() => []),
   ]);
 
   if (!user) redirect('/login');
@@ -35,6 +37,7 @@ export default async function CustomerDetailPage({
       bonusHistory={bonusHistory}
       userRole={user.role}
       paymentMethods={paymentMethods}
+      orders={orders as any[]}
     />
   );
 }

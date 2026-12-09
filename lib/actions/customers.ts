@@ -492,3 +492,20 @@ export async function addCustomerByQrAction(code: string): Promise<
   revalidatePath('/customers');
   return { customer: { ...customer!, bonus_balance: Number(customer!.bonus_balance) || 0 }, created };
 }
+
+/** Mijozning xaridlar tarixi: oxirgi 100 ta savdo, mahsulotlari bilan */
+export async function getCustomerOrdersAction(customerId: string) {
+  await requireAuth();
+  const parsed = z.string().uuid().safeParse(customerId);
+  if (!parsed.success) throw formatZodError(parsed.error);
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('orders')
+    .select('id, order_number, created_at, total_amount, status, order_items(quantity, subtotal, products(name_i18n))')
+    .eq('customer_id', customerId)
+    .neq('status', 'cancelled')
+    .order('created_at', { ascending: false })
+    .limit(100);
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}

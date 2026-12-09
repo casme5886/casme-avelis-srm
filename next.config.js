@@ -1,5 +1,9 @@
 /** @type {import('next').NextConfig} */
+// Har bir build o'z belgisiga ega: ochiq turgan eski sahifa yangi versiyani sezib, o'zini yangilaydi
+const BUILD_ID = process.env.SOURCE_COMMIT || String(Date.now());
+
 const nextConfig = {
+  env: { NEXT_PUBLIC_BUILD_ID: BUILD_ID },
   // Docker (uy serveri) uchun: kichik mustaqil build
   ...(process.env.BUILD_STANDALONE ? { output: 'standalone' } : {}),
   images: {
