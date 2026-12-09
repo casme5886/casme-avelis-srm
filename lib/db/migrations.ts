@@ -1591,4 +1591,12 @@ alter table public.announcements add column if not exists starts_at timestamptz;
 alter table public.announcements add column if not exists until_at timestamptz;
 `,
   },
+  {
+    // Bir mahsulotga bir nechta shtrix-kod
+    id: '2026-12-10-01-product-extra-barcodes',
+    sql: String.raw`
+alter table public.products add column if not exists extra_barcodes text[] not null default '{}';
+create index if not exists products_extra_barcodes_gin on public.products using gin (extra_barcodes);
+`,
+  },
 ];

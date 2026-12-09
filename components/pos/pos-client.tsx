@@ -1,5 +1,6 @@
 'use client';
 
+import { matchesBarcode } from '@/lib/utils/barcodes';
 import { usePerms } from '@/lib/auth/perms-context';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 
@@ -30,6 +31,7 @@ type Product = {
   sale_price: number;
   wholesale_price?: number;
   barcode: string | null;
+  extra_barcodes?: string[] | null;
   brand_id?: string | null;
   category_id?: string | null;
   coverImageUrl?: string | null;
@@ -212,7 +214,7 @@ export function PosClient({
     if (categoryFilter) result = result.filter((p) => p.category_id === categoryFilter);
     if (search) {
       const tk = searchTokens(search);
-      result = result.filter((p) => matchesTokens(tk, p.name_i18n.uz, p.sku, p.barcode));
+      result = result.filter((p) => matchesTokens(tk, p.name_i18n.uz, p.sku, p.barcode, ...(p.extra_barcodes ?? [])));
     }
     return result.slice(0, 24);
   }, [products, search, brandFilter, categoryFilter]);
@@ -302,12 +304,7 @@ export function PosClient({
   }
 
   function addToCart(p: Product, manualPrice?: number) {
-    // Erkin narxli mahsulot — avval kassir narxni kiritadi.
-    // Billz'dagidek: narxi bor mahsulotda so'ralmaydi (erkin narx — savatda bosib o'zgartirish mumkin)
-    if (p.free_price && !(Number(p.sale_price) > 0) && manualPrice === undefined && !cart.some((l) => l.productId === p.id)) {
-      setFreePriceFor(p);
-      return;
-    }
+    // Narx so'ralmaydi: narxi 0 bo'lsa — 0 so'mda uriladi; kerak bo'lsa savatda bosib narx/chegirma qo'yiladi.
     const salePrice = Number(p.sale_price);
     const wholesalePrice = Number(p.wholesale_price ?? 0);
     const useWholesale = isWholesaleMode && wholesalePrice > 0;
@@ -402,7 +399,7 @@ export function PosClient({
       void applyCustomerQr(trimmed);
       return;
     }
-    const found = products.find((p) => p.barcode === trimmed || p.sku === trimmed);
+    const found = products.find((p) => matchesBarcode(p, trimmed) || p.sku === trimmed);
     if (found) {
       addToCart(found);
       playScanBeep();
@@ -433,7 +430,7 @@ export function PosClient({
           void applyCustomerQrRef.current(code);
           return;
         }
-        const found = products.find((p) => p.barcode === code);
+        const found = products.find((p) => matchesBarcode(p, code));
         if (found) {
           addToCart(found);
           playScanBeep();
@@ -512,6 +509,8 @@ export function PosClient({
     const payments = splitMode
       ? splits.map((s) => ({ payment_type: s.type as any, amount: Number(s.amount) }))
       : [{ payment_type: paymentType as any, amount: singlePayAmount }];
+    // 0 so'mlik to'lov yozilmaydi (bepul/0 narxli mahsulotlar)
+    const paymentsNonZero = payments.filter((p) => Number(p.amount) > 0);
 
     startTransition(async () => {
       try {
@@ -525,7 +524,7 @@ export function PosClient({
             price: l.price !== l.originalPrice || l.isWholesale ? l.price : undefined,
             note: l.note || undefined,
           })),
-          payments,
+          payments: paymentsNonZero,
           customerId: customer?.id,
           discountPercent: discountMode === 'percent' && discountPercent > 0 ? discountPercent : undefined,
           discountAmount: discountMode === 'amount' && discountAmountFixed > 0 ? discountAmountFixed : undefined,

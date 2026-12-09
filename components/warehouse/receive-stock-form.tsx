@@ -1,5 +1,6 @@
 'use client';
 
+import { matchesBarcode } from '@/lib/utils/barcodes';
 import { usePerms } from '@/lib/auth/perms-context';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Search, ImageOff, Trash2, PackagePlus } from 'lucide-react';
@@ -169,7 +170,7 @@ export function ReceiveStockForm({
   // kamera orqali skanerlash (BarcodeScannerModal) shu bitta funksiyadan
   // foydalanadi, mantiq ikki joyda takrorlanmasin uchun.
   function handleScannedCode(code: string) {
-    const found = products.find((p) => p.barcode === code);
+    const found = products.find((p) => matchesBarcode(p as any, code));
     if (found) {
       openPending(found);
     } else {
@@ -192,7 +193,7 @@ export function ReceiveStockForm({
       if (e.key === 'Enter' && buffer.length >= 4) {
         const code = buffer;
         buffer = '';
-        if (!isTypingField || products.some((p) => p.barcode === code)) {
+        if (!isTypingField || products.some((p) => matchesBarcode(p as any, code))) {
           handleScannedCode(code);
         }
         return;
@@ -291,7 +292,7 @@ export function ReceiveStockForm({
               onKeyDown={(e) => {
                 if (e.key !== 'Enter') return;
                 const code = searchTerm.trim();
-                const hit = products.find((p) => p.barcode === code) ?? (filteredProducts.length === 1 ? filteredProducts[0] : undefined);
+                const hit = products.find((p) => matchesBarcode(p as any, code)) ?? (filteredProducts.length === 1 ? filteredProducts[0] : undefined);
                 if (hit) {
                   e.preventDefault();
                   openPending(hit);

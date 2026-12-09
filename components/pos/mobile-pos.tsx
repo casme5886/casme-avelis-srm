@@ -1,5 +1,6 @@
 'use client';
 
+import { allBarcodes } from '@/lib/utils/barcodes';
 import { usePerms } from '@/lib/auth/perms-context';
 import { useMemo, useRef, useState } from 'react';
 import {
@@ -49,6 +50,7 @@ type Product = {
   sale_price: number;
   wholesale_price?: number;
   barcode: string | null;
+  extra_barcodes?: string[] | null;
   coverImageUrl?: string | null;
   parent_id?: string | null;
   variant_attributes?: Record<string, string> | null;
@@ -263,9 +265,9 @@ export function MobilePos({
     const q = search.trim().toLowerCase();
     if (!q) return [];
     const tk = searchTokens(q);
-    const matched = products.filter((p) => matchesTokens(tk, p.name_i18n.uz, p.sku, p.barcode));
+    const matched = products.filter((p) => matchesTokens(tk, p.name_i18n.uz, p.sku, p.barcode, ...(p.extra_barcodes ?? [])));
     // Shtrix-kod/SKU aniq mos kelsa — to'g'ridan-to'g'ri variant.
-    const exact = matched.filter((p) => p.barcode?.toLowerCase() === q || p.sku.toLowerCase() === q);
+    const exact = matched.filter((p) => allBarcodes(p).some((b) => b.toLowerCase() === q) || p.sku.toLowerCase() === q);
     const hits: Hit[] = [];
     const groups = new Map<string, Hit & { kind: 'group' }>();
     for (const p of exact.length ? exact : matched) {

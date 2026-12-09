@@ -25,7 +25,10 @@ export const GET = withApi({ resource: 'products' }, async (req, ctx) => {
   if (!sp.get('include_inactive') && !since) q = q.eq('is_active', true);
   if (since) q = q.gte('updated_at', since);
   if (sp.get('sku')) q = q.eq('sku', sp.get('sku')!);
-  if (sp.get('barcode')) q = q.eq('barcode', sp.get('barcode')!);
+  if (sp.get('barcode')) {
+    const c = sp.get('barcode')!.replace(/[^\w.\-]/g, '');
+    q = q.or(`barcode.eq.${c},extra_barcodes.cs.{${c}}`);
+  }
   for (const f of tokenOrFilters(sp.get('q') ?? '', ['sku', 'barcode', 'name_i18n->>uz', 'name_i18n->>ru'])) q = q.or(f);
 
   const { data, error, count } = await q;

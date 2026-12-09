@@ -1,5 +1,6 @@
 'use server';
 
+import { cleanExtraBarcodes } from '@/lib/utils/barcodes';
 import { tokenOrFilters } from '@/lib/search';
 import { createClient } from '@/lib/supabase/server';
 import { requireRole, requireAuth } from '@/lib/auth/require-role';
@@ -13,6 +14,7 @@ type CreateProductInput = {
   /** Ixtiyoriy — berilmasa avtomatik generatsiya qilinadi (generateSku()). */
   sku?: string;
   barcode?: string;
+  extraBarcodes?: string[];
   nameI18n: NameI18n;
   descriptionI18n?: NameI18n;
   categoryId?: string;
@@ -70,6 +72,7 @@ export async function createProductAction(input: CreateProductInput) {
     .insert({
       sku: input.sku?.trim() || generateSku(),
       barcode: input.barcode ?? null,
+      ...(input.extraBarcodes?.length ? { extra_barcodes: cleanExtraBarcodes(input.extraBarcodes, input.barcode) } : {}),
       name_i18n: input.nameI18n,
       description_i18n: input.descriptionI18n ?? {},
       category_id: input.categoryId ?? null,
@@ -178,6 +181,8 @@ type UpdateProductBasicInfoInput = {
   primarySupplierId?: string | null;
   /** Shtrix-kod (bo'sh satr — o'chiriladi) */
   barcode?: string | null;
+  /** Qo'shimcha shtrix-kodlar */
+  extraBarcodes?: string[];
 };
 
 /**
@@ -212,6 +217,7 @@ export async function updateProductBasicInfoAction(input: UpdateProductBasicInfo
   if (rest.wholesalePrice !== undefined) updatePayload.wholesale_price = rest.wholesalePrice;
   if (rest.primarySupplierId !== undefined) updatePayload.primary_supplier_id = rest.primarySupplierId;
   if (rest.barcode !== undefined) updatePayload.barcode = rest.barcode?.trim() ? rest.barcode.trim() : null;
+  if (rest.extraBarcodes !== undefined) updatePayload.extra_barcodes = cleanExtraBarcodes(rest.extraBarcodes, rest.barcode ?? null);
 
   // Tarix uchun: o'zgarishdan oldingi qiymatlar.
   const { data: before } = await supabase.from('products').select('*').eq('id', productId).single();
@@ -581,7 +587,7 @@ export async function generateBarcodeAction() {
     let body = '20';
     for (let k = 0; k < 10; k++) body += Math.floor(Math.random() * 10);
     const code = ean13(body);
-    const { data } = await supabase.from('products').select('id').eq('barcode', code).maybeSingle();
+    const { data } = await supabase.from('products').select('id').or(barcodeFilter(code)).limit(1).maybeSingle();
     if (!data) return code;
   }
   throw new Error("Shtrix-kod yaratib bo'lmadi, qayta urinib ko'ring");
@@ -608,6 +614,12 @@ export async function findProductBySkuAction(sku: string) {
  * yangi mahsulot yaratishdan oldin dublikatni ogohlantirish uchun
  * ishlatiladi (barcode ustunida DB darajasida UNIQUE cheklov yo'q,
  * shuning uchun bu faqat maslahat xarakteridagi tekshiruv). */
+/** PostgREST filtri: asosiy yoki qo'shimcha shtrix-kodlardan biri mos kelsa */
+function barcodeFilter(code: string) {
+  const c = String(code).replace(/[^\w.\-]/g, '');
+  return `barcode.eq.${c},extra_barcodes.cs.{${c}}`;
+}
+
 export async function findProductByBarcodeAction(barcode: string) {
   await requireAuth();
   const supabase = await createClient();
@@ -615,8 +627,9 @@ export async function findProductByBarcodeAction(barcode: string) {
   const { data, error } = await supabase
     .from('products')
     .select('id, sku, name_i18n')
-    .eq('barcode', barcode)
+    .or(barcodeFilter(barcode))
     .is('deleted_at', null)
+    .limit(1)
     .maybeSingle();
 
   if (error) throw new Error(error.message);

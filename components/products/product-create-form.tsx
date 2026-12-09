@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Field, type Option } from './form-fields';
 import { QuickAddSelect } from './quick-add-select';
+import { ExtraBarcodesInput } from './extra-barcodes-input';
 import { BarcodeScannerModal } from './barcode-scanner-modal';
 
 export const UNIT_KEYS = ['dona', 'kg', 'litr', 'metr', 'quti', 'flakon'] as const;
@@ -137,6 +138,7 @@ export function ProductCreateForm({
 
   const [costPrice, setCostPrice] = useState('');
   const [salePrice, setSalePrice] = useState('');
+  const [extraBarcodes, setExtraBarcodes] = useState<string[]>([]);
   const [wholesalePrice, setWholesalePrice] = useState('');
   const [initialQuantity, setInitialQuantity] = useState('');
   // ✅ TUZATILDI: standart ombor endi ro'yxatdagi BIRINCHISI emas, aynan
@@ -324,7 +326,7 @@ export function ProductCreateForm({
             attributes: r.attributes,
             sku: r.sku || undefined,
             barcode: r.barcode || undefined,
-            salePrice: Number(r.salePrice) || sale,
+            salePrice: String(r.salePrice ?? '').trim() === '' ? sale : Number(r.salePrice),
             costPrice: Number(r.costPrice) || cost,
             quantity: Number(r.quantity) || 0,
           })),
@@ -342,6 +344,7 @@ export function ProductCreateForm({
       const created = await createProductSafeAction({
         sku: sku || undefined,
         barcode: barcode.trim() || undefined,
+        extraBarcodes,
         nameI18n: { uz: nameUz },
         descriptionI18n: { uz: (formData.get('description') as string) || '' },
         categoryId: (formData.get('categoryId') as string) || undefined,
@@ -530,6 +533,7 @@ export function ProductCreateForm({
                 )}
               </div>
             </div>
+            <ExtraBarcodesInput value={extraBarcodes} onChange={setExtraBarcodes} main={barcode} />
 
             {canAddInitialStock && (
               <div className="grid grid-cols-1 gap-4 rounded-xl border border-dashed border-ink/15 p-4 sm:grid-cols-2">

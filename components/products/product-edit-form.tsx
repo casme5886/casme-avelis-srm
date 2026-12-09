@@ -28,6 +28,7 @@ import { QuickAddSelect } from './quick-add-select';
 import { BarcodeScannerModal } from './barcode-scanner-modal';
 import { ProductImageGallery } from './product-image-gallery';
 import { QuickReceiveSheet } from './quick-receive-sheet';
+import { ExtraBarcodesInput } from './extra-barcodes-input';
 import { INPUT_CLASS, PriceField, UNIT_KEYS, UNIT_LABEL_KEY, marginFromPrices, saleFromMargin } from './product-create-form';
 import type { UserRole } from '@/lib/auth/get-current-user';
 import { formatNumber } from '@/lib/utils/format';
@@ -36,6 +37,7 @@ type Product = {
   id: string;
   sku: string;
   barcode?: string | null;
+  extra_barcodes?: string[] | null;
   name_i18n: { uz: string };
   description_i18n: { uz?: string } | null;
   cost_price: number;
@@ -97,6 +99,7 @@ export function ProductEditForm({
     return m !== null ? m.toFixed(1) : '';
   });
   const [barcode, setBarcode] = useState(product.barcode ?? '');
+  const [extraBarcodes, setExtraBarcodes] = useState<string[]>(product.extra_barcodes ?? []);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [isGeneratingBarcode, setIsGeneratingBarcode] = useState(false);
   const [duplicateProduct, setDuplicateProduct] = useState<{ id: string; name: string } | null>(null);
@@ -171,6 +174,7 @@ export function ProductEditForm({
         productId: product.id,
         nameI18n: { uz: nameUz },
         barcode: barcode.trim() || null,
+        extraBarcodes,
         categoryId: (formData.get('categoryId') as string) || null,
         brandId: (formData.get('brandId') as string) || null,
         costPrice: canSeeCost ? cost : undefined,
@@ -298,6 +302,7 @@ export function ProductEditForm({
                   )}
                 </div>
               </div>
+              <ExtraBarcodesInput value={extraBarcodes} onChange={setExtraBarcodes} main={barcode} disabled={!canManage} />
             </section>
 
             <div className="h-px bg-ink/10" />
