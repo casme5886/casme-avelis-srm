@@ -1599,4 +1599,21 @@ alter table public.products add column if not exists extra_barcodes text[] not n
 create index if not exists products_extra_barcodes_gin on public.products using gin (extra_barcodes);
 `,
   },
+  {
+    // Tushum = chekdagi haqiqiy summa (umumiy chegirma ayirilgan), mahsulot narxlari yig'indisi emas
+    id: '2026-12-10-02-order-profit-after-discount',
+    sql: String.raw`
+create or replace view public.v_order_profit with (security_invoker = true) as
+select o.id as order_id, o.order_number, o.channel, o.created_at,
+  max(o.total_amount) as revenue,
+  sum(oi.quantity * oi.cost_price) as cost,
+  max(o.total_amount) - sum(oi.quantity * oi.cost_price) as profit,
+  case when max(o.total_amount) > 0 then round((max(o.total_amount) - sum(oi.quantity * oi.cost_price)) / max(o.total_amount) * 100, 2) else 0 end as margin_percent,
+  o.tenant_id
+from public.orders o
+join public.order_items oi on oi.order_id = o.id
+where o.status = 'completed'
+group by o.id, o.order_number, o.channel, o.created_at, o.tenant_id;
+`,
+  },
 ];

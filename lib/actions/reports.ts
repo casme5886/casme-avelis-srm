@@ -248,6 +248,9 @@ export async function getDashboardRangeStatsAction(fromDate: string, toDate: str
     sv.amount += Number(o.total_amount);
     sv.count += 1;
     sellers.set(sellerName, sv);
+    // Umumiy chegirma mahsulotlarga narxiga qarab taqsimlanadi — mahsulot tushumi ham chekdagi haqiqiy summa
+    const itemsSum = (o.order_items ?? []).reduce((a: number, it: any) => a + Number(it.subtotal), 0);
+    const k = itemsSum > 0 ? Math.min(Number(o.total_amount) / itemsSum, 1) : 1;
     (o.order_items ?? []).forEach((it: any) => {
       const q = Number(it.quantity);
       itemsCount += q;
@@ -257,8 +260,8 @@ export async function getDashboardRangeStatsAction(fromDate: string, toDate: str
         profit: 0,
         qty: 0,
       };
-      pv.revenue += Number(it.subtotal);
-      pv.profit += Number(it.subtotal) - Number(it.cost_price) * q;
+      pv.revenue += Number(it.subtotal) * k;
+      pv.profit += Number(it.subtotal) * k - Number(it.cost_price) * q;
       pv.qty += q;
       productsMap.set(it.product_id, pv);
     });
