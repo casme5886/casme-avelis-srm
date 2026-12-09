@@ -57,11 +57,19 @@ export const getCurrentUser = cache(async function getCurrentUser(): Promise<Cur
     return null;
   }
 
+  // Do'koni bitta bo'lgan biznesda admin bitta do'konga biriktirilgan bo'lsa ham — u butun biznes admini:
+  // aks holda Kassalar, Do'konlar, API, Obuna, Billz'dan ko'chirish kabi bo'limlar yashirinib qoladi.
+  let branchId: string | null = profile.branch_id;
+  if (branchId && profile.role === 'admin') {
+    const { count } = await supabase.from('branches').select('id', { count: 'exact', head: true }).eq('is_active', true);
+    if ((count ?? 0) <= 1) branchId = null;
+  }
+
   return {
     id: profile.id,
     role: profile.role,
     fullName: profile.full_name,
-    branchId: profile.branch_id,
+    branchId,
     tillId: profile.till_id,
     tenantId: (profile as any).tenant_id ?? null,
     isSuperadmin: (profile as any).is_superadmin === true,
