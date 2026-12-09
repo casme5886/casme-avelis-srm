@@ -366,7 +366,7 @@ function FilterSheet({
       <div className="flex-1 space-y-3 overflow-y-auto px-0 py-4">
         {pickerData ? (
           <div className="overflow-hidden rounded-3xl bg-surface">
-            {pickerData.items.length > 6 && (
+            {(
               <div className="p-4">
                 <input
                   value={q}
@@ -395,9 +395,7 @@ function FilterSheet({
                     className="flex w-full items-center justify-between border-b border-ink/[0.06] px-5 py-4 text-left text-[15px] text-ink last:border-0"
                   >
                     {it.label}
-                    <span className={`flex h-6 w-6 items-center justify-center rounded-md ${on ? 'bg-rose text-white' : 'border-2 border-ink/15'}`}>
-                      {on && <Check size={15} strokeWidth={3} />}
-                    </span>
+                    {on && <Check size={22} strokeWidth={2.5} className="shrink-0 text-rose" />}
                   </button>
                 );
               })}
