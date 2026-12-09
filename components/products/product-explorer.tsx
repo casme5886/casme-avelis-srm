@@ -68,6 +68,7 @@ export function ProductExplorer({
   warehouses = [],
   suppliers = [],
   productsByWarehouse = {},
+  archivedCount = 0,
 }: {
   products: Product[];
   categories: { id: string; name: string }[];
@@ -81,6 +82,7 @@ export function ProductExplorer({
   suppliers?: { id: string; name: string }[];
   /** ombor ID -> shu omborda qoldig'i bor mahsulot ID'lari */
   productsByWarehouse?: Record<string, string[]>;
+  archivedCount?: number;
 }) {
   const lowStockSet = useMemo(() => new Set(lowStockProductIds), [lowStockProductIds]);
   const { showToast } = useToast();
@@ -410,15 +412,16 @@ export function ProductExplorer({
           boshqaradi — pastdagi to'liq filter panelidagi <select> bilan
           bir xil manba (DRY). */}
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:hidden">
-        {(['all', 'active', 'out', 'inactive'] as const).map((key) => (
+        {(['all', 'active', 'out'] as const).map((key) => (
           <button
             key={key}
             onClick={() => {
+              setShowArchived(false);
               setStatusFilter(key);
               setPage(1);
             }}
             className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-medium transition-colors ${
-              statusFilter === key
+              !showArchived && statusFilter === key
                 ? 'border-rose bg-rose-soft text-rose'
                 : 'border-ink/10 bg-surface text-ink/70'
             }`}
@@ -427,6 +430,17 @@ export function ProductExplorer({
             <span className="font-data text-xs opacity-70">({formatNumber(statusCounts[key])})</span>
           </button>
         ))}
+        {canSeeArchive && (
+          <button
+            onClick={() => setShowArchived(true)}
+            className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-medium transition-colors ${
+              showArchived ? 'border-rose bg-rose-soft text-rose' : 'border-ink/10 bg-surface text-ink/70'
+            }`}
+          >
+            {t('archive_tab')}
+            <span className="font-data text-xs opacity-70">({formatNumber(showArchived ? archivedProducts.length : archivedCount)})</span>
+          </button>
+        )}
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -533,6 +547,29 @@ export function ProductExplorer({
           ) : archivedProducts.length === 0 ? (
             <EmptyState title={t('no_archived_products')} description="" />
           ) : (
+            <>
+            <ul className="divide-y divide-ink/5 md:hidden">
+              {archivedProducts.map((p: any) => (
+                <li key={p.id} className="flex items-center gap-3 px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-2 text-sm font-semibold text-ink">{p.name_i18n?.uz ?? '—'}</p>
+                    <p className="mt-0.5 font-data text-sm text-rose">{formatNumber(Number(p.sale_price))} {t('som')}</p>
+                    <p className="truncate font-data text-xs text-warm-gray">{[p.sku, p.barcode].filter(Boolean).join(' / ')}</p>
+                  </div>
+                  {perms.isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => handleRestore(p.id)}
+                      className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-rose/[0.08] px-3 text-[14px] font-semibold text-rose"
+                    >
+                      <RotateCcw size={15} />
+                      {t('restore_button')}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <div className="hidden md:block">
             <TableScroll>
               <table className="w-full min-w-[640px] text-sm">
                 <thead className="border-b border-ink/10 bg-porcelain text-left text-xs uppercase tracking-wide text-warm-gray">
@@ -562,6 +599,8 @@ export function ProductExplorer({
                 </tbody>
               </table>
             </TableScroll>
+            </div>
+            </>
           )}
         </Card>
       ) : (

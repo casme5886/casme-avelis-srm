@@ -123,6 +123,7 @@ async function renderProductsPage() {
         warehouses={(warehouses ?? []) as { id: string; name: string }[]}
         suppliers={suppliers}
         productsByWarehouse={productsByWarehouse}
+        archivedCount={archivedCount}
       />
     </div>
   );
