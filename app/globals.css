@@ -191,6 +191,8 @@ select:not([multiple]):not([size]) {
 @media (max-width: 639px) {
   main h1[data-lifted] { display: none !important; }
   body:has([data-own-header]) [data-topbar] { display: none; }
+  /* O'z sarlavhasi bor sahifalarda ham sarlavha (‹ orqaga) pastga tushganda tepada qolsin — Billz'dagidek */
+  [data-own-header] { position: sticky; top: 0; z-index: 30; }
 }
 
 /* Yozish kursori (caret) hamma joyda bir xil — Merko binafsha rangida.

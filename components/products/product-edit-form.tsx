@@ -191,7 +191,13 @@ export function ProductEditForm({
         await adminSetPriceAction({ productId: product.id, newPrice: sale });
       }
       showToast(t('saved'), 'success');
-      router.refresh();
+      // Saqlangach mahsulot sahifasiga qaytamiz (Billz'dagidek) — keyin "‹" bir marta bosilsa katalogga chiqadi.
+      if (window.history.length > 1) {
+        router.back();
+        setTimeout(() => router.refresh(), 150);
+      } else {
+        router.replace(`/products/${product.id}`);
+      }
     } catch (e) {
       setSubmitError(e instanceof Error ? e.message : t('error_occurred'));
     } finally {

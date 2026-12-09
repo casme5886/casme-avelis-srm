@@ -252,6 +252,16 @@ export function ProductCreateForm({
     }
   }, [draftReady, isSubmitting, nameUz, skuInput, barcode, extraBarcodes, unit, costPrice, salePrice, marginInput, wholesalePrice, qtyByWh, brandId, supplierId, categoryId, description, isWeighted, freePrice, isMarked, variantsOn]);
 
+  /** Yaratilgach katalogga ORQAGA qaytamiz — tarixda ortiqcha sahifa qolmasin ("‹" ikki marta bosilmasin). */
+  function goToCatalog() {
+    if (window.history.length > 1) {
+      router.back();
+      setTimeout(() => router.refresh(), 150);
+    } else {
+      router.replace('/products');
+    }
+  }
+
   function clearDraft() {
     try {
       localStorage.removeItem(DRAFT_KEY);
@@ -425,8 +435,7 @@ export function ProductCreateForm({
         await uploadImagesFor(res.id);
         clearDraft();
         showToast(t('saved'), 'success');
-        router.replace('/products');
-        router.refresh();
+        goToCatalog();
         return;
       }
 
@@ -479,8 +488,7 @@ export function ProductCreateForm({
       clearDraft();
       showToast(t('saved'), 'success');
       // Yaratilgandan keyin katalogga qaytamiz (Billz'dagidek).
-      router.replace('/products');
-      router.refresh();
+      goToCatalog();
     } catch (e) {
       setSubmitError(e instanceof Error ? e.message : t('error_occurred'));
       setIsSubmitting(false);
