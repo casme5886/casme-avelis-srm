@@ -472,12 +472,28 @@ export function MobilePos({
                 <Thumb url={l.imageUrl} alt={l.name} size={72} />
                 <button type="button" onClick={() => setLineEdit(l)} className="min-w-0 flex-1 text-left">
                   <p className="line-clamp-2 text-[17px] font-semibold leading-snug text-ink">{l.name}</p>
-                  <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-                    <Money value={l.price} className="text-[16px] font-medium text-rose" />
-                    {l.basePrice != null && l.basePrice > 0 && Math.abs(l.basePrice - l.price) > 0.009 && (
-                      <Money value={l.basePrice} className="text-[13px] text-warm-gray line-through" />
-                    )}
-                  </span>
+                  {(() => {
+                    // Chekdagi umumiy chegirma ham har bir mahsulotga taqsimlab ko'rsatiladi (Billz'dagidek)
+                    const kc = subtotal > 0 ? Math.max(0, (subtotal - discountAmount) / subtotal) : 1;
+                    const eff = Math.round(l.price * kc * 100) / 100;
+                    const base = l.basePrice != null && l.basePrice > 0 ? l.basePrice : l.price;
+                    const pct = base > 0 ? (1 - eff / base) * 100 : 0;
+                    const disc = base - eff > 0.009;
+                    return (
+                      <>
+                        <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+                          <Money value={eff} className={`text-[16px] font-medium ${disc ? 'text-danger' : 'text-rose'}`} />
+                          {disc && <Money value={base} className="text-[13px] text-warm-gray line-through" />}
+                        </span>
+                        {disc && (
+                          <span className="flex items-center gap-1 text-[13px] font-medium text-danger">
+                            <Tag size={13} />
+                            {t('pos_line_discount_pct').replace('{p}', String(Math.round(pct * 100) / 100))}
+                          </span>
+                        )}
+                      </>
+                    );
+                  })()}
                   <p className="truncate text-[14px] text-warm-gray">
                     {[l.barcode, l.sku].filter(Boolean).join(' / ')}
                   </p>

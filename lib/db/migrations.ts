@@ -1733,4 +1733,27 @@ $$;
 grant execute on function public.void_sale(uuid, text) to authenticated;
 `,
   },
+  {
+    // Sotuv vaqtidagi asl (katalog) narx — chekda har bir mahsulot chegirmasini ko'rsatish uchun
+    id: '2026-12-10-05-order-items-list-price',
+    sql: String.raw`
+alter table public.order_items add column if not exists list_price numeric(12,2);
+create or replace function public.order_items_fill_list_price()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.list_price is null then
+    select sale_price into new.list_price from products where id = new.product_id;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists trg_order_items_list_price on public.order_items;
+create trigger trg_order_items_list_price before insert on public.order_items
+  for each row execute function public.order_items_fill_list_price();
+`,
+  },
 ];

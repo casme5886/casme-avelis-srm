@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { ChevronDown, ChevronLeft, Download, ImageOff, MoreHorizontal, Pencil, Plus, Printer, Share2, Trash2, Undo2, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, Download, ImageOff, MoreHorizontal, Pencil, Plus, Printer, Share2, Tag, Trash2, Undo2, X } from 'lucide-react';
 import { usePerms } from '@/lib/auth/perms-context';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { voidSaleAction } from '@/lib/actions/orders';
@@ -192,6 +192,15 @@ export function SaleDetailMobile({
       <Section title={t('sd_cart')}>
         {(order.order_items ?? []).map((it: any) => {
           const cover = coverImages[it.product_id];
+          // Har bir mahsulot uchun haqiqatda olingan narx (chekdagi umumiy chegirma taqsimlangan) va chegirma foizi
+          const items = (order.order_items ?? []) as any[];
+          const lineSum = (x: any) => Number(x.subtotal ?? Number(x.price) * Number(x.quantity));
+          const sumAll = items.reduce((a, x) => a + lineSum(x), 0);
+          const k = sumAll > 0 ? total / sumAll : 1;
+          const eff = Math.round((lineSum(it) / Math.max(1, Number(it.quantity))) * k * 100) / 100;
+          const base = Math.max(Number(it.list_price ?? 0), Number(it.price));
+          const disc = base - eff > 0.009;
+          const pct = base > 0 ? Math.round((1 - eff / base) * 10000) / 100 : 0;
           const meta = [it.products?.sku, it.products?.barcode].filter(Boolean).join(' / ');
           return (
             <Link key={it.id} href={`/products/${it.product_id}`} className="flex items-center gap-3 border-b border-ink/[0.06] px-4 py-4 last:border-b-0">
@@ -207,7 +216,16 @@ export function SaleDetailMobile({
               </div>
               <div className="min-w-0 flex-1">
                 <p className="line-clamp-3 text-[16px] font-semibold leading-snug text-ink">{it.products?.name_i18n?.uz}</p>
-                <p className="font-data text-[15px] font-semibold text-rose">{money(Number(it.price))} UZS</p>
+                <p className="flex flex-wrap items-baseline gap-x-2 font-data text-[15px] font-semibold">
+                  <span className={disc ? 'text-danger' : 'text-rose'}>{money(eff)} UZS</span>
+                  {disc && <span className="text-[13px] font-normal text-warm-gray line-through">{money(base)} UZS</span>}
+                </p>
+                {disc && (
+                  <p className="flex items-center gap-1 text-[13px] font-medium text-danger">
+                    <Tag size={13} />
+                    {t('pos_line_discount_pct').replace('{p}', String(pct))}
+                  </p>
+                )}
                 {meta && <p className="truncate font-data text-[13px] text-warm-gray">{meta}</p>}
               </div>
               <div className="flex h-16 min-w-[76px] shrink-0 items-center justify-center rounded-2xl border-2 border-dashed border-ink/15 px-2 font-data text-[17px] text-ink/80">
