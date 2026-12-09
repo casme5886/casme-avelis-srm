@@ -1,7 +1,7 @@
 'use client';
 
 import { AccountSheet } from '@/components/account/account-sheet';
-import { useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { BarChart3, Check, ChevronDown, ChevronLeft, ChevronRight, Filter, Search, User, CalendarDays } from 'lucide-react';
@@ -52,6 +52,46 @@ export function TransactionsView({
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [isDateOpen, setIsDateOpen] = useState(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+
+  // Sotuvga kirib qaytganda — o'sha sana/filtr va ro'yxatdagi o'sha joyga qaytamiz
+  useEffect(() => {
+    const KEY = 'merko:tx:state';
+    let saved: { qs?: string; y?: number; at?: number } = {};
+    try {
+      saved = JSON.parse(sessionStorage.getItem(KEY) ?? '{}');
+    } catch {
+      /* ignore */
+    }
+    const qs = window.location.search.replace(/^\?/, '');
+    if (!saved.at || Date.now() - saved.at > 30 * 60 * 1000) saved = {};
+    if (!qs && saved.qs) {
+      router.replace(`/transactions?${saved.qs}`);
+      return;
+    }
+    if (saved.y && saved.qs === qs) {
+      const y = saved.y;
+      requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, y)));
+    }
+    let tm: number | undefined;
+    const save = () => {
+      try {
+        sessionStorage.setItem(KEY, JSON.stringify({ qs: window.location.search.replace(/^\?/, ''), y: window.scrollY, at: Date.now() }));
+      } catch {
+        /* ignore */
+      }
+    };
+    const onScroll = () => {
+      window.clearTimeout(tm);
+      tm = window.setTimeout(save, 120);
+    };
+    save();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.clearTimeout(tm);
+      window.removeEventListener('scroll', onScroll);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters.from, filters.to, filters.warehouseId, filters.paymentType, filters.cashierId, filters.amountMin, filters.amountMax]);
 
   function navigate(next: Partial<TransactionFilters>) {
     const f = { ...filters, ...next };
