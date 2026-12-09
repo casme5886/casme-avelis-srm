@@ -5,7 +5,9 @@ import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { useMemo, useState, useTransition, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Search, Filter, ChevronDown, Archive, RotateCcw, X, ImageOff, Plus, ArchiveRestore, Printer, MoreHorizontal, Download, ScanBarcode, Box, Layers } from 'lucide-react';
+import { Search, Filter, ChevronDown, Archive, RotateCcw, X, ImageOff, Plus, ArchiveRestore, Printer, MoreHorizontal, Download, ScanBarcode, Box, Layers, Pencil, Copy, Trash2 } from 'lucide-react';
+import { usePerms } from '@/lib/auth/perms-context';
+import { QuickReceiveSheet } from '@/components/products/quick-receive-sheet';
 import { archiveProductAction, restoreProductAction, listArchivedProductsAction } from '@/lib/actions/products';
 import { exportToCSV, exportToExcel } from '@/lib/utils/export';
 import { Dropdown } from '@/components/ui/dropdown';
@@ -93,6 +95,49 @@ export function ProductExplorer({
   const sortKey: SortKey = pf.sort;
   const [showFilters, setShowFilters] = useState(false);
   const [typePicker, setTypePicker] = useState(false);
+  const perms = usePerms();
+  const canSeeArchive = perms.canSeeCost;
+  const canReceive = perms.role === 'admin' || perms.role === 'omborchi';
+  const [actionProduct, setActionProduct] = useState<Product | null>(null);
+  const [receiveProduct, setReceiveProduct] = useState<Product | null>(null);
+
+  /** "Nusxa yaratish": mahsulot ma'lumotlarini yangi mahsulot qoralamasiga yozib, yaratish oynasini ochadi */
+  function duplicateProduct(p: Product) {
+    const x = p as any;
+    try {
+      localStorage.setItem(
+        'merko:product:new-draft',
+        JSON.stringify({
+          nameUz: `${p.name_i18n?.uz ?? ''} (nusxa)`,
+          unit: x.unit ?? 'dona',
+          costPrice: x.cost_price != null ? String(Number(x.cost_price)) : '',
+          salePrice: p.sale_price != null ? String(Number(p.sale_price)) : '',
+          wholesalePrice: x.wholesale_price ? String(Number(x.wholesale_price)) : '',
+          brandId: x.brand_id ?? '',
+          categoryId: x.category_id ?? '',
+          supplierId: x.primary_supplier_id ?? '',
+          description: x.description_i18n?.uz ?? '',
+          isWeighted: !!x.is_weighted,
+          freePrice: x.free_price !== false,
+          isMarked: !!x.has_serial_tracking,
+        })
+      );
+    } catch {
+      /* ignore */
+    }
+    router.push('/products/new');
+  }
+
+  async function archiveOne(p: Product) {
+    if (!(await confirmDialog(t('archive_confirm_named').replace('{name}', p.name_i18n?.uz ?? p.sku)))) return;
+    try {
+      await archiveProductAction(p.id);
+      showToast(t('saved'), 'success');
+      router.refresh();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : t('error_occurred'), 'error');
+    }
+  }
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
@@ -366,7 +411,7 @@ export function ProductExplorer({
         <div className="hidden sm:flex sm:items-center sm:gap-2">
           <ExportButtons filename="mahsulotlar" data={exportRows()} />
 
-          {canManage && (
+          {canManage && canSeeArchive && (
             <button
               onClick={() => setShowArchived((v) => !v)}
               className="flex items-center justify-center gap-2 rounded-lg border border-ink/10 bg-surface px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-ink/5"
@@ -396,7 +441,7 @@ export function ProductExplorer({
                 disabled: isExportingExcel,
               },
               { label: t('print_button'), icon: <Printer size={15} />, onClick: () => window.print() },
-              ...(canManage
+              ...(canManage && canSeeArchive
                 ? [
                     {
                       label: showArchived ? t('back_to_active') : t('view_archived'),
@@ -410,7 +455,7 @@ export function ProductExplorer({
         </div>
       </div>
 
-      {showArchived ? (
+      {showArchived && canSeeArchive ? (
         <Card className="overflow-hidden">
           {isLoadingArchived ? (
             <p className="p-6 text-center text-sm text-warm-gray">{t('loading')}</p>
@@ -690,6 +735,17 @@ export function ProductExplorer({
                       </div>
                       <p className="mt-0.5 truncate font-data text-xs text-warm-gray">{metaParts.join(' / ')}</p>
                     </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActionProduct(p);
+                      }}
+                      aria-label={t('actions')}
+                      className="-mr-2 flex h-12 w-11 shrink-0 items-center justify-center self-center text-warm-gray active:text-rose"
+                    >
+                      <MoreHorizontal size={24} />
+                    </button>
                   </div>
                 </li>
               );
@@ -772,6 +828,62 @@ export function ProductExplorer({
           onClose={() => setLabelPrintProduct(null)}
         />
       )}
+      {actionProduct && (
+        <div className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true">
+          <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={() => setActionProduct(null)} aria-hidden="true" />
+          <div className="relative w-full max-w-md space-y-3 rounded-t-[28px] bg-surface px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-6 shadow-2xl animate-slide-up sm:rounded-[28px] sm:pb-4">
+            <div className="pb-2 text-center">
+              <p className="text-[22px] font-bold text-ink">{t('choose_action')}</p>
+              <p className="mt-1 line-clamp-1 text-[14px] text-warm-gray">{actionProduct.name_i18n?.uz}</p>
+            </div>
+            {[
+              canReceive && !(actionProduct as any).is_variant_parent
+                ? { key: 'recv', icon: <Plus size={24} className="text-rose" />, label: t('add_stock'), run: () => setReceiveProduct(actionProduct) }
+                : null,
+              canManage ? { key: 'edit', icon: <Pencil size={22} className="text-rose" />, label: t('edit'), run: () => router.push(`/products/${actionProduct.id}/edit`) } : null,
+              { key: 'label', icon: <Printer size={22} className="text-rose" />, label: t('print_price_labels'), run: () => setLabelPrintProduct(actionProduct) },
+              canManage ? { key: 'dup', icon: <Copy size={22} className="text-rose" />, label: t('make_copy'), run: () => duplicateProduct(actionProduct) } : null,
+              perms.isAdmin ? { key: 'arch', icon: <Trash2 size={22} className="text-danger" />, label: t('archive'), run: () => archiveOne(actionProduct) } : null,
+            ]
+              .filter(Boolean)
+              .map((o) => (
+                <button
+                  key={o!.key}
+                  type="button"
+                  onClick={() => {
+                    const run = o!.run;
+                    setActionProduct(null);
+                    run();
+                  }}
+                  className="flex w-full items-center gap-4 rounded-2xl bg-ink/[0.045] px-5 py-4 text-left text-[17px] font-medium text-ink active:bg-ink/[0.08]"
+                >
+                  <span className="flex w-6 justify-center">{o!.icon}</span>
+                  {o!.label}
+                </button>
+              ))}
+            <button type="button" onClick={() => setActionProduct(null)} className="mt-3 h-14 w-full rounded-2xl bg-ink/[0.045] text-[17px] font-medium text-ink/70">
+              {t('close')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {receiveProduct && (
+        <QuickReceiveSheet
+          open
+          onClose={() => {
+            setReceiveProduct(null);
+            router.refresh();
+          }}
+          productId={receiveProduct.id}
+          productName={receiveProduct.name_i18n?.uz ?? ''}
+          currentStock={stockByProduct[receiveProduct.id] ?? 0}
+          currentCost={Number((receiveProduct as any).cost_price ?? 0)}
+          showCost={perms.canSeeCost}
+          warehouses={warehouses}
+        />
+      )}
+
       {typePicker && (
         <div className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true">
           <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={() => setTypePicker(false)} aria-hidden="true" />

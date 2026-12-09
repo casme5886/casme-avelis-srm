@@ -1,5 +1,7 @@
 'use server';
 
+import { getCurrentUser } from '@/lib/auth/get-current-user';
+
 import { cleanExtraBarcodes } from '@/lib/utils/barcodes';
 import { tokenOrFilters } from '@/lib/search';
 import { createClient } from '@/lib/supabase/server';
@@ -645,7 +647,9 @@ export async function findProductByBarcodeAction(barcode: string) {
  * kiritmaydi.
  */
 export async function getArchivedProductsCountAction(): Promise<number> {
-  await requireAuth();
+  const me = await getCurrentUser();
+  // Arxiv (o'chirilgan mahsulotlar) faqat tannarxni ko'ra oladigan xodimlarga ko'rinadi
+  if (!me || !me.canSeeCost) return 0;
   const supabase = await createClient();
 
   const { count, error } = await supabase
@@ -662,7 +666,9 @@ export async function getArchivedProductsCountAction(): Promise<number> {
  * ro'yxatning o'zi kerak — u hozirgacha hech qayerda ko'rsatilmagan
  * edi, shuning uchun arxivlangan mahsulotni QAYTARIB BO'LMAS edi. */
 export async function listArchivedProductsAction() {
-  await requireAuth();
+  const me = await getCurrentUser();
+  // Arxiv (o'chirilgan mahsulotlar) faqat tannarxni ko'ra oladigan xodimlarga ko'rinadi
+  if (!me || !me.canSeeCost) return [];
   const supabase = await createClient();
 
   const { data, error } = await supabase
