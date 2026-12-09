@@ -3,9 +3,9 @@ import { listSuppliersAction } from '@/lib/actions/suppliers';
 import { listWarehousesAction } from '@/lib/actions/warehouse';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { ProductCreateForm } from '@/components/products/product-create-form';
-import { NewProductHeader } from '@/components/products/new-product-header';
 
-export default async function NewProductPage() {
+export default async function NewProductPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
+  const { type } = await searchParams;
   const [categories, brands, { data: suppliers }, warehouses, user] = await Promise.all([
     listCategoriesAction(),
     listBrandsAction(),
@@ -22,15 +22,13 @@ export default async function NewProductPage() {
   const canAddInitialStock = user?.role === 'admin';
 
   return (
-    <div className="max-w-2xl space-y-6">
-      <NewProductHeader />
-      <ProductCreateForm
+    <ProductCreateForm
+        initialVariants={type === 'variant'}
         categories={categories}
         brands={brands}
         suppliers={suppliers}
         warehouses={warehouses}
         canAddInitialStock={canAddInitialStock}
       />
-    </div>
   );
 }

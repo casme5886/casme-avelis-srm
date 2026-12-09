@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, Plus, Search, X, Loader2 } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Plus, Search, X, Loader2 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { matchesQuery } from '@/lib/search';
 
@@ -23,6 +23,7 @@ export function PickerField({
   onChange,
   onCreate,
   allowEmpty = true,
+  row = false,
 }: {
   label: string;
   name?: string;
@@ -32,6 +33,8 @@ export function PickerField({
   onChange?: (id: string) => void;
   onCreate?: (name: string) => Promise<PickerOption>;
   allowEmpty?: boolean;
+  /** Billz uslubidagi qator: chapda nom, o'ngda tanlangan qiymat va ">" */
+  row?: boolean;
 }) {
   const { t } = useTranslation();
   const [inner, setInner] = useState(defaultValue ?? '');
@@ -80,8 +83,21 @@ export function PickerField({
 
   return (
     <div>
-      <span className="mb-1 block text-sm font-medium text-ink">{label}</span>
+      {!row && <span className="mb-1 block text-sm font-medium text-ink">{label}</span>}
       {name && <input type="hidden" name={name} value={selected} />}
+      {row ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="flex h-14 w-full items-center justify-between gap-3 rounded-2xl bg-ink/[0.045] px-5 text-left text-[16px] outline-none transition-colors active:bg-ink/[0.07] focus-visible:ring-2 focus-visible:ring-rose/30"
+        >
+          <span className="shrink-0 text-ink">{label}</span>
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className={`truncate ${current ? 'text-rose' : 'text-warm-gray'}`}>{current?.name ?? t('pk_none')}</span>
+            <ChevronRight size={20} className="shrink-0 text-rose" />
+          </span>
+        </button>
+      ) : (
       <button
         type="button"
         onClick={() => setOpen(true)}
@@ -90,6 +106,7 @@ export function PickerField({
         <span className={`truncate ${current ? 'text-ink' : 'text-warm-gray'}`}>{current?.name ?? t('pk_none')}</span>
         <ChevronDown size={18} className="shrink-0 text-warm-gray" />
       </button>
+      )}
 
       {open &&
         createPortal(

@@ -5,21 +5,7 @@ import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { useMemo, useState, useTransition, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import {
-  Search,
-  Filter,
-  ChevronDown,
-  Archive,
-  RotateCcw,
-  X,
-  ImageOff,
-  Plus,
-  ArchiveRestore,
-  Printer,
-  MoreHorizontal,
-  Download,
-  ScanBarcode,
-} from 'lucide-react';
+import { Search, Filter, ChevronDown, Archive, RotateCcw, X, ImageOff, Plus, ArchiveRestore, Printer, MoreHorizontal, Download, ScanBarcode, Box, Layers } from 'lucide-react';
 import { archiveProductAction, restoreProductAction, listArchivedProductsAction } from '@/lib/actions/products';
 import { exportToCSV, exportToExcel } from '@/lib/utils/export';
 import { Dropdown } from '@/components/ui/dropdown';
@@ -62,7 +48,7 @@ type Product = {
 
 type CoverImage = { url: string; altText: string | null };
 
-type SortKey = 'name' | 'sku' | 'price_asc' | 'price_desc';
+type SortKey = 'newest' | 'name' | 'sku' | 'price_asc' | 'price_desc';
 
 const PAGE_SIZE = 15;
 const LOCALE_MAP = { uz: 'uz-UZ', ru: 'ru-RU', en: 'en-US' } as const;
@@ -106,6 +92,7 @@ export function ProductExplorer({
   const setStatusFilter = (s: ProductFilters['status']) => setPf((p) => ({ ...p, status: s }));
   const sortKey: SortKey = pf.sort;
   const [showFilters, setShowFilters] = useState(false);
+  const [typePicker, setTypePicker] = useState(false);
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
@@ -247,8 +234,11 @@ export function ProductExplorer({
           return Number(a.sale_price) - Number(b.sale_price);
         case 'price_desc':
           return Number(b.sale_price) - Number(a.sale_price);
-        default:
+        case 'name':
           return (a.name_i18n?.uz ?? '').localeCompare(b.name_i18n?.uz ?? '');
+        default:
+          // Yangi qo'shilgan mahsulotlar tepada
+          return String((b as any).created_at ?? '').localeCompare(String((a as any).created_at ?? ''));
       }
     });
 
@@ -342,13 +332,13 @@ export function ProductExplorer({
           </div>
 
           {canManage && (
-            <Link href="/products/new" className="shrink-0">
-              {/* Mobil: faqat "+" belgisi. Desktop (sm+): "+ Yangi mahsulot" matni bilan. */}
-              <Button aria-label={t('new_product')} className="w-10 px-0 sm:w-auto sm:px-4">
+            <span className="shrink-0">
+              {/* Mobil: faqat "+" belgisi. Desktop (sm+): "+ Yangi mahsulot" matni bilan. Bosilganda tur tanlanadi (Billz'dagidek). */}
+              <Button type="button" onClick={() => setTypePicker(true)} aria-label={t('new_product')} className="w-10 px-0 sm:w-auto sm:px-4">
                 <Plus size={18} />
                 <span className="hidden sm:inline">{t('new_product')}</span>
               </Button>
-            </Link>
+            </span>
           )}
 
           {/* Mobil: kvadrat, faqat ikonka (och-rose fon). Desktop (sm+):
@@ -779,6 +769,37 @@ export function ProductExplorer({
           barcode={labelPrintProduct.barcode}
           onClose={() => setLabelPrintProduct(null)}
         />
+      )}
+      {typePicker && (
+        <div className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true">
+          <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={() => setTypePicker(false)} aria-hidden="true" />
+          <div className="relative w-full max-w-md space-y-3 rounded-t-[28px] bg-surface px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-6 shadow-2xl animate-slide-up sm:rounded-[28px] sm:pb-4">
+            <div className="pb-2 text-center">
+              <p className="text-[22px] font-bold text-ink">{t('new_product_title')}</p>
+              <p className="mt-1 text-[15px] text-warm-gray">{t('np_type_sub')}</p>
+            </div>
+            {[
+              { href: '/products/new', icon: <Box size={26} />, title: t('np_type_product'), desc: t('np_type_product_desc') },
+              { href: '/products/new?type=variant', icon: <Layers size={26} />, title: t('np_type_variant'), desc: t('np_type_variant_desc') },
+            ].map((o) => (
+              <Link
+                key={o.href}
+                href={o.href}
+                onClick={() => setTypePicker(false)}
+                className="flex items-center gap-4 rounded-2xl bg-ink/[0.045] px-5 py-4 active:bg-ink/[0.08]"
+              >
+                <span className="text-rose">{o.icon}</span>
+                <span className="min-w-0">
+                  <span className="block text-[18px] font-semibold text-ink">{o.title}</span>
+                  <span className="block text-[14px] text-warm-gray">{o.desc}</span>
+                </span>
+              </Link>
+            ))}
+            <button type="button" onClick={() => setTypePicker(false)} className="mt-3 h-14 w-full rounded-2xl bg-ink/[0.045] text-[17px] font-medium text-ink/70">
+              {t('close')}
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

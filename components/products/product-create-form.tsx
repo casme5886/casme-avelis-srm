@@ -1,23 +1,21 @@
 'use client';
 
 import { usePerms } from '@/lib/auth/perms-context';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { VariantBuilder, type VariantOption, type VariantRow } from '@/components/products/variant-builder';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { AlertTriangle, Barcode as BarcodeIcon, Scale, Tag, Wand2, X } from 'lucide-react';
+import { AlertTriangle, Barcode as BarcodeIcon, Check, ChevronDown, ChevronRight, Loader2, Plus, Scale, Tag } from 'lucide-react';
+import { PickerField } from '@/components/ui/picker-field';
 import { createProductWithVariantsAction, createProductSafeAction, createCategoryAction, createBrandAction, findProductByBarcodeAction, generateSkuFromNameAction, generateBarcodeAction } from '@/lib/actions/products';
 import { createSupplierAction } from '@/lib/actions/suppliers';
 import { receiveStockBatchAction } from '@/lib/actions/warehouse';
-import { ImageDropzone, SelectedImagesGrid } from '@/components/products/image-picker-parts';
+import { SelectedImagesGrid } from '@/components/products/image-picker-parts';
 import { uploadProductImageAction } from '@/lib/actions/product-images';
 import { processImageEnterprise } from '@/lib/utils/image-processing';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { useToast } from '@/lib/hooks/use-toast';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Field, type Option } from './form-fields';
-import { QuickAddSelect } from './quick-add-select';
+import { type Option } from './form-fields';
 import { ExtraBarcodesInput } from './extra-barcodes-input';
 import { BarcodeScannerModal } from './barcode-scanner-modal';
 
@@ -124,14 +122,21 @@ export function ProductCreateForm({
   suppliers,
   warehouses,
   canAddInitialStock,
+  initialVariants = false,
 }: {
   categories: Option[];
   brands: Option[];
   suppliers: Option[];
   warehouses: Option[];
   canAddInitialStock: boolean;
+  initialVariants?: boolean;
 }) {
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
+  const [nameUz, setNameUz] = useState('');
+  const [unit, setUnit] = useState('dona');
+  const [variantPicker, setVariantPicker] = useState(false);
+  const [qtyByWh, setQtyByWh] = useState<Record<string, string>>({});
   const { t } = useTranslation();
   const { canSeeCost } = usePerms();
   const { showToast } = useToast();
@@ -140,13 +145,12 @@ export function ProductCreateForm({
   const [salePrice, setSalePrice] = useState('');
   const [extraBarcodes, setExtraBarcodes] = useState<string[]>([]);
   const [wholesalePrice, setWholesalePrice] = useState('');
-  const [initialQuantity, setInitialQuantity] = useState('');
   // ✅ TUZATILDI: standart ombor endi ro'yxatdagi BIRINCHISI emas, aynan
   // "Markaziy ombor" — chunki kassadagi (POS) sotuvlar har doim shu
   // ombordan yechiladi (filial → ombor bog'lanishi orqali). Agar "Markaziy
   // ombor" topilmasa, ro'yxatdagi birinchisiga tushiladi (zaxira variant).
   const defaultWarehouseId = warehouses.find((w) => w.name === 'Markaziy ombor')?.id ?? warehouses[0]?.id ?? '';
-  const [warehouseId, setWarehouseId] = useState(defaultWarehouseId);
+  const [warehouseId] = useState(defaultWarehouseId);
   const [barcode, setBarcode] = useState('');
   const [isGeneratingBarcode, setIsGeneratingBarcode] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
@@ -159,7 +163,7 @@ export function ProductCreateForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<string | null>(null);
   // Variantlar (rang, o'lcham...)
-  const [variantsOn, setVariantsOn] = useState(false);
+  const [variantsOn, setVariantsOn] = useState(initialVariants);
   const [variantData, setVariantData] = useState<{ options: VariantOption[]; rows: VariantRow[] }>({ options: [], rows: [] });
   const [skuInput, setSkuInput] = useState('');
   const [isGeneratingSku, setIsGeneratingSku] = useState(false);
@@ -284,7 +288,7 @@ export function ProductCreateForm({
     setErrors({});
 
     const sku = (formData.get('sku') as string)?.trim();
-    const nameUz = (formData.get('nameUz') as string)?.trim();
+    const nameUz = ((formData.get('nameUz') as string) ?? '').trim();
     const cost = Number(costPrice);
     const sale = Number(salePrice);
     const wholesale = wholesalePrice ? Number(wholesalePrice) : 0;
@@ -363,16 +367,17 @@ export function ProductCreateForm({
       if (!created.product) throw new Error(created.error);
       const product = created.product;
 
-      const qty = Number(initialQuantity);
-      if (canAddInitialStock && initialQuantity && Number.isFinite(qty) && qty > 0 && warehouseId) {
+      const stockRows = canAddInitialStock
+        ? Object.entries(qtyByWh)
+            .map(([wid, v]) => [wid, Number(v)] as const)
+            .filter(([, q]) => Number.isFinite(q) && q > 0)
+        : [];
+      if (stockRows.length > 0) {
         try {
           setUploadProgress(t('field_initial_quantity'));
-          await receiveStockBatchAction({
-            productId: product.id,
-            warehouseId,
-            quantity: qty,
-            costPrice: cost,
-          });
+          for (const [wid, q] of stockRows) {
+            await receiveStockBatchAction({ productId: product.id, warehouseId: wid, quantity: q, costPrice: cost });
+          }
         } catch (e) {
           // ✅ Mahsulot allaqachon yaratilgan — boshlang'ich miqdor kiritish
           // muvaffaqiyatsiz bo'lsa ham jarayonni to'xtatmaymiz, faqat
@@ -398,351 +403,282 @@ export function ProductCreateForm({
     }
   }
 
+  const unitOptions = UNIT_KEYS.map((k) => ({ id: k, name: t(UNIT_LABEL_KEY[k] as any) }));
+
   return (
     <>
-    <Card className="rounded-2xl">
-      <CardContent className="p-5 sm:p-6">
-        <form action={handleSubmit} className="space-y-8">
-          {/* ---- RASMLAR ---- */}
-          <section className="space-y-3">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-warm-gray">{t('images_title')}</h2>
-            {selectedFiles.length === 0 ? (
-              <ImageDropzone cameraLabel={t('take_photo')} onFiles={addFiles} title={t('images_dropzone_cta')} hint={t('upload_images_hint')} />
-            ) : (
-              <SelectedImagesGrid
-                files={selectedFiles}
-                onRemove={removeFile}
-                onAdd={addFiles}
-                removeLabel={t('delete')}
-                addLabel={t('images_dropzone_cta')}
-              />
-            )}
-          </section>
+    <form ref={formRef} action={handleSubmit} className="-mx-4 -mt-4 space-y-3 pb-32 sm:mx-auto sm:mt-0 sm:max-w-2xl">
+      {/* ---- Billz uslubidagi tepa panel: Yopish | Yangi tovar | Saqlash ---- */}
+      <div
+        data-own-header
+        className="sticky top-0 z-20 flex items-center justify-between rounded-b-[24px] bg-surface px-5 pb-4 sm:rounded-[24px]"
+        style={{ paddingTop: 'max(env(safe-area-inset-top), 1rem)' }}
+      >
+        <button type="button" onClick={() => router.back()} className="text-[17px] text-ink/70">
+          {t('close')}
+        </button>
+        <p className="text-[18px] font-semibold text-ink">{t('new_product_title')}</p>
+        <button type="submit" disabled={isSubmitting} className="text-[17px] font-semibold text-rose disabled:opacity-50">
+          {isSubmitting ? (uploadProgress ? `${uploadProgress}` : '…') : t('save')}
+        </button>
+      </div>
 
-          <div className="h-px bg-ink/10" />
+      {/* ---- RASMLAR ---- */}
+      <section className={CARD + ' p-4'}>
+        {selectedFiles.length === 0 ? (
+          <label className="flex cursor-pointer items-center gap-4">
+            <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => e.target.files && addFiles(e.target.files)} />
+            <span className="flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-2xl bg-rose/[0.1] text-rose">
+              <Plus size={30} />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[17px] font-medium text-rose">{t('np_photo_cta')}</span>
+              <span className="block text-[13px] text-warm-gray">{t('np_photo_format')}</span>
+            </span>
+          </label>
+        ) : (
+          <SelectedImagesGrid files={selectedFiles} onRemove={removeFile} onAdd={addFiles} removeLabel={t('delete')} addLabel={t('images_dropzone_cta')} />
+        )}
+      </section>
 
-          {/* ---- ASOSIY MA'LUMOTLAR ---- */}
-          <section className="space-y-4">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-warm-gray">
-              {t('section_basic_info')}
-            </h2>
-            <Field label={t('product_name_simple')} name="nameUz" error={errors.nameUz} required />
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="sku" className="mb-1 block text-sm font-medium text-ink">
-                  SKU
-                </label>
-                <div className="flex gap-1.5">
-                  <input
-                    id="sku"
-                    name="sku"
-                    type="text"
-                    value={skuInput}
-                    onChange={(e) => setSkuInput(e.target.value)}
-                    className={INPUT_CLASS}
-                  />
-                  <button
-                    type="button"
-                    disabled={isGeneratingSku}
-                    onClick={async (e) => {
-                      const nameEl = e.currentTarget.form?.elements.namedItem('nameUz') as HTMLInputElement | null;
-                      const name = nameEl?.value.trim() ?? '';
-                      if (!name) {
-                        setSkuNote(t('sku_need_name'));
-                        nameEl?.focus();
-                        return;
-                      }
-                      setSkuNote(null);
-                      setIsGeneratingSku(true);
-                      try {
-                        setSkuInput(await generateSkuFromNameAction(name));
-                      } catch {
-                        setSkuNote(t('error_occurred'));
-                      } finally {
-                        setIsGeneratingSku(false);
-                      }
-                    }}
-                    aria-label={t('sku_auto')}
-                    title={t('sku_auto')}
-                    className="flex h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-ink/10 bg-surface px-3 text-sm font-medium text-rose transition-colors hover:border-rose hover:bg-rose-soft disabled:opacity-60"
-                  >
-                    <Wand2 size={16} className={isGeneratingSku ? 'animate-pulse' : ''} />
-                    {t('sku_auto_short')}
-                  </button>
-                </div>
-                {errors.sku ? (
-                  <p className="mt-1 text-xs text-red-700">{errors.sku}</p>
-                ) : (
-                  <p className={`mt-1 text-xs ${skuNote ? 'text-amber' : 'text-warm-gray'}`}>{skuNote ?? t('sku_optional_hint')}</p>
-                )}
-              </div>
-              <div>
-                <label htmlFor="barcode" className="mb-1 block text-sm font-medium text-ink">
-                  {t('field_barcode')}
-                </label>
-                <div className="flex gap-1.5">
-                  <input
-                    id="barcode"
-                    name="barcode"
-                    type="text"
-                    value={barcode}
-                    onChange={(e) => setBarcode(e.target.value)}
-                    className={INPUT_CLASS}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setIsScannerOpen(true)}
-                    aria-label={t('pos_scan_button')}
-                    title={t('pos_scan_button')}
-                    className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-lg border border-ink/10 bg-surface text-ink transition-colors hover:border-rose hover:bg-rose-soft hover:text-rose"
-                  >
-                    <BarcodeIcon size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isGeneratingBarcode}
-                    onClick={async () => {
-                      setIsGeneratingBarcode(true);
-                      try {
-                        setBarcode(await generateBarcodeAction());
-                      } catch (e) {
-                        showToast(e instanceof Error ? e.message : t('error_occurred'), 'error');
-                      } finally {
-                        setIsGeneratingBarcode(false);
-                      }
-                    }}
-                    aria-label={t('barcode_auto')}
-                    title={t('barcode_auto')}
-                    className="flex h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-ink/10 bg-surface px-3 text-sm font-medium text-rose transition-colors hover:border-rose hover:bg-rose-soft disabled:opacity-60"
-                  >
-                    <Wand2 size={16} className={isGeneratingBarcode ? 'animate-pulse' : ''} />
-                    {t('sku_auto_short')}
-                  </button>
-                </div>
-                {isCheckingBarcode && <p className="mt-1 text-xs text-warm-gray">{t('loading')}</p>}
-                {!isCheckingBarcode && duplicateProduct && (
-                  <p className="mt-1.5 flex items-center gap-1.5 rounded-lg bg-amber-soft px-2.5 py-1.5 text-xs font-medium text-amber">
-                    <AlertTriangle size={13} className="shrink-0" />
-                    <span className="min-w-0 flex-1">
-                      {t('barcode_duplicate_warning')}: {duplicateProduct.name}
-                    </span>
-                    <Link href={`/products/${duplicateProduct.id}/edit`} className="shrink-0 underline hover:no-underline">
-                      {t('view_product_link')}
-                    </Link>
-                  </p>
-                )}
-              </div>
-            </div>
-            <ExtraBarcodesInput value={extraBarcodes} onChange={setExtraBarcodes} main={barcode} />
+      {/* ---- ASOSIY PARAMETRLAR ---- */}
+      <Collapsible title={t('np_basic')}>
+        <Pill label={t('product_name_simple')} error={errors.nameUz}>
+          <input name="nameUz" value={nameUz} onChange={(e) => setNameUz(e.target.value)} placeholder={t('product_name_simple')} className={PILL_INPUT} />
+        </Pill>
 
-            {canAddInitialStock && (
-              <div className="grid grid-cols-1 gap-4 rounded-xl border border-dashed border-ink/15 p-4 sm:grid-cols-2">
-                <Field
-                  label={t('field_initial_quantity')}
-                  name="initialQuantity"
-                  type="number"
-                  value={initialQuantity}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setInitialQuantity(e.target.value)}
-                  hint={t('initial_quantity_hint')}
-                />
-                {warehouses.length > 1 && (
-                  <div>
-                    <label className="mb-1 block text-sm font-medium text-ink">{t('warehouse')}</label>
-                    <select
-                      value={warehouseId}
-                      onChange={(e) => setWarehouseId(e.target.value)}
-                      className={INPUT_CLASS}
-                    >
-                      {warehouses.map((w) => (
-                        <option key={w.id} value={w.id}>
-                          {w.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </div>
-            )}
-          </section>
+        <Pill label={t('np_sku')} error={errors.sku} note={skuNote}>
+          <input name="sku" value={skuInput} onChange={(e) => setSkuInput(e.target.value)} placeholder={t('np_sku')} className={PILL_INPUT} />
+          <button
+            type="button"
+            disabled={isGeneratingSku}
+            onClick={async () => {
+              const name = nameUz.trim();
+              if (!name) {
+                setSkuNote(t('sku_need_name'));
+                return;
+              }
+              setSkuNote(null);
+              setIsGeneratingSku(true);
+              try {
+                setSkuInput(await generateSkuFromNameAction(name));
+              } catch {
+                setSkuNote(t('error_occurred'));
+              } finally {
+                setIsGeneratingSku(false);
+              }
+            }}
+            className={PILL_ACTION}
+          >
+            {isGeneratingSku ? <Loader2 size={18} className="animate-spin" /> : t('np_generate')}
+          </button>
+        </Pill>
 
-          <div className="h-px bg-ink/10" />
-
-          {/* ---- NARXLAR: Tannarx → Sotuv narxi → Foiz (ikki tomonlama) → Ulgurji narx ---- */}
-          <section className="space-y-4">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-warm-gray">
-              {t('section_pricing')}
-            </h2>
-            <div className="grid grid-cols-1 gap-4 rounded-xl bg-porcelain/60 p-4 sm:grid-cols-2">
-{canSeeCost && (<PriceField
-                label={t('field_cost_price')}
-                name="costPrice"
-                value={costPrice}
-                onChange={handleCostChange}
-                error={errors.costPrice}
-                required
-              />)}
-              <PriceField
-                label={t('field_sale_price')}
-                name="salePrice"
-                value={salePrice}
-                onChange={handleSaleChange}
-                error={errors.salePrice}
-                required
-              />
-              {canSeeCost && (
-              <div>
-                <label className="mb-1 block text-sm font-medium text-ink">{t('margin_percent')}</label>
-                <div className="relative">
-                  <input
-                    type="number"
-                    value={marginInput}
-                    onChange={(e) => handleMarginChange(e.target.value)}
-                    step="0.1"
-                    className={`${INPUT_CLASS} pr-8 font-data`}
-                  />
-                  <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-warm-gray">
-                    %
-                  </span>
-                </div>
-              </div>
-              )}
-              <PriceField
-                label={t('wholesale_price_field')}
-                name="wholesalePrice"
-                value={wholesalePrice}
-                onChange={setWholesalePrice}
-                hint={t('hint_optional')}
-              />
-            </div>
-
-            <Field label={t('field_min_stock')} name="minQuantity" type="number" hint={t('hint_optional')} />
-          </section>
-
-          <div className="h-px bg-ink/10" />
-
-          {/* ---- VARIANTLAR: rang, o'lcham va h.k. ---- */}
-          <section className="space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-warm-gray">{t('vb_title')}</h2>
-                <p className="mt-1 text-[13px] text-warm-gray">{t('vb_hint')}</p>
-              </div>
+        {!variantsOn && (
+          <>
+            <Pill label={t('field_barcode')}>
+              <input name="barcode" value={barcode} onChange={(e) => setBarcode(e.target.value)} placeholder={t('field_barcode')} className={PILL_INPUT} />
+              <button type="button" onClick={() => setIsScannerOpen(true)} aria-label={t('pos_scan_button')} className="flex h-full w-11 shrink-0 items-center justify-center text-warm-gray">
+                <BarcodeIcon size={20} />
+              </button>
               <button
                 type="button"
-                role="switch"
-                aria-checked={variantsOn}
-                onClick={() => setVariantsOn((v) => !v)}
-                className={`inline-flex h-[31px] w-[51px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 ${variantsOn ? 'bg-rose' : 'bg-ink/[0.16]'}`}
+                disabled={isGeneratingBarcode}
+                onClick={async () => {
+                  setIsGeneratingBarcode(true);
+                  try {
+                    setBarcode(await generateBarcodeAction());
+                  } catch (e) {
+                    showToast(e instanceof Error ? e.message : t('error_occurred'), 'error');
+                  } finally {
+                    setIsGeneratingBarcode(false);
+                  }
+                }}
+                className={PILL_ACTION}
               >
-                <span className={`block h-[27px] w-[27px] rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.2)] transition-transform duration-200 ${variantsOn ? 'translate-x-[20px]' : 'translate-x-0'}`} />
+                {isGeneratingBarcode ? <Loader2 size={18} className="animate-spin" /> : t('np_generate')}
               </button>
-            </div>
-            {variantsOn && (
-              <VariantBuilder baseSku={skuInput.trim()} baseSale={salePrice} baseCost={costPrice} onChange={onVariantsChange} />
+            </Pill>
+            {isCheckingBarcode && <p className="-mt-1 px-2 text-xs text-warm-gray">{t('loading')}</p>}
+            {!isCheckingBarcode && duplicateProduct && (
+              <p className="flex items-center gap-1.5 rounded-xl bg-amber-soft px-3 py-2 text-xs font-medium text-amber">
+                <AlertTriangle size={13} className="shrink-0" />
+                <span className="min-w-0 flex-1">
+                  {t('barcode_duplicate_warning')}: {duplicateProduct.name}
+                </span>
+                <Link href={`/products/${duplicateProduct.id}/edit`} className="shrink-0 underline">
+                  {t('view_product_link')}
+                </Link>
+              </p>
             )}
-          </section>
+            <ExtraBarcodesInput value={extraBarcodes} onChange={setExtraBarcodes} main={barcode} />
+          </>
+        )}
 
-          <div className="h-px bg-ink/10" />
+        <PickerField row label={t('unit_of_measure')} name="unit" options={unitOptions} value={unit} onChange={setUnit} allowEmpty={false} />
 
-          {/* ---- TASNIFLASH ---- */}
-          <section className="space-y-4">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-warm-gray">
-              {t('section_classification')}
-            </h2>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <QuickAddSelect
-                label={t('category')}
-                name="categoryId"
-                options={categories}
-                onCreate={async (name) => {
-                  const c = await createCategoryAction({ name });
-                  return { id: c.id, name: c.name };
-                }}
-              />
-              <QuickAddSelect
-                label={t('brand')}
-                name="brandId"
-                options={brands}
-                onCreate={async (name) => {
-                  const b = await createBrandAction(name);
-                  return { id: b.id, name: b.name };
-                }}
-              />
+        <button
+          type="button"
+          onClick={() => setVariantPicker(true)}
+          className="flex h-14 w-full items-center justify-between gap-3 rounded-2xl bg-ink/[0.045] px-5 text-left text-[16px] active:bg-ink/[0.07]"
+        >
+          <span className="text-ink">{t('np_variativity')}</span>
+          <span className="flex items-center gap-1.5 text-rose">
+            {variantsOn ? t('np_variative') : t('np_not_variative')}
+            <ChevronRight size={20} />
+          </span>
+        </button>
+      </Collapsible>
+
+      {/* ---- NARXLARI ---- */}
+      <Collapsible title={t('np_prices')}>
+        {canSeeCost && (
+          <Pill label={t('np_cost')} error={errors.costPrice}>
+            <input inputMode="decimal" value={formatPriceDisplay(costPrice)} onChange={(e) => handleCostChange(stripPriceInput(e.target.value))} placeholder={t('np_cost')} className={PILL_INPUT + ' font-data'} />
+            <span className={PILL_SUFFIX}>UZS</span>
+          </Pill>
+        )}
+        <Pill label={t('np_sale')} error={errors.salePrice}>
+          <input inputMode="decimal" value={formatPriceDisplay(salePrice)} onChange={(e) => handleSaleChange(stripPriceInput(e.target.value))} placeholder={t('np_sale')} className={PILL_INPUT + ' font-data'} />
+          <span className={PILL_SUFFIX}>UZS</span>
+        </Pill>
+        {canSeeCost && (
+          <Pill label={t('np_markup')}>
+            <input type="number" inputMode="decimal" step="0.1" value={marginInput} onChange={(e) => handleMarginChange(e.target.value)} placeholder={t('np_markup')} className={PILL_INPUT + ' font-data'} />
+            <span className={PILL_SUFFIX}>%</span>
+          </Pill>
+        )}
+        <Pill label={t('np_wholesale')}>
+          <input inputMode="decimal" value={formatPriceDisplay(wholesalePrice)} onChange={(e) => setWholesalePrice(stripPriceInput(e.target.value))} placeholder={t('np_wholesale')} className={PILL_INPUT + ' font-data'} />
+          <span className={PILL_SUFFIX}>UZS</span>
+        </Pill>
+      </Collapsible>
+
+      {/* ---- VARIANTLAR ---- */}
+      {variantsOn && (
+        <Collapsible title={t('vb_title')}>
+          <p className="px-1 text-[13px] text-warm-gray">{t('vb_hint')}</p>
+          <VariantBuilder baseSku={skuInput.trim()} baseSale={salePrice} baseCost={costPrice} onChange={onVariantsChange} />
+        </Collapsible>
+      )}
+
+      {/* ---- TOVARLAR SONI (har bir do'kon/ombor bo'yicha) ---- */}
+      {canAddInitialStock && !variantsOn && warehouses.length > 0 && (
+        <Collapsible title={t('np_stock')}>
+          {warehouses.map((w) => (
+            <div key={w.id} className="flex h-14 items-stretch overflow-hidden rounded-2xl bg-ink/[0.045] focus-within:ring-2 focus-within:ring-rose/30">
+              <span className="flex min-w-0 flex-1 items-center truncate px-5 text-[16px] text-ink">{w.name}</span>
+              <span className="w-px bg-ink/[0.08]" />
+              <span className="flex flex-1 items-center">
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  value={qtyByWh[w.id] ?? ''}
+                  onChange={(e) => setQtyByWh((m) => ({ ...m, [w.id]: e.target.value }))}
+                  placeholder="0"
+                  className="h-full min-w-0 flex-1 bg-transparent pl-3 text-right font-data text-[16px] text-ink outline-none placeholder:text-warm-gray/70"
+                />
+                <span className="px-4 text-[15px] text-warm-gray">{t(UNIT_LABEL_KEY[unit as keyof typeof UNIT_LABEL_KEY] as any) ?? ''}</span>
+              </span>
             </div>
+          ))}
+          <Pill label={t('field_min_stock')}>
+            <input name="minQuantity" type="number" inputMode="decimal" min="0" placeholder={t('field_min_stock')} className={PILL_INPUT} />
+          </Pill>
+        </Collapsible>
+      )}
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-sm font-medium text-ink">{t('unit_of_measure')}</label>
-                <select name="unit" defaultValue="dona" className={INPUT_CLASS}>
-                  {UNIT_KEYS.map((key) => (
-                    <option key={key} value={key}>
-                      {t(UNIT_LABEL_KEY[key] as any)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <QuickAddSelect
-                label={t('primary_supplier')}
-                name="primarySupplierId"
-                options={suppliers}
-                onCreate={async (name) => {
-                  const s = await createSupplierAction({ name });
-                  return { id: s.id, name: s.name };
-                }}
-              />
-            </div>
+      {/* ---- XUSUSIYATLAR ---- */}
+      <Collapsible title={t('np_properties')}>
+        <PickerField
+          row
+          label={t('np_brand')}
+          name="brandId"
+          options={brands}
+          onCreate={async (name) => {
+            const b = await createBrandAction(name);
+            return { id: b.id, name: b.name };
+          }}
+        />
+        <PickerField
+          row
+          label={t('np_supplier')}
+          name="primarySupplierId"
+          options={suppliers}
+          onCreate={async (name) => {
+            const s = await createSupplierAction({ name });
+            return { id: s.id, name: s.name };
+          }}
+        />
+        <PickerField
+          row
+          label={t('np_category')}
+          name="categoryId"
+          options={categories}
+          onCreate={async (name) => {
+            const c = await createCategoryAction({ name });
+            return { id: c.id, name: c.name };
+          }}
+        />
+        <textarea name="description" rows={3} placeholder={t('np_description')} className="w-full rounded-2xl bg-ink/[0.045] px-5 py-4 text-[16px] text-ink outline-none placeholder:text-warm-gray/80 focus:ring-2 focus:ring-rose/30" />
+        {(!canAddInitialStock || variantsOn) && (
+          <Pill label={t('field_min_stock')}>
+            <input name="minQuantity" type="number" inputMode="decimal" min="0" placeholder={t('field_min_stock')} className={PILL_INPUT} />
+          </Pill>
+        )}
+        <SwitchRow name="isWeighted" icon={<Scale size={18} />} label={t('is_weighted_label')} />
+        <SwitchRow name="freePrice" icon={<Tag size={18} />} label={t('free_price_label')} defaultChecked />
+        <SwitchRow name="isMarked" icon={<Tag size={18} />} label={t('is_marked_label')} />
+      </Collapsible>
 
-            <div className="flex flex-wrap gap-2">
-              <label className="cursor-pointer">
-                <input type="checkbox" name="isWeighted" className="peer sr-only" />
-                <span className="flex items-center gap-1.5 rounded-full border border-ink/10 bg-surface px-3.5 py-2 text-sm font-medium text-ink/70 transition-colors peer-checked:border-rose peer-checked:bg-rose-soft peer-checked:text-rose peer-focus-visible:ring-4 peer-focus-visible:ring-rose-soft/40">
-                  <Scale size={14} />
-                  {t('is_weighted_label')}
-                </span>
-              </label>
-              <label className="cursor-pointer">
-                <input type="checkbox" name="freePrice" defaultChecked className="peer sr-only" />
-                <span className="flex items-center gap-1.5 rounded-full border border-ink/10 bg-surface px-3.5 py-2 text-sm font-medium text-ink/70 transition-colors peer-checked:border-rose peer-checked:bg-rose-soft peer-checked:text-rose peer-focus-visible:ring-4 peer-focus-visible:ring-rose-soft/40">
-                  <Tag size={14} />
-                  {t('free_price_label')}
-                </span>
-              </label>
-              <label className="cursor-pointer">
-                <input type="checkbox" name="isMarked" className="peer sr-only" />
-                <span className="flex items-center gap-1.5 rounded-full border border-ink/10 bg-surface px-3.5 py-2 text-sm font-medium text-ink/70 transition-colors peer-checked:border-rose peer-checked:bg-rose-soft peer-checked:text-rose peer-focus-visible:ring-4 peer-focus-visible:ring-rose-soft/40">
-                  <Tag size={14} />
-                  {t('is_marked_label')}
-                </span>
-              </label>
-            </div>
+      {submitError && <p className="mx-4 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700 sm:mx-0">{submitError}</p>}
 
-            <div>
-              <label className="mb-1 block text-sm font-medium text-ink">{t('description_field')}</label>
-              <textarea name="description" rows={3} className={INPUT_CLASS} />
-            </div>
-          </section>
+      <div className="px-4 sm:px-0">
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-rose text-[17px] font-semibold text-white transition-opacity active:opacity-80 disabled:opacity-60"
+        >
+          {isSubmitting && <Loader2 size={18} className="animate-spin" />}
+          {isSubmitting ? (uploadProgress ? `${t('uploading')} ${uploadProgress}` : t('saving')) : t('save')}
+        </button>
+      </div>
+    </form>
 
+    {/* Variativlik tanlovi */}
+    {variantPicker && (
+      <div className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true">
+        <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={() => setVariantPicker(false)} aria-hidden="true" />
+        <div className="relative w-full max-w-md space-y-2 rounded-t-[28px] bg-surface px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-5 shadow-2xl animate-slide-up sm:rounded-[28px] sm:pb-4">
+          <p className="pb-2 text-center text-[19px] font-bold text-ink">{t('np_variativity')}</p>
+          {[
+            { on: false, title: t('np_not_variative'), desc: t('np_not_variative_desc') },
+            { on: true, title: t('np_variative'), desc: t('np_variative_desc') },
+          ].map((o) => (
+            <button
+              key={String(o.on)}
+              type="button"
+              onClick={() => {
+                setVariantsOn(o.on);
+                setVariantPicker(false);
+              }}
+              className={`flex w-full items-center gap-3 rounded-2xl border-2 px-4 py-3.5 text-left ${variantsOn === o.on ? 'border-rose bg-rose/[0.05]' : 'border-transparent bg-ink/[0.045]'}`}
+            >
+              <span className="min-w-0 flex-1">
+                <span className={`block text-[17px] font-semibold ${variantsOn === o.on ? 'text-rose' : 'text-ink'}`}>{o.title}</span>
+                <span className="block text-[13px] text-warm-gray">{o.desc}</span>
+              </span>
+              {variantsOn === o.on && <Check size={20} className="text-rose" />}
+            </button>
+          ))}
+          <button type="button" onClick={() => setVariantPicker(false)} className="mt-2 h-14 w-full rounded-2xl bg-ink/[0.045] text-[17px] font-medium text-ink/70">
+            {t('close')}
+          </button>
+        </div>
+      </div>
+    )}
 
-
-          {submitError && (
-            <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{submitError}</p>
-          )}
-
-          <div className="flex justify-end gap-2 border-t border-ink/10 pt-5">
-            <Button type="button" variant="secondary" onClick={() => router.back()}>
-              {t('cancel')}
-            </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting
-                ? uploadProgress
-                  ? `${t('uploading')} ${uploadProgress}`
-                  : t('saving')
-                : t('create_product_button')}
-            </Button>
-          </div>
-        </form>
-      </CardContent>
-    </Card>
     <BarcodeScannerModal
       open={isScannerOpen}
       onClose={() => setIsScannerOpen(false)}
@@ -752,5 +688,52 @@ export function ProductCreateForm({
       }}
     />
     </>
+  );
+}
+
+const CARD = 'rounded-[24px] bg-surface';
+const PILL_INPUT = 'h-full min-w-0 flex-1 bg-transparent px-5 text-[16px] text-ink outline-none placeholder:text-warm-gray/80';
+const PILL_ACTION = 'flex h-full shrink-0 items-center px-5 text-[16px] font-medium text-rose disabled:opacity-60';
+const PILL_SUFFIX = 'pointer-events-none shrink-0 pr-5 text-[16px] text-warm-gray';
+
+/** Bo'lim: sarlavha + yig'ish/ochish (Billz'dagi "Asosiy parametrlar ^") */
+function Collapsible({ title, children }: { title: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <section className={CARD}>
+      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between px-5 py-5 text-left">
+        <span className="text-[22px] font-bold text-ink">{title}</span>
+        <ChevronDown size={24} className={`text-warm-gray transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && <div className="space-y-3 border-t border-ink/[0.06] p-4">{children}</div>}
+    </section>
+  );
+}
+
+/** Kulrang "tabletka" maydon; qiymat kiritilgach tepasida kichik nom ko'rinadi. */
+function Pill({ label, error, note, children }: { label: string; error?: string; note?: string | null; children: React.ReactNode }) {
+  return (
+    <div>
+      <div className={`flex h-14 items-stretch overflow-hidden rounded-2xl bg-ink/[0.045] focus-within:ring-2 ${error ? 'ring-2 ring-red-400/60' : 'focus-within:ring-rose/30'}`} title={label}>
+        {children}
+      </div>
+      {error ? <p className="mt-1 px-2 text-xs text-red-700">{error}</p> : note ? <p className="mt-1 px-2 text-xs text-amber">{note}</p> : null}
+    </div>
+  );
+}
+
+function SwitchRow({ name, label, icon, defaultChecked }: { name: string; label: string; icon: React.ReactNode; defaultChecked?: boolean }) {
+  const [on, setOn] = useState(!!defaultChecked);
+  return (
+    <label className="flex h-14 cursor-pointer items-center justify-between gap-3 rounded-2xl bg-ink/[0.045] px-5">
+      <span className="flex items-center gap-2.5 text-[16px] text-ink">
+        <span className="text-warm-gray">{icon}</span>
+        {label}
+      </span>
+      <input type="checkbox" name={name} checked={on} onChange={(e) => setOn(e.target.checked)} className="sr-only" />
+      <span className={`inline-flex h-[31px] w-[51px] shrink-0 items-center rounded-full p-[2px] transition-colors ${on ? 'bg-rose' : 'bg-ink/[0.16]'}`}>
+        <span className={`block h-[27px] w-[27px] rounded-full bg-white shadow transition-transform ${on ? 'translate-x-[20px]' : ''}`} />
+      </span>
+    </label>
   );
 }

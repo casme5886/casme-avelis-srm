@@ -20,7 +20,7 @@ export type ProductFilters = {
   wholesaleMax?: number;
   status: 'all' | 'active' | 'inactive';
   weighted: 'all' | 'yes' | 'no';
-  sort: 'name' | 'sku' | 'price_asc' | 'price_desc';
+  sort: 'newest' | 'name' | 'sku' | 'price_asc' | 'price_desc';
 };
 
 export const EMPTY_PRODUCT_FILTERS: ProductFilters = {
@@ -31,7 +31,7 @@ export const EMPTY_PRODUCT_FILTERS: ProductFilters = {
   brand: '',
   status: 'all',
   weighted: 'all',
-  sort: 'name',
+  sort: 'newest',
 };
 
 export function countProductFilters(f: ProductFilters): number {
@@ -82,6 +82,7 @@ export function ProductFilterSheet({
       field: 'sort',
       noAll: true,
       items: [
+        { id: 'newest', label: t('sort_newest') },
         { id: 'name', label: t('sort_name') },
         { id: 'sku', label: 'SKU' },
         { id: 'price_asc', label: t('sort_price_asc') },
