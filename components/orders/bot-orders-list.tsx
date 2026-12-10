@@ -107,7 +107,6 @@ function DispatchSheet({
   const svc = svcKey === 'other' ? { name: other, phone: '' } : taxi[svcKey];
   const to = o.lat != null && o.lng != null ? { lat: Number(o.lat), lng: Number(o.lng) } : null;
   const total = Number(o.subtotal) + (Number(fee) || 0);
-  const digits = svc.phone.replace(/\D/g, '');
   const ticket = [
     `Buyurtma #${o.number}`,
     `Mijoz: ${o.customer_name ?? ''} ${o.phone ?? ''}`.trim(),
@@ -169,11 +168,6 @@ function DispatchSheet({
               🚕 {svc.name}da manzil bilan ochish
             </a>
           )}
-          {digits && (
-            <a href={`tel:${digits.length === 9 ? '+998' : '+'}${digits}`} className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-ink/[0.06] text-[14px] font-semibold text-ink">
-              <Phone size={16} /> Qo&apos;ng&apos;iroq
-            </a>
-          )}
           <button
             type="button"
             onClick={() => {
@@ -181,7 +175,7 @@ function DispatchSheet({
               setCopied(true);
               setTimeout(() => setCopied(false), 1500);
             }}
-            className={`flex h-12 items-center justify-center rounded-2xl bg-ink/[0.06] text-[14px] font-semibold text-ink ${digits ? '' : 'col-span-2'}`}
+            className="col-span-2 flex h-12 items-center justify-center rounded-2xl bg-ink/[0.06] text-[14px] font-semibold text-ink"
           >
             {copied ? 'Nusxalandi ✓' : "📋 Ma'lumotni nusxalash"}
           </button>

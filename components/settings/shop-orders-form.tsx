@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import { ChevronRight, ShoppingBag } from 'lucide-react';
 import { saveShopOrderSettingsAction } from '@/lib/actions/shop-orders';
 import { useToast } from '@/lib/hooks/use-toast';
-import { formatPhoneInput } from '@/lib/phone';
 
 /** 8600123412341234 → «8600 1234 1234 1234» (yozayotganda). */
 const fmtCard = (v: string) =>
@@ -166,21 +165,12 @@ export function ShopOrdersForm({
                   ).map(([k, label]) => (
                     <div key={k} className="space-y-1.5 rounded-2xl bg-ink/[0.03] p-3">
                       <p className="px-1 text-[13px] font-semibold text-ink">{label}</p>
-                      <div className="grid grid-cols-2 gap-2">
-                        <input
-                          className={input}
-                          placeholder="Xizmat nomi"
-                          value={s.taxi[k].name}
-                          onChange={(e) => set('taxi', { ...s.taxi, [k]: { ...s.taxi[k], name: e.target.value.slice(0, 40) } })}
-                        />
-                        <input
-                          className={input}
-                          inputMode="tel"
-                          placeholder="Telefon (ixtiyoriy)"
-                          value={formatPhoneInput(s.taxi[k].phone)}
-                          onChange={(e) => set('taxi', { ...s.taxi, [k]: { ...s.taxi[k], phone: formatPhoneInput(e.target.value) } })}
-                        />
-                      </div>
+                      <input
+                        className={input}
+                        placeholder="Xizmat nomi"
+                        value={s.taxi[k].name}
+                        onChange={(e) => set('taxi', { ...s.taxi, [k]: { ...s.taxi[k], name: e.target.value.slice(0, 40) } })}
+                      />
                     </div>
                   ))}
                 </div>
