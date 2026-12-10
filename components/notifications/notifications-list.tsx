@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import { Bell, AlertTriangle, Clock, ShoppingBag, DollarSign, Wallet, CheckCheck } from 'lucide-react';
 import { markNotificationReadAction } from '@/lib/actions/operations';
 import { useTranslation } from '@/lib/i18n/language-context';
@@ -14,6 +15,7 @@ type Notification = {
   title: string;
   created_at: string;
   is_read_by_me: boolean;
+  payload?: { href?: string } | null;
 };
 
 const TYPE_ICON: Record<string, any> = {
@@ -30,6 +32,7 @@ export function NotificationsList({ notifications: initial }: { notifications: N
   const [notifications, setNotifications] = useState(initial);
   const [isPending, startTransition] = useTransition();
   const { t, language } = useTranslation();
+  const router = useRouter();
   const locale = LOCALE_MAP[language];
 
   function markRead(id: string) {
@@ -80,7 +83,11 @@ export function NotificationsList({ notifications: initial }: { notifications: N
           return (
             <li
               key={n.id}
-              onClick={() => !n.is_read_by_me && markRead(n.id)}
+              onClick={() => {
+                if (!n.is_read_by_me) markRead(n.id);
+                const href = n.payload?.href;
+                if (href && href.startsWith('/')) router.push(href);
+              }}
               className={`flex cursor-pointer items-start gap-3 rounded-lg px-3 py-3 transition-colors ${
                 n.is_read_by_me ? 'opacity-60' : 'bg-rose-soft/40 hover:bg-rose-soft/60'
               }`}

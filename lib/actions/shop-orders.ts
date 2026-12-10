@@ -80,3 +80,11 @@ export async function changeShopOrderAction(id: string, action: 'accept' | 'canc
   if ('error' in r) return { error: r.error };
   return { ok: true as const };
 }
+
+/** Sayt ichidagi jonli bildirishnoma: yangi (tasdiqlanmagan) bot buyurtmalari. */
+export async function pendingShopOrdersAction() {
+  const user = await requireRole(['admin', 'menejer', 'operator']).catch(() => null);
+  if (!user?.tenantId) return { count: 0, latest: [] as { id: string; number: number; customer_name: string | null; total: number; created_at: string }[] };
+  const { pendingShopOrders } = await import('@/lib/shop-orders/server');
+  return pendingShopOrders(user.tenantId);
+}

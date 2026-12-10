@@ -232,6 +232,17 @@ export async function placeShopOrder(
   if (!order) return { error: "Buyurtmani saqlab bo'lmadi — qayta urinib ko'ring" };
 
   await notifyStaffNew(order, storeName).catch((e) => console.error('[shop-orders] staff notify', e));
+  // Merko saytidagi 🔔 bildirishnomalar
+  await db
+    .from('notifications')
+    .insert({
+      type: 'new_order',
+      channel: 'dashboard',
+      title: `🛒 Telegram buyurtma #${order.number} — ${order.customer_name ?? 'Mijoz'}, ${fmt(order.total)} so'm`,
+      payload: { href: '/orders/bot', shop_order_id: order.id },
+      tenant_id: tenantId,
+    } as any)
+    .then(({ error }) => error && console.error('[shop-orders] notification', error.message));
   await sendTelegramMessage(
     chatId,
     `🛒 <b>Buyurtma #${order.number}</b> qabul qilindi — ${esc(storeName)}\n\n${itemsText(order)}\n\n💰 Jami: <b>${fmt(order.total)} so'm</b>\n\n⏳ Do'kon to'lovni tekshirib, buyurtmani tasdiqlaydi. Holati shu yerga keladi.`
@@ -476,4 +487,17 @@ export async function tenantShopOrders(tenantId: string) {
     .order('created_at', { ascending: false })
     .limit(200);
   return ((data ?? []) as ShopOrder[]).map((o) => ({ ...o, receipt_url: o.receipt_path ? getR2PublicUrl(o.receipt_path) : null }));
+}
+
+/** Merko sayti: tasdiq kutayotgan bot buyurtmalari (jonli bildirishnoma uchun). */
+export async function pendingShopOrders(tenantId: string) {
+  const { data } = await createAdminClient(tenantId)
+    .from('shop_orders')
+    .select('id, number, customer_name, total, created_at')
+    .eq('tenant_id', tenantId)
+    .eq('status', 'new')
+    .order('created_at', { ascending: false })
+    .limit(20);
+  const rows = (data ?? []) as { id: string; number: number; customer_name: string | null; total: number; created_at: string }[];
+  return { count: rows.length, latest: rows.map((r) => ({ ...r, total: Number(r.total) })) };
 }
