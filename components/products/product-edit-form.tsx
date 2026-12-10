@@ -87,9 +87,10 @@ export function ProductEditForm({
   const router = useRouter();
   const { t } = useTranslation();
   const { showToast } = useToast();
-  const { canSeeCost } = usePerms();
+  const { canSeeCost, isOwner } = usePerms();
   const canManage = currentUserRole === 'admin' || currentUserRole === 'menejer';
-  const isAdmin = currentUserRole === 'admin';
+  // Narxni bevosita o'zgartirish va arxivlash — faqat bosh administrator; qolganlar narxni so'rov orqali o'zgartiradi
+  const isAdmin = currentUserRole === 'admin' && !!isOwner;
 
   const [costPrice, setCostPrice] = useState(num(product.cost_price));
   const [salePrice, setSalePrice] = useState(num(product.sale_price));

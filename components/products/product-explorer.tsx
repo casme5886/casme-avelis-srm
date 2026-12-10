@@ -515,7 +515,7 @@ export function ProductExplorer({
             ko'rinadi. Mobilda esa joy tejash uchun bitta "..." menyu
             ostiga yashiriladi (pastga qarang). */}
         <div className="hidden sm:flex sm:items-center sm:gap-2">
-          <ExportButtons filename="mahsulotlar" data={exportRows()} />
+          {perms.isOwner && <ExportButtons filename="mahsulotlar" data={exportRows()} />}
 
           {canManage && canSeeArchive && (
             <button
@@ -548,7 +548,7 @@ export function ProductExplorer({
                     <p className="mt-0.5 font-data text-sm text-rose">{formatNumber(Number(p.sale_price))} {t('som')}</p>
                     <p className="truncate font-data text-xs text-warm-gray">{[p.sku, p.barcode].filter(Boolean).join(' / ')}</p>
                   </div>
-                  {perms.isAdmin && (
+                  {perms.isOwner && (
                     <button
                       type="button"
                       onClick={() => handleRestore(p.id)}
@@ -624,10 +624,12 @@ export function ProductExplorer({
             <Button size="sm" variant="secondary" onClick={() => setSelectedIds(new Set())}>
               {t('cancel')}
             </Button>
-            <Button size="sm" variant="danger" onClick={handleBulkArchive} disabled={isPending}>
-              <Archive size={14} className="mr-1.5" />
-              {t('archive')}
-            </Button>
+            {perms.isOwner && (
+              <Button size="sm" variant="danger" onClick={handleBulkArchive} disabled={isPending}>
+                <Archive size={14} className="mr-1.5" />
+                {t('archive')}
+              </Button>
+            )}
           </div>
         </div>
       )}
@@ -752,7 +754,7 @@ export function ProductExplorer({
                           >
                             <Printer size={15} />
                           </button>
-                          {canManage && (
+                          {perms.isOwner && (
                             <RowActions
                               productId={p.id}
                               isActive={p.is_active}
@@ -928,7 +930,7 @@ export function ProductExplorer({
               canManage ? { key: 'edit', icon: <Pencil size={22} className="text-rose" />, label: t('edit'), run: () => router.push(`/products/${actionProduct.id}/edit`) } : null,
               { key: 'label', icon: <Printer size={22} className="text-rose" />, label: t('print_price_labels'), run: () => setLabelPrintProduct(actionProduct) },
               canManage ? { key: 'dup', icon: <Copy size={22} className="text-rose" />, label: t('make_copy'), run: () => duplicateProduct(actionProduct) } : null,
-              perms.isAdmin ? { key: 'arch', icon: <Trash2 size={22} className="text-danger" />, label: t('archive'), run: () => archiveOne(actionProduct) } : null,
+              perms.isOwner ? { key: 'arch', icon: <Trash2 size={22} className="text-danger" />, label: t('archive'), run: () => archiveOne(actionProduct) } : null,
             ]
               .filter(Boolean)
               .map((o) => (
@@ -975,8 +977,12 @@ export function ProductExplorer({
           <div className="relative w-full max-w-md space-y-3 rounded-t-[28px] bg-surface px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-6 shadow-2xl animate-slide-up sm:rounded-[28px] sm:pb-4">
             <p className="pb-2 text-center text-[22px] font-bold text-ink">{t('choose_action')}</p>
             {[
-              { key: 'xlsx', icon: <Download size={22} className="text-rose" />, label: isExportingExcel ? t('downloading') : 'Excel', run: handleExcelExport },
-              { key: 'csv', icon: <Download size={22} className="text-rose" />, label: 'CSV', run: () => exportToCSV('mahsulotlar', exportRows()) },
+              ...(perms.isOwner
+                ? [
+                    { key: 'xlsx', icon: <Download size={22} className="text-rose" />, label: isExportingExcel ? t('downloading') : 'Excel', run: handleExcelExport },
+                    { key: 'csv', icon: <Download size={22} className="text-rose" />, label: 'CSV', run: () => exportToCSV('mahsulotlar', exportRows()) },
+                  ]
+                : []),
               { key: 'print', icon: <Printer size={22} className="text-rose" />, label: t('print_button'), run: () => window.print() },
             ].map((o) => (
               <button

@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
-import { requireRole, requireGlobalAdmin, assertOwnBranch } from '@/lib/auth/require-role';
+import { requireRole, requireGlobalAdmin, assertOwnBranch, requireOwner } from '@/lib/auth/require-role';
 import { sanitizeSearchTerm } from '@/lib/utils';
 import { isValidLoginPhone, phoneToAuthEmail } from '@/lib/utils/phone-auth';
 import { revalidatePath } from 'next/cache';
@@ -141,7 +141,7 @@ const createEmployeeSchema = z.object({
 });
 
 export async function createEmployeeAction(input: z.input<typeof createEmployeeSchema>) {
-  const admin = await requireRole(['admin']);
+  const admin = await requireOwner();
 
   const parsed = createEmployeeSchema.safeParse(input);
   if (!parsed.success) throw formatZodError(parsed.error);
@@ -231,7 +231,7 @@ const updateEmployeeSchema = z.object({
 });
 
 export async function updateEmployeeAction(input: z.input<typeof updateEmployeeSchema>) {
-  const user = await requireRole(['admin']);
+  const user = await requireOwner();
 
   const parsed = updateEmployeeSchema.safeParse(input);
   if (!parsed.success) throw formatZodError(parsed.error);
@@ -290,7 +290,7 @@ const assignBranchTillSchema = z.object({
  * avtomatik rad etadi.
  */
 export async function assignBranchTillAction(input: z.input<typeof assignBranchTillSchema>) {
-  const user = await requireRole(['admin']);
+  const user = await requireOwner();
 
   const parsed = assignBranchTillSchema.safeParse(input);
   if (!parsed.success) throw formatZodError(parsed.error);
@@ -343,7 +343,7 @@ const resetPasswordSchema = z.object({
 });
 
 export async function resetEmployeePasswordAction(input: z.input<typeof resetPasswordSchema>) {
-  const admin = await requireRole(['admin']);
+  const admin = await requireOwner();
 
   const parsed = resetPasswordSchema.safeParse(input);
   if (!parsed.success) throw formatZodError(parsed.error);
@@ -391,7 +391,7 @@ const enablePhoneLoginSchema = z.object({
 });
 
 export async function enablePhoneLoginAction(input: z.input<typeof enablePhoneLoginSchema>) {
-  const admin = await requireRole(['admin']);
+  const admin = await requireOwner();
 
   const parsed = enablePhoneLoginSchema.safeParse(input);
   if (!parsed.success) throw formatZodError(parsed.error);
@@ -450,7 +450,7 @@ const pinSchema = z.object({
 
 /** Admin — istalgan xodim uchun PIN o'rnatadi/tiklaydi. */
 export async function resetEmployeePinAction(input: z.input<typeof pinSchema>) {
-  const admin = await requireRole(['admin']);
+  const admin = await requireOwner();
 
   const parsed = pinSchema.safeParse(input);
   if (!parsed.success) throw formatZodError(parsed.error);
@@ -683,16 +683,19 @@ export async function createTillAction(input: z.input<typeof createTillSchema>) 
 export async function updateEmployeeRoleAction(
   ...args: Parameters<typeof _updateEmployeeRoleAction>
 ) {
+  await requireOwner();
   return _updateEmployeeRoleAction(...args);
 }
 export async function deactivateEmployeeAction(
   ...args: Parameters<typeof _deactivateEmployeeAction>
 ) {
+  await requireOwner();
   return _deactivateEmployeeAction(...args);
 }
 export async function reactivateEmployeeAction(
   ...args: Parameters<typeof _reactivateEmployeeAction>
 ) {
+  await requireOwner();
   return _reactivateEmployeeAction(...args);
 }
 

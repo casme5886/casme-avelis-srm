@@ -1,7 +1,7 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
-import { requireRole, requireAuth, requireGlobalAdmin } from '@/lib/auth/require-role';
+import { requireRole, requireAuth, requireGlobalAdmin, requireOwner } from '@/lib/auth/require-role';
 import { assertOwnWarehouse, getWarehouseIdsForBranch, safeInList } from '@/lib/utils/branch-scope';
 import { revalidatePath } from 'next/cache';
 import { formatZodError } from '@/lib/utils/zod-error';
@@ -381,7 +381,7 @@ export async function recordInventoryCountItemAction(input: {
 }
 
 export async function closeInventoryCountAction(countId: string) {
-  const user = await requireRole(['admin', 'omborchi']);
+  const user = await requireOwner();
   const supabase = await createClient();
 
   if (user.branchId !== null) {

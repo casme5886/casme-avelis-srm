@@ -5,7 +5,7 @@ import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { cleanExtraBarcodes } from '@/lib/utils/barcodes';
 import { tokenOrFilters } from '@/lib/search';
 import { createClient } from '@/lib/supabase/server';
-import { requireRole, requireAuth } from '@/lib/auth/require-role';
+import { requireRole, requireAuth, requireOwner } from '@/lib/auth/require-role';
 import { assertOwnWarehouse } from '@/lib/utils/branch-scope';
 import { revalidatePath } from 'next/cache';
 import { sanitizeSearchTerm } from '@/lib/utils';
@@ -294,7 +294,7 @@ export async function updateProductBasicInfoAction(input: UpdateProductBasicInfo
  * tashlab, faqat shu soft-delete yo'lini qoldirish kerak.
  */
 export async function archiveProductAction(productId: string) {
-  await requireRole(['admin']);
+  await requireOwner();
   const supabase = await createClient();
 
   const { error } = await supabase
@@ -308,7 +308,7 @@ export async function archiveProductAction(productId: string) {
 }
 
 export async function restoreProductAction(productId: string) {
-  await requireRole(['admin']);
+  await requireOwner();
   const supabase = await createClient();
 
   const { error } = await supabase
@@ -383,7 +383,7 @@ export async function requestPriceChangeAction(input: {
 }
 
 export async function approvePriceChangeAction(requestId: string) {
-  const user = await requireRole(['admin']);
+  const user = await requireOwner();
   const supabase = await createClient();
 
   const { error } = await supabase.rpc('approve_price_change', {
@@ -419,7 +419,7 @@ export async function adminSetPriceAction(input: {
   newPrice: number;
   reason?: string;
 }) {
-  const user = await requireRole(['admin']);
+  const user = await requireOwner();
   const supabase = await createClient();
 
   const { error } = await supabase.rpc('admin_set_price', {

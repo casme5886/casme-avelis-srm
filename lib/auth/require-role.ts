@@ -126,3 +126,12 @@ export async function requireGlobalAdmin(): Promise<CurrentUser> {
   }
   return user;
 }
+
+/** Bosh administrator: filialga bog'lanmagan admin (bitta do'konli biznesda — o'sha admin) yoki Merko bosh admini. */
+export async function requireOwner(): Promise<CurrentUser> {
+  const user = await requireRole(['admin']);
+  if (user.branchId !== null && !user.isSuperadmin) {
+    throw new Error('Bu amalni faqat bosh administrator bajara oladi');
+  }
+  return user;
+}

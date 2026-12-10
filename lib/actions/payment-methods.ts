@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
-import { requireRole, requireAuth } from '@/lib/auth/require-role';
+import { requireRole, requireAuth, requireOwner } from '@/lib/auth/require-role';
 import { formatZodError } from '@/lib/utils/zod-error';
 
 // ✅ 030-migratsiyadan keyin `payment_type` biror ENUM'ga bog'liq EMAS —
@@ -60,7 +60,7 @@ const createSchema = z.object({
 });
 
 export async function createPaymentMethodAction(input: z.input<typeof createSchema>) {
-  await requireRole(['admin']);
+  await requireOwner();
   const parsed = createSchema.safeParse(input);
   if (!parsed.success) throw formatZodError(parsed.error);
 
@@ -96,7 +96,7 @@ const updateSchema = z.object({
 });
 
 export async function updatePaymentMethodAction(input: z.input<typeof updateSchema>) {
-  await requireRole(['admin']);
+  await requireOwner();
   const parsed = updateSchema.safeParse(input);
   if (!parsed.success) throw formatZodError(parsed.error);
   const d = parsed.data;
@@ -114,7 +114,7 @@ export async function updatePaymentMethodAction(input: z.input<typeof updateSche
 }
 
 export async function deletePaymentMethodAction(id: string) {
-  await requireRole(['admin']);
+  await requireOwner();
   const supabase = await createClient();
 
   const { error } = await supabase.from('payment_methods').delete().eq('id', id);
@@ -126,7 +126,7 @@ export async function deletePaymentMethodAction(id: string) {
 
 /** Tartibni saqlash: ids — kassada ko'rinadigan ketma-ketlik */
 export async function reorderPaymentMethodsAction(ids: string[]) {
-  await requireRole(['admin']);
+  await requireOwner();
   const parsed = z.array(z.string().uuid()).max(50).safeParse(ids);
   if (!parsed.success) throw formatZodError(parsed.error);
   const supabase = await createClient();
