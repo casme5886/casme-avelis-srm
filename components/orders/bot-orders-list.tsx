@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Banknote, CreditCard, MapPin, Phone, Store, Truck, X } from 'lucide-react';
 import { changeShopOrderAction } from '@/lib/actions/shop-orders';
 import { useToast } from '@/lib/hooks/use-toast';
-import { isYandex, yandexGoLink, type TaxiConfig } from '@/lib/shop-orders/taxi';
+import { isYandex, UZ_TAXIS, yandexGoLink, type TaxiConfig } from '@/lib/shop-orders/taxi';
 
 type Item = { id: string; name: string; price: number; qty: number; image: string | null };
 type Status = 'new' | 'accepted' | 'ready' | 'shipped' | 'done' | 'cancelled';
@@ -151,11 +151,18 @@ function DispatchSheet({
         {svcKey === 'other' && (
           <input
             value={other}
+            list="uz-taxis"
             onChange={(e) => setOther(e.target.value.slice(0, 40))}
             placeholder="Taksi nomi"
             className="h-12 w-full rounded-2xl bg-ink/[0.05] px-4 text-[16px] text-ink outline-none focus:ring-2 focus:ring-rose/30"
           />
         )}
+
+        <datalist id="uz-taxis">
+          {UZ_TAXIS.map((t) => (
+            <option key={t} value={t} />
+          ))}
+        </datalist>
 
         <div className="grid grid-cols-2 gap-2">
           {isYandex(svc.name) && to && (

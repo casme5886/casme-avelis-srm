@@ -2,6 +2,9 @@
 export type TaxiService = { name: string; phone: string };
 export type TaxiConfig = { card: TaxiService; cash: TaxiService };
 
+/** O'zbekistondagi taksi xizmatlari (tanlash ro'yxati). */
+export const UZ_TAXIS = ['Yandex Go', 'MyTaxi', 'Uklon', 'Millennium taxi', 'Fasten', 'WB Taxi', 'inDrive', 'Biznes Taxi 1064', 'Royal Taxi'] as const;
+
 export const DEFAULT_TAXI: TaxiConfig = {
   card: { name: 'Yandex Go', phone: '' },
   cash: { name: 'Millennium taxi', phone: '' },

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ChevronRight, ShoppingBag } from 'lucide-react';
 import { saveShopOrderSettingsAction } from '@/lib/actions/shop-orders';
+import { UZ_TAXIS } from '@/lib/shop-orders/taxi';
 import { useToast } from '@/lib/hooks/use-toast';
 
 /** 8600123412341234 → «8600 1234 1234 1234» (yozayotganda). */
@@ -29,6 +30,50 @@ function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (v: bool
         <span className={`absolute top-[2px] h-[27px] w-[27px] rounded-full bg-white shadow transition-all ${on ? 'left-[22px]' : 'left-[2px]'}`} />
       </span>
     </button>
+  );
+}
+
+/** O'zbekistondagi taksilardan tanlash; ro'yxatda yo'q bo'lsa — «Boshqa» va nomini yozish. */
+function TaxiPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const known = (UZ_TAXIS as readonly string[]).includes(value);
+  const [custom, setCustom] = useState(!known && !!value);
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {UZ_TAXIS.map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => {
+              setCustom(false);
+              onChange(t);
+            }}
+            className={`h-10 rounded-full px-4 text-[14px] font-semibold ${!custom && value === t ? 'bg-rose text-white' : 'bg-surface text-ink ring-1 ring-ink/10'}`}
+          >
+            {t}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => {
+            setCustom(true);
+            if (known) onChange('');
+          }}
+          className={`h-10 rounded-full px-4 text-[14px] font-semibold ${custom ? 'bg-rose text-white' : 'bg-surface text-ink ring-1 ring-ink/10'}`}
+        >
+          Boshqa
+        </button>
+      </div>
+      {custom && (
+        <input
+          className={input}
+          placeholder="Taksi nomi"
+          value={value}
+          autoFocus
+          onChange={(e) => onChange(e.target.value.slice(0, 40))}
+        />
+      )}
+    </div>
   );
 }
 
@@ -165,12 +210,7 @@ export function ShopOrdersForm({
                   ).map(([k, label]) => (
                     <div key={k} className="space-y-1.5 rounded-2xl bg-ink/[0.03] p-3">
                       <p className="px-1 text-[13px] font-semibold text-ink">{label}</p>
-                      <input
-                        className={input}
-                        placeholder="Xizmat nomi"
-                        value={s.taxi[k].name}
-                        onChange={(e) => set('taxi', { ...s.taxi, [k]: { ...s.taxi[k], name: e.target.value.slice(0, 40) } })}
-                      />
+                      <TaxiPicker value={s.taxi[k].name} onChange={(name) => set('taxi', { ...s.taxi, [k]: { ...s.taxi[k], name } })} />
                     </div>
                   ))}
                 </div>
