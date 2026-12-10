@@ -24,6 +24,7 @@ type Order = {
   lat: number | null;
   lng: number | null;
   taxi_url: string | null;
+  distance_km: number | null;
   comment: string | null;
   status: Status;
   cancel_reason: string | null;
@@ -204,7 +205,7 @@ export function BotOrdersList({ orders }: { orders: Order[] }) {
                 </span>
                 <span className="flex items-center gap-1.5 rounded-xl bg-ink/[0.05] px-3 py-2 text-ink">
                   {o.method === 'delivery' ? <Truck size={15} /> : <Store size={15} />}
-                  {o.method === 'delivery' ? 'Yetkazib berish' : 'Olib ketadi'}
+                  {o.method === 'delivery' ? `Yetkazib berish${o.distance_km != null ? ` · ~${Number(o.distance_km)} km` : ''}` : 'Olib ketadi'}
                 </span>
               </div>
 

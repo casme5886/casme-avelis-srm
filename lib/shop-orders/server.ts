@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { callTelegramApi, sendTelegramMessage, answerCallbackQuery } from '@/lib/telegram/client';
 import { getR2PublicUrl, uploadToR2 } from '@/lib/utils/r2-client';
 import { moduleOn } from '@/lib/tenant/plans';
+import { deliveryQuote, type FeeRule } from '@/lib/shop-orders/fee';
 
 /**
  * 🛒 Telegram bot orqali buyurtmalar (Merko mijozlar mini-ilovasi).
@@ -16,10 +17,9 @@ import { moduleOn } from '@/lib/tenant/plans';
  * Har bir bosqichda mijozga botdan xabar boradi.
  */
 
-export type ShopConfig = {
+export type ShopConfig = FeeRule & {
   pickup: boolean;
   delivery: boolean;
-  fee: number;
   note: string | null;
   /** Kartaga o'tkazma (chek bilan). Bo'sh — karta o'chirilgan. */
   card: string;
@@ -49,6 +49,7 @@ export type ShopOrder = {
   lat: number | null;
   lng: number | null;
   taxi_url: string | null;
+  distance_km: number | null;
   comment: string | null;
   receipt_path: string | null;
   status: ShopOrderStatus;
@@ -101,6 +102,11 @@ export async function shopConfig(tenantId: string): Promise<ShopConfig | null> {
     pickup,
     delivery,
     fee: Number(cs.shop_delivery_fee ?? 0) || 0,
+    baseKm: Number(cs.shop_delivery_base_km ?? 0) || 0,
+    perKm: Number(cs.shop_delivery_per_km ?? 0) || 0,
+    maxKm: Number(cs.shop_delivery_max_km ?? 0) || 0,
+    storeLat: cs.geo_lat != null ? Number(cs.geo_lat) : null,
+    storeLng: cs.geo_lng != null ? Number(cs.geo_lng) : null,
     note: cs.shop_delivery_note ?? null,
     card,
     cardName: card ? (cs.shop_card_name ?? null) : null,
@@ -219,7 +225,14 @@ export async function placeShopOrder(
     items.push({ id, name: nameOf(p), price: Number(p.sale_price), qty, image: img ? getR2PublicUrl(img) : null });
   }
   const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
-  const fee = input.method === 'delivery' ? cfg.fee : 0;
+  let fee = 0;
+  let distanceKm: number | null = null;
+  if (input.method === 'delivery') {
+    const q = deliveryQuote(cfg, lat, lng);
+    if ('error' in q) return { error: q.error };
+    fee = q.fee;
+    distanceKm = q.km;
+  }
 
   // Chek surati (faqat karta orqali to'lovda; data:image/jpeg;base64,...)
   let path: string | null = null;
@@ -256,6 +269,7 @@ export async function placeShopOrder(
         lat: input.method === 'delivery' ? lat : null,
         lng: input.method === 'delivery' ? lng : null,
         address: input.method === 'delivery' ? address || null : null,
+        distance_km: distanceKm,
         comment: input.comment.trim().slice(0, 500) || null,
         receipt_path: path,
       } as any)
@@ -327,7 +341,7 @@ function staffCaption(o: ShopOrder, storeName: string) {
     '',
     `👤 ${esc(o.customer_name ?? 'Mijoz')}${o.phone ? ` · ${esc(o.phone)}` : ''}`,
     o.method === 'delivery'
-      ? `🚚 Yetkazish${o.lat != null && o.lng != null ? ` · <a href="${mapsLink(Number(o.lat), Number(o.lng))}">📍 xaritada</a>` : ''}${o.address ? `\n🏠 ${esc(o.address)}` : ''}`
+      ? `🚚 Yetkazish${o.distance_km != null ? ` · ~${Number(o.distance_km)} km` : ''}${o.lat != null && o.lng != null ? ` · <a href="${mapsLink(Number(o.lat), Number(o.lng))}">📍 xaritada</a>` : ''}${o.address ? `\n🏠 ${esc(o.address)}` : ''}`
       : "🏪 Do'kondan olib ketadi",
     '',
     itemsText(o),

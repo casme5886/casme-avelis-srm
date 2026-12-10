@@ -7,6 +7,14 @@ import { ChevronRight, ShoppingBag } from 'lucide-react';
 import { saveShopOrderSettingsAction } from '@/lib/actions/shop-orders';
 import { useToast } from '@/lib/hooks/use-toast';
 
+/** 8600123412341234 → «8600 1234 1234 1234» (yozayotganda). */
+const fmtCard = (v: string) =>
+  v
+    .replace(/\D/g, '')
+    .slice(0, 16)
+    .replace(/(\d{4})(?=\d)/g, '$1 ');
+const num = (v: string, max = 8) => Number(v.replace(/[^\d.]/g, '').slice(0, max)) || 0;
+
 const input =
   'h-14 w-full rounded-2xl bg-ink/[0.05] px-4 text-[16px] text-ink outline-none placeholder:text-warm-gray/70 focus:ring-2 focus:ring-rose/30';
 
@@ -29,18 +37,34 @@ export function ShopOrdersForm({
   initial,
   available,
 }: {
-  initial: { enabled: boolean; card: string; cardName: string; pickup: boolean; delivery: boolean; payCash: boolean; payCard: boolean; fee: number; note: string };
+  initial: {
+    enabled: boolean;
+    card: string;
+    cardName: string;
+    pickup: boolean;
+    delivery: boolean;
+    payCash: boolean;
+    payCard: boolean;
+    fee: number;
+    baseKm: number;
+    perKm: number;
+    maxKm: number;
+    hasStoreGeo: boolean;
+    note: string;
+  };
   available: boolean;
 }) {
   const router = useRouter();
   const { showToast } = useToast();
-  const [s, setS] = useState(initial);
+  const [s, setS] = useState({ ...initial, card: fmtCard(initial.card) });
   const [saving, setSaving] = useState(false);
   const set = <K extends keyof typeof s>(k: K, v: (typeof s)[K]) => setS((p) => ({ ...p, [k]: v }));
 
   async function save() {
     setSaving(true);
-    const r = await saveShopOrderSettingsAction(s).catch((e: Error) => ({ error: e.message }));
+    const { hasStoreGeo: _g, ...payload } = s;
+    void _g;
+    const r = await saveShopOrderSettingsAction(payload).catch((e: Error) => ({ error: e.message }));
     setSaving(false);
     if ('error' in r) return showToast(r.error, 'error');
     showToast('Saqlandi', 'success');
@@ -83,7 +107,7 @@ export function ShopOrdersForm({
                   inputMode="numeric"
                   placeholder="8600 0000 0000 0000"
                   value={s.card}
-                  onChange={(e) => set('card', e.target.value.replace(/[^\d ]/g, '').slice(0, 19))}
+                  onChange={(e) => set('card', fmtCard(e.target.value))}
                 />
                 <input className={input} placeholder="Karta egasi (ixtiyoriy)" value={s.cardName} onChange={(e) => set('cardName', e.target.value)} />
               </div>
@@ -95,15 +119,38 @@ export function ShopOrdersForm({
               </div>
 
               {s.delivery && (
-                <div className="space-y-2">
-                  <p className="px-1 text-[13px] font-semibold text-warm-gray">Taxminiy yetkazish narxi (so&apos;m, 0 — keyin aniqlanadi)</p>
-                  <input
-                    className={input}
-                    inputMode="numeric"
-                    value={s.fee ? String(s.fee) : ''}
-                    placeholder="0"
-                    onChange={(e) => set('fee', Number(e.target.value.replace(/\D/g, '').slice(0, 8)) || 0)}
-                  />
+                <div className="space-y-3">
+                  <p className="px-1 text-[13px] font-semibold text-warm-gray">Yetkazish narxi — joylashuvga qarab</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="space-y-1">
+                      <span className="block px-1 text-[12px] text-warm-gray">Boshlang&apos;ich narx</span>
+                      <input className={input} inputMode="numeric" placeholder="15 000" value={s.fee ? String(s.fee) : ''} onChange={(e) => set('fee', num(e.target.value))} />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="block px-1 text-[12px] text-warm-gray">Shu narxga, km gacha</span>
+                      <input className={input} inputMode="decimal" placeholder="3" value={s.baseKm ? String(s.baseKm) : ''} onChange={(e) => set('baseKm', num(e.target.value, 5))} />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="block px-1 text-[12px] text-warm-gray">Har qo&apos;shimcha km</span>
+                      <input className={input} inputMode="numeric" placeholder="2 000" value={s.perKm ? String(s.perKm) : ''} onChange={(e) => set('perKm', num(e.target.value))} />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="block px-1 text-[12px] text-warm-gray">Eng uzoq, km (0 — cheksiz)</span>
+                      <input className={input} inputMode="decimal" placeholder="0" value={s.maxKm ? String(s.maxKm) : ''} onChange={(e) => set('maxKm', num(e.target.value, 5))} />
+                    </label>
+                  </div>
+                  <p className="rounded-2xl bg-ink/[0.04] px-4 py-3 text-[13px] leading-snug text-warm-gray">
+                    {s.perKm > 0
+                      ? `Masalan: ${s.baseKm || 0} km gacha — ${(s.fee || 0).toLocaleString('ru-RU')} so'm, 10 km — ${(Math.ceil(((s.fee || 0) + Math.max(0, 10 - (s.baseKm || 0)) * s.perKm) / 1000) * 1000).toLocaleString('ru-RU')} so'm. Masofa do'kondan mijoz tasdiqlagan joygacha taxminan hisoblanadi.`
+                      : s.fee
+                        ? `Hamma manzilga ${s.fee.toLocaleString('ru-RU')} so'm. Masofaga qarab o'zgarishi uchun «Har qo'shimcha km» narxini yozing.`
+                        : "Narx yozilmasa, mijozga «taksi narxida» deb ko'rsatiladi — aniq narxni yetkazishga berishda kiritasiz."}
+                  </p>
+                  {!s.hasStoreGeo && (s.perKm > 0 || s.maxKm > 0) && (
+                    <p className="rounded-2xl bg-amber/[0.12] px-4 py-3 text-[13px] leading-snug text-ink">
+                      Masofani hisoblash uchun yuqorida do&apos;kon joylashuvini xaritada belgilang.
+                    </p>
+                  )}
                   <input className={input} placeholder="Izoh: masalan «Toshkent bo'ylab, 1 kunda»" value={s.note} onChange={(e) => set('note', e.target.value)} />
                 </div>
               )}

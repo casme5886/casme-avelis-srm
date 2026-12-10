@@ -15,6 +15,9 @@ const settingsSchema = z.object({
   payCash: z.boolean(),
   payCard: z.boolean(),
   fee: z.number().min(0).max(10_000_000),
+  baseKm: z.number().min(0).max(500),
+  perKm: z.number().min(0).max(1_000_000),
+  maxKm: z.number().min(0).max(1000),
   note: z.string().max(200),
 });
 
@@ -41,6 +44,9 @@ export async function saveShopOrderSettingsAction(input: z.input<typeof settings
       shop_pay_card: d.payCard,
       shop_delivery: d.delivery,
       shop_delivery_fee: d.fee,
+      shop_delivery_base_km: d.baseKm,
+      shop_delivery_per_km: d.perKm,
+      shop_delivery_max_km: d.maxKm,
       shop_delivery_note: d.note.trim() || null,
     } as any)
     .eq('tenant_id', user.tenantId);
@@ -67,6 +73,10 @@ export async function getShopOrderSettings() {
     payCard: c.shop_pay_card !== false,
     delivery: c.shop_delivery === true,
     fee: Number(c.shop_delivery_fee ?? 0),
+    baseKm: Number(c.shop_delivery_base_km ?? 0),
+    perKm: Number(c.shop_delivery_per_km ?? 0),
+    maxKm: Number(c.shop_delivery_max_km ?? 0),
+    hasStoreGeo: c.geo_lat != null && c.geo_lng != null,
     note: String(c.shop_delivery_note ?? ''),
   };
 }

@@ -1851,4 +1851,14 @@ revoke all on function public.public_store_catalog(uuid, text, int, int) from pu
 grant execute on function public.public_store_catalog(uuid, text, int, int) to service_role;
 `,
   },
+  {
+    // Yetkazish narxi masofaga qarab: boshlang'ich km, har km narxi, eng uzoq masofa
+    id: '2026-12-11-01-shop-delivery-distance',
+    sql: String.raw`
+alter table public.company_settings add column if not exists shop_delivery_base_km numeric(6,1) not null default 0;
+alter table public.company_settings add column if not exists shop_delivery_per_km numeric(12,2) not null default 0;
+alter table public.company_settings add column if not exists shop_delivery_max_km numeric(6,1) not null default 0;
+alter table public.shop_orders add column if not exists distance_km numeric(6,1);
+`,
+  },
 ];

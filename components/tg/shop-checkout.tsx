@@ -5,10 +5,12 @@ import dynamic from 'next/dynamic';
 import { createPortal } from 'react-dom';
 import { Banknote, Camera, Check, ChevronLeft, ChevronRight, Copy, CreditCard, ImageOff, LocateFixed, MapPin, Minus, Plus, Store, Trash2, Truck, X } from 'lucide-react';
 
+import { deliveryQuote, type FeeRule } from '@/lib/shop-orders/fee';
+
 const LocationPicker = dynamic(() => import('@/components/maps/leaflet-map').then((m) => m.LocationPicker), { ssr: false });
 import { tgMyShopOrdersAction, tgPlaceShopOrderAction, type PublicProduct } from '@/lib/actions/telegram-webapp';
 
-export type ShopCfg = { pickup: boolean; delivery: boolean; fee: number; note: string | null; card: string; cardName: string | null; cash: boolean };
+export type ShopCfg = FeeRule & { pickup: boolean; delivery: boolean; note: string | null; card: string; cardName: string | null; cash: boolean };
 type Geo = { lat: number; lng: number };
 
 /** Yetkazish joyini xaritada tanlash va tasdiqlash. */
@@ -206,7 +208,10 @@ export function ShopCheckout({
   const [number, setNumber] = useState<number | null>(null);
 
   const subtotal = cart.reduce((s, l) => s + l.p.price * l.qty, 0);
-  const fee = method === 'delivery' ? cfg.fee : 0;
+  const quote = method === 'delivery' && geo && geoOk ? deliveryQuote(cfg, geo.lat, geo.lng) : null;
+  const quoteErr = quote && 'error' in quote ? quote.error : '';
+  const fee = method === 'delivery' ? (quote && !('error' in quote) ? quote.fee : cfg.perKm > 0 ? 0 : cfg.fee) : 0;
+  const km = quote && !('error' in quote) ? quote.km : null;
   const total = subtotal + fee;
   const count = cart.reduce((s, l) => s + l.qty, 0);
 
@@ -254,7 +259,7 @@ export function ShopCheckout({
     clear();
   }
 
-  const canNext = cart.length > 0 && (method === 'pickup' || (!!geo && geoOk));
+  const canNext = cart.length > 0 && (method === 'pickup' || (!!geo && geoOk && !quoteErr));
 
   return createPortal(
     <div className="fixed inset-0 z-[90] flex flex-col bg-porcelain">
@@ -313,7 +318,7 @@ export function ShopCheckout({
                       <Icon size={22} className="text-rose" />
                       <span className="text-[15px] font-semibold text-ink">{label}</span>
                       <span className="text-[12px] text-warm-gray">
-                        {k === 'pickup' ? 'Bepul' : cfg.fee ? `~${fmt(cfg.fee)} so'm` : 'Taksi narxida'}
+                        {k === 'pickup' ? 'Bepul' : cfg.perKm > 0 ? 'Masofaga qarab' : cfg.fee ? `${fmt(cfg.fee)} so'm` : 'Taksi narxida'}
                       </span>
                     </button>
                   ))}
@@ -331,10 +336,17 @@ export function ShopCheckout({
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-[15px] font-semibold text-ink">{geo && geoOk ? 'Joylashuv tasdiqlandi ✓' : 'Joylashuvni tasdiqlang'}</span>
-                      <span className="block text-[13px] text-warm-gray">{geo && geoOk ? "O'zgartirish uchun bosing" : 'Kuryer aynan shu joyga keladi'}</span>
+                      <span className="block text-[13px] text-warm-gray">
+                        {geo && geoOk
+                          ? km != null
+                            ? `~${km} km · yetkazish ${fee ? `${fmt(fee)} so'm` : 'taksi narxida'}`
+                            : "O'zgartirish uchun bosing"
+                          : 'Kuryer aynan shu joyga keladi'}
+                      </span>
                     </span>
                     <ChevronRight size={18} className="shrink-0 text-ink/30" />
                   </button>
+                  {quoteErr && <p className="rounded-2xl bg-danger/[0.08] p-3 text-[14px] leading-snug text-danger">{quoteErr}</p>}
                   <textarea
                     value={address}
                     onChange={(e) => setAddress(e.target.value.slice(0, 300))}
@@ -386,7 +398,7 @@ export function ShopCheckout({
                 {method === 'delivery' && (
                   <div className="flex justify-between text-ink">
                     <span>Yetkazish</span>
-                    <span className="font-data">{fee ? `~${fmt(fee)}` : 'Taksi narxida'}</span>
+                    <span className="font-data">{fee ? fmt(fee) : geo && geoOk ? 'Taksi narxida' : 'Joyni tasdiqlang'}</span>
                   </div>
                 )}
                 <div className="flex justify-between border-t border-ink/[0.06] pt-2 text-[17px] font-bold text-ink">
