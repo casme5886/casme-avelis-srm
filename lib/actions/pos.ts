@@ -67,7 +67,7 @@ export async function createPosSaleAction(input: CreatePosSaleInput) {
     // qoldiq yo'q...") to'g'ridan-to'g'ri foydalanuvchiga tushunarli —
     // shuning uchun qayta formatlanmasdan uzatiladi.
     // Ishlab chiqarishda tashlangan xato matni yashiriladi — shuning uchun qaytaramiz.
-    return { error: error.message } as const;
+    return { error: await humanizeStockError(supabase, error.message) } as const;
   }
 
   // Sotuvchi va izoh — RPC qabul qilmaydi, shuning uchun sotuvdan keyin
@@ -278,4 +278,34 @@ export async function listPosSellersAction(): Promise<{ id: string; fullName: st
     .in('role', ['admin', 'menejer', 'kassir'])
     .order('full_name');
   return ((data ?? []) as any[]).map((p) => ({ id: p.id, fullName: p.full_name }));
+}
+
+/** "Omborda yetarli qoldiq yo'q (product: <uuid>, ombor: <uuid>). Mavjud: 0, kerak: 1" →
+ * mahsulot va do'kon nomi bilan tushunarli xabar + qoldiq qaysi omborda borligi. */
+async function humanizeStockError(supabase: Awaited<ReturnType<typeof createClient>>, msg: string): Promise<string> {
+  const m = msg.match(/product:\s*([0-9a-f-]{36})[\s\S]*?ombor:\s*([0-9a-f-]{36})[\s\S]*?Mavjud:\s*([\d.,]+)[\s\S]*?kerak:\s*([\d.,]+)/i);
+  if (!m) return msg;
+  const [, pid, wid, have, need] = m;
+  try {
+    const [{ data: p }, { data: w }, { data: elsewhere }] = await Promise.all([
+      supabase.from('products').select('name_i18n, sku').eq('id', pid).maybeSingle(),
+      supabase.from('warehouses').select('name').eq('id', wid).maybeSingle(),
+      supabase.from('stock_batches').select('remaining_quantity, warehouses(name)').eq('product_id', pid).gt('remaining_quantity', 0),
+    ]);
+    const name = (p as any)?.name_i18n?.uz || (p as any)?.sku || 'Mahsulot';
+    const store = (w as any)?.name || 'shu do‘kon';
+    const byWh = new Map<string, number>();
+    ((elsewhere ?? []) as any[]).forEach((b) => {
+      const n = b.warehouses?.name ?? '—';
+      byWh.set(n, (byWh.get(n) ?? 0) + Number(b.remaining_quantity));
+    });
+    const fmt = (v: string) => String(Number(v.replace(',', '.')));
+    let text = `«${name}» — «${store}» omborida qoldiq yetarli emas (bor: ${fmt(have)}, kerak: ${fmt(need)}).`;
+    const other = Array.from(byWh.entries()).filter(([n]) => n !== store);
+    if (other.length) text += ` Bu mahsulot boshqa omborda bor: ${other.map(([n, q]) => `${n} — ${q} ta`).join(', ')}. Avval shu do‘konga ko‘chiring.`;
+    else text += ' Avval kirim qiling yoki savatdan olib tashlang.';
+    return text;
+  } catch {
+    return msg;
+  }
 }
