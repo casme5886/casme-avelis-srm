@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 
-const STALE = /unexpected response was received from the server|Failed to find Server Action|Server Action .* was not found/i;
+const STALE = /unexpected response was received from the server|Failed to find Server Action|Server Action .* was not found|ChunkLoadError|Loading (CSS )?chunk|Failed to fetch dynamically imported module|Importing a module script failed/i;
 
 /**
  * Yangi versiya chiqqanda ochiq turgan eski sahifa serverdagi amallarni (server action) topa olmay,

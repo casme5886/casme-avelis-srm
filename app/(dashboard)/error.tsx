@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { ErrorState } from '@/components/ui/error-state';
+import { UpdatingScreen, UPDATE_ERROR } from '@/components/updating-screen';
 import { useTranslation } from '@/lib/i18n/language-context';
 
 /**
@@ -32,6 +33,9 @@ export default function DashboardError({
       });
     } catch {}
   }, [error]);
+
+  // Yangi versiya chiqqan — eski fayllar topilmadi: «Merko обновляется…» va o'zi yangilanadi
+  if (UPDATE_ERROR.test(`${error?.name ?? ''} ${error?.message ?? ''}`)) return <UpdatingScreen />;
 
   return (
     <div className="flex min-h-[60vh] items-center justify-center">
