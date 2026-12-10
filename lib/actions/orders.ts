@@ -385,7 +385,9 @@ export async function listSaleEditsAction(orderId: string) {
 
 /** "Tranzaksiyani o'chirish": yakunlangan sotuvni butunlay bekor qiladi (faqat admin). */
 export async function voidSaleAction(orderId: string): Promise<{ ok: true } | { error: string }> {
-  await requireRole(['admin']);
+  const me = await requireRole(['admin']);
+  // Faqat bosh administrator (filialga bog'lanmagan admin) yoki Merko bosh admini
+  if (me.branchId !== null && !me.isSuperadmin) return { error: "Tranzaksiyani faqat bosh administrator o'chira oladi" };
   const parsed = z.string().uuid().safeParse(orderId);
   if (!parsed.success) return { error: 'Noto\'g\'ri sotuv' };
   const supabase = await createClient();

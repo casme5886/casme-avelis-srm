@@ -85,7 +85,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <PermsProvider
-      value={{ role: user.role, canSeeCost: user.canSeeCost, canWholesale: user.canWholesale, isAdmin: user.role === 'admin' }}
+      value={{ role: user.role, canSeeCost: user.canSeeCost, canWholesale: user.canWholesale, isAdmin: user.role === 'admin', isOwner: (user.role === 'admin' && user.branchId === null) || !!user.isSuperadmin }}
     >
     <ToastProvider>
     <SubscriptionNoticeProvider value={subscription}>

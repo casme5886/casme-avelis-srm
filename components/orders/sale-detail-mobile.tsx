@@ -106,7 +106,7 @@ export function SaleDetailMobile({
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
-  const { isAdmin } = usePerms();
+  const { isOwner } = usePerms();
   const [voidErr, setVoidErr] = useState<string | null>(null);
 
   async function voidSale() {
@@ -294,7 +294,7 @@ export function SaleDetailMobile({
               onClick={() => { setMenuOpen(false); router.push(`/returns/new?order=${encodeURIComponent(order.order_number)}`); }}
             />
           )}
-          {isAdmin && order.status === 'completed' && (
+          {isOwner && order.status === 'completed' && (
             <SheetItem icon={<Trash2 size={20} />} label={t('sd_void')} danger onClick={() => { setMenuOpen(false); void voidSale(); }} />
           )}
         </ActionSheet>

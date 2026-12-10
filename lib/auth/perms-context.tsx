@@ -2,7 +2,8 @@
 
 import { createContext, useContext, type ReactNode } from 'react';
 
-export type Perms = { role: string; canSeeCost: boolean; canWholesale: boolean; isAdmin: boolean };
+/** isOwner — bosh administrator (filialga bog'lanmagan admin yoki Merko bosh admini). */
+export type Perms = { role: string; canSeeCost: boolean; canWholesale: boolean; isAdmin: boolean; isOwner?: boolean };
 
 const PermsContext = createContext<Perms>({ role: 'operator', canSeeCost: false, canWholesale: false, isAdmin: false });
 
