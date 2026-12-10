@@ -134,6 +134,10 @@ export function startScheduler() {
       if (j.hour === d.getUTCHours() && j.minute === d.getUTCMinutes()) void runJob(j.path);
     }
     if (d.getUTCMinutes() % 5 === 0) void monitorTick();
+    // Bot buyurtmalari: bekor qilinganidan 60 daqiqa o'tgach mijoz QR sahifasini yangilash
+    import('@/lib/shop-orders/server')
+      .then((m) => m.runDueHomeRefreshes())
+      .catch((e) => console.error('[shop-home]', e instanceof Error ? e.message : e));
     if (d.getUTCMinutes() === 15) {
       import('@/lib/api/webhooks')
         .then((m) => m.cleanupApiLogs())

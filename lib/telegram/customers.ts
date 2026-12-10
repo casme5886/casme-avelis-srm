@@ -48,6 +48,7 @@ const TX = {
       "Merko tizimidan foydalanuvchi istalgan do'konda xarid qilganingizda kassirga shu QR kodni ko'rsating — sizni mijozlar ro'yxatiga bir zumda qo'shadi, bonuslar va cheklaringiz shu botga keladi.",
     kbBonus: '🎁 Bonuslarim va xaridlarim',
     kbRefresh: '🔄 Botni yangilash',
+    kbOrders: '🛒 Buyurtmalarim',
     menu: 'Bonuslarim',
   },
   ru: {
@@ -81,6 +82,7 @@ const TX = {
       'Покажите этот QR-код кассиру при покупке в любом магазине на Merko — вас сразу добавят в клиенты, а бонусы и чеки будут приходить в этот бот.',
     kbBonus: '🎁 Мои бонусы и покупки',
     kbRefresh: '🔄 Обновить бота',
+    kbOrders: '🛒 Мои заказы',
     menu: 'Бонусы',
   },
 } as const;
@@ -139,10 +141,11 @@ function appUrl() {
 }
 
 /** Xabar ostidagi yagona tugma — mijoz kabinetini (Mini App) ochadi. */
-export function customerKeyboard(lang?: string | null) {
+export function customerKeyboard(lang?: string | null, withOrders = false) {
   const t = TX[L(lang)];
   return {
     inline_keyboard: [
+      ...(withOrders ? [[{ text: t.kbOrders, web_app: { url: `${appUrl()}/c?tab=orders` } }]] : []),
       [{ text: t.kbBonus, style: 'primary', web_app: { url: `${appUrl()}/c` } }],
       [{ text: t.kbRefresh, callback_data: 'cm:refresh' }],
     ],
@@ -274,11 +277,14 @@ async function sendMyQr(chatId: number, p: TgProfile, startMsgId?: number | null
   const prev = (await getProfile(chatId))?.last_msg_ids ?? p.last_msg_ids ?? [];
   if (prev.length) await deleteMessages(chatId, prev.map(Number));
   const t = TX[L(p.lang)];
+  // Faol bot buyurtmasi bo'lsa — QR ostidagi matn o'rnida buyurtma ma'lumoti
+  const { activeOrdersText } = await import('@/lib/shop-orders/server');
+  const ordersText = await activeOrdersText(chatId).catch(() => '');
   const qrId = await sendPhoto(
     chatId,
     await customerQrPng(token),
-    `${header ? header + '\n\n' : ''}${t.qrTitle}\n\n${p.full_name ?? ''} · ${p.phone ?? ''}\n\n${t.qrBody}`,
-    customerKeyboard(p.lang)
+    `${header ? header + '\n\n' : ''}${t.qrTitle}\n\n${p.full_name ?? ''} · ${p.phone ?? ''}\n\n${ordersText || t.qrBody}`.slice(0, 1024),
+    customerKeyboard(p.lang, !!ordersText)
   );
   const keep = [startMsgId, qrId].filter((x): x is number => typeof x === 'number');
   await saveProfile(chatId, { last_msg_ids: keep });
@@ -818,4 +824,11 @@ export async function linkImportedCustomersToBot(tenantId: string, list: { id: s
     await new Promise((r) => setTimeout(r, 40));
   }
   return rows.length;
+}
+
+/** Mijozning bot «bosh sahifasi»ni (QR + matn) yangilaydi — buyurtma holati o'zgarganda. */
+export async function refreshCustomerHome(chatId: number) {
+  const p = await getProfile(chatId);
+  if (!p || p.step !== 'done') return;
+  await sendMyQr(chatId, p);
 }

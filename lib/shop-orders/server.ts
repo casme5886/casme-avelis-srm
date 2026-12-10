@@ -300,10 +300,8 @@ export async function placeShopOrder(
       tenant_id: tenantId,
     } as any)
     .then(({ error }) => error && console.error('[shop-orders] notification', error.message));
-  await sendTelegramMessage(
-    chatId,
-    `🛒 <b>Buyurtma #${order.number}</b> yuborildi — ${esc(storeName)}\n\n${itemsText(order)}\n\n💰 Jami: <b>${fmt(order.total)} so'm</b> · ${PAY_LABEL[order.pay_method]}\n\n⏳ Do'kon buyurtmani ${order.pay_method === 'card' ? "va to'lovni " : ''}tekshirib tasdiqlaydi. Holati shu yerga keladi.`
-  ).catch(() => null);
+  // Bot «bosh sahifasi»: QR ostida endi buyurtma ma'lumoti va «Buyurtmalarim» tugmasi
+  await refreshHome(chatId);
   return { ok: true, number: order.number };
 }
 
@@ -534,6 +532,50 @@ export async function changeShopOrder(
   return { ok: true, order: next };
 }
 
+async function refreshHome(chatId: number) {
+  try {
+    const { refreshCustomerHome } = await import('@/lib/telegram/customers');
+    await refreshCustomerHome(chatId);
+  } catch (e) {
+    console.error('[shop-orders] home refresh', e);
+  }
+}
+
+/** QR ostidagi matn: mijozning faol (tugallanmagan) bot buyurtmalari. Yo'q bo'lsa — ''. */
+export async function activeOrdersText(chatId: number): Promise<string> {
+  const { data } = await createAdminClient()
+    .from('shop_orders')
+    .select('tenant_id, number, items, total, pay_method, method, status')
+    .eq('chat_id', chatId)
+    .in('status', ['new', 'accepted', 'ready', 'shipped'])
+    .order('created_at', { ascending: false })
+    .limit(3);
+  const rows = (data ?? []) as Pick<ShopOrder, 'tenant_id' | 'number' | 'items' | 'total' | 'pay_method' | 'method' | 'status'>[];
+  if (!rows.length) return '';
+  const blocks = await Promise.all(
+    rows.map(async (o) => {
+      const items = o.items.slice(0, 4).map((i) => `• ${esc(i.name)} × ${i.qty}`).join('\n') + (o.items.length > 4 ? `\n• … yana ${o.items.length - 4} ta` : '');
+      return `🛒 <b>Buyurtma #${o.number}</b> · ${esc(await storeTitle(o.tenant_id))}\n${items}\n💰 <b>${fmt(Number(o.total))} so'm</b> · ${PAY_LABEL[o.pay_method === 'cash' ? 'cash' : 'card']}\n${SHOP_STATUS_LABEL[o.status]}`;
+    })
+  );
+  return blocks.join('\n\n');
+}
+
+/** Bekor qilingan buyurtmadan 60 daqiqa keyin bot bosh sahifasi yangilanadi (rejalashtiruvchi chaqiradi). */
+export async function runDueHomeRefreshes() {
+  const db = createAdminClient();
+  const { data } = await db
+    .from('shop_orders')
+    .select('id, chat_id')
+    .lte('home_refresh_at', new Date().toISOString())
+    .not('home_refresh_at', 'is', null)
+    .limit(50);
+  const rows = (data ?? []) as { id: string; chat_id: number }[];
+  if (!rows.length) return;
+  await db.from('shop_orders').update({ home_refresh_at: null } as any).in('id', rows.map((r) => r.id));
+  for (const chat of new Set(rows.map((r) => Number(r.chat_id)))) await refreshHome(chat);
+}
+
 async function notifyCustomer(o: ShopOrder) {
   const store = await storeTitle(o.tenant_id);
   const head = `🛒 <b>Buyurtma #${o.number}</b> · ${esc(store)}`;
@@ -557,6 +599,13 @@ async function notifyCustomer(o: ShopOrder) {
   await sendTelegramMessage(o.chat_id, `${head}\n\n${text[o.status]}`, {
     replyMarkup: o.status === 'shipped' && o.taxi_url ? { inline_keyboard: [[{ text: '🚕 Taksini kuzatish', url: o.taxi_url }]] } : undefined,
   });
+  if (o.status === 'cancelled') {
+    // Bekor qilish xabari alohida qoladi; 60 daqiqadan keyin bosh sahifa (QR) yangilanadi
+    await createAdminClient().from('shop_orders').update({ home_refresh_at: new Date(Date.now() + 60 * 60_000).toISOString() } as any).eq('id', o.id);
+  } else {
+    // Qabul qilindi / yo'lda / topshirildi — QR ostidagi holat darhol yangilanadi
+    await refreshHome(o.chat_id);
+  }
 }
 
 /** Bot: xodim inline tugmani bosdi (so:a|x|r|s|d:<id>). */

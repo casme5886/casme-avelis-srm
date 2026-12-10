@@ -658,12 +658,19 @@ export function ShopCheckout({
 export function MyShopOrders({ initData }: { initData: () => string }) {
   const [rows, setRows] = useState<Awaited<ReturnType<typeof tgMyShopOrdersAction>> | null>(null);
   useEffect(() => {
-    tgMyShopOrdersAction(initData()).then(setRows).catch(() => setRows([]));
+    tgMyShopOrdersAction(initData())
+      .then((r) => {
+        setRows(r);
+        // Botdagi «🛒 Buyurtmalarim» tugmasidan ochilgan bo'lsa — ro'yxatga tushamiz
+        if (r.length && new URLSearchParams(window.location.search).get('tab') === 'orders')
+          setTimeout(() => document.getElementById('my-orders')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+      })
+      .catch(() => setRows([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   if (!rows?.length) return null;
   return (
-    <div className="overflow-hidden rounded-[24px] bg-surface">
+    <div id="my-orders" className="scroll-mt-4 overflow-hidden rounded-[24px] bg-surface">
       <p className="px-4 pb-1 pt-3.5 text-[13px] font-semibold text-warm-gray">Buyurtmalarim</p>
       {rows.map((o, i) => (
         <div key={o.id} className={`flex items-center gap-3 px-4 py-3 ${i ? 'border-t border-ink/[0.06]' : ''}`}>

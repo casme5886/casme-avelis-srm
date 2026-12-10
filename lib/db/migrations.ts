@@ -1967,4 +1967,12 @@ grant execute on function public.public_store_facets(uuid) to service_role;
 alter table public.shop_orders add column if not exists extra_phone text;
 `,
   },
+  {
+    // Bot buyurtmasi bekor qilingach mijoz QR sahifasini yangilash vaqti
+    id: '2026-12-11-06-shop-orders-home-refresh',
+    sql: String.raw`
+alter table public.shop_orders add column if not exists home_refresh_at timestamptz;
+create index if not exists shop_orders_home_refresh_idx on public.shop_orders (home_refresh_at) where home_refresh_at is not null;
+`,
+  },
 ];
