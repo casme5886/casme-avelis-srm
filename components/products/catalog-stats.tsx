@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { BarChart3, Boxes, Package, Banknote, Wallet, TrendingUp } from 'lucide-react';
+import { BarChart3, Boxes, Package, Banknote, Wallet, TrendingUp, MoreHorizontal } from 'lucide-react';
 
 const EVT = 'merko:catalog-stats';
 
@@ -41,6 +41,24 @@ export function CatalogStatsButton() {
       }`}
     >
       <BarChart3 size={22} />
+    </button>
+  );
+}
+
+export const CATALOG_MORE_EVT = 'merko:catalog-more';
+
+/** Topbar (telefon): katalogning "•••" menyusi — Excel, CSV, chop etish. Statistika tugmasi oldida turadi. */
+export function CatalogMoreButton() {
+  const pathname = usePathname();
+  if (pathname !== '/products') return null;
+  return (
+    <button
+      type="button"
+      onClick={() => window.dispatchEvent(new Event(CATALOG_MORE_EVT))}
+      aria-label="Ko'proq"
+      className="flex h-12 w-12 items-center justify-center rounded-full bg-ink/[0.06] text-ink/70 transition-colors hover:bg-ink/10 sm:hidden"
+    >
+      <MoreHorizontal size={22} />
     </button>
   );
 }

@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Search, Filter, ChevronDown, Archive, RotateCcw, X, ImageOff, Plus, ArchiveRestore, Printer, MoreHorizontal, Download, ScanBarcode, Box, Layers, Pencil, Copy, Trash2 } from 'lucide-react';
 import { usePerms } from '@/lib/auth/perms-context';
+import { CATALOG_MORE_EVT } from '@/components/products/catalog-stats';
 import { QuickReceiveSheet } from '@/components/products/quick-receive-sheet';
 import { archiveProductAction, restoreProductAction, listArchivedProductsAction } from '@/lib/actions/products';
 import { exportToCSV, exportToExcel } from '@/lib/utils/export';
@@ -98,6 +99,12 @@ export function ProductExplorer({
   const sortKey: SortKey = pf.sort;
   const [showFilters, setShowFilters] = useState(false);
   const [typePicker, setTypePicker] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  useEffect(() => {
+    const on = () => setMoreOpen(true);
+    window.addEventListener(CATALOG_MORE_EVT, on);
+    return () => window.removeEventListener(CATALOG_MORE_EVT, on);
+  }, []);
   const perms = usePerms();
   const canSeeArchive = perms.canSeeCost;
   const canReceive = perms.role === 'admin' || perms.role === 'omborchi';
@@ -523,35 +530,6 @@ export function ProductExplorer({
 
         {/* ✅ YANGI: mobil — CSV / Excel / Chop etish / Arxivlanganlar
             bitta "..." (ko'proq) tugmasi ostida, joy tejash uchun. */}
-        <div className="sm:hidden">
-          <Dropdown
-            align="left"
-            trigger={
-              <span className="flex h-12 w-9 items-center justify-center text-warm-gray">
-                <MoreHorizontal size={20} />
-              </span>
-            }
-            items={[
-              { label: 'CSV', icon: <Download size={15} />, onClick: () => exportToCSV('mahsulotlar', exportRows()) },
-              {
-                label: isExportingExcel ? t('downloading') : 'Excel',
-                icon: <Download size={15} />,
-                onClick: handleExcelExport,
-                disabled: isExportingExcel,
-              },
-              { label: t('print_button'), icon: <Printer size={15} />, onClick: () => window.print() },
-              ...(canManage && canSeeArchive
-                ? [
-                    {
-                      label: showArchived ? t('back_to_active') : t('view_archived'),
-                      icon: showArchived ? <RotateCcw size={15} /> : <ArchiveRestore size={15} />,
-                      onClick: () => setShowArchived((v) => !v),
-                    },
-                  ]
-                : []),
-            ]}
-          />
-        </div>
       </div>
 
       {showArchived && canSeeArchive ? (
@@ -989,6 +967,36 @@ export function ProductExplorer({
           showCost={perms.canSeeCost}
           warehouses={warehouses}
         />
+      )}
+
+      {moreOpen && (
+        <div className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true">
+          <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={() => setMoreOpen(false)} aria-hidden="true" />
+          <div className="relative w-full max-w-md space-y-3 rounded-t-[28px] bg-surface px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-6 shadow-2xl animate-slide-up sm:rounded-[28px] sm:pb-4">
+            <p className="pb-2 text-center text-[22px] font-bold text-ink">{t('choose_action')}</p>
+            {[
+              { key: 'xlsx', icon: <Download size={22} className="text-rose" />, label: isExportingExcel ? t('downloading') : 'Excel', run: handleExcelExport },
+              { key: 'csv', icon: <Download size={22} className="text-rose" />, label: 'CSV', run: () => exportToCSV('mahsulotlar', exportRows()) },
+              { key: 'print', icon: <Printer size={22} className="text-rose" />, label: t('print_button'), run: () => window.print() },
+            ].map((o) => (
+              <button
+                key={o.key}
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  void o.run();
+                }}
+                className="flex w-full items-center gap-4 rounded-2xl bg-ink/[0.045] px-5 py-4 text-left text-[17px] font-medium text-ink active:bg-ink/[0.08]"
+              >
+                <span className="flex w-6 justify-center">{o.icon}</span>
+                {o.label}
+              </button>
+            ))}
+            <button type="button" onClick={() => setMoreOpen(false)} className="mt-3 h-14 w-full rounded-2xl bg-ink/[0.045] text-[17px] font-medium text-ink/70">
+              {t('close')}
+            </button>
+          </div>
+        </div>
       )}
 
       {typePicker && (
