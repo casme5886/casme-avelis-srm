@@ -180,7 +180,7 @@ export function ShopCheckout({
   initData: () => string;
   onClose: () => void;
 }) {
-  const [step, setStep] = useState<'cart' | 'pay' | 'done'>('cart');
+  const [step, setStep] = useState<'cart' | 'details' | 'pay' | 'done'>('cart');
   const [method, setMethod] = useState<'pickup' | 'delivery'>(cfg.pickup ? 'pickup' : 'delivery');
   const [address, setAddress] = useState(() => {
     try {
@@ -267,12 +267,12 @@ export function ShopCheckout({
         <button
           type="button"
           aria-label="Orqaga"
-          onClick={() => (step === 'pay' ? setStep('cart') : onClose())}
+          onClick={() => (step === 'pay' ? setStep('details') : step === 'details' ? setStep('cart') : onClose())}
           className="flex h-11 w-11 items-center justify-center rounded-full text-rose"
         >
-          {step === 'pay' ? <ChevronLeft size={24} /> : <X size={22} />}
+          {step === 'pay' || step === 'details' ? <ChevronLeft size={24} /> : <X size={22} />}
         </button>
-        <p className="flex-1 truncate text-[18px] font-bold text-ink">{step === 'cart' ? 'Savat' : step === 'pay' ? "To'lov" : storeName}</p>
+        <p className="flex-1 truncate text-[18px] font-bold text-ink">{step === 'cart' ? 'Savat' : step === 'details' ? 'Rasmiylashtirish' : step === 'pay' ? "To'lov" : storeName}</p>
       </div>
 
       <div className="flex-1 overflow-y-auto px-4 pb-32 pt-4">
@@ -298,8 +298,16 @@ export function ShopCheckout({
                   </div>
                 ))}
               </div>
+              <div className="flex justify-between rounded-[22px] bg-surface p-4 text-[17px] font-bold text-ink">
+                <span>Mahsulotlar ({count} ta)</span>
+                <span className="font-data">{fmt(subtotal)} so&apos;m</span>
+              </div>
+            </>
+          )}
 
-              <p className="px-1 pt-1 text-[13px] font-semibold text-warm-gray">Qanday olasiz?</p>
+          {step === 'details' && (
+            <>
+              <p className="px-1 text-[13px] font-semibold text-warm-gray">Qanday olasiz?</p>
               <div className="grid grid-cols-2 gap-2">
                 {(
                   [
@@ -495,6 +503,19 @@ export function ShopCheckout({
       <div className="fixed inset-x-0 bottom-0 bg-surface/95 px-4 pt-3 backdrop-blur" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 0.75rem)' }}>
         <div className="mx-auto max-w-md">
           {step === 'cart' && (
+            <button
+              type="button"
+              disabled={!cart.length}
+              onClick={() => {
+                setErr('');
+                setStep('details');
+              }}
+              className="h-14 w-full rounded-2xl bg-rose text-[16px] font-semibold text-white disabled:opacity-40"
+            >
+              Buyurtmani rasmiylashtirish · {fmt(subtotal)} so&apos;m
+            </button>
+          )}
+          {step === 'details' && (
             <button
               type="button"
               disabled={!canNext || sending}
