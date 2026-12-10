@@ -102,14 +102,15 @@ async function renderProductsPage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
+      {/* Statistika — telefonda tepadagi panel bilan bir bo'lib ochiladi */}
+      <CatalogStatsStrip stats={catalogStats} />
+
       <ProductsHeader
         totalCount={listProducts.length}
         lowStockCount={lowStock.length}
         expiringCount={expiring.length}
         archivedCount={archivedCount}
       />
-
-      <CatalogStatsStrip stats={catalogStats} />
 
       <ProductExplorer
         products={listProducts as any}
