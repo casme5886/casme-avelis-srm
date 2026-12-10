@@ -40,6 +40,7 @@ export type ShopOrder = {
   customer_id: string | null;
   customer_name: string | null;
   phone: string | null;
+  extra_phone: string | null;
   items: ShopOrderItem[];
   subtotal: number;
   delivery_fee: number;
@@ -159,10 +160,14 @@ export async function placeShopOrder(
     lng: number | null;
     address: string;
     comment: string;
+    extraPhone?: string;
     receipt: string;
   }
 ): Promise<{ ok: true; number: number } | { error: string }> {
   const cfg = await shopConfig(tenantId);
+  const p2 = (input.extraPhone ?? '').replace(/\D/g, '');
+  if (p2 && (p2.length < 9 || p2.length > 15)) return { error: "Qo'shimcha telefon raqami noto'g'ri" };
+  const extraPhone = p2 ? (p2.length === 9 ? `+998${p2}` : `+${p2}`) : null;
   if (!cfg) return { error: "Bu do'kon hozircha bot orqali buyurtma qabul qilmaydi" };
   if (input.method === 'pickup' && !cfg.pickup) return { error: "Olib ketish mavjud emas" };
   if (input.method === 'delivery' && !cfg.delivery) return { error: 'Yetkazib berish mavjud emas' };
@@ -272,6 +277,7 @@ export async function placeShopOrder(
         lng: input.method === 'delivery' ? lng : null,
         address: input.method === 'delivery' ? address || null : null,
         distance_km: distanceKm,
+        extra_phone: extraPhone,
         comment: input.comment.trim().slice(0, 500) || null,
         receipt_path: path,
       } as any)
@@ -361,7 +367,7 @@ function staffCaption(o: ShopOrder, storeName: string) {
   const L = [
     `🛒 <b>Bot buyurtmasi #${o.number}</b> · ${esc(storeName)}`,
     '',
-    `👤 ${esc(o.customer_name ?? 'Mijoz')}${o.phone ? ` · ${esc(o.phone)}` : ''}`,
+    `👤 ${esc(o.customer_name ?? 'Mijoz')}${o.phone ? ` · ${esc(o.phone)}` : ''}${o.extra_phone ? `\n📞 Qo'shimcha: ${esc(o.extra_phone)}` : ''}`,
     o.method === 'delivery'
       ? `🚚 Yetkazish${o.distance_km != null ? ` · ~${Number(o.distance_km)} km` : ''}${o.lat != null && o.lng != null ? ` · <a href="${mapsLink(Number(o.lat), Number(o.lng))}">📍 xaritada</a>` : ''}${o.address ? `\n🏠 ${esc(o.address)}` : ''}`
       : "🏪 Do'kondan olib ketadi",

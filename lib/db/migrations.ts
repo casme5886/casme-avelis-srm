@@ -1960,4 +1960,11 @@ revoke all on function public.public_store_facets(uuid) from public, anon, authe
 grant execute on function public.public_store_facets(uuid) to service_role;
 `,
   },
+  {
+    // Bot buyurtmasi: mijozning qo'shimcha telefon raqami
+    id: '2026-12-11-05-shop-orders-extra-phone',
+    sql: String.raw`
+alter table public.shop_orders add column if not exists extra_phone text;
+`,
+  },
 ];

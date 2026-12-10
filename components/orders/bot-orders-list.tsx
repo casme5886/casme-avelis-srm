@@ -16,6 +16,7 @@ type Order = {
   number: number;
   customer_name: string | null;
   phone: string | null;
+  extra_phone: string | null;
   items: Item[];
   subtotal: number;
   delivery_fee: number;
@@ -313,6 +314,11 @@ export function BotOrdersList({
                 {digits && (
                   <a href={`tel:+${digits}`} className="flex items-center gap-1.5 rounded-xl bg-ink/[0.05] px-3 py-2 font-data text-rose">
                     <Phone size={15} /> {o.phone}
+                  </a>
+                )}
+                {o.extra_phone && (
+                  <a href={`tel:${o.extra_phone.replace(/[^\d+]/g, '')}`} className="flex items-center gap-1.5 rounded-xl bg-ink/[0.05] px-3 py-2 font-data text-rose">
+                    <Phone size={15} /> {o.extra_phone}
                   </a>
                 )}
                 <span className="flex items-center gap-1.5 rounded-xl bg-ink/[0.05] px-3 py-2 text-ink">

@@ -106,6 +106,7 @@ export async function tgPlaceShopOrderAction(
     lng: number | null;
     address: string;
     comment: string;
+    extraPhone?: string;
     receipt: string;
   }
 ): Promise<{ ok: true; number: number } | { error: string }> {
@@ -124,6 +125,7 @@ export async function tgPlaceShopOrderAction(
       lng: typeof input.lng === 'number' ? input.lng : null,
       address: String(input.address ?? ''),
       comment: String(input.comment ?? ''),
+      extraPhone: String(input.extraPhone ?? ''),
       receipt: String(input.receipt ?? ''),
     });
   } catch (e) {

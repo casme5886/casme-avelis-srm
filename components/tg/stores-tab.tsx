@@ -40,13 +40,53 @@ export function StoresTab({ initData }: { initData: () => string }) {
   const [picked, setPicked] = useState<string | null>(null);
   const [cat, setCat] = useState<string | null>(null);
   const [catSheet, setCatSheet] = useState(false);
+  const [autoCart, setAutoCart] = useState(false);
+  const [cartsOpen, setCartsOpen] = useState(false);
+  const [carts, setCarts] = useState<{ slug: string; count: number; sum: number; images: string[] }[]>([]);
 
   useEffect(() => {
     tgStoresAction(initData()).then((r) => setStores(r.stores));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (open) return <StoreView slug={open} initData={initData} onBack={() => setOpen(null)} />;
+  // Barcha do'konlardagi savatlar (har do'konniki alohida saqlanadi)
+  useEffect(() => {
+    if (open) return;
+    try {
+      const list: { slug: string; count: number; sum: number; images: string[] }[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i) ?? '';
+        if (!k.startsWith('merko-cart:')) continue;
+        const lines = JSON.parse(localStorage.getItem(k) ?? '[]') as CartLine[];
+        if (!Array.isArray(lines) || !lines.length) continue;
+        list.push({
+          slug: k.slice('merko-cart:'.length),
+          count: lines.reduce((a, l) => a + (Number(l.qty) || 0), 0),
+          sum: lines.reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.p?.price) || 0), 0),
+          images: lines.map((l) => l.p?.image).filter(Boolean).slice(0, 3) as string[],
+        });
+      }
+      setCarts(list);
+    } catch {
+      setCarts([]);
+    }
+  }, [open]);
+
+  if (open)
+    return (
+      <StoreView
+        slug={open}
+        initData={initData}
+        autoCart={autoCart}
+        onBack={() => {
+          setOpen(null);
+          setAutoCart(false);
+        }}
+      />
+    );
+
+  const cartTotal = carts.reduce((a, c) => a + c.count, 0);
+  const cartSumAll = carts.reduce((a, c) => a + c.sum, 0);
 
   const list = (stores ?? []).filter((s) => !cat || s.category === cat).filter(
     (s) => !q.trim() || matchesQuery(q, s.name, s.address)
@@ -63,6 +103,75 @@ export function StoresTab({ initData }: { initData: () => string }) {
 
   return (
     <div className="space-y-3">
+      {cartTotal > 0 && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-end px-4" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1rem)' }}>
+          <button
+            type="button"
+            onClick={() => (carts.length === 1 ? (setAutoCart(true), openStore(carts[0].slug)) : setCartsOpen(true))}
+            className="pointer-events-auto flex h-14 items-center gap-2.5 rounded-full bg-rose pl-4 pr-5 text-white shadow-[0_10px_30px_-8px_rgba(71,69,219,0.6)] active:scale-95"
+          >
+            <span className="relative">
+              <ShoppingCart size={22} />
+              <span className="absolute -right-2.5 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[11px] font-bold text-rose">{cartTotal}</span>
+            </span>
+            <span className="font-data text-[15px] font-bold">{fmt(cartSumAll)}</span>
+          </button>
+        </div>
+      )}
+      {cartsOpen && (
+        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/40" onClick={() => setCartsOpen(false)}>
+          <div
+            className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-porcelain p-4"
+            style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1rem)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="px-1 pb-3 text-[20px] font-bold text-ink">Savatlarim</p>
+            <div className="space-y-3">
+              {carts.map((c) => {
+                const st = (stores ?? []).find((x) => x.slug === c.slug);
+                return (
+                  <div key={c.slug} className="rounded-[24px] bg-surface p-4">
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-ink/[0.04] text-rose">
+                        {st?.logo ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={st.logo} alt="" className="h-full w-full object-cover" />
+                        ) : (
+                          <Store size={22} />
+                        )}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[17px] font-bold text-ink">{st?.name ?? c.slug}</span>
+                        <span className="block text-[13px] text-warm-gray">{c.count} ta mahsulot</span>
+                      </span>
+                      <span className="font-data text-[16px] font-bold text-ink">{fmt(c.sum)}</span>
+                    </div>
+                    {c.images.length > 0 && (
+                      <div className="mt-3 flex gap-2">
+                        {c.images.map((src, i) => (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img key={i} src={src} alt="" className="h-14 w-14 rounded-xl object-cover" />
+                        ))}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCartsOpen(false);
+                        setAutoCart(true);
+                        openStore(c.slug);
+                      }}
+                      className="mt-3 h-12 w-full rounded-2xl bg-rose text-[15px] font-semibold text-white"
+                    >
+                      Rasmiylashtirish · {fmt(c.sum)} so&apos;m
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
       <div className="flex gap-2">
         <button
           type="button"
@@ -346,7 +455,7 @@ function FilterSheet({
   );
 }
 
-function StoreView({ slug, initData, onBack }: { slug: string; initData: () => string; onBack: () => void }) {
+function StoreView({ slug, initData, onBack, autoCart }: { slug: string; initData: () => string; onBack: () => void; autoCart?: boolean }) {
   const [store, setStore] = useState<PublicStore | null>(null);
   const [products, setProducts] = useState<PublicProduct[]>([]);
   const [hasMore, setHasMore] = useState(false);
@@ -401,7 +510,11 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
     if ('facets' in r && r.facets && !facets) setFacets(r.facets);
     if (id !== reqId.current) return;
     if (r.store) setStore(r.store);
-    if ('orders' in r && r.orders !== undefined) setCfg((r.orders as ShopCfg | null) ?? null);
+    if ('orders' in r && r.orders !== undefined) {
+      setCfg((r.orders as ShopCfg | null) ?? null);
+      // «Savatlarim»dan kelgan bo'lsa — savat darhol ochiladi
+      if (autoCart && r.orders) setCheckout(true);
+    }
     setProducts((p) => (reset ? r.products : [...p, ...r.products]));
     setHasMore(r.hasMore);
     setLoading(false);

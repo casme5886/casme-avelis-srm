@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { Banknote, Camera, Check, ChevronLeft, ChevronRight, Copy, CreditCard, ImageOff, LocateFixed, MapPin, Minus, Plus, Store, Trash2, Truck, X } from 'lucide-react';
 
 import { deliveryQuote, type FeeRule } from '@/lib/shop-orders/fee';
+import { formatPhoneInput } from '@/lib/phone';
 
 const LocationPicker = dynamic(() => import('@/components/maps/leaflet-map').then((m) => m.LocationPicker), { ssr: false });
 import { tgMyShopOrdersAction, tgPlaceShopOrderAction, type PublicProduct } from '@/lib/actions/telegram-webapp';
@@ -259,7 +260,21 @@ export function ShopCheckout({
       return null;
     }
   });
-  const [geoOk, setGeoOk] = useState(false);
+  // Avval tasdiqlangan joy eslab qolinadi — qayta tasdiqlash shart emas (o'zgartirish mumkin)
+  const [geoOk, setGeoOk] = useState(() => {
+    try {
+      return !!localStorage.getItem('merko-geo');
+    } catch {
+      return false;
+    }
+  });
+  const [phone2, setPhone2] = useState(() => {
+    try {
+      return localStorage.getItem('merko-phone2') ?? '';
+    } catch {
+      return '';
+    }
+  });
   const [picking, setPicking] = useState(false);
   const [receipt, setReceipt] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -304,6 +319,7 @@ export function ShopCheckout({
       lng: method === 'delivery' ? geo?.lng ?? null : null,
       address,
       comment,
+      extraPhone: phone2,
       receipt: pay === 'card' ? receipt ?? '' : '',
     }).catch(() => ({ error: "Internet bilan muammo — qayta urinib ko'ring" }));
     setSending(false);
@@ -313,6 +329,8 @@ export function ShopCheckout({
         localStorage.setItem('merko-addr', address);
         if (geo) localStorage.setItem('merko-geo', JSON.stringify(geo));
       }
+      if (phone2.replace(/\D/g, '').length >= 9) localStorage.setItem('merko-phone2', phone2);
+      else localStorage.removeItem('merko-phone2');
     } catch {}
     setNumber(r.number);
     setStep('done');
@@ -420,7 +438,7 @@ export function ShopCheckout({
                       <MapPin size={20} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] font-semibold text-ink">{geo && geoOk ? 'Joylashuv tasdiqlandi ✓' : 'Joylashuvni tasdiqlang'}</span>
+                      <span className="block text-[15px] font-semibold text-ink">{geo && geoOk ? 'Yetkazish joyi ✓' : 'Joylashuvni tasdiqlang'}</span>
                       <span className="block text-[13px] text-warm-gray">
                         {geo && geoOk
                           ? km != null
@@ -468,6 +486,14 @@ export function ShopCheckout({
               {!(cfg.cash && !!cfg.card) && (
                 <p className="px-1 pt-1 text-[13px] text-warm-gray">To&apos;lov: {cfg.cash ? 'naqd' : "kartaga o'tkazma"}</p>
               )}
+              <input
+                value={phone2}
+                onChange={(e) => setPhone2(formatPhoneInput(e.target.value))}
+                type="tel"
+                inputMode="tel"
+                placeholder="Qo'shimcha telefon (ixtiyoriy)"
+                className="h-14 w-full rounded-2xl bg-surface px-4 font-data text-[16px] text-ink outline-none placeholder:font-sans placeholder:text-warm-gray focus:ring-2 focus:ring-rose/30"
+              />
               <input
                 value={comment}
                 onChange={(e) => setComment(e.target.value.slice(0, 500))}
