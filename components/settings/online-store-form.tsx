@@ -2,11 +2,11 @@
 
 import { useRef, useState } from 'react';
 import Link from 'next/link';
-import { STORE_CATEGORIES } from '@/lib/store-page/categories';
+import { STORE_CATEGORIES, storeCategory } from '@/lib/store-page/categories';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { createPortal } from 'react-dom';
-import { ChevronRight, LocateFixed, MapPin, Package, Search } from 'lucide-react';
+import { Check, ChevronRight, LocateFixed, MapPin, Package, Pencil, Search } from 'lucide-react';
 import { coordsFromMapUrl } from '@/lib/store-page/platforms';
 import { defaultSchedule, parseSchedule, scheduleSummary, type WeekSchedule } from '@/lib/store-page/schedule';
 import { ScheduleEditor } from '@/components/settings/schedule-editor';
@@ -97,6 +97,24 @@ export function OnlineStoreForm({
   }
   const initialSchedule = parseSchedule(initial.schedule);
   const [schedule, setSchedule] = useState<WeekSchedule>(initialSchedule ?? defaultSchedule());
+  const savedSchedule = useRef(schedule);
+
+  function cancelEdit() {
+    const v = saved.current;
+    setName(v.name);
+    setCategory(v.category);
+    setAddress(v.address);
+    setPhone(v.phone);
+    setMapUrl(v.mapUrl);
+    setGeo(v.geo);
+    setSchedule(savedSchedule.current);
+    setEditing(false);
+  }
+  // Saqlangandan keyin ma'lumotlar yig'iladi; o'zgartirish — «Tahrirlash» orqali
+  const [editing, setEditing] = useState(!initial.name?.trim() || !initial.address?.trim());
+  const [catOpen, setCatOpen] = useState(false);
+  const saved = useRef({ name: initial.name ?? '', category: initial.category ?? null, address: initial.address ?? '', phone: initial.phone ?? '', mapUrl: initial.mapUrl, geo });
+
   const [sameEveryDay, setSameEveryDay] = useState(
     !initialSchedule || initialSchedule.every((d) => JSON.stringify(d) === JSON.stringify(initialSchedule[0]))
   );
@@ -117,6 +135,11 @@ export function OnlineStoreForm({
         storeCategory: category,
       });
       showToast(t('saved'), 'success');
+      if (!next) {
+        saved.current = { name, category, address, phone, mapUrl, geo };
+        savedSchedule.current = schedule;
+        setEditing(false);
+      }
       router.refresh();
     } catch (e) {
       showToast(e instanceof Error ? e.message : t('error_occurred'), 'error');
@@ -154,7 +177,33 @@ export function OnlineStoreForm({
       </section>
 
       <section className="overflow-hidden rounded-[28px] bg-surface">
-        <h2 className="border-b border-ink/[0.06] px-5 py-4 text-[20px] font-bold text-ink">{t('os_info')}</h2>
+        <div className="flex items-center justify-between gap-3 border-b border-ink/[0.06] px-5 py-4">
+          <h2 className="text-[20px] font-bold text-ink">{t('os_info')}</h2>
+          {!editing && (
+            <button type="button" onClick={() => setEditing(true)} className="flex h-10 items-center gap-1.5 rounded-full bg-rose/[0.08] px-4 text-[14px] font-semibold text-rose">
+              <Pencil size={15} /> {t('edit')}
+            </button>
+          )}
+        </div>
+        {!editing ? (
+          <dl className="divide-y divide-ink/[0.06] px-5">
+            {(
+              [
+                [t('company_name'), name || '—'],
+                [t('os_category'), storeCategory(category) ? `${storeCategory(category)!.emoji} ${storeCategory(category)!.uz}` : '—'],
+                [t('os_address'), address || '—'],
+                [t('phone'), phone ? formatPhoneInput(phone) : '—'],
+                [t('co_hours'), scheduleSummary(schedule)],
+                [t('os_pin'), geo ? t('os_pin_done') : '—'],
+              ] as [string, string][]
+            ).map(([k, v]) => (
+              <div key={k} className="flex items-start justify-between gap-4 py-3.5">
+                <dt className="shrink-0 text-[14px] text-warm-gray">{k}</dt>
+                <dd className="min-w-0 text-right text-[15px] font-medium text-ink">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
         <div className="space-y-3 p-4">
           <label className="block">
             <span className="mb-1.5 block px-1 text-[14px] font-medium text-warm-gray">{t('company_name')}</span>
@@ -162,20 +211,17 @@ export function OnlineStoreForm({
           </label>
           <div>
             <span className="mb-1.5 block px-1 text-[14px] font-medium text-warm-gray">{t('os_category')}</span>
-            <div className="flex flex-wrap gap-2">
-              {STORE_CATEGORIES.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setCategory((cur) => (cur === c.id ? null : c.id))}
-                  className={`flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-[14px] transition-colors ${
-                    category === c.id ? 'border-rose bg-rose/[0.08] font-semibold text-rose' : 'border-ink/10 text-ink/75'
-                  }`}
-                >
-                  <span>{c.emoji}</span> {c.uz}
-                </button>
-              ))}
-            </div>
+            <button type="button" onClick={() => setCatOpen(true)} className={`${input} flex items-center gap-2 text-left`}>
+              {storeCategory(category) ? (
+                <>
+                  <span>{storeCategory(category)!.emoji}</span>
+                  <span className="flex-1">{storeCategory(category)!.uz}</span>
+                </>
+              ) : (
+                <span className="flex-1 text-warm-gray">Tanlang</span>
+              )}
+              <ChevronRight size={18} className="text-warm-gray" />
+            </button>
             <span className="mt-1.5 block px-1 text-[13px] text-warm-gray">{t('os_category_hint')}</span>
           </div>
           <label className="block">
@@ -216,8 +262,47 @@ export function OnlineStoreForm({
           <button type="button" onClick={() => save()} disabled={saving} className="h-14 w-full rounded-2xl bg-rose text-[17px] font-semibold text-white disabled:opacity-60">
             {saving ? t('saving') : t('save')}
           </button>
+          {saved.current.name.trim() && saved.current.address.trim() && (
+            <button type="button" onClick={cancelEdit} disabled={saving} className="h-12 w-full rounded-2xl bg-ink/[0.05] text-[15px] font-semibold text-ink/70">
+              {t('cancel')}
+            </button>
+          )}
         </div>
+        )}
       </section>
+
+      {catOpen &&
+        createPortal(
+          <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/40" onClick={() => setCatOpen(false)}>
+            <div
+              className="w-full max-w-lg rounded-t-[32px] bg-surface p-5"
+              style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1rem)' }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <p className="pb-4 text-center text-[19px] font-bold text-ink">{t('os_category')}</p>
+              <div className="grid grid-cols-2 gap-2">
+                {STORE_CATEGORIES.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      setCategory(c.id);
+                      setCatOpen(false);
+                    }}
+                    className={`flex h-14 items-center gap-2 rounded-2xl px-4 text-left text-[15px] ${
+                      category === c.id ? 'bg-rose/[0.08] font-semibold text-rose ring-1 ring-rose' : 'bg-ink/[0.04] text-ink'
+                    }`}
+                  >
+                    <span className="text-[20px]">{c.emoji}</span>
+                    <span className="flex-1">{c.uz}</span>
+                    {category === c.id && <Check size={17} />}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
 
       <Link href="/settings/online-store/products" className="flex items-center gap-3 rounded-[28px] bg-surface px-5 py-5">
         <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-rose/[0.08] text-rose">

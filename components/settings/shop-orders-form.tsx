@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Check, ChevronRight, Plus, ShoppingBag } from 'lucide-react';
+import { Check, ChevronRight, Pencil, Plus, ShoppingBag } from 'lucide-react';
 import { saveShopOrderSettingsAction } from '@/lib/actions/shop-orders';
 import { UZ_TAXIS } from '@/lib/shop-orders/taxi';
 import { useToast } from '@/lib/hooks/use-toast';
@@ -104,6 +104,9 @@ export function ShopOrdersForm({
   const { showToast } = useToast();
   const [s, setS] = useState({ ...initial, card: fmtCard(initial.card) });
   const [saving, setSaving] = useState(false);
+  // Saqlangandan keyin yig'iladi; o'zgartirish — «Tahrirlash» orqali
+  const [editing, setEditing] = useState(!initial.enabled);
+  const [savedS, setSavedS] = useState(s);
   const set = <K extends keyof typeof s>(k: K, v: (typeof s)[K]) => setS((p) => ({ ...p, [k]: v }));
 
   async function save() {
@@ -115,8 +118,33 @@ export function ShopOrdersForm({
     setSaving(false);
     if ('error' in r) return showToast(r.error, 'error');
     showToast('Saqlandi', 'success');
+    setSavedS(s);
+    setEditing(false);
     router.refresh();
   }
+
+  const money = (n: number) => `${Math.round(n).toLocaleString('ru-RU').replace(/\u00a0/g, ' ')} so'm`;
+  const deliveryText = !s.delivery
+    ? "O'chirilgan"
+    : s.perKm > 0
+      ? `${money(s.fee)} (${s.baseKm || 0} km gacha) + har km ${money(s.perKm)}${s.maxKm ? `, ${s.maxKm} km gacha` : ''}`
+      : s.fee
+        ? `${money(s.fee)}, hamma manzilga`
+        : 'Taksi narxida';
+  const summary: [string, string][] = !s.enabled
+    ? [['Buyurtma qabul qilish', "O'chirilgan"]]
+    : [
+        ['Buyurtma qabul qilish', 'Yoqilgan ✓'],
+        ["To'lov", [s.payCash && 'Naqd', s.payCard && `Karta${s.card ? ` · ${s.card.slice(0, 4)} •••• ${s.card.replace(/\D/g, '').slice(-4)}` : ''}`].filter(Boolean).join(', ') || '—'],
+        ['Olish usuli', [s.pickup && 'Olib ketish', s.delivery && 'Yetkazib berish'].filter(Boolean).join(', ') || '—'],
+        ['Yetkazish narxi', deliveryText],
+        ...(s.delivery
+          ? ([
+              ['Taksi (karta)', s.taxi.card.join(', ') || '—'],
+              ['Taksi (naqd)', s.taxi.cash.join(', ') || '—'],
+            ] as [string, string][])
+          : []),
+      ];
 
   return (
     <div className="space-y-4">
@@ -136,6 +164,26 @@ export function ShopOrdersForm({
         <p className="rounded-2xl bg-amber/[0.1] p-4 text-[14px] text-ink">«Onlayn buyurtmalar» Biznes va Pro tariflarida mavjud.</p>
       ) : (
         <>
+          {!editing ? (
+            <>
+              <dl className="divide-y divide-ink/[0.06] rounded-2xl bg-ink/[0.03] px-4">
+                {summary.map(([k, v]) => (
+                  <div key={k} className="flex items-start justify-between gap-4 py-3">
+                    <dt className="shrink-0 text-[14px] text-warm-gray">{k}</dt>
+                    <dd className="min-w-0 text-right text-[15px] font-medium text-ink">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              <button
+                type="button"
+                onClick={() => setEditing(true)}
+                className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-rose/[0.08] text-[16px] font-semibold text-rose"
+              >
+                <Pencil size={17} /> Tahrirlash
+              </button>
+            </>
+          ) : (
+          <>
           <div className="divide-y divide-ink/[0.06]">
             <Toggle on={s.enabled} onChange={(v) => set('enabled', v)} label="Buyurtma qabul qilish" hint="O'chirilsa, mijozlar faqat mahsulotlarni ko'radi" />
           </div>
@@ -220,6 +268,21 @@ export function ShopOrdersForm({
           <button type="button" disabled={saving} onClick={save} className="h-14 w-full rounded-2xl bg-rose text-[16px] font-semibold text-white disabled:opacity-50">
             {saving ? 'Saqlanmoqda…' : 'Saqlash'}
           </button>
+          {savedS.enabled && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => {
+                setS(savedS);
+                setEditing(false);
+              }}
+              className="h-12 w-full rounded-2xl bg-ink/[0.05] text-[15px] font-semibold text-ink/70"
+            >
+              Bekor qilish
+            </button>
+          )}
+          </>
+          )}
 
           <Link href="/orders/bot" className="flex items-center justify-between rounded-2xl bg-ink/[0.04] px-4 py-3.5 text-[15px] font-semibold text-ink">
             Bot buyurtmalari ro&apos;yxati
