@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { Printer, X } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { formatNumber, formatDateTime } from '@/lib/utils/format';
 import { Button } from '@/components/ui/button';
+import { RU, renderReceiptPng, isIOS } from '@/lib/pos/receipt-image';
 
 type ReceiptItem = { name: string; quantity: number; price: number; subtotal: number };
 type ReceiptPayment = { label: string; code: string; amount: number };
@@ -60,6 +61,41 @@ export function PosReceipt({
   }, [orderNumber, company.qrContent]);
 
   const totalQty = items.reduce((s, i) => s + i.quantity, 0);
+  const [printing, setPrinting] = useState(false);
+  const fileRef = useRef<File | null>(null);
+
+  // iPhone'da window.print() ishlamaydi: chekni rasm qilib "Ulashish" oynasini ochamiz
+  // (u yerda "Chop etish" va printer ilovalari bor). Rasm OLDINDAN tayyorlanadi —
+  // iPhone ulashishni faqat bosilgan zahoti ruxsat beradi.
+  useEffect(() => {
+    if (!isIOS()) return;
+    renderReceiptPng({ company, orderNumber, date: formatDateTime(createdAt), cashierName, customerName, items, subtotal, discount, total, payments })
+      .then((blob) => {
+        fileRef.current = new File([blob], `chek-${orderNumber}.png`, { type: 'image/png' });
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orderNumber]);
+
+  function handlePrint() {
+    if (!isIOS()) {
+      window.print();
+      return;
+    }
+    const file = fileRef.current;
+    if (!file) return;
+    if (navigator.canShare?.({ files: [file] })) {
+      setPrinting(true);
+      navigator
+        .share({ files: [file], title: `Чек ${orderNumber}` })
+        .catch(() => {})
+        .finally(() => setPrinting(false));
+    } else {
+      const url = URL.createObjectURL(file);
+      window.open(url, '_blank');
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    }
+  }
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 animate-fade-in print:static print:block print:bg-transparent print:p-0">
       {/* ✅ Xprinter XP-58IIH (58mm termal printer) uchun moslashtirilgan.
@@ -110,37 +146,37 @@ export function PosReceipt({
           <div className="space-y-0.5 py-2 text-xs">
             {company.address && (
               <div className="flex justify-between gap-4">
-                <span className="shrink-0">{t('address')}</span>
+                <span className="shrink-0">{RU.address}</span>
                 <span className="text-right font-normal text-warm-gray">{company.address}</span>
               </div>
             )}
             {company.phone && (
               <div className="flex justify-between">
-                <span>{t('phone')}</span>
+                <span>{RU.phone}</span>
                 <span className="font-normal text-warm-gray">{company.phone}</span>
               </div>
             )}
             {company.taxId && (
               <div className="flex justify-between">
-                <span>{t('tax_id_label')}</span>
+                <span>{RU.taxId}</span>
                 <span className="font-medium">{company.taxId}</span>
               </div>
             )}
             <div className="flex justify-between">
-              <span>{t('receipt_date')}</span>
+              <span>{RU.date}</span>
               <span className="font-medium">{formatDateTime(createdAt)}</span>
             </div>
             <div className="flex justify-between">
-              <span>{t('receipt_number_label')}</span>
+              <span>{RU.check}</span>
               <span className="font-medium">{orderNumber}</span>
             </div>
             <div className="flex justify-between">
-              <span>{t('receipt_cashier')}</span>
+              <span>{RU.cashier}</span>
               <span className="font-medium">{cashierName}</span>
             </div>
             {customerName && (
               <div className="flex justify-between">
-                <span>{t('receipt_customer')}</span>
+                <span>{RU.customer}</span>
                 <span className="font-medium">{customerName}</span>
               </div>
             )}
@@ -148,7 +184,7 @@ export function PosReceipt({
 
           <div className="border-t border-dashed border-ink/30" />
 
-          <p className="py-2 text-center font-display text-lg font-semibold print:text-sm">{t('receipt_sale_number')}</p>
+          <p className="py-2 text-center font-display text-lg font-semibold print:text-sm">{RU.sale}</p>
 
           <div className="space-y-1.5 pb-2">
             {items.map((item, i) => (
@@ -165,7 +201,7 @@ export function PosReceipt({
               </div>
             ))}
             <div className="flex justify-between pt-1 text-warm-gray">
-              <span>{t('receipt_total_qty')}</span>
+              <span>{RU.totalQty}</span>
               <span>{totalQty}</span>
             </div>
           </div>
@@ -176,11 +212,11 @@ export function PosReceipt({
             <>
               <div className="space-y-0.5 py-2 text-xs">
                 <div className="flex justify-between">
-                  <span>{t('subtotal_label')}</span>
+                  <span>{RU.subtotal}</span>
                   <span>{formatNumber(subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-amber">
-                  <span>{t('discount_label')}</span>
+                  <span>{RU.discount}</span>
                   <span>-{formatNumber(discount)}</span>
                 </div>
               </div>
@@ -201,27 +237,24 @@ export function PosReceipt({
 
           <div className="space-y-1 py-2">
             <div className="flex items-baseline justify-between">
-              <span className="text-xs text-warm-gray">{t('total_to_pay')}</span>
-              <span className="font-display text-2xl font-bold print:text-base">{formatNumber(total)} {t('som')}</span>
+              <span className="text-xs text-warm-gray">{RU.total}</span>
+              <span className="font-display text-2xl font-bold print:text-base">{formatNumber(total)} {RU.sum}</span>
             </div>
             <div className="flex justify-between text-xs text-warm-gray">
-              <span>{t('total_vat_label')}</span>
+              <span>{RU.vat}</span>
               <span>0.00</span>
             </div>
           </div>
 
-          <div className="flex items-end justify-between gap-3 pt-2">
-            {company.footerText ? (
-              <p className="text-xs text-warm-gray">{company.footerText}</p>
-            ) : (
-              <span />
-            )}
-            <canvas ref={qrRef} className="shrink-0 print:h-14 print:w-14" />
+          <div className="flex flex-col items-center gap-1.5 pt-3 text-center">
+            <canvas ref={qrRef} className="print:h-16 print:w-16" />
+            <p className="text-xs text-warm-gray">{RU.scan}</p>
+            <p className="text-xs text-warm-gray">{company.footerText || RU.thanks}</p>
           </div>
         </div>
 
         <div className="flex gap-2 border-t border-ink/10 p-4 print:hidden">
-          <Button variant="secondary" className="flex-1" onClick={() => window.print()}>
+          <Button variant="secondary" className="flex-1" onClick={handlePrint} disabled={printing}>
             <Printer size={15} className="mr-1.5" />
             {t('print_receipt')}
           </Button>
