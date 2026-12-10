@@ -18,10 +18,10 @@ export async function generateMetadata(props: { searchParams: Promise<{ landing?
   return {
     title: "Merko — do'kon uchun kassa, ombor va mijozlar bitta telefonda",
     description:
-      "Telefonda kassa, ombor va qoldiq, mahsulot variantlari, Excel'dan yuklash. Mijozlar chek va bonusni Telegramda oladi. 14 kun bepul.",
+      "Telefonda kassa, ombor va qoldiq, mahsulot variantlari, Excel'dan yuklash. Mijozlar chek va bonusni Telegramda oladi. 3 oy bepul (Pro).",
     openGraph: {
       title: 'Merko — savdo boshqaruv tizimi',
-      description: "Kassa, ombor va mijozlar bitta telefonda. 14 kun bepul sinab ko'ring.",
+      description: "Kassa, ombor va mijozlar bitta telefonda. 3 oy bepul sinab ko'ring.",
       url: `https://${BASE}`,
       siteName: 'Merko',
       locale: 'uz_UZ',

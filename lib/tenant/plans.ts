@@ -12,8 +12,10 @@ export const TRIAL_MAX_STORES = 10; // Pro tarifidek
 
 /** Tarif limitidan ortiq har bir do'kon uchun oylik to'lov. */
 export const EXTRA_STORE_PRICE = 99_000;
-/** Bepul sinov muddati (kun). */
-export const TRIAL_DAYS = 14;
+/** Bepul sinov muddati (kun) — barcha yangi mijozlar uchun 3 oy, Pro imkoniyatlari bilan. */
+export const TRIAL_DAYS = 90;
+/** Sinov muddati matnda: "3 oy". */
+export const TRIAL_LABEL = '3 oy';
 /** Yillik to'lovda necha oy to'lanadi (12 o'rniga). */
 export const YEARLY_PAID_MONTHS = 10;
 

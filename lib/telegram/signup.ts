@@ -30,7 +30,7 @@ export async function startSignupFlow(chatId: number, token: string) {
   await db.from('signups').update({ chat_id: chatId }).eq('id', row.id);
   await sendTelegramMessage(
     chatId,
-    `Assalomu alaykum, ${esc(row.name)}! 👋\n\n«${esc(row.business)}» uchun Merko hisobini ochamiz — 14 kun bepul.\n\nOxirgi qadam: pastdagi tugma orqali telefon raqamingizni tasdiqlang.`,
+    `Assalomu alaykum, ${esc(row.name)}! 👋\n\n«${esc(row.business)}» uchun Merko hisobini ochamiz — 3 oy bepul (Pro tarifi).\n\nOxirgi qadam: pastdagi tugma orqali telefon raqamingizni tasdiqlang.`,
     {
       replyMarkup: {
         keyboard: [[{ text: '📱 Raqamni tasdiqlash', request_contact: true, style: 'primary' }]],
@@ -136,7 +136,7 @@ export async function handleSignupContact(
 
   await sendTelegramMessage(
     chatId,
-    `🎉 <b>Hisobingiz tayyor!</b>\n\n🏪 ${esc(row.business)}\n🎁 14 kunlik bepul sinov — barcha imkoniyatlar ochiq\n\n` +
+    `🎉 <b>Hisobingiz tayyor!</b>\n\n🏪 ${esc(row.business)}\n🎁 3 oylik bepul sinov — Pro tarifining barcha imkoniyatlari ochiq\n\n` +
       `<b>Kirish ma'lumotlari</b>\nManzil: ${appUrl()}/login\nTelefon: <code>${phone}</code>\nParol: <code>${password}</code>\n\n` +
       `Parolni Sozlamalar → Profil bo'limida o'zgartirishingiz mumkin.` +
       (miniApp ? `\n\nTelegramning o'zida ochish uchun pastdagi tugmani bosing.` : ''),
@@ -154,7 +154,7 @@ export async function handleSignupContact(
   await notifySuperadmins(
     `🆕 <b>Yangi biznes o'zi ro'yxatdan o'tdi</b>\n\n🏪 ${esc(row.business)} (${slug})\n👤 ${esc(row.name)}\n📞 ${phone}` +
       (row.business_type ? `\n🏷 ${esc(row.business_type)}` : '') +
-      `\n💳 ${plan.name} — 14 kunlik sinov`
+      `\n💳 ${plan.name} — 3 oylik sinov`
   );
   return true;
 }

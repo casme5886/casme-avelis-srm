@@ -23,7 +23,7 @@ import {
   Download,
 } from 'lucide-react';
 import { submitLeadAction } from '@/lib/actions/leads';
-import { PLANS, EXTRA_STORE_PRICE, TRIAL_DAYS, YEARLY_PAID_MONTHS } from '@/lib/tenant/plans';
+import { PLANS, EXTRA_STORE_PRICE, TRIAL_LABEL, YEARLY_PAID_MONTHS } from '@/lib/tenant/plans';
 
 const onest = Onest({ subsets: ['latin', 'cyrillic'], weight: ['400', '500', '600', '700', '800'], display: 'swap' });
 
@@ -73,7 +73,7 @@ const FAQ = [
   },
   {
     q: "To'lov qanday qilinadi?",
-    a: `Birinchi ${TRIAL_DAYS} kun bepul. Keyin oylik yoki yillik to'laysiz — yillikda ${12 - YEARLY_PAID_MONTHS} oy bepul. Bank o'tkazmasi yoki karta orqali.`,
+    a: `Birinchi ${TRIAL_LABEL} bepul — Pro tarifi imkoniyatlari bilan. Keyin oylik yoki yillik to'laysiz — yillikda ${12 - YEARLY_PAID_MONTHS} oy bepul. Bank o'tkazmasi yoki karta orqali.`,
   },
 ];
 
@@ -200,7 +200,7 @@ function Receipt({
             featured ? 'bg-[#4745DB] text-white hover:bg-[#3a38c4]' : 'bg-[#E9E8FB] text-[#4745DB] hover:bg-[#dedcf9]'
           }`}
         >
-          {TRIAL_DAYS} kun bepul sinash
+          {TRIAL_LABEL} bepul sinash
         </a>
       </div>
     </div>
@@ -387,7 +387,7 @@ export function Landing({ supportPhone, supportTelegram }: { supportPhone: strin
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <a href="#ariza" className="flex h-14 items-center rounded-full bg-[#4745DB] px-7 text-[17px] font-semibold text-white hover:bg-[#3a38c4]">
-              {TRIAL_DAYS} kun bepul sinash
+              {TRIAL_LABEL} bepul sinash
             </a>
             <a href={`tel:${tel}`} className="flex h-14 items-center gap-2 rounded-full bg-white px-6 text-[17px] font-semibold text-[#15153A] ring-1 ring-[#15153A]/10 hover:ring-[#15153A]/25">
               <Phone size={18} /> {phonePretty}
@@ -610,7 +610,7 @@ export function Landing({ supportPhone, supportTelegram }: { supportPhone: strin
             <div>
               <h2 className="text-[34px] font-extrabold leading-[1.1] tracking-[-0.02em] sm:text-[44px]">Tariflar</h2>
               <p className="mt-3 text-[17px] text-[#4A4A6A]">
-                Birinchi {TRIAL_DAYS} kun bepul. Qo&apos;shimcha do&apos;kon — oyiga {fmt(EXTRA_STORE_PRICE)} so&apos;m.
+                Birinchi {TRIAL_LABEL} bepul (Pro). Qo&apos;shimcha do&apos;kon — oyiga {fmt(EXTRA_STORE_PRICE)} so&apos;m.
               </p>
             </div>
             <div role="group" aria-label="To'lov davri" className="flex rounded-full bg-white p-1 text-[15px] font-semibold">
@@ -653,7 +653,7 @@ export function Landing({ supportPhone, supportTelegram }: { supportPhone: strin
             <Shirt size={30} className="opacity-80" />
             <h2 className="mt-6 text-[34px] font-extrabold leading-[1.1] tracking-[-0.02em] sm:text-[44px]">Bugun ariza qoldiring, ertaga sotuvni Merko&apos;da qiling</h2>
             <p className="mt-5 max-w-[30rem] text-[17px] leading-[1.6] text-white/80">
-              {TRIAL_DAYS} kun hamma imkoniyat ochiq. Yoqmasa — hech narsa to&apos;lamaysiz.
+              {TRIAL_LABEL} Pro tarifining hamma imkoniyati ochiq. Yoqmasa — hech narsa to&apos;lamaysiz.
             </p>
             <div className="mt-8 space-y-2 text-[16px]">
               <a href={`tel:${tel}`} className="flex items-center gap-2 font-semibold hover:underline">

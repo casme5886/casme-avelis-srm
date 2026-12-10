@@ -7,7 +7,7 @@ import { getBotUsername } from '@/lib/telegram/bot-info';
 const recent = new Map<string, number>();
 
 /**
- * Saytdagi "14 kun bepul sinash": ma'lumot saqlanadi va Telegram havolasi
+ * Saytdagi "3 oy bepul sinash": ma'lumot saqlanadi va Telegram havolasi
  * qaytariladi. Hisob bot orqali raqam tasdiqlangach ochiladi.
  */
 export async function startSignupAction(input: {
