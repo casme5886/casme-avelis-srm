@@ -201,6 +201,7 @@ export function MobilePos({
   onRestoreHeld,
   onToggleWholesale,
   onCloseShift,
+  canManageShift = true,
 }: {
   cart: MobileCartLine[];
   products: Product[];
@@ -236,6 +237,7 @@ export function MobilePos({
   onRestoreHeld: (id: string) => void;
   onToggleWholesale: () => void;
   onCloseShift: (cash: number) => Promise<void>;
+  canManageShift?: boolean;
 }) {
   const { t } = useTranslation();
   const { canWholesale } = usePerms();
@@ -830,7 +832,7 @@ export function MobilePos({
             <span className="flex-1">{t('pm_wholesale_prices')}</span>
             <Toggle checked={wholesale} onChange={() => onToggleWholesale()} />
           </div>)}
-          <button
+          {canManageShift && <button
             type="button"
             onClick={() => {
               setDraft('');
@@ -840,7 +842,7 @@ export function MobilePos({
           >
             <LogOut size={18} />
             {t('pm_close_shift')}
-          </button>
+          </button>}
         </ActionSheet>
       )}
 

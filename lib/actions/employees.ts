@@ -137,6 +137,7 @@ const createEmployeeSchema = z.object({
   commissionPercent: z.number().min(0).max(100).optional(),
   monthlySalary: z.number().min(0).optional(),
   canWholesale: z.boolean().optional(),
+  canManageShift: z.boolean().optional(),
   canSeeCost: z.boolean().optional(),
 });
 
@@ -193,6 +194,7 @@ export async function createEmployeeAction(input: z.input<typeof createEmployeeS
       monthly_salary: d.monthlySalary ?? 0,
       can_wholesale: d.canWholesale ?? false,
       can_see_cost: d.canSeeCost ?? false,
+      can_manage_shift: d.canManageShift ?? false,
     })
     .select()
     .single();
@@ -227,6 +229,7 @@ const updateEmployeeSchema = z.object({
   commissionPercent: z.number().min(0).max(100).optional(),
   monthlySalary: z.number().min(0).optional(),
   canWholesale: z.boolean().optional(),
+  canManageShift: z.boolean().optional(),
   canSeeCost: z.boolean().optional(),
 });
 
@@ -244,6 +247,7 @@ export async function updateEmployeeAction(input: z.input<typeof updateEmployeeS
   if (rest.monthlySalary !== undefined) updatePayload.monthly_salary = rest.monthlySalary;
   if (rest.canWholesale !== undefined) updatePayload.can_wholesale = rest.canWholesale;
   if (rest.canSeeCost !== undefined) updatePayload.can_see_cost = rest.canSeeCost;
+  if (rest.canManageShift !== undefined) updatePayload.can_manage_shift = rest.canManageShift;
 
   const supabase = await createClient();
 

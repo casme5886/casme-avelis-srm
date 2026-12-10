@@ -20,6 +20,8 @@ export type CurrentUser = {
   canWholesale: boolean;
   /** Tan narxni ko'rish huquqi (admin — doim, boshqalar — belgilansa) */
   canSeeCost: boolean;
+  /** Kassada smenani ochish/yopish: bosh admin har doim, boshqalar — ruxsat berilgan bo'lsa */
+  canManageShift: boolean;
 };
 
 /**
@@ -76,5 +78,7 @@ export const getCurrentUser = cache(async function getCurrentUser(): Promise<Cur
     superPerms: Array.isArray((profile as any).super_perms) ? ((profile as any).super_perms as string[]) : null,
     canWholesale: profile.role === 'admin' || (profile as any).is_superadmin === true || (profile as any).can_wholesale === true,
     canSeeCost: profile.role === 'admin' || (profile as any).is_superadmin === true || (profile as any).can_see_cost === true,
+    canManageShift:
+      (profile.role === 'admin' && branchId === null) || (profile as any).is_superadmin === true || (profile as any).can_manage_shift === true,
   };
 });

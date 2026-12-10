@@ -1756,4 +1756,9 @@ create trigger trg_order_items_list_price before insert on public.order_items
   for each row execute function public.order_items_fill_list_price();
 `,
   },
+  {
+    // Smenani ochish/yopish — faqat bosh admin ruxsat bergan xodimlar
+    id: '2026-12-10-06-can-manage-shift',
+    sql: `alter table public.profiles add column if not exists can_manage_shift boolean not null default false;`,
+  },
 ];

@@ -96,7 +96,7 @@ export function PosClient({
   const router = useRouter();
   const { showToast } = useToast();
   const { t } = useTranslation();
-  const { canWholesale } = usePerms();
+  const { canWholesale, canManageShift } = usePerms();
   const [isPending, startTransition] = useTransition();
 
   const [shift, setShift] = useState<Shift>(initialShift);
@@ -717,6 +717,10 @@ export function PosClient({
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
+            {!canManageShift ? (
+              <p className="rounded-xl bg-amber-soft px-4 py-3 text-sm text-amber">{t('pos_no_shift_perm')}</p>
+            ) : (
+            <>
             <p className="text-sm text-warm-gray">{t('pos_open_shift_desc')}</p>
             <input
               type="number"
@@ -730,6 +734,8 @@ export function PosClient({
             <Button onClick={handleOpenShift} disabled={isPending} className="w-full">
               {isPending ? t('pos_opening') : t('pos_open_shift_button')}
             </Button>
+            </>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -783,6 +789,7 @@ export function PosClient({
       onRestoreHeld={handleRestoreHeldSale}
       onToggleWholesale={toggleWholesaleMode}
       onCloseShift={closeShiftWithCash}
+      canManageShift={!!canManageShift}
     />
     <div className="hidden grid-cols-1 gap-6 animate-fade-in md:grid lg:grid-cols-3">
       <div className="space-y-4 lg:col-span-2">
@@ -992,13 +999,13 @@ export function PosClient({
             </CardTitle>
             <div className="flex items-center gap-2">
               <Badge tone="positive">{t('pos_shift_open_badge')}</Badge>
-              <button
+              {canManageShift && <button
                 onClick={() => setIsCloseShiftOpen((v) => !v)}
                 title={t('close_shift_button')}
                 className="flex h-7 w-7 items-center justify-center rounded-lg text-warm-gray hover:bg-ink/5 hover:text-danger"
               >
                 <LogOut size={15} />
-              </button>
+              </button>}
             </div>
           </CardHeader>
 

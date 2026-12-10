@@ -155,6 +155,7 @@ type OpenShiftInput = { tillId: string; openingCash: number };
  */
 export async function openShiftAction(input: OpenShiftInput) {
   const user = await requireRole(['admin', 'menejer', 'kassir']);
+  if (!user.canManageShift) throw new Error("Smenani ochish/yopish huquqingiz yo'q — bosh administratorga murojaat qiling");
   const supabase = await createClient();
 
   const { data, error } = await supabase.rpc('open_shift', {
@@ -176,6 +177,7 @@ type CloseShiftInput = { shiftId: string; closingCash: number };
  */
 export async function closeShiftAction(input: CloseShiftInput) {
   const user = await requireRole(['admin', 'menejer', 'kassir']);
+  if (!user.canManageShift) throw new Error("Smenani ochish/yopish huquqingiz yo'q — bosh administratorga murojaat qiling");
   const supabase = await createClient();
 
   const { data, error } = await supabase.rpc('close_shift', {

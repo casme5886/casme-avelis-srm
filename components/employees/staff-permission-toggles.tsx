@@ -22,33 +22,49 @@ function Switch({ checked, onChange, disabled }: { checked: boolean; onChange: (
 }
 
 /** Ikki ruxsat: kassada ulgurji savdo va tan narxni ko'rish. Controlled (yaratish formasi uchun). */
+type PermV = { canWholesale: boolean; canSeeCost: boolean; canManageShift: boolean };
+
 export function StaffPermissionFields({
   canWholesale,
   canSeeCost,
+  canManageShift,
   onChange,
   disabled,
-}: {
-  canWholesale: boolean;
-  canSeeCost: boolean;
-  onChange: (v: { canWholesale: boolean; canSeeCost: boolean }) => void;
+  onlyShift,
+}: PermV & {
+  onChange: (v: PermV) => void;
   disabled?: boolean;
+  /** Admin uchun — qolgan ruxsatlar avtomatik bor, faqat smena ko'rsatiladi */
+  onlyShift?: boolean;
 }) {
+  const cur = { canWholesale, canSeeCost, canManageShift };
   const { t } = useTranslation();
   return (
     <div className="divide-y divide-ink/[0.06] rounded-xl border border-ink/10">
+      {!onlyShift && (
+      <>
       <label className="flex items-center justify-between gap-4 px-4 py-3">
         <span>
           <span className="block text-sm font-medium text-ink">{t('perm_wholesale')}</span>
           <span className="block text-xs text-warm-gray">{t('perm_wholesale_hint')}</span>
         </span>
-        <Switch checked={canWholesale} disabled={disabled} onChange={(v) => onChange({ canWholesale: v, canSeeCost })} />
+        <Switch checked={canWholesale} disabled={disabled} onChange={(v) => onChange({ ...cur, canWholesale: v })} />
       </label>
       <label className="flex items-center justify-between gap-4 px-4 py-3">
         <span>
           <span className="block text-sm font-medium text-ink">{t('perm_see_cost')}</span>
           <span className="block text-xs text-warm-gray">{t('perm_see_cost_hint')}</span>
         </span>
-        <Switch checked={canSeeCost} disabled={disabled} onChange={(v) => onChange({ canWholesale, canSeeCost: v })} />
+        <Switch checked={canSeeCost} disabled={disabled} onChange={(v) => onChange({ ...cur, canSeeCost: v })} />
+      </label>
+      </>
+      )}
+      <label className="flex items-center justify-between gap-4 px-4 py-3">
+        <span>
+          <span className="block text-sm font-medium text-ink">{t('perm_shift')}</span>
+          <span className="block text-xs text-warm-gray">{t('perm_shift_hint')}</span>
+        </span>
+        <Switch checked={canManageShift} disabled={disabled} onChange={(v) => onChange({ ...cur, canManageShift: v })} />
       </label>
     </div>
   );
@@ -62,7 +78,7 @@ export function StaffPermissionsSection({
 }: {
   employeeId: string;
   role: string;
-  initial: { canWholesale: boolean; canSeeCost: boolean };
+  initial: PermV;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -76,12 +92,12 @@ export function StaffPermissionsSection({
         <CardTitle>{t('perm_section')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
-        {role === 'admin' ? (
-          <p className="text-sm text-warm-gray">{t('perm_admin_all')}</p>
-        ) : (
+        {(
           <>
+            {role === 'admin' && <p className="text-sm text-warm-gray">{t('perm_admin_all')}</p>}
             <StaffPermissionFields
               {...v}
+              onlyShift={role === 'admin'}
               disabled={saving}
               onChange={async (next) => {
                 const prev = v;
