@@ -658,23 +658,16 @@ function StoreView({ slug, initData, onBack, autoCart }: { slug: string; initDat
       </div>
 
       {socials.length > 0 && (
-        <div className="overflow-hidden rounded-[26px] bg-surface">
-          <p className="px-4 pb-1 pt-3.5 text-[13px] font-semibold text-warm-gray">Ijtimoiy tarmoqlar</p>
+        <div className="flex flex-wrap items-center justify-center gap-3 rounded-[26px] bg-surface px-4 py-3.5">
           {socials.map((l, i) => (
             <button
               key={i}
               type="button"
               onClick={() => openUrl(l.url)}
-              className={`flex w-full items-center gap-3 px-4 py-3 text-left active:bg-ink/[0.03] ${i ? 'border-t border-ink/[0.06]' : ''}`}
+              aria-label={l.label || STORE_PLATFORMS.find((p) => p.id === l.platform)?.name || 'Havola'}
+              className="rounded-full transition-transform active:scale-90"
             >
-              <BrandIcon platform={l.platform} size={38} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[15px] font-semibold text-ink">
-                  {l.label || STORE_PLATFORMS.find((p) => p.id === l.platform)?.name || 'Havola'}
-                </span>
-                <span className="block truncate text-[13px] text-warm-gray">{linkHandle(l.url)}</span>
-              </span>
-              <ChevronRight size={18} className="shrink-0 text-ink/25" />
+              <BrandIcon platform={l.platform} size={46} />
             </button>
           ))}
         </div>
