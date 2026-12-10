@@ -459,14 +459,28 @@ export function ProductExplorer({
                 setPage(1);
               }}
               placeholder={t('search')}
-              className="w-full rounded-2xl border border-ink/10 bg-surface py-2.5 pl-11 pr-4 text-[15px] outline-none transition-colors focus:border-rose focus:ring-4 focus:ring-rose-soft/50 max-md:border-transparent max-md:bg-ink/[0.05] max-md:py-3"
+              className="w-full rounded-2xl border border-ink/10 bg-surface py-2.5 pl-11 pr-4 text-[15px] outline-none transition-colors focus:border-rose focus:ring-4 focus:ring-rose-soft/50 max-md:h-12 max-md:border-transparent max-md:bg-ink/[0.05] max-md:pr-16"
             />
+            {/* Telefon: filtr qidiruv maydonining ichida, o'ng tomonda (Billz'dagidek) */}
+            <button
+              type="button"
+              onClick={() => setShowFilters((v) => !v)}
+              aria-label={t('filters')}
+              className="absolute inset-y-0 right-0 flex w-14 items-center justify-center border-l border-ink/10 text-rose sm:hidden"
+            >
+              <Filter size={20} className="fill-current" />
+              {activeFilterCount > 0 && (
+                <span className="absolute right-2 top-1.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-rose px-1 text-[10px] font-semibold text-white">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
           </div>
 
           {canManage && (
             <span className="shrink-0">
               {/* Mobil: faqat "+" belgisi. Desktop (sm+): "+ Yangi mahsulot" matni bilan. Bosilganda tur tanlanadi (Billz'dagidek). */}
-              <Button type="button" onClick={() => setTypePicker(true)} aria-label={t('new_product')} className="w-10 px-0 sm:w-auto sm:px-4">
+              <Button type="button" onClick={() => setTypePicker(true)} aria-label={t('new_product')} className="w-10 px-0 max-sm:h-12 max-sm:w-12 max-sm:rounded-2xl sm:w-auto sm:px-4">
                 <Plus size={18} />
                 <span className="hidden sm:inline">{t('new_product')}</span>
               </Button>
@@ -478,7 +492,7 @@ export function ProductExplorer({
           <button
             onClick={() => setShowFilters((v) => !v)}
             aria-label={t('filters')}
-            className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-soft text-rose transition-colors hover:bg-rose-soft/70 sm:h-auto sm:w-auto sm:gap-2 sm:rounded-lg sm:border sm:border-ink/10 sm:bg-surface sm:px-4 sm:py-2.5 sm:text-sm sm:font-medium sm:text-ink sm:hover:bg-ink/5"
+            className="relative hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-soft text-rose transition-colors hover:bg-rose-soft/70 sm:flex sm:h-auto sm:w-auto sm:gap-2 sm:rounded-lg sm:border sm:border-ink/10 sm:bg-surface sm:px-4 sm:py-2.5 sm:text-sm sm:font-medium sm:text-ink sm:hover:bg-ink/5"
           >
             <Filter size={16} className="fill-current" />
             <span className="hidden sm:inline">{t('filters')}</span>
@@ -513,8 +527,8 @@ export function ProductExplorer({
           <Dropdown
             align="left"
             trigger={
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-ink/10 bg-surface text-ink transition-colors hover:bg-ink/5">
-                <MoreHorizontal size={18} />
+              <span className="flex h-12 w-9 items-center justify-center text-warm-gray">
+                <MoreHorizontal size={20} />
               </span>
             }
             items={[
