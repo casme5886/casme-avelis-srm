@@ -25,6 +25,8 @@ const nextConfig = {
     ],
   },
   experimental: {
+    // Ochilgan sahifalarni ilova 30 soniya eslab qoladi: orqaga qaytish va bo'limlar orasida o'tish bir zumda
+    staleTimes: { dynamic: 30, static: 180 },
     serverActions: {
       // POS savatidagi ko'p mahsulotli order va rasm URL'lari uchun
       // standart 1mb chegarasi ba'zan yetmasligi mumkin

@@ -2,7 +2,7 @@
 
 import { tokenOrFilters } from '@/lib/search';
 import { z } from 'zod';
-import { revalidatePath } from 'next/cache';
+import { revalidateTag, revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { phoneToAuthEmail, isValidLoginPhone } from '@/lib/utils/phone-auth';
@@ -472,6 +472,7 @@ export async function saveAnnouncementAction(input: {
     };
     const db = createAdminClient();
     const { error } = input.id ? await db.from('announcements').update(row).eq('id', input.id) : await db.from('announcements').insert(row);
+  revalidateTag('announcements');
     if (error) return { error: error.message };
     revalidatePath('/superadmin/announcements');
     return {};
@@ -490,6 +491,7 @@ export async function saveAnnouncementAction(input: {
   };
   const db = createAdminClient();
   const { error } = input.id ? await db.from('announcements').update(row).eq('id', input.id) : await db.from('announcements').insert(row);
+  revalidateTag('announcements');
   if (error) return { error: error.message };
   revalidatePath('/superadmin/announcements');
   return {};
@@ -498,6 +500,7 @@ export async function saveAnnouncementAction(input: {
 export async function deleteAnnouncementAction(id: string) {
   await requireSuper('marketing');
   await createAdminClient().from('announcements').delete().eq('id', id);
+  revalidateTag('announcements');
   revalidatePath('/superadmin/announcements');
 }
 

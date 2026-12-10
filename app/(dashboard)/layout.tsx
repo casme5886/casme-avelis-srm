@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { unstable_cache } from 'next/cache';
 import { VersionWatcher } from '@/components/version-watcher';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { Sidebar } from '@/components/layout/sidebar';
@@ -17,6 +18,21 @@ import { SuperadminActingBar } from '@/components/superadmin/acting-bar';
 import { SubscriptionNoticeProvider, PaymentReminderBanner } from '@/components/tenant/payment-reminder';
 import { LimitedGuard } from '@/components/tenant/limited-guard';
 
+// Merko e'lonlari barcha do'konlar uchun bir xil — har sahifada bazaga bormaslik uchun 60 soniya xotirada
+const loadAnnouncements = unstable_cache(
+  async () => {
+    const { data } = await createAdminClient()
+      .from('announcements')
+      .select('id, title, body, level, link_url, link_text, ends_at, kind, starts_at, until_at')
+      .eq('is_active', true)
+      .order('created_at', { ascending: false })
+      .limit(5);
+    return (data ?? []) as any[];
+  },
+  ['merko-announcements'],
+  { revalidate: 60, tags: ['announcements'] }
+);
+
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
 
@@ -24,8 +40,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
     redirect('/login');
   }
 
-  // Ko'p mijozli tizim: manzil va obuna tekshiruvi.
-  const gate = await checkTenantGate(user);
+  // Ko'p mijozli tizim: manzil va obuna tekshiruvi. Menyu va e'lonlar bilan PARALLEL (tezlik uchun).
+  const [gate, modules, annRows] = await Promise.all([
+    checkTenantGate(user),
+    getNavModules(),
+    loadAnnouncements().catch(() => [] as any[]),
+  ]);
   // Bosh admin o'z do'koniga ega emas — to'g'ridan-to'g'ri admin paneliga.
   if (user.isSuperadmin && gate.tenant?.slug === SYSTEM_TENANT_SLUG) redirect('/superadmin');
   // Bosh admin bloklangan/muddati o'tgan biznesga ham kira oladi (yordam uchun).
@@ -40,7 +60,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
     );
   }
 
-  const modules = await getNavModules();
 
   // Obuna ogohlantirishi (faqat adminga) va Merko e'lonlari.
   let subscription: { daysLeft: number; trial: boolean; expires: string } | null = null;
@@ -57,19 +76,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
     limitedUntil = d.toISOString().slice(0, 10).split('-').reverse().join('.');
   }
   let announcements: Announcement[] = [];
-  try {
+  {
     const today = new Date().toISOString().slice(0, 10);
-    const { data } = await createAdminClient()
-      .from('announcements')
-      .select('id, title, body, level, link_url, link_text, ends_at, kind, starts_at, until_at')
-      .eq('is_active', true)
-      .order('created_at', { ascending: false })
-      .limit(5);
-    announcements = ((data ?? []) as any[]).filter((a) =>
+    announcements = annRows.filter((a) =>
       a.kind === 'maintenance' ? !!a.until_at && new Date(a.until_at).getTime() > Date.now() : !a.ends_at || a.ends_at >= today
     );
-  } catch {
-    /* e'lonlar ixtiyoriy */
   }
 
   return (
