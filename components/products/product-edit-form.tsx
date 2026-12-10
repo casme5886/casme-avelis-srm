@@ -225,7 +225,7 @@ export function ProductEditForm({
     <div className="space-y-6">
       <Card className="rounded-2xl">
         <CardContent className="p-5 sm:p-6">
-          <form action={handleSubmit} className="space-y-8">
+          <form id="product-edit-form" action={handleSubmit} className="space-y-8">
             {/* ---- RASMLAR ---- */}
             <section className="space-y-3">
               <h2 className={sectionTitle}>{t('images_title')}</h2>

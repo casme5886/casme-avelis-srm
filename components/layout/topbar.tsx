@@ -9,6 +9,7 @@ import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { LanguageSwitcher } from '@/components/layout/language-switcher';
 import { TopbarSearch } from '@/components/layout/topbar-search';
 import { AccountSheet } from '@/components/account/account-sheet';
+import { TopbarAccountOrSave } from '@/components/layout/topbar-account-or-save';
 import { getAccountSummaryAction } from '@/lib/actions/account';
 import { CatalogStatsButton, CatalogMoreButton } from '@/components/products/catalog-stats';
 
@@ -66,10 +67,12 @@ export async function Topbar() {
               <UserMenu fullName={user.fullName} role={user.role} />
             </div>
             <div className="sm:hidden">
-              <AccountSheet
-                fullName={user.fullName}
-                storeName={account?.branchName ?? account?.companyName ?? null}
-              />
+              <TopbarAccountOrSave>
+                <AccountSheet
+                  fullName={user.fullName}
+                  storeName={account?.branchName ?? account?.companyName ?? null}
+                />
+              </TopbarAccountOrSave>
             </div>
           </>
         )}

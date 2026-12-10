@@ -20,7 +20,6 @@ import { CustomerPicker } from '@/components/pos/customer-picker';
 import { PosReceipt } from '@/components/pos/pos-receipt';
 import { formatNumber } from '@/lib/utils/format';
 import { MobilePos, type MobilePayment, type MobileSaleExtras } from '@/components/pos/mobile-pos';
-import { FreePriceSheet } from '@/components/pos/mobile-pos-pages';
 import { playScanBeep } from '@/lib/utils/beep';
 import { matchesTokens, searchTokens } from '@/lib/search';
 
@@ -133,7 +132,6 @@ export function PosClient({
   const saleKeyRef = useRef<string | null>(null);
   const saleKey = () => (saleKeyRef.current ??= crypto.randomUUID());
   const saleInFlight = useRef(false);
-  const [freePriceFor, setFreePriceFor] = useState<Product | null>(null);
 
   const [splitMode, setSplitMode] = useState(false);
   const [splits, setSplits] = useState<{ type: string; amount: string }[]>([]);
@@ -1512,18 +1510,6 @@ export function PosClient({
       )}
 
 
-      {freePriceFor && (
-        <FreePriceSheet
-          name={freePriceFor.name_i18n.uz}
-          suggested={Number(freePriceFor.sale_price) || 0}
-          onClose={() => setFreePriceFor(null)}
-          onApply={(price) => {
-            const p = freePriceFor;
-            setFreePriceFor(null);
-            addToCart(p, price);
-          }}
-        />
-      )}
 
       <BarcodeScannerModal
         open={isCameraScannerOpen}

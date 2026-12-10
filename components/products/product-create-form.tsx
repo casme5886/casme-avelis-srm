@@ -500,7 +500,7 @@ export function ProductCreateForm({
 
   return (
     <>
-    <form ref={formRef} action={handleSubmit} className="-mx-4 -mt-4 space-y-3 pb-32 sm:mx-auto sm:mt-0 sm:max-w-2xl">
+    <form id="product-create-form" ref={formRef} action={handleSubmit} className="-mx-4 -mt-4 space-y-3 pb-32 sm:mx-auto sm:mt-0 sm:max-w-2xl">
       {/* ---- Billz uslubidagi tepa panel: Yopish | Yangi tovar | Saqlash ---- */}
       <div
         data-own-header
