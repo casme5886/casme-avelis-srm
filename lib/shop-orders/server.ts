@@ -1,0 +1,479 @@
+import 'server-only';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { callTelegramApi, sendTelegramMessage, answerCallbackQuery } from '@/lib/telegram/client';
+import { getR2PublicUrl, uploadToR2 } from '@/lib/utils/r2-client';
+import { moduleOn } from '@/lib/tenant/plans';
+
+/**
+ * 🛒 Telegram bot orqali buyurtmalar (Merko mijozlar mini-ilovasi).
+ *
+ * Oqim: mijoz savatni to'ldiradi → olib ketish/yetkazishni tanlaydi →
+ * do'kon kartasiga o'tkazadi va chek suratini yuklaydi → buyurtma «new».
+ * Do'kon xodimlariga (admin/menejer/operator) chek bilan xabar boradi:
+ *   ✅ Qabul qilish → Merko'da sotuv yaratiladi (qoldiq kamayadi, to'lov «karta»)
+ *   ❌ Bekor qilish → mijozga xabar (pul qaytarish do'kon bilan kelishiladi)
+ * Keyin: 📦 Tayyor (olib ketish) / 🚚 Yo'lga chiqdi (yetkazish) → ✅ Topshirildi.
+ * Har bir bosqichda mijozga botdan xabar boradi.
+ */
+
+export type ShopConfig = {
+  pickup: boolean;
+  delivery: boolean;
+  fee: number;
+  note: string | null;
+  card: string;
+  cardName: string | null;
+};
+
+export type ShopOrderItem = { id: string; name: string; price: number; qty: number; image: string | null };
+
+export type ShopOrderStatus = 'new' | 'accepted' | 'ready' | 'shipped' | 'done' | 'cancelled';
+
+export type ShopOrder = {
+  id: string;
+  tenant_id: string;
+  number: number;
+  chat_id: number;
+  customer_id: string | null;
+  customer_name: string | null;
+  phone: string | null;
+  items: ShopOrderItem[];
+  subtotal: number;
+  delivery_fee: number;
+  total: number;
+  method: 'pickup' | 'delivery';
+  address: string | null;
+  comment: string | null;
+  receipt_path: string | null;
+  status: ShopOrderStatus;
+  order_id: string | null;
+  cancel_reason: string | null;
+  staff_msgs: { chat: number; msg: number }[];
+  handled_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export const SHOP_STATUS_LABEL: Record<ShopOrderStatus, string> = {
+  new: "⏳ To'lov tekshirilmoqda",
+  accepted: '✅ Qabul qilindi',
+  ready: '📦 Tayyor — olib ketishingiz mumkin',
+  shipped: "🚚 Yo'lda",
+  done: '🎉 Topshirildi',
+  cancelled: '❌ Bekor qilindi',
+};
+
+const fmt = (n: number) => Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ');
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Do'konning bot buyurtmalari sozlamasi (yoqilmagan yoki tarifda yo'q bo'lsa — null). */
+export async function shopConfig(tenantId: string): Promise<ShopConfig | null> {
+  const db = createAdminClient(tenantId);
+  const [{ data: t }, { data: c }] = await Promise.all([
+    db.from('tenants').select('modules, status').eq('id', tenantId).maybeSingle(),
+    db
+      .from('company_settings')
+      .select('shop_orders_enabled, shop_card, shop_card_name, shop_pickup, shop_delivery, shop_delivery_fee, shop_delivery_note')
+      .eq('tenant_id', tenantId)
+      .maybeSingle(),
+  ]);
+  const tt = t as { modules?: Record<string, boolean>; status?: string } | null;
+  const cs = c as Record<string, any> | null;
+  if (!tt || tt.status !== 'active' || !moduleOn(tt.modules, 'online_orders')) return null;
+  if (!cs?.shop_orders_enabled || !String(cs.shop_card ?? '').replace(/\D/g, '')) return null;
+  const pickup = cs.shop_pickup !== false;
+  const delivery = cs.shop_delivery === true;
+  if (!pickup && !delivery) return null;
+  return {
+    pickup,
+    delivery,
+    fee: Number(cs.shop_delivery_fee ?? 0) || 0,
+    note: cs.shop_delivery_note ?? null,
+    card: String(cs.shop_card),
+    cardName: cs.shop_card_name ?? null,
+  };
+}
+
+async function tgProfile(chatId: number) {
+  const { data } = await createAdminClient().from('tg_profiles').select('full_name, phone, step').eq('chat_id', chatId).maybeSingle();
+  return data as { full_name: string | null; phone: string | null; step: string } | null;
+}
+
+/** Mijozni do'kon bazasida topadi (bot bog'lanishi yoki telefon bo'yicha), bo'lmasa yaratadi. */
+async function ensureCustomer(tenantId: string, chatId: number, name: string | null, phone: string | null): Promise<string | null> {
+  const db = createAdminClient(tenantId);
+  const { data: link } = await db.from('customer_telegram').select('customer_id').eq('tenant_id', tenantId).eq('chat_id', chatId).limit(1).maybeSingle();
+  if (link) return (link as any).customer_id as string;
+  const tail = (phone ?? '').replace(/\D/g, '').slice(-9);
+  if (tail.length < 9) return null;
+  let id: string | null = null;
+  const { data: c } = await db.from('customers').select('id').eq('tenant_id', tenantId).is('deleted_at', null).like('phone', `%${tail}`).limit(1).maybeSingle();
+  if (c) id = (c as any).id;
+  else {
+    const { data: nc } = await db
+      .from('customers')
+      .insert({ tenant_id: tenantId, full_name: name || `+998${tail}`, phone: `+998${tail}`, source: 'telegram' } as any)
+      .select('id')
+      .single();
+    id = (nc as any)?.id ?? null;
+  }
+  if (id) await db.from('customer_telegram').upsert({ tenant_id: tenantId, customer_id: id, chat_id: chatId } as any, { onConflict: 'customer_id,chat_id' });
+  return id;
+}
+
+// ---------------------------------------------------------------------
+// Mijoz: buyurtma berish
+// ---------------------------------------------------------------------
+
+export async function placeShopOrder(
+  chatId: number,
+  tenantId: string,
+  storeName: string,
+  input: { items: { id: string; qty: number }[]; method: 'pickup' | 'delivery'; address: string; comment: string; receipt: string }
+): Promise<{ ok: true; number: number } | { error: string }> {
+  const cfg = await shopConfig(tenantId);
+  if (!cfg) return { error: "Bu do'kon hozircha bot orqali buyurtma qabul qilmaydi" };
+  if (input.method === 'pickup' && !cfg.pickup) return { error: "Olib ketish mavjud emas" };
+  if (input.method === 'delivery' && !cfg.delivery) return { error: 'Yetkazib berish mavjud emas' };
+  const address = input.address.trim().slice(0, 300);
+  if (input.method === 'delivery' && address.length < 5) return { error: 'Yetkazish manzilini yozing' };
+
+  const prof = await tgProfile(chatId);
+  if (!prof || prof.step !== 'done' || !prof.phone) return { error: "Avval botda ro'yxatdan o'ting" };
+
+  // Bir vaqtda juda ko'p ochiq buyurtma bo'lmasin (spamga qarshi)
+  const db = createAdminClient(tenantId);
+  const { count: openCount } = await db
+    .from('shop_orders')
+    .select('id', { count: 'exact', head: true })
+    .eq('tenant_id', tenantId)
+    .eq('chat_id', chatId)
+    .eq('status', 'new');
+  if ((openCount ?? 0) >= 3) return { error: "Oldingi buyurtmalaringiz hali tekshirilmoqda — biroz kuting" };
+
+  // Savat: narx va qoldiq bazadan olinadi (mijoz yuborgan narxga ishonilmaydi)
+  const want = new Map<string, number>();
+  for (const it of input.items.slice(0, 60)) {
+    const q = Math.floor(Number(it.qty));
+    if (!/^[0-9a-f-]{36}$/i.test(it.id) || !(q > 0)) continue;
+    want.set(it.id, Math.min(999, (want.get(it.id) ?? 0) + q));
+  }
+  if (!want.size) return { error: "Savat bo'sh" };
+  const ids = [...want.keys()];
+  const [{ data: prods }, { data: stock }, { data: imgs }] = await Promise.all([
+    db.from('products').select('id, name_i18n, sale_price, is_active, deleted_at, is_variant_parent').eq('tenant_id', tenantId).in('id', ids),
+    db.from('warehouse_stock').select('product_id, total_quantity, reserved_quantity').eq('tenant_id', tenantId).in('product_id', ids),
+    db
+      .from('product_images')
+      .select('product_id, path_thumb_medium, path_thumb_small, storage_path, is_cover, display_order')
+      .in('product_id', ids)
+      .is('deleted_at', null)
+      .order('is_cover', { ascending: false })
+      .order('display_order'),
+  ]);
+  const imgOf = new Map<string, string>();
+  for (const im of (imgs ?? []) as any[]) {
+    const path = im.path_thumb_medium || im.path_thumb_small || im.storage_path;
+    if (path && !imgOf.has(im.product_id)) imgOf.set(im.product_id, path);
+  }
+  const nameOf = (p: any) => String(p.name_i18n?.uz || p.name_i18n?.ru || 'Mahsulot');
+  const avail = new Map<string, number>();
+  for (const s of (stock ?? []) as any[]) avail.set(s.product_id, (avail.get(s.product_id) ?? 0) + Number(s.total_quantity ?? 0) - Number(s.reserved_quantity ?? 0));
+  const items: ShopOrderItem[] = [];
+  for (const [id, qty] of want) {
+    const p = ((prods ?? []) as any[]).find((x) => x.id === id);
+    if (!p || p.deleted_at || p.is_active === false || p.is_variant_parent) return { error: 'Savatdagi mahsulotlardan biri endi sotuvda yo\'q' };
+    const left = avail.get(id) ?? 0;
+    if (left < qty) return { error: `«${nameOf(p)}» — omborda ${Math.max(0, Math.floor(left))} ta qoldi` };
+    const img = imgOf.get(id);
+    items.push({ id, name: nameOf(p), price: Number(p.sale_price), qty, image: img ? getR2PublicUrl(img) : null });
+  }
+  const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
+  const fee = input.method === 'delivery' ? cfg.fee : 0;
+
+  // Chek surati (data:image/jpeg;base64,...)
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(input.receipt);
+  if (!m) return { error: 'Chek suratini yuklang' };
+  if (m[2].length > 4_000_000) return { error: 'Surat juda katta' };
+  const ext = m[1].split('/')[1];
+  const path = `shop-receipts/${tenantId}/${crypto.randomUUID()}.${ext}`;
+  const up = await uploadToR2(path, new Blob([Buffer.from(m[2], 'base64')]), { contentType: m[1] });
+  if (up.error) return { error: "Chekni saqlab bo'lmadi — qayta urinib ko'ring" };
+
+  const customerId = await ensureCustomer(tenantId, chatId, prof.full_name, prof.phone);
+
+  let order: ShopOrder | null = null;
+  for (let attempt = 0; attempt < 3 && !order; attempt++) {
+    const { data: last } = await db.from('shop_orders').select('number').eq('tenant_id', tenantId).order('number', { ascending: false }).limit(1).maybeSingle();
+    const number = Number((last as any)?.number ?? 0) + 1;
+    const { data, error } = await db
+      .from('shop_orders')
+      .insert({
+        tenant_id: tenantId,
+        number,
+        chat_id: chatId,
+        customer_id: customerId,
+        customer_name: prof.full_name,
+        phone: prof.phone,
+        items,
+        subtotal,
+        delivery_fee: fee,
+        total: subtotal + fee,
+        method: input.method,
+        address: input.method === 'delivery' ? address : null,
+        comment: input.comment.trim().slice(0, 500) || null,
+        receipt_path: path,
+      } as any)
+      .select('*')
+      .single();
+    if (data) order = data as ShopOrder;
+    else if (error && !/duplicate|unique/i.test(error.message)) return { error: error.message };
+  }
+  if (!order) return { error: "Buyurtmani saqlab bo'lmadi — qayta urinib ko'ring" };
+
+  await notifyStaffNew(order, storeName).catch((e) => console.error('[shop-orders] staff notify', e));
+  await sendTelegramMessage(
+    chatId,
+    `🛒 <b>Buyurtma #${order.number}</b> qabul qilindi — ${esc(storeName)}\n\n${itemsText(order)}\n\n💰 Jami: <b>${fmt(order.total)} so'm</b>\n\n⏳ Do'kon to'lovni tekshirib, buyurtmani tasdiqlaydi. Holati shu yerga keladi.`
+  ).catch(() => null);
+  return { ok: true, number: order.number };
+}
+
+function itemsText(o: ShopOrder) {
+  return o.items.map((i) => `• ${esc(i.name)} × ${i.qty} = ${fmt(i.price * i.qty)}`).join('\n');
+}
+
+// ---------------------------------------------------------------------
+// Xodimlar: bildirishnoma va tugmalar
+// ---------------------------------------------------------------------
+
+const STAFF_ROLES = ['admin', 'menejer', 'operator'];
+
+async function staffChats(tenantId: string): Promise<number[]> {
+  const { data } = await createAdminClient(tenantId)
+    .from('telegram_users')
+    .select('chat_id, profiles!inner(role, is_active, tenant_id)')
+    .eq('is_active', true)
+    .eq('profiles.is_active', true)
+    .eq('profiles.tenant_id', tenantId)
+    .in('profiles.role', STAFF_ROLES);
+  return [...new Set(((data ?? []) as any[]).map((r) => Number(r.chat_id)))];
+}
+
+async function staffName(tenantId: string, chatId: number): Promise<string | null> {
+  const { data } = await createAdminClient(tenantId)
+    .from('telegram_users')
+    .select('profiles!inner(full_name, role, is_active, tenant_id)')
+    .eq('chat_id', chatId)
+    .eq('is_active', true)
+    .eq('profiles.tenant_id', tenantId)
+    .eq('profiles.is_active', true)
+    .in('profiles.role', STAFF_ROLES)
+    .limit(1)
+    .maybeSingle();
+  if (!data) return null;
+  return String((data as any).profiles?.full_name ?? 'Xodim');
+}
+
+function staffCaption(o: ShopOrder, storeName: string) {
+  const L = [
+    `🛒 <b>Bot buyurtmasi #${o.number}</b> · ${esc(storeName)}`,
+    '',
+    `👤 ${esc(o.customer_name ?? 'Mijoz')}${o.phone ? ` · ${esc(o.phone)}` : ''}`,
+    o.method === 'delivery' ? `🚚 Yetkazish: ${esc(o.address ?? '')}` : "🏪 Do'kondan olib ketadi",
+    '',
+    itemsText(o),
+    '',
+    o.delivery_fee > 0 ? `Mahsulotlar: ${fmt(o.subtotal)} · Yetkazish: ${fmt(o.delivery_fee)}` : '',
+    `💳 Kartaga o'tkazma: <b>${fmt(o.total)} so'm</b> (chek ilova)`,
+    o.comment ? `💬 ${esc(o.comment)}` : '',
+    '',
+    `Holat: <b>${SHOP_STATUS_LABEL[o.status]}</b>${o.handled_by ? ` · ${esc(o.handled_by)}` : ''}`,
+    o.status === 'cancelled' && o.cancel_reason ? `Sabab: ${esc(o.cancel_reason)}` : '',
+  ];
+  return L.filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n').slice(0, 1020);
+}
+
+function staffKeyboard(o: ShopOrder) {
+  const b = (text: string, a: string) => ({ text, callback_data: `so:${a}:${o.id}` });
+  if (o.status === 'new') return { inline_keyboard: [[b('✅ Qabul qilish', 'a'), b('❌ Bekor qilish', 'x')]] };
+  if (o.status === 'accepted') return { inline_keyboard: [[o.method === 'delivery' ? b("🚚 Yo'lga chiqdi", 's') : b('📦 Tayyor', 'r')]] };
+  if (o.status === 'ready' || o.status === 'shipped') return { inline_keyboard: [[b('✅ Topshirildi', 'd')]] };
+  return { inline_keyboard: [] as unknown[] };
+}
+
+async function storeTitle(tenantId: string) {
+  const db = createAdminClient(tenantId);
+  const [{ data: c }, { data: t }] = await Promise.all([
+    db.from('company_settings').select('company_name').eq('tenant_id', tenantId).maybeSingle(),
+    db.from('tenants').select('name').eq('id', tenantId).maybeSingle(),
+  ]);
+  return String((c as any)?.company_name || (t as any)?.name || "Do'kon");
+}
+
+async function notifyStaffNew(o: ShopOrder, storeName: string) {
+  const chats = await staffChats(o.tenant_id);
+  if (!chats.length) return;
+  const photo = o.receipt_path ? getR2PublicUrl(o.receipt_path) : null;
+  const msgs: { chat: number; msg: number }[] = [];
+  for (const chat of chats) {
+    const r = photo
+      ? await callTelegramApi<{ message_id: number }>('sendPhoto', {
+          chat_id: chat,
+          photo,
+          caption: staffCaption(o, storeName),
+          parse_mode: 'HTML',
+          reply_markup: staffKeyboard(o),
+        })
+      : await sendTelegramMessage(chat, staffCaption(o, storeName), { replyMarkup: staffKeyboard(o) });
+    if (r.ok) msgs.push({ chat, msg: Number((r.result as any)?.message_id) });
+  }
+  const valid = msgs.filter((m) => m.msg);
+  if (valid.length) await createAdminClient(o.tenant_id).from('shop_orders').update({ staff_msgs: valid } as any).eq('id', o.id);
+}
+
+async function refreshStaffMessages(o: ShopOrder) {
+  const storeName = await storeTitle(o.tenant_id);
+  for (const m of o.staff_msgs ?? []) {
+    const body = { chat_id: m.chat, message_id: m.msg, parse_mode: 'HTML', reply_markup: staffKeyboard(o) };
+    const r = await callTelegramApi('editMessageCaption', { ...body, caption: staffCaption(o, storeName) });
+    if (!r.ok) await callTelegramApi('editMessageText', { ...body, text: staffCaption(o, storeName) }).catch(() => null);
+  }
+}
+
+// ---------------------------------------------------------------------
+// Holatni o'zgartirish (bot tugmasi yoki Merko paneli)
+// ---------------------------------------------------------------------
+
+export type ShopAction = 'accept' | 'cancel' | 'ready' | 'shipped' | 'done';
+
+const NEXT: Record<ShopAction, { from: ShopOrderStatus[]; to: ShopOrderStatus }> = {
+  accept: { from: ['new'], to: 'accepted' },
+  cancel: { from: ['new', 'accepted', 'ready', 'shipped'], to: 'cancelled' },
+  ready: { from: ['accepted'], to: 'ready' },
+  shipped: { from: ['accepted'], to: 'shipped' },
+  done: { from: ['accepted', 'ready', 'shipped'], to: 'done' },
+};
+
+export async function changeShopOrder(
+  tenantId: string,
+  id: string,
+  action: ShopAction,
+  actor: string,
+  reason?: string
+): Promise<{ ok: true; order: ShopOrder } | { error: string }> {
+  const db = createAdminClient(tenantId);
+  const { data } = await db.from('shop_orders').select('*').eq('id', id).eq('tenant_id', tenantId).maybeSingle();
+  const o = data as ShopOrder | null;
+  if (!o) return { error: 'Buyurtma topilmadi' };
+  const step = NEXT[action];
+  if (!step.from.includes(o.status)) return { error: `Buyurtma allaqachon: ${SHOP_STATUS_LABEL[o.status]}` };
+
+  const patch: Record<string, unknown> = { status: step.to, handled_by: actor, updated_at: new Date().toISOString() };
+
+  if (action === 'accept') {
+    // Merko'da sotuv: qoldiq kamayadi, to'lov — karta (o'tkazma)
+    const { data: created, error } = await db.rpc('create_order_core' as any, {
+      p_channel: 'api',
+      p_items: o.items.map((i) => ({ product_id: i.id, quantity: i.qty })),
+      p_payments: [{ payment_type: 'karta', amount: o.subtotal }],
+      p_customer_id: o.customer_id,
+      p_discount_amount: 0,
+      p_external_order_id: `tg-${o.id}`,
+      p_raw_webhook_payload: { source: 'telegram', shop_order: o.number },
+      p_immediate_fulfillment: true,
+      p_delivery_address: o.address,
+      p_comment: `Telegram buyurtma #${o.number}${o.delivery_fee > 0 ? ` · yetkazish ${fmt(o.delivery_fee)} so'm` : ''}${o.comment ? ` · ${o.comment}` : ''}`.slice(0, 900),
+      p_bonus_redeem_amount: 0,
+    } as any);
+    if (error) {
+      const msg = error.message || '';
+      return { error: /yetarli|insufficient|remaining|available/i.test(msg) ? "Omborda yetarli mahsulot yo'q — qoldiqni tekshiring" : msg };
+    }
+    const row = Array.isArray(created) ? created[0] : created;
+    patch.order_id = (row as any)?.id ?? (row as any)?.out_order_id ?? null;
+  }
+  if (action === 'cancel') patch.cancel_reason = (reason ?? '').slice(0, 200) || null;
+
+  const { data: upd, error: uErr } = await db.from('shop_orders').update(patch as any).eq('id', o.id).eq('status', o.status).select('*').maybeSingle();
+  if (uErr) return { error: uErr.message };
+  if (!upd) return { error: 'Buyurtma boshqa xodim tomonidan o\'zgartirildi' };
+  const next = upd as ShopOrder;
+
+  await refreshStaffMessages(next).catch(() => null);
+  await notifyCustomer(next).catch(() => null);
+  return { ok: true, order: next };
+}
+
+async function notifyCustomer(o: ShopOrder) {
+  const store = await storeTitle(o.tenant_id);
+  const head = `🛒 <b>Buyurtma #${o.number}</b> · ${esc(store)}`;
+  const text: Record<ShopOrderStatus, string> = {
+    new: '',
+    accepted:
+      o.method === 'delivery'
+        ? "✅ To'lovingiz tasdiqlandi, buyurtma tayyorlanmoqda. Yo'lga chiqqanda xabar beramiz."
+        : "✅ To'lovingiz tasdiqlandi, buyurtma tayyorlanmoqda. Tayyor bo'lganda xabar beramiz.",
+    ready: "📦 Buyurtmangiz tayyor! Do'kondan olib ketishingiz mumkin.",
+    shipped: "🚚 Buyurtmangiz yo'lga chiqdi.",
+    done: '🎉 Buyurtma topshirildi. Xaridingiz uchun rahmat!',
+    cancelled: `❌ Buyurtma bekor qilindi.${o.cancel_reason ? `\nSabab: ${esc(o.cancel_reason)}` : ''}\n\nTo'lov qaytarilishi bo'yicha do'kon siz bilan bog'lanadi.`,
+  };
+  if (!text[o.status]) return;
+  await sendTelegramMessage(o.chat_id, `${head}\n\n${text[o.status]}`);
+}
+
+/** Bot: xodim inline tugmani bosdi (so:a|x|r|s|d:<id>). */
+export async function handleShopOrderCallback(q: { id: string; data: string; chatId: number }): Promise<boolean> {
+  const m = /^so:([axrsd]):([0-9a-f-]{36})$/.exec(q.data);
+  if (!m) return false;
+  const action: ShopAction = ({ a: 'accept', x: 'cancel', r: 'ready', s: 'shipped', d: 'done' } as const)[m[1] as 'a'];
+  const { data } = await createAdminClient().from('shop_orders').select('tenant_id').eq('id', m[2]).maybeSingle();
+  const tenantId = (data as any)?.tenant_id as string | undefined;
+  const actor = tenantId ? await staffName(tenantId, q.chatId) : null;
+  if (!tenantId || !actor) {
+    await answerCallbackQuery(q.id, { text: "Ruxsat yo'q", showAlert: true });
+    return true;
+  }
+  const r = await changeShopOrder(tenantId, m[2], action, actor);
+  await answerCallbackQuery(q.id, 'error' in r ? { text: r.error, showAlert: true } : { text: SHOP_STATUS_LABEL[r.order.status] });
+  return true;
+}
+
+// ---------------------------------------------------------------------
+// Ro'yxatlar
+// ---------------------------------------------------------------------
+
+export async function myShopOrders(chatId: number) {
+  const { data } = await createAdminClient()
+    .from('shop_orders')
+    .select('id, tenant_id, number, items, total, method, status, created_at')
+    .eq('chat_id', chatId)
+    .order('created_at', { ascending: false })
+    .limit(20);
+  const rows = (data ?? []) as any[];
+  const tids = [...new Set(rows.map((r) => r.tenant_id))];
+  const names = new Map<string, string>();
+  await Promise.all(tids.map(async (t) => names.set(t, await storeTitle(t))));
+  return rows.map((r) => ({
+    id: r.id as string,
+    number: r.number as number,
+    store: names.get(r.tenant_id) ?? "Do'kon",
+    count: (r.items as ShopOrderItem[]).reduce((s, i) => s + i.qty, 0),
+    total: Number(r.total),
+    method: r.method as 'pickup' | 'delivery',
+    status: r.status as ShopOrderStatus,
+    label: SHOP_STATUS_LABEL[r.status as ShopOrderStatus],
+    created_at: r.created_at as string,
+  }));
+}
+
+export async function tenantShopOrders(tenantId: string) {
+  const { data } = await createAdminClient(tenantId)
+    .from('shop_orders')
+    .select('*')
+    .eq('tenant_id', tenantId)
+    .order('created_at', { ascending: false })
+    .limit(200);
+  return ((data ?? []) as ShopOrder[]).map((o) => ({ ...o, receipt_url: o.receipt_path ? getR2PublicUrl(o.receipt_path) : null }));
+}

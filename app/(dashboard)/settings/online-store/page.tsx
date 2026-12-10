@@ -6,6 +6,8 @@ import { AdminOnlyCard } from '@/components/settings/admin-only-card';
 import { SettingsSectionPage, SectionCard } from '@/components/settings/settings-section-page';
 import { OnlineStoreForm } from '@/components/settings/online-store-form';
 import { LogoUploadForm } from '@/components/settings/logo-upload-form';
+import { ShopOrdersForm } from '@/components/settings/shop-orders-form';
+import { getShopOrderSettings } from '@/lib/actions/shop-orders';
 
 
 export const dynamic = 'force-dynamic';
@@ -15,10 +17,13 @@ export default async function OnlineStorePage() {
   if (!user) redirect('/login');
   if (user.role !== 'admin') return <AdminOnlyCard />;
   const supabase = await createClient();
-  const [raw, countRes] = await Promise.all([
+  const [raw, countRes, shop, tenantRes] = await Promise.all([
     getCompanySettingsAction() as Promise<Record<string, any>>,
     supabase.from('warehouse_stock').select('product_id', { count: 'exact', head: true }).gt('total_quantity', 0),
+    getShopOrderSettings(),
+    supabase.from('tenants').select('modules').maybeSingle(),
   ]);
+  const shopAvailable = (tenantRes.data as { modules?: Record<string, boolean> } | null)?.modules?.online_orders !== false;
   return (
     <SettingsSectionPage titleKey="set_online_store">
       <SectionCard>
@@ -39,6 +44,9 @@ export default async function OnlineStorePage() {
           category: raw.store_category ?? null,
         }}
       />
+      <SectionCard>
+        <ShopOrdersForm initial={shop} available={shopAvailable} />
+      </SectionCard>
     </SettingsSectionPage>
   );
 }

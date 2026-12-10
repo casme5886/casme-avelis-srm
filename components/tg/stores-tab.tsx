@@ -13,6 +13,8 @@ import { STORE_PLATFORMS } from '@/lib/store-page/platforms';
 import { STORE_CATEGORIES, storeCategory } from '@/lib/store-page/categories';
 import { createPortal } from 'react-dom';
 import { matchesQuery } from '@/lib/search';
+import { QtyControl, ShopCheckout, type CartLine, type ShopCfg } from '@/components/tg/shop-checkout';
+import { ShoppingCart } from 'lucide-react';
 
 const fmt = (n: number) => Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ');
 
@@ -273,6 +275,38 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
   const [photo, setPhoto] = useState<PublicProduct | null>(null);
   const [mapSheet, setMapSheet] = useState(false);
   const reqId = useRef(0);
+  const [cfg, setCfg] = useState<ShopCfg | null>(null);
+  const [checkout, setCheckout] = useState(false);
+  const cartKey = `merko-cart:${slug}`;
+  const [cart, setCart] = useState<CartLine[]>(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(`merko-cart:${slug}`) ?? '[]');
+      return Array.isArray(raw) ? raw.filter((l: CartLine) => l?.p?.id && l.qty > 0) : [];
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    try {
+      if (cart.length) localStorage.setItem(cartKey, JSON.stringify(cart));
+      else localStorage.removeItem(cartKey);
+    } catch {}
+  }, [cart, cartKey]);
+  const setQty = (p: PublicProduct, q: number) =>
+    setCart((c) => {
+      const max = Math.floor(p.qty);
+      const n = Math.max(0, Math.min(q, max));
+      const rest = c.filter((l) => l.p.id !== p.id);
+      if (n <= 0) return rest;
+      const i = c.findIndex((l) => l.p.id === p.id);
+      const line = { p, qty: n };
+      if (i < 0) return [...c, line];
+      const next = [...c];
+      next[i] = line;
+      return next;
+    });
+  const cartCount = cart.reduce((s, l) => s + l.qty, 0);
+  const cartSum = cart.reduce((s, l) => s + l.p.price * l.qty, 0);
 
   async function load(reset: boolean, query = q) {
     const id = ++reqId.current;
@@ -280,6 +314,7 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
     const r = await tgStoreCatalogAction(initData(), slug, query, reset ? 0 : products.length);
     if (id !== reqId.current) return;
     if (r.store) setStore(r.store);
+    if ('orders' in r && r.orders !== undefined) setCfg((r.orders as ShopCfg | null) ?? null);
     setProducts((p) => (reset ? r.products : [...p, ...r.products]));
     setHasMore(r.hasMore);
     setLoading(false);
@@ -485,8 +520,8 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
 
       <div className="grid grid-cols-2 gap-2.5">
         {products.map((p) => (
-          <button key={p.id} type="button" onClick={() => p.image && setPhoto(p)} className="overflow-hidden rounded-[20px] bg-surface text-left">
-            <div className="aspect-square w-full bg-ink/[0.04]">
+          <div key={p.id} className="flex flex-col overflow-hidden rounded-[20px] bg-surface text-left">
+            <button type="button" onClick={() => p.image && setPhoto(p)} className="aspect-square w-full bg-ink/[0.04]">
               {p.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={p.image} alt={p.name} loading="lazy" className="h-full w-full object-cover" />
@@ -495,12 +530,17 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
                   <ImageOff size={26} />
                 </div>
               )}
-            </div>
-            <div className="p-3">
+            </button>
+            <div className="flex flex-1 flex-col p-3">
               <p className="line-clamp-2 min-h-[2.5rem] text-[14px] font-medium leading-snug text-ink">{p.name}</p>
               <p className="mt-1 text-[16px] font-bold text-rose">{fmt(p.price)} so&apos;m</p>
+              {cfg && (
+                <div className="mt-auto pt-2.5">
+                  <QtyControl line={cart.find((l) => l.p.id === p.id)} product={p} onChange={(q) => setQty(p, q)} />
+                </div>
+              )}
             </div>
-          </button>
+          </div>
         ))}
       </div>
 
@@ -509,6 +549,42 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
         <button type="button" onClick={() => load(false)} className="h-12 w-full rounded-2xl bg-surface text-[16px] font-semibold text-rose">
           Yana ko&apos;rsatish
         </button>
+      )}
+
+      {cfg && cartCount > 0 && !checkout && (
+        <>
+          <div className="h-20" />
+          <div className="fixed inset-x-0 bottom-0 z-40 px-4" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 0.75rem)' }}>
+            <button
+              type="button"
+              onClick={() => setCheckout(true)}
+              className="mx-auto flex h-14 w-full max-w-md items-center gap-3 rounded-2xl bg-rose px-4 text-white shadow-[0_10px_30px_-8px_rgba(71,69,219,0.6)] active:scale-[0.98]"
+            >
+              <span className="relative">
+                <ShoppingCart size={22} />
+                <span className="absolute -right-2.5 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[11px] font-bold text-rose">{cartCount}</span>
+              </span>
+              <span className="flex-1 text-left text-[16px] font-semibold">Savat</span>
+              <span className="font-data text-[16px] font-bold">{fmt(cartSum)} so&apos;m</span>
+            </button>
+          </div>
+        </>
+      )}
+
+      {checkout && cfg && store && (
+        <ShopCheckout
+          slug={slug}
+          storeName={store.name}
+          cfg={cfg}
+          cart={cart}
+          setQty={(id, q) => {
+            const line = cart.find((l) => l.p.id === id);
+            if (line) setQty(line.p, q);
+          }}
+          clear={() => setCart([])}
+          initData={initData}
+          onClose={() => setCheckout(false)}
+        />
       )}
 
       {photo && (

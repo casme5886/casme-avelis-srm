@@ -27,22 +27,23 @@ export function NavList({
 
   // «Buyurtmalar» — faqat onlayn buyurtma yoqilgan do'konlar bo'lsa.
   const stores = modules?.orderStores ?? [];
-  const groups: NavGroup[] = stores.length
+  const botItems = modules?.botOrders ? [{ href: '/orders/bot', labelKey: 'Telegram buyurtmalar' as never, icon: ShoppingBag, roles: ORDER_ROLES }] : [];
+  const groups: NavGroup[] = stores.length || botItems.length
     ? [
         NAV[0],
         {
           labelKey: 'group_orders',
-          items: stores.map((s) => ({
+          items: [...botItems, ...stores.map((s) => ({
             href: `/orders/store/${s.id}`,
             labelKey: s.name as never,
             icon: ShoppingBag,
             roles: ORDER_ROLES,
-          })),
+          }))],
         },
         ...NAV.slice(1),
       ]
     : NAV;
-  const dynamicHrefs = new Set(stores.map((s) => `/orders/store/${s.id}`));
+  const dynamicHrefs = new Set([...botItems.map((b) => b.href), ...stores.map((s) => `/orders/store/${s.id}`)]);
   const moduleHidden = moduleHiddenHrefs(modules);
 
   return (

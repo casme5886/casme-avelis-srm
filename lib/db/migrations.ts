@@ -1761,4 +1761,46 @@ create trigger trg_order_items_list_price before insert on public.order_items
     id: '2026-12-10-06-can-manage-shift',
     sql: `alter table public.profiles add column if not exists can_manage_shift boolean not null default false;`,
   },
+  {
+    // Telegram bot orqali mijoz buyurtmalari (savat → kartaga o'tkazma + chek → do'kon tasdiqlaydi)
+    id: '2026-12-10-07-shop-orders',
+    sql: String.raw`
+alter table public.company_settings add column if not exists shop_orders_enabled boolean not null default false;
+alter table public.company_settings add column if not exists shop_card text;
+alter table public.company_settings add column if not exists shop_card_name text;
+alter table public.company_settings add column if not exists shop_pickup boolean not null default true;
+alter table public.company_settings add column if not exists shop_delivery boolean not null default false;
+alter table public.company_settings add column if not exists shop_delivery_fee numeric(12,2) not null default 0;
+alter table public.company_settings add column if not exists shop_delivery_note text;
+create table if not exists public.shop_orders (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null references public.tenants(id) on delete cascade,
+  number integer not null,
+  chat_id bigint not null,
+  customer_id uuid,
+  customer_name text,
+  phone text,
+  items jsonb not null,
+  subtotal numeric(12,2) not null,
+  delivery_fee numeric(12,2) not null default 0,
+  total numeric(12,2) not null,
+  method text not null check (method in ('pickup', 'delivery')),
+  address text,
+  comment text,
+  receipt_path text,
+  status text not null default 'new' check (status in ('new', 'accepted', 'ready', 'shipped', 'done', 'cancelled')),
+  order_id uuid,
+  cancel_reason text,
+  staff_msgs jsonb not null default '[]'::jsonb,
+  handled_by text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (tenant_id, number)
+);
+create index if not exists shop_orders_chat_idx on public.shop_orders (chat_id, created_at desc);
+create index if not exists shop_orders_tenant_idx on public.shop_orders (tenant_id, created_at desc);
+alter table public.shop_orders enable row level security;
+grant select, insert, update, delete on public.shop_orders to service_role;
+`,
+  },
 ];

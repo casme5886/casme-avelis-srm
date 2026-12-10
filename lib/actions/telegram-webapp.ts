@@ -81,6 +81,43 @@ export async function tgStoreCatalogAction(initData: string, slug: string, q: st
   const row = await storeBySlug(slug);
   if (!row || !row.online) return { store: null as S | null, products: [] as P[], hasMore: false };
   const { tenantId, ...store } = row;
-  const { products, hasMore } = await storeCatalog(tenantId, q, offset);
-  return { store: store as S | null, products, hasMore };
+  const { shopConfig } = await import('@/lib/shop-orders/server');
+  const [{ products, hasMore }, cfg] = await Promise.all([storeCatalog(tenantId, q, offset), offset ? Promise.resolve(undefined) : shopConfig(tenantId)]);
+  return { store: store as S | null, products, hasMore, orders: cfg === undefined ? undefined : cfg };
+}
+
+// =====================================================================
+// 🛒 BOT ORQALI BUYURTMA (savat → kartaga o'tkazma + chek)
+// =====================================================================
+
+export async function tgPlaceShopOrderAction(
+  initData: string,
+  slug: string,
+  input: { items: { id: string; qty: number }[]; method: 'pickup' | 'delivery'; address: string; comment: string; receipt: string }
+): Promise<{ ok: true; number: number } | { error: string }> {
+  const tgUser = verifyInitData(initData);
+  if (!tgUser) return { error: "Telegram ma'lumoti tasdiqlanmadi. Botni qayta oching." };
+  const { storeBySlug } = await import('@/lib/store-page/public');
+  const row = await storeBySlug(slug);
+  if (!row || !row.online) return { error: "Do'kon topilmadi" };
+  const { placeShopOrder } = await import('@/lib/shop-orders/server');
+  try {
+    return await placeShopOrder(tgUser.id, row.tenantId, row.name, {
+      items: Array.isArray(input.items) ? input.items : [],
+      method: input.method === 'delivery' ? 'delivery' : 'pickup',
+      address: String(input.address ?? ''),
+      comment: String(input.comment ?? ''),
+      receipt: String(input.receipt ?? ''),
+    });
+  } catch (e) {
+    console.error('[tgPlaceShopOrder]', e);
+    return { error: "Buyurtma yuborilmadi — qayta urinib ko'ring" };
+  }
+}
+
+export async function tgMyShopOrdersAction(initData: string) {
+  const tgUser = verifyInitData(initData);
+  if (!tgUser) return [];
+  const { myShopOrders } = await import('@/lib/shop-orders/server');
+  return myShopOrders(tgUser.id);
 }

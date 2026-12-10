@@ -43,7 +43,10 @@ export async function POST(request: NextRequest) {
     // Mijoz telefon raqamini yubordi (kontakt tugmasi)
     const anyMsg = message as any;
     const cq = (update as any).callback_query;
-    if (cq?.message?.chat?.id) {
+    if (cq?.message?.chat?.id && typeof cq.data === 'string' && cq.data.startsWith('so:')) {
+      const { handleShopOrderCallback } = await import('@/lib/shop-orders/server');
+      await handleShopOrderCallback({ id: cq.id, data: cq.data, chatId: cq.message.chat.id });
+    } else if (cq?.message?.chat?.id) {
       const { handleCustomerCallback } = await import('@/lib/telegram/customers');
       await handleCustomerCallback({
         id: cq.id,

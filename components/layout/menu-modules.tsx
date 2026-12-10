@@ -95,7 +95,10 @@ export function MenuModules({
       key: 'orders',
       title: 'group_orders',
       icon: <BagGlyph />,
-      tiles: modules.orderStores.map((s) => ({ href: `/orders/store/${s.id}`, label: s.name, raw: true })),
+      tiles: [
+        ...(modules.botOrders ? [{ href: '/orders/bot', label: '🛒 Telegram buyurtmalar', raw: true }] : []),
+        ...modules.orderStores.map((s) => ({ href: `/orders/store/${s.id}`, label: s.name, raw: true })),
+      ],
     },
     {
       key: 'customers',

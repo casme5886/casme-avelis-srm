@@ -7,6 +7,7 @@ import { tgCustomerPortalAction, tgCustomerReceiptAction } from '@/lib/actions/t
 import { RegisterForm } from '@/components/tg/register-form';
 import { MerkoLogo } from '@/components/brand/merko-logo';
 import { StoresTab } from '@/components/tg/stores-tab';
+import { MyShopOrders } from '@/components/tg/shop-checkout';
 import { MiniReceipt } from '@/components/tg/mini-receipt';
 
 type Data = Awaited<ReturnType<typeof tgCustomerPortalAction>>;
@@ -144,6 +145,8 @@ export default function CustomerPortal() {
         <>
         {!data && <p className="pt-20 text-center text-warm-gray">Yuklanmoqda…</p>}
         {data && 'error' in data && data.error && <p className="rounded-2xl bg-danger/[0.08] p-4 text-center text-danger">{data.error}</p>}
+
+        {data && !('error' in data && data.error) && loaded && <MyShopOrders initData={initData} />}
 
         {data?.qr && (
           <div className="rounded-[24px] bg-surface p-5 text-center">

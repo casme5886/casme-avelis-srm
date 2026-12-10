@@ -42,7 +42,7 @@ export type NavItem = {
 };
 
 /** Onlayn buyurtma qabul qiladigan do'konlar — menyuda «Buyurtmalar» guruhi. */
-export type NavModules = { orderStores: { id: string; name: string }[]; disabled?: string[] };
+export type NavModules = { orderStores: { id: string; name: string }[]; disabled?: string[]; botOrders?: boolean };
 
 /** Mijoz uchun o'chirilishi mumkin bo'lgan modul → menyu manzili. */
 export const MODULE_HREFS: Record<string, string[]> = {
