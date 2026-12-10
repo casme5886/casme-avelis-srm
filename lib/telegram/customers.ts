@@ -714,25 +714,47 @@ export async function getCustomerReceipt(chatId: number, orderId: string) {
     .maybeSingle();
   if (!o || !links.some((l) => l.customer_id === (o as any).customer_id)) return null;
   const order = o as any;
-  const [{ data: items }, { data: pays }, { data: methods }, { data: t }] = await Promise.all([
-    db.from('order_items').select('quantity, price, products(name_i18n)').eq('order_id', orderId),
+  const [{ data: items }, { data: pays }, { data: methods }, { data: t }, { data: cs }, { data: extra }] = await Promise.all([
+    db.from('order_items').select('quantity, price, subtotal, products(name_i18n)').eq('order_id', orderId),
     db.from('payments').select('amount, payment_type').eq('order_id', orderId),
     db.from('payment_methods').select('code, display_name').eq('tenant_id', order.tenant_id),
     db.from('tenants').select('name').eq('id', order.tenant_id).maybeSingle(),
+    db
+      .from('company_settings')
+      .select('company_name, company_address, company_phone, tax_id, legal_entity_info, receipt_qr_content, receipt_footer_text')
+      .eq('tenant_id', order.tenant_id)
+      .maybeSingle(),
+    db.from('orders').select('cashier:profiles!orders_cashier_id_fkey(full_name), customers(full_name, phone)').eq('id', orderId).maybeSingle(),
   ]);
   const label = (code: string) => ((methods ?? []) as any[]).find((m) => m.code === code)?.display_name ?? code;
+  const c = (cs ?? {}) as any;
+  const x = (extra ?? {}) as any;
+  const list = ((items ?? []) as any[]).map((i) => ({
+    name: i.products?.name_i18n?.uz ?? '—',
+    quantity: Number(i.quantity),
+    price: Number(i.price),
+    subtotal: Number(i.subtotal ?? Number(i.price) * Number(i.quantity)),
+  }));
   return {
     store: (t as any)?.name ?? '',
+    company: {
+      name: (c.company_name as string) || ((t as any)?.name ?? ''),
+      address: (c.company_address as string) || null,
+      phone: (c.company_phone as string) || null,
+      taxId: (c.tax_id as string) || null,
+      legalEntityInfo: (c.legal_entity_info as string) || null,
+      qrContent: (c.receipt_qr_content as string) || null,
+      footerText: (c.receipt_footer_text as string) || null,
+    },
+    cashier: (x.cashier?.full_name as string) || null,
+    customer: (x.customers?.full_name as string) || (x.customers?.phone as string) || null,
     number: order.order_number as string,
     date: order.created_at as string,
+    subtotal: list.reduce((a, i) => a + i.subtotal, 0),
     total: Number(order.total_amount),
     discount: Number(order.discount_amount || 0),
     debt: Number(order.debt_amount || 0),
-    items: ((items ?? []) as any[]).map((i) => ({
-      name: i.products?.name_i18n?.uz ?? '—',
-      quantity: Number(i.quantity),
-      price: Number(i.price),
-    })),
+    items: list,
     payments: ((pays ?? []) as any[]).map((p) => ({ label: label(p.payment_type), amount: Number(p.amount) })),
   };
 }

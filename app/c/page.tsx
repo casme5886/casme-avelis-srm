@@ -7,6 +7,7 @@ import { tgCustomerPortalAction, tgCustomerReceiptAction } from '@/lib/actions/t
 import { RegisterForm } from '@/components/tg/register-form';
 import { MerkoLogo } from '@/components/brand/merko-logo';
 import { StoresTab } from '@/components/tg/stores-tab';
+import { MiniReceipt } from '@/components/tg/mini-receipt';
 
 type Data = Awaited<ReturnType<typeof tgCustomerPortalAction>>;
 type ReceiptData = NonNullable<Awaited<ReturnType<typeof tgCustomerReceiptAction>>>;
@@ -285,52 +286,7 @@ export default function CustomerPortal() {
           {receipt === 'loading' ? (
             <p className="py-10 text-center text-warm-gray">Yuklanmoqda…</p>
           ) : (
-            <div className="rounded-[22px] bg-surface p-5">
-              <p className="text-center text-[18px] font-bold text-ink">{receipt.store}</p>
-              <p className="text-center text-[13px] text-warm-gray">
-                №{receipt.number} · {fmtDate(receipt.date)}
-              </p>
-              <div className="my-4 border-t border-dashed border-ink/20" />
-              <div className="space-y-3">
-                {receipt.items.map((it, i) => (
-                  <div key={i}>
-                    <p className="text-[15px] text-ink">{it.name}</p>
-                    <div className="flex justify-between text-[14px] text-warm-gray">
-                      <span>
-                        {it.quantity} × {fmt(it.price)}
-                      </span>
-                      <span className="font-medium text-ink">{fmt(it.quantity * it.price)}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <div className="my-4 border-t border-dashed border-ink/20" />
-              {receipt.discount > 0 && (
-                <div className="flex justify-between text-[15px] text-warm-gray">
-                  <span>Chegirma</span>
-                  <span>−{fmt(receipt.discount)}</span>
-                </div>
-              )}
-              <div className="flex justify-between text-[18px] font-bold text-ink">
-                <span>Jami</span>
-                <span>{fmt(receipt.total)} so'm</span>
-              </div>
-              <div className="mt-2 space-y-1">
-                {receipt.payments.map((p, i) => (
-                  <div key={i} className="flex justify-between text-[15px] text-warm-gray">
-                    <span>{p.label}</span>
-                    <span>{fmt(p.amount)}</span>
-                  </div>
-                ))}
-                {receipt.debt > 0 && (
-                  <div className="flex justify-between text-[15px] text-danger">
-                    <span>Qarzga</span>
-                    <span>{fmt(receipt.debt)}</span>
-                  </div>
-                )}
-              </div>
-              <p className="mt-5 text-center text-[14px] text-warm-gray">Xaridingiz uchun rahmat!</p>
-            </div>
+            <MiniReceipt r={receipt} />
           )}
         </Sheet>
       )}
