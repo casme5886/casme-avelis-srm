@@ -1861,4 +1861,12 @@ alter table public.company_settings add column if not exists shop_delivery_max_k
 alter table public.shop_orders add column if not exists distance_km numeric(6,1);
 `,
   },
+  {
+    // Yetkazishda taksi xizmati: karta to'lovida (odatda Yandex Go), naqdda (odatda Millennium)
+    id: '2026-12-11-02-shop-taxi-services',
+    sql: String.raw`
+alter table public.company_settings add column if not exists shop_taxi jsonb not null default '{"card":{"name":"Yandex Go","phone":""},"cash":{"name":"Millennium taxi","phone":""}}'::jsonb;
+alter table public.shop_orders add column if not exists taxi_service text;
+`,
+  },
 ];

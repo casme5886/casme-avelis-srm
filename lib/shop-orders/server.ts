@@ -4,6 +4,7 @@ import { callTelegramApi, sendTelegramMessage, answerCallbackQuery } from '@/lib
 import { getR2PublicUrl, uploadToR2 } from '@/lib/utils/r2-client';
 import { moduleOn } from '@/lib/tenant/plans';
 import { deliveryQuote, type FeeRule } from '@/lib/shop-orders/fee';
+import { normTaxi } from '@/lib/shop-orders/taxi';
 
 /**
  * 🛒 Telegram bot orqali buyurtmalar (Merko mijozlar mini-ilovasi).
@@ -49,6 +50,7 @@ export type ShopOrder = {
   lat: number | null;
   lng: number | null;
   taxi_url: string | null;
+  taxi_service: string | null;
   distance_km: number | null;
   comment: string | null;
   receipt_path: string | null;
@@ -348,7 +350,7 @@ function staffCaption(o: ShopOrder, storeName: string) {
     '',
     o.delivery_fee > 0 ? `Mahsulotlar: ${fmt(o.subtotal)} · Yetkazish: ${fmt(o.delivery_fee)}` : '',
     o.pay_method === 'card' ? `💳 Kartaga o'tkazma: <b>${fmt(o.total)} so'm</b> (chek ilova)` : `💵 Naqd: <b>${fmt(o.total)} so'm</b> — topshirishda olinadi`,
-    o.taxi_url ? `🚕 <a href="${esc(o.taxi_url)}">Taksi</a>` : '',
+    o.taxi_url || o.taxi_service ? `🚕 ${o.taxi_service ? esc(o.taxi_service) : 'Taksi'}${o.taxi_url ? ` · <a href="${esc(o.taxi_url)}">kuzatish</a>` : ''}` : '',
     o.comment ? `💬 ${esc(o.comment)}` : '',
     '',
     `Holat: <b>${SHOP_STATUS_LABEL[o.status]}</b>${o.handled_by ? ` · ${esc(o.handled_by)}` : ''}`,
@@ -439,7 +441,7 @@ export async function changeShopOrder(
   id: string,
   action: ShopAction,
   actor: string,
-  opts: { reason?: string; taxiUrl?: string; fee?: number | null } = {}
+  opts: { reason?: string; taxiUrl?: string; fee?: number | null; taxiService?: string } = {}
 ): Promise<{ ok: true; order: ShopOrder } | { error: string }> {
   const reason = opts.reason;
   const db = createAdminClient(tenantId);
@@ -480,6 +482,12 @@ export async function changeShopOrder(
       if (opts.taxiUrl.trim() && !url) return { error: "Taksi havolasi noto'g'ri" };
       patch.taxi_url = url;
     }
+    if (opts.taxiService !== undefined) patch.taxi_service = opts.taxiService.trim() || null;
+    else if (action === 'shipped') {
+      // Botdagi tugma: to'lov turiga qarab sozlamadagi taksi (karta — Yandex Go, naqd — Millennium)
+      const { data: cs } = await db.from('company_settings').select('shop_taxi').eq('tenant_id', tenantId).maybeSingle();
+      patch.taxi_service = normTaxi((cs as any)?.shop_taxi)[o.pay_method === 'cash' ? 'cash' : 'card'].name;
+    }
     if (opts.fee != null && Number.isFinite(opts.fee) && opts.fee >= 0) {
       patch.delivery_fee = Math.round(opts.fee);
       patch.total = Number(o.subtotal) + Math.round(opts.fee);
@@ -508,7 +516,7 @@ async function notifyCustomer(o: ShopOrder) {
       "📦 Buyurtmangiz tayyor! Do'kondan olib ketishingiz mumkin." +
       (o.pay_method === 'cash' ? `\n💵 To'lov: <b>${fmt(o.total)} so'm</b> naqd` : ''),
     shipped:
-      "🚚 Buyurtmangiz yo'lga chiqdi." +
+      `🚚 Buyurtmangiz yo'lga chiqdi${o.taxi_service ? ` (${esc(o.taxi_service)})` : ''}.` +
       (o.delivery_fee > 0 ? `\nYetkazish: ${fmt(o.delivery_fee)} so'm` : '') +
       (o.pay_method === 'cash' ? `\n💵 Kuryerga to'lov: <b>${fmt(o.total)} so'm</b> naqd` : '') +
       (o.taxi_url ? '\n\n🚕 Taksini kuzatish uchun pastdagi tugmani bosing.' : ''),

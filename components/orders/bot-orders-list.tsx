@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Banknote, CreditCard, MapPin, Phone, Store, Truck, X } from 'lucide-react';
 import { changeShopOrderAction } from '@/lib/actions/shop-orders';
 import { useToast } from '@/lib/hooks/use-toast';
+import { isYandex, yandexGoLink, type TaxiConfig } from '@/lib/shop-orders/taxi';
 
 type Item = { id: string; name: string; price: number; qty: number; image: string | null };
 type Status = 'new' | 'accepted' | 'ready' | 'shipped' | 'done' | 'cancelled';
@@ -24,6 +25,7 @@ type Order = {
   lat: number | null;
   lng: number | null;
   taxi_url: string | null;
+  taxi_service: string | null;
   distance_km: number | null;
   comment: string | null;
   status: Status;
@@ -77,27 +79,121 @@ function Steps({ o }: { o: Order }) {
   );
 }
 
-/** Yetkazishga berish: taksi havolasi va yetkazish narxi. */
-function DispatchSheet({ o, update, onClose, onSave }: { o: Order; update: boolean; onClose: () => void; onSave: (url: string, fee: number | null) => void }) {
+/** Yetkazishga berish: to'lov turiga qarab taksi (karta — Yandex Go, naqd — Millennium), havola va narx. */
+function DispatchSheet({
+  o,
+  update,
+  taxi,
+  storeGeo,
+  onClose,
+  onSave,
+}: {
+  o: Order;
+  update: boolean;
+  taxi: TaxiConfig;
+  storeGeo: { lat: number; lng: number } | null;
+  onClose: () => void;
+  onSave: (url: string, fee: number | null, service: string) => void;
+}) {
+  const pay = o.pay_method === 'cash' ? 'cash' : 'card';
+  const [svcKey, setSvcKey] = useState<'card' | 'cash' | 'other'>(() => {
+    if (o.taxi_service) return o.taxi_service === taxi.card.name ? 'card' : o.taxi_service === taxi.cash.name ? 'cash' : 'other';
+    return pay;
+  });
+  const [other, setOther] = useState(o.taxi_service && svcKey === 'other' ? o.taxi_service : '');
   const [url, setUrl] = useState(o.taxi_url ?? '');
   const [fee, setFee] = useState(o.delivery_fee ? String(Math.round(o.delivery_fee)) : '');
+  const [copied, setCopied] = useState(false);
+  const svc = svcKey === 'other' ? { name: other, phone: '' } : taxi[svcKey];
+  const to = o.lat != null && o.lng != null ? { lat: Number(o.lat), lng: Number(o.lng) } : null;
+  const total = Number(o.subtotal) + (Number(fee) || 0);
+  const digits = svc.phone.replace(/\D/g, '');
+  const ticket = [
+    `Buyurtma #${o.number}`,
+    `Mijoz: ${o.customer_name ?? ''} ${o.phone ?? ''}`.trim(),
+    to ? `Manzil: https://yandex.uz/maps/?pt=${to.lng},${to.lat}&z=17&l=map` : '',
+    o.address ? `Qo'shimcha: ${o.address}` : '',
+    pay === 'cash' ? `Mijozdan naqd olinsin: ${fmt(total)} so'm` : "To'langan (karta)",
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const chip = (k: 'card' | 'cash' | 'other', label: string, hint?: string) => (
+    <button
+      key={k}
+      type="button"
+      onClick={() => setSvcKey(k)}
+      className={`flex min-w-0 flex-1 flex-col items-start rounded-2xl border-2 px-3 py-2 text-left ${svcKey === k ? 'border-rose bg-rose/[0.05]' : 'border-transparent bg-ink/[0.04]'}`}
+    >
+      <span className="truncate text-[14px] font-semibold text-ink">{label}</span>
+      {hint && <span className="text-[11px] text-warm-gray">{hint}</span>}
+    </button>
+  );
+
   return createPortal(
     <div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
       <div
-        className="w-full max-w-md space-y-3 rounded-t-[28px] bg-surface p-5 sm:rounded-[28px]"
+        className="max-h-[92vh] w-full max-w-md space-y-3 overflow-y-auto rounded-t-[28px] bg-surface p-5 sm:rounded-[28px]"
         style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1.25rem)' }}
         onClick={(e) => e.stopPropagation()}
       >
         <p className="text-[20px] font-bold text-ink">
-          {update ? 'Taksi havolasi' : 'Yetkazishga berish'} · #{o.number}
+          {update ? 'Taksi' : 'Yetkazishga berish'} · #{o.number}
         </p>
-        <p className="text-[14px] text-warm-gray">
-          Yandex Go yoki boshqa taksida «Ulashish» orqali olingan kuzatish havolasini qo&apos;ying — mijozga botda «🚕 Taksini kuzatish» tugmasi bo&apos;lib boradi.
+        <p className={`rounded-2xl px-4 py-2.5 text-[14px] font-semibold ${pay === 'cash' ? 'bg-amber/[0.12] text-ink' : 'bg-rose/[0.08] text-rose'}`}>
+          {pay === 'cash' ? `💵 Naqd — kuryer mijozdan ${fmt(total)} so'm oladi` : "💳 Karta orqali to'langan"}
         </p>
+
+        <div className="flex gap-2">
+          {chip('card', taxi.card.name, pay === 'card' ? 'Tavsiya' : undefined)}
+          {chip('cash', taxi.cash.name, pay === 'cash' ? 'Tavsiya' : undefined)}
+          {chip('other', 'Boshqa')}
+        </div>
+        {svcKey === 'other' && (
+          <input
+            value={other}
+            onChange={(e) => setOther(e.target.value.slice(0, 40))}
+            placeholder="Taksi nomi"
+            className="h-12 w-full rounded-2xl bg-ink/[0.05] px-4 text-[16px] text-ink outline-none focus:ring-2 focus:ring-rose/30"
+          />
+        )}
+
+        <div className="grid grid-cols-2 gap-2">
+          {isYandex(svc.name) && to && (
+            <a
+              href={yandexGoLink(storeGeo, to)}
+              target="_blank"
+              rel="noreferrer"
+              className="col-span-2 flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#FCE000] text-[15px] font-semibold text-black"
+            >
+              🚕 {svc.name}da manzil bilan ochish
+            </a>
+          )}
+          {digits && (
+            <a href={`tel:${digits.length === 9 ? '+998' : '+'}${digits}`} className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-ink/[0.06] text-[14px] font-semibold text-ink">
+              <Phone size={16} /> Qo&apos;ng&apos;iroq
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              void navigator.clipboard?.writeText(ticket);
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            }}
+            className={`flex h-12 items-center justify-center rounded-2xl bg-ink/[0.06] text-[14px] font-semibold text-ink ${digits ? '' : 'col-span-2'}`}
+          >
+            {copied ? 'Nusxalandi ✓' : "📋 Ma'lumotni nusxalash"}
+          </button>
+        </div>
+        <p className="text-[12px] leading-snug text-warm-gray">
+          Nusxada: mijoz, telefon, xarita havolasi{pay === 'cash' ? ' va olinadigan naqd summa' : ''} — taksi operatori yoki haydovchiga yuborish uchun.
+        </p>
+
         <input
           value={url}
           onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://… (ixtiyoriy)"
+          placeholder="Taksini kuzatish havolasi (ixtiyoriy)"
           inputMode="url"
           className="h-14 w-full rounded-2xl bg-ink/[0.05] px-4 text-[16px] text-ink outline-none placeholder:text-warm-gray/70 focus:ring-2 focus:ring-rose/30"
         />
@@ -111,12 +207,15 @@ function DispatchSheet({ o, update, onClose, onSave }: { o: Order; update: boole
             className="h-14 w-full rounded-2xl bg-ink/[0.05] px-4 text-[16px] text-ink outline-none placeholder:text-warm-gray/70 focus:ring-2 focus:ring-rose/30"
           />
           <p className="mt-1.5 px-1 text-[13px] text-warm-gray">
-            Mijoz to&apos;laydi: {fmt(Number(o.subtotal) + (Number(fee) || 0))} so&apos;m
-            {o.pay_method === 'cash' ? ' (naqd, kuryerga)' : ''}
+            Mijoz to&apos;laydi: {fmt(total)} so&apos;m{pay === 'cash' ? ' (naqd, kuryerga)' : ''}
           </p>
         </div>
-        <button type="button" onClick={() => onSave(url, fee === '' ? null : Number(fee))} className="h-14 w-full rounded-2xl bg-rose text-[16px] font-semibold text-white">
-          {update ? 'Mijozga yuborish' : '🚚 Yetkazishga berish va mijozga xabar'}
+        <button
+          type="button"
+          onClick={() => onSave(url, fee === '' ? null : Number(fee), svc.name.trim())}
+          className="h-14 w-full rounded-2xl bg-rose text-[16px] font-semibold text-white"
+        >
+          {update ? 'Saqlash va mijozga yuborish' : '🚚 Yetkazishga berish va mijozga xabar'}
         </button>
       </div>
     </div>,
@@ -124,7 +223,15 @@ function DispatchSheet({ o, update, onClose, onSave }: { o: Order; update: boole
   );
 }
 
-export function BotOrdersList({ orders }: { orders: Order[] }) {
+export function BotOrdersList({
+  orders,
+  taxi,
+  storeGeo,
+}: {
+  orders: Order[];
+  taxi: TaxiConfig;
+  storeGeo: { lat: number; lng: number } | null;
+}) {
   const router = useRouter();
   const { showToast } = useToast();
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('open');
@@ -136,7 +243,7 @@ export function BotOrdersList({ orders }: { orders: Order[] }) {
   const list = useMemo(() => orders.filter((o) => (tab === 'open' ? !['done', 'cancelled'].includes(o.status) : o.status === tab)), [orders, tab]);
   const count = (k: string) => orders.filter((o) => (k === 'open' ? isOpen(o) : o.status === k)).length;
 
-  async function act(o: Order, action: Action, opts: { reason?: string; taxiUrl?: string; fee?: number | null } = {}) {
+  async function act(o: Order, action: Action, opts: { reason?: string; taxiUrl?: string; fee?: number | null; taxiService?: string } = {}) {
     if (action === 'cancel') {
       const r = window.prompt('Bekor qilish sababi (mijozga yuboriladi):', '');
       if (r === null) return;
@@ -242,9 +349,10 @@ export function BotOrdersList({ orders }: { orders: Order[] }) {
                     </div>
                   )}
                   {o.address && <p className="text-[14px] text-ink">🏠 {o.address}</p>}
+                  {o.taxi_service && <p className="text-[14px] font-semibold text-ink">🚕 {o.taxi_service}</p>}
                   {o.taxi_url && (
                     <a href={o.taxi_url} target="_blank" rel="noreferrer" className="block truncate text-[14px] font-semibold text-rose">
-                      🚕 {o.taxi_url}
+                      {o.taxi_url}
                     </a>
                   )}
                 </div>
@@ -331,11 +439,13 @@ export function BotOrdersList({ orders }: { orders: Order[] }) {
         <DispatchSheet
           o={dispatch.o}
           update={dispatch.update}
+          taxi={taxi}
+          storeGeo={storeGeo}
           onClose={() => setDispatch(null)}
-          onSave={(url, fee) => {
+          onSave={(url, fee, service) => {
             const { o, update } = dispatch;
             setDispatch(null);
-            void act(o, update ? 'taxi' : 'shipped', { taxiUrl: url, fee });
+            void act(o, update ? 'taxi' : 'shipped', { taxiUrl: url, fee, taxiService: service });
           }}
         />
       )}

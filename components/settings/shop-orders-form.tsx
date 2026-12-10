@@ -50,6 +50,8 @@ export function ShopOrdersForm({
     perKm: number;
     maxKm: number;
     hasStoreGeo: boolean;
+    storeGeo?: { lat: number; lng: number } | null;
+    taxi: { card: { name: string; phone: string }; cash: { name: string; phone: string } };
     note: string;
   };
   available: boolean;
@@ -62,8 +64,9 @@ export function ShopOrdersForm({
 
   async function save() {
     setSaving(true);
-    const { hasStoreGeo: _g, ...payload } = s;
+    const { hasStoreGeo: _g, storeGeo: _sg, ...payload } = s;
     void _g;
+    void _sg;
     const r = await saveShopOrderSettingsAction(payload).catch((e: Error) => ({ error: e.message }));
     setSaving(false);
     if ('error' in r) return showToast(r.error, 'error');
@@ -152,6 +155,33 @@ export function ShopOrdersForm({
                     </p>
                   )}
                   <input className={input} placeholder="Izoh: masalan «Toshkent bo'ylab, 1 kunda»" value={s.note} onChange={(e) => set('note', e.target.value)} />
+
+                  <p className="px-1 pt-2 text-[13px] font-semibold text-warm-gray">Qaysi taksi bilan yuborasiz</p>
+                  {(
+                    [
+                      ['card', "Karta to'lovida"],
+                      ['cash', 'Naqd to\'lovda (kuryer pulni oladi)'],
+                    ] as const
+                  ).map(([k, label]) => (
+                    <div key={k} className="space-y-1.5 rounded-2xl bg-ink/[0.03] p-3">
+                      <p className="px-1 text-[13px] font-semibold text-ink">{label}</p>
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          className={input}
+                          placeholder="Xizmat nomi"
+                          value={s.taxi[k].name}
+                          onChange={(e) => set('taxi', { ...s.taxi, [k]: { ...s.taxi[k], name: e.target.value.slice(0, 40) } })}
+                        />
+                        <input
+                          className={input}
+                          inputMode="tel"
+                          placeholder="Telefon (ixtiyoriy)"
+                          value={s.taxi[k].phone}
+                          onChange={(e) => set('taxi', { ...s.taxi, [k]: { ...s.taxi[k], phone: e.target.value.replace(/[^\d+ ]/g, '').slice(0, 18) } })}
+                        />
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </>

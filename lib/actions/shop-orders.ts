@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { requireOwner, requireRole } from '@/lib/auth/require-role';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { normTaxi } from '@/lib/shop-orders/taxi';
 
 /** 🛒 Bot buyurtmalari sozlamasi — faqat bosh administrator. */
 const settingsSchema = z.object({
@@ -18,6 +19,7 @@ const settingsSchema = z.object({
   baseKm: z.number().min(0).max(500),
   perKm: z.number().min(0).max(1_000_000),
   maxKm: z.number().min(0).max(1000),
+  taxi: z.object({ card: z.object({ name: z.string().max(40), phone: z.string().max(20) }), cash: z.object({ name: z.string().max(40), phone: z.string().max(20) }) }),
   note: z.string().max(200),
 });
 
@@ -47,6 +49,7 @@ export async function saveShopOrderSettingsAction(input: z.input<typeof settings
       shop_delivery_base_km: d.baseKm,
       shop_delivery_per_km: d.perKm,
       shop_delivery_max_km: d.maxKm,
+      shop_taxi: normTaxi(d.taxi),
       shop_delivery_note: d.note.trim() || null,
     } as any)
     .eq('tenant_id', user.tenantId);
@@ -77,6 +80,8 @@ export async function getShopOrderSettings() {
     perKm: Number(c.shop_delivery_per_km ?? 0),
     maxKm: Number(c.shop_delivery_max_km ?? 0),
     hasStoreGeo: c.geo_lat != null && c.geo_lng != null,
+    storeGeo: c.geo_lat != null && c.geo_lng != null ? { lat: Number(c.geo_lat), lng: Number(c.geo_lng) } : null,
+    taxi: normTaxi(c.shop_taxi),
     note: String(c.shop_delivery_note ?? ''),
   };
 }
@@ -91,7 +96,7 @@ export async function listShopOrdersAction() {
 export async function changeShopOrderAction(
   id: string,
   action: 'accept' | 'cancel' | 'ready' | 'shipped' | 'done' | 'taxi',
-  opts: { reason?: string; taxiUrl?: string; fee?: number | null } = {}
+  opts: { reason?: string; taxiUrl?: string; fee?: number | null; taxiService?: string } = {}
 ) {
   const user = await requireRole(['admin', 'menejer', 'operator', 'kassir']);
   if (!user.tenantId || !z.string().uuid().safeParse(id).success) return { error: 'Buyurtma topilmadi' };
@@ -100,6 +105,7 @@ export async function changeShopOrderAction(
     reason: typeof opts.reason === 'string' ? opts.reason : undefined,
     taxiUrl: typeof opts.taxiUrl === 'string' ? opts.taxiUrl : undefined,
     fee: typeof opts.fee === 'number' ? opts.fee : null,
+    taxiService: typeof opts.taxiService === 'string' ? opts.taxiService.slice(0, 40) : undefined,
   });
   revalidatePath('/orders/bot');
   if ('error' in r) return { error: r.error };
