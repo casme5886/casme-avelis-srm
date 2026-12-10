@@ -1869,4 +1869,36 @@ alter table public.company_settings add column if not exists shop_taxi jsonb not
 alter table public.shop_orders add column if not exists taxi_service text;
 `,
   },
+  {
+    // Tuzatish: 'api' kanali (Telegram bot va MarketHub buyurtmalari) uchun buyurtma raqami yo'q edi —
+    // generate_order_number «case not found» xatosini berardi. Endi: ONLINE-000001, noma'lum kanal — ORD-.
+    id: '2026-12-11-03-order-number-api-channel',
+    sql: String.raw`
+create sequence if not exists public.api_order_seq;
+create or replace function public.generate_order_number()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $f$
+declare
+  seq_val bigint;
+  prefix  text;
+begin
+  if new.order_number is not null then
+    return new;
+  end if;
+  case new.channel::text
+    when 'casme'   then seq_val := nextval('casme_order_seq');   prefix := 'CASME';
+    when 'avelis'  then seq_val := nextval('avelis_order_seq');  prefix := 'AVELIS';
+    when 'offline' then seq_val := nextval('offline_order_seq'); prefix := 'POS';
+    when 'api'     then seq_val := nextval('api_order_seq');     prefix := 'ONLINE';
+    else                seq_val := nextval('api_order_seq');     prefix := 'ORD';
+  end case;
+  new.order_number := prefix || '-' || lpad(seq_val::text, 6, '0');
+  return new;
+end;
+$f$;
+`,
+  },
 ];
