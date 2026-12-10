@@ -1,9 +1,9 @@
 // Tariflar va yoqib/o'chiriladigan modullar (bosh admin paneli va menyu uchun).
 
 export const PLANS = [
-  { name: 'Start', maxStores: 1, maxTills: 1, maxUsers: 3, price: 149_000 },
+  { name: 'Start', maxStores: 1, maxTills: 1, maxUsers: 3, price: 159_000 },
   { name: 'Biznes', maxStores: 3, maxTills: 5, maxUsers: 10, price: 299_000 },
-  { name: 'Pro', maxStores: 10, maxTills: null, maxUsers: null, price: 549_000 },
+  { name: 'Pro', maxStores: 10, maxTills: null, maxUsers: null, price: 499_000 },
 ] as const;
 
 /** Tarif tanlanmagan bepul sinov: hamma imkoniyat ochiq, narx yo'q. */
