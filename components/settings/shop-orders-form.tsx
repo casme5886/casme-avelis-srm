@@ -29,7 +29,7 @@ export function ShopOrdersForm({
   initial,
   available,
 }: {
-  initial: { enabled: boolean; card: string; cardName: string; pickup: boolean; delivery: boolean; fee: number; note: string };
+  initial: { enabled: boolean; card: string; cardName: string; pickup: boolean; delivery: boolean; payCash: boolean; payCard: boolean; fee: number; note: string };
   available: boolean;
 }) {
   const router = useRouter();
@@ -56,7 +56,7 @@ export function ShopOrdersForm({
         <div className="min-w-0">
           <p className="text-[17px] font-bold text-ink">Bot orqali buyurtma</p>
           <p className="text-[14px] leading-snug text-warm-gray">
-            Mijozlar Merko botidagi do&apos;koningiz sahifasidan savatga qo&apos;shib buyurtma beradi, kartangizga o&apos;tkazib chekni yuklaydi. Siz botda tasdiqlaysiz.
+            Mijozlar Merko botidagi do&apos;koningiz sahifasidan savatga qo&apos;shib buyurtma beradi va naqd yoki kartaga o&apos;tkazib to&apos;laydi. Xodimlar saytda yoki botda tasdiqlaydi.
           </p>
         </div>
       </div>
@@ -71,6 +71,11 @@ export function ShopOrdersForm({
 
           {s.enabled && (
             <>
+              <div className="divide-y divide-ink/[0.06]">
+                <Toggle on={s.payCash} onChange={(v) => set('payCash', v)} label="Naqd to'lov" hint="Topshirishda yoki kuryerga to'lanadi" />
+                <Toggle on={s.payCard} onChange={(v) => set('payCard', v)} label="Kartaga o'tkazma" hint="Mijoz o'tkazib, chek suratini yuklaydi" />
+              </div>
+              {s.payCard && (
               <div className="space-y-2">
                 <p className="px-1 text-[13px] font-semibold text-warm-gray">To&apos;lov kartasi</p>
                 <input
@@ -82,6 +87,7 @@ export function ShopOrdersForm({
                 />
                 <input className={input} placeholder="Karta egasi (ixtiyoriy)" value={s.cardName} onChange={(e) => set('cardName', e.target.value)} />
               </div>
+              )}
 
               <div className="divide-y divide-ink/[0.06]">
                 <Toggle on={s.pickup} onChange={(v) => set('pickup', v)} label="Do'kondan olib ketish" />
@@ -90,7 +96,7 @@ export function ShopOrdersForm({
 
               {s.delivery && (
                 <div className="space-y-2">
-                  <p className="px-1 text-[13px] font-semibold text-warm-gray">Yetkazish narxi (so&apos;m, 0 — bepul)</p>
+                  <p className="px-1 text-[13px] font-semibold text-warm-gray">Taxminiy yetkazish narxi (so&apos;m, 0 — keyin aniqlanadi)</p>
                   <input
                     className={input}
                     inputMode="numeric"

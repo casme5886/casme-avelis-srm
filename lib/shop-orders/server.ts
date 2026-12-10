@@ -21,8 +21,10 @@ export type ShopConfig = {
   delivery: boolean;
   fee: number;
   note: string | null;
+  /** Kartaga o'tkazma (chek bilan). Bo'sh — karta o'chirilgan. */
   card: string;
   cardName: string | null;
+  cash: boolean;
 };
 
 export type ShopOrderItem = { id: string; name: string; price: number; qty: number; image: string | null };
@@ -42,7 +44,11 @@ export type ShopOrder = {
   delivery_fee: number;
   total: number;
   method: 'pickup' | 'delivery';
+  pay_method: 'card' | 'cash';
   address: string | null;
+  lat: number | null;
+  lng: number | null;
+  taxi_url: string | null;
   comment: string | null;
   receipt_path: string | null;
   status: ShopOrderStatus;
@@ -55,13 +61,17 @@ export type ShopOrder = {
 };
 
 export const SHOP_STATUS_LABEL: Record<ShopOrderStatus, string> = {
-  new: "⏳ To'lov tekshirilmoqda",
-  accepted: '✅ Qabul qilindi',
-  ready: '📦 Tayyor — olib ketishingiz mumkin',
-  shipped: "🚚 Yo'lda",
+  new: '⏳ Tasdiqlash kutilmoqda',
+  accepted: "🧺 Yig'ilmoqda",
+  ready: '📦 Tayyor — olib ketish mumkin',
+  shipped: '🚚 Yetkazilmoqda',
   done: '🎉 Topshirildi',
   cancelled: '❌ Bekor qilindi',
 };
+
+export const PAY_LABEL = { card: '💳 Karta (o\'tkazma)', cash: '💵 Naqd' } as const;
+
+const mapsLink = (lat: number, lng: number) => `https://yandex.uz/maps/?pt=${lng},${lat}&z=17&l=map`;
 
 const fmt = (n: number) => Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ');
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -73,24 +83,28 @@ export async function shopConfig(tenantId: string): Promise<ShopConfig | null> {
     db.from('tenants').select('modules, status').eq('id', tenantId).maybeSingle(),
     db
       .from('company_settings')
-      .select('shop_orders_enabled, shop_card, shop_card_name, shop_pickup, shop_delivery, shop_delivery_fee, shop_delivery_note')
+      .select('*')
       .eq('tenant_id', tenantId)
       .maybeSingle(),
   ]);
   const tt = t as { modules?: Record<string, boolean>; status?: string } | null;
   const cs = c as Record<string, any> | null;
   if (!tt || tt.status !== 'active' || !moduleOn(tt.modules, 'online_orders')) return null;
-  if (!cs?.shop_orders_enabled || !String(cs.shop_card ?? '').replace(/\D/g, '')) return null;
+  if (!cs?.shop_orders_enabled) return null;
   const pickup = cs.shop_pickup !== false;
   const delivery = cs.shop_delivery === true;
   if (!pickup && !delivery) return null;
+  const card = cs.shop_pay_card !== false && String(cs.shop_card ?? '').replace(/\D/g, '').length >= 16 ? String(cs.shop_card) : '';
+  const cash = cs.shop_pay_cash !== false;
+  if (!card && !cash) return null;
   return {
     pickup,
     delivery,
     fee: Number(cs.shop_delivery_fee ?? 0) || 0,
     note: cs.shop_delivery_note ?? null,
-    card: String(cs.shop_card),
-    cardName: cs.shop_card_name ?? null,
+    card,
+    cardName: card ? (cs.shop_card_name ?? null) : null,
+    cash,
   };
 }
 
@@ -129,14 +143,28 @@ export async function placeShopOrder(
   chatId: number,
   tenantId: string,
   storeName: string,
-  input: { items: { id: string; qty: number }[]; method: 'pickup' | 'delivery'; address: string; comment: string; receipt: string }
+  input: {
+    items: { id: string; qty: number }[];
+    method: 'pickup' | 'delivery';
+    pay: 'card' | 'cash';
+    lat: number | null;
+    lng: number | null;
+    address: string;
+    comment: string;
+    receipt: string;
+  }
 ): Promise<{ ok: true; number: number } | { error: string }> {
   const cfg = await shopConfig(tenantId);
   if (!cfg) return { error: "Bu do'kon hozircha bot orqali buyurtma qabul qilmaydi" };
   if (input.method === 'pickup' && !cfg.pickup) return { error: "Olib ketish mavjud emas" };
   if (input.method === 'delivery' && !cfg.delivery) return { error: 'Yetkazib berish mavjud emas' };
+  if (input.pay === 'card' && !cfg.card) return { error: "Karta orqali to'lov mavjud emas" };
+  if (input.pay === 'cash' && !cfg.cash) return { error: "Naqd to'lov mavjud emas" };
   const address = input.address.trim().slice(0, 300);
-  if (input.method === 'delivery' && address.length < 5) return { error: 'Yetkazish manzilini yozing' };
+  const lat = Number(input.lat);
+  const lng = Number(input.lng);
+  const hasGeo = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat !== 0 || lng !== 0);
+  if (input.method === 'delivery' && !hasGeo) return { error: 'Yetkazish joyini xaritada tasdiqlang' };
 
   const prof = await tgProfile(chatId);
   if (!prof || prof.step !== 'done' || !prof.phone) return { error: "Avval botda ro'yxatdan o'ting" };
@@ -191,14 +219,16 @@ export async function placeShopOrder(
   const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
   const fee = input.method === 'delivery' ? cfg.fee : 0;
 
-  // Chek surati (data:image/jpeg;base64,...)
-  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(input.receipt);
-  if (!m) return { error: 'Chek suratini yuklang' };
-  if (m[2].length > 4_000_000) return { error: 'Surat juda katta' };
-  const ext = m[1].split('/')[1];
-  const path = `shop-receipts/${tenantId}/${crypto.randomUUID()}.${ext}`;
-  const up = await uploadToR2(path, new Blob([Buffer.from(m[2], 'base64')]), { contentType: m[1] });
-  if (up.error) return { error: "Chekni saqlab bo'lmadi — qayta urinib ko'ring" };
+  // Chek surati (faqat karta orqali to'lovda; data:image/jpeg;base64,...)
+  let path: string | null = null;
+  if (input.pay === 'card') {
+    const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(input.receipt);
+    if (!m) return { error: 'Chek suratini yuklang' };
+    if (m[2].length > 4_000_000) return { error: 'Surat juda katta' };
+    path = `shop-receipts/${tenantId}/${crypto.randomUUID()}.${m[1].split('/')[1]}`;
+    const up = await uploadToR2(path, new Blob([Buffer.from(m[2], 'base64')]), { contentType: m[1] });
+    if (up.error) return { error: "Chekni saqlab bo'lmadi — qayta urinib ko'ring" };
+  }
 
   const customerId = await ensureCustomer(tenantId, chatId, prof.full_name, prof.phone);
 
@@ -220,7 +250,10 @@ export async function placeShopOrder(
         delivery_fee: fee,
         total: subtotal + fee,
         method: input.method,
-        address: input.method === 'delivery' ? address : null,
+        pay_method: input.pay,
+        lat: input.method === 'delivery' ? lat : null,
+        lng: input.method === 'delivery' ? lng : null,
+        address: input.method === 'delivery' ? address || null : null,
         comment: input.comment.trim().slice(0, 500) || null,
         receipt_path: path,
       } as any)
@@ -245,7 +278,7 @@ export async function placeShopOrder(
     .then(({ error }) => error && console.error('[shop-orders] notification', error.message));
   await sendTelegramMessage(
     chatId,
-    `🛒 <b>Buyurtma #${order.number}</b> qabul qilindi — ${esc(storeName)}\n\n${itemsText(order)}\n\n💰 Jami: <b>${fmt(order.total)} so'm</b>\n\n⏳ Do'kon to'lovni tekshirib, buyurtmani tasdiqlaydi. Holati shu yerga keladi.`
+    `🛒 <b>Buyurtma #${order.number}</b> yuborildi — ${esc(storeName)}\n\n${itemsText(order)}\n\n💰 Jami: <b>${fmt(order.total)} so'm</b> · ${PAY_LABEL[order.pay_method]}\n\n⏳ Do'kon buyurtmani ${order.pay_method === 'card' ? "va to'lovni " : ''}tekshirib tasdiqlaydi. Holati shu yerga keladi.`
   ).catch(() => null);
   return { ok: true, number: order.number };
 }
@@ -291,12 +324,15 @@ function staffCaption(o: ShopOrder, storeName: string) {
     `🛒 <b>Bot buyurtmasi #${o.number}</b> · ${esc(storeName)}`,
     '',
     `👤 ${esc(o.customer_name ?? 'Mijoz')}${o.phone ? ` · ${esc(o.phone)}` : ''}`,
-    o.method === 'delivery' ? `🚚 Yetkazish: ${esc(o.address ?? '')}` : "🏪 Do'kondan olib ketadi",
+    o.method === 'delivery'
+      ? `🚚 Yetkazish${o.lat != null && o.lng != null ? ` · <a href="${mapsLink(Number(o.lat), Number(o.lng))}">📍 xaritada</a>` : ''}${o.address ? `\n🏠 ${esc(o.address)}` : ''}`
+      : "🏪 Do'kondan olib ketadi",
     '',
     itemsText(o),
     '',
     o.delivery_fee > 0 ? `Mahsulotlar: ${fmt(o.subtotal)} · Yetkazish: ${fmt(o.delivery_fee)}` : '',
-    `💳 Kartaga o'tkazma: <b>${fmt(o.total)} so'm</b> (chek ilova)`,
+    o.pay_method === 'card' ? `💳 Kartaga o'tkazma: <b>${fmt(o.total)} so'm</b> (chek ilova)` : `💵 Naqd: <b>${fmt(o.total)} so'm</b> — topshirishda olinadi`,
+    o.taxi_url ? `🚕 <a href="${esc(o.taxi_url)}">Taksi</a>` : '',
     o.comment ? `💬 ${esc(o.comment)}` : '',
     '',
     `Holat: <b>${SHOP_STATUS_LABEL[o.status]}</b>${o.handled_by ? ` · ${esc(o.handled_by)}` : ''}`,
@@ -308,8 +344,9 @@ function staffCaption(o: ShopOrder, storeName: string) {
 function staffKeyboard(o: ShopOrder) {
   const b = (text: string, a: string) => ({ text, callback_data: `so:${a}:${o.id}` });
   if (o.status === 'new') return { inline_keyboard: [[b('✅ Qabul qilish', 'a'), b('❌ Bekor qilish', 'x')]] };
-  if (o.status === 'accepted') return { inline_keyboard: [[o.method === 'delivery' ? b("🚚 Yo'lga chiqdi", 's') : b('📦 Tayyor', 'r')]] };
-  if (o.status === 'ready' || o.status === 'shipped') return { inline_keyboard: [[b('✅ Topshirildi', 'd')]] };
+  if (o.status === 'accepted') return { inline_keyboard: [[o.method === 'delivery' ? b('🚚 Yetkazishga berish', 's') : b('📦 Tayyor', 'r')]] };
+  if (o.status === 'shipped') return { inline_keyboard: [[b('✅ Mijozga yetkazildi', 'd')]] };
+  if (o.status === 'ready') return { inline_keyboard: [[b('✅ Topshirildi', 'd')]] };
   return { inline_keyboard: [] as unknown[] };
 }
 
@@ -356,23 +393,39 @@ async function refreshStaffMessages(o: ShopOrder) {
 // Holatni o'zgartirish (bot tugmasi yoki Merko paneli)
 // ---------------------------------------------------------------------
 
-export type ShopAction = 'accept' | 'cancel' | 'ready' | 'shipped' | 'done';
+export type ShopAction = 'accept' | 'cancel' | 'ready' | 'shipped' | 'done' | 'taxi';
 
 const NEXT: Record<ShopAction, { from: ShopOrderStatus[]; to: ShopOrderStatus }> = {
   accept: { from: ['new'], to: 'accepted' },
-  cancel: { from: ['new', 'accepted', 'ready', 'shipped'], to: 'cancelled' },
+  // Tasdiqlangandan keyin sotuv yaratilgan — bekor qilish o'rniga tranzaksiyadan «Qaytarish» qilinadi
+  cancel: { from: ['new'], to: 'cancelled' },
   ready: { from: ['accepted'], to: 'ready' },
   shipped: { from: ['accepted'], to: 'shipped' },
   done: { from: ['accepted', 'ready', 'shipped'], to: 'done' },
+  taxi: { from: ['shipped'], to: 'shipped' },
 };
+
+/** Taksi havolasi: faqat https, uzunligi cheklangan. */
+function cleanUrl(u: string | undefined): string | null {
+  const v = (u ?? '').trim();
+  if (!v) return null;
+  try {
+    const url = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    return url.toString().slice(0, 500);
+  } catch {
+    return null;
+  }
+}
 
 export async function changeShopOrder(
   tenantId: string,
   id: string,
   action: ShopAction,
   actor: string,
-  reason?: string
+  opts: { reason?: string; taxiUrl?: string; fee?: number | null } = {}
 ): Promise<{ ok: true; order: ShopOrder } | { error: string }> {
+  const reason = opts.reason;
   const db = createAdminClient(tenantId);
   const { data } = await db.from('shop_orders').select('*').eq('id', id).eq('tenant_id', tenantId).maybeSingle();
   const o = data as ShopOrder | null;
@@ -387,7 +440,7 @@ export async function changeShopOrder(
     const { data: created, error } = await db.rpc('create_order_core' as any, {
       p_channel: 'api',
       p_items: o.items.map((i) => ({ product_id: i.id, quantity: i.qty })),
-      p_payments: [{ payment_type: 'karta', amount: o.subtotal }],
+      p_payments: [{ payment_type: o.pay_method === 'cash' ? 'naqd' : 'karta', amount: o.subtotal }],
       p_customer_id: o.customer_id,
       p_discount_amount: 0,
       p_external_order_id: `tg-${o.id}`,
@@ -405,6 +458,17 @@ export async function changeShopOrder(
     patch.order_id = (row as any)?.id ?? (row as any)?.out_order_id ?? null;
   }
   if (action === 'cancel') patch.cancel_reason = (reason ?? '').slice(0, 200) || null;
+  if (action === 'shipped' || action === 'taxi') {
+    if (opts.taxiUrl !== undefined) {
+      const url = cleanUrl(opts.taxiUrl);
+      if (opts.taxiUrl.trim() && !url) return { error: "Taksi havolasi noto'g'ri" };
+      patch.taxi_url = url;
+    }
+    if (opts.fee != null && Number.isFinite(opts.fee) && opts.fee >= 0) {
+      patch.delivery_fee = Math.round(opts.fee);
+      patch.total = Number(o.subtotal) + Math.round(opts.fee);
+    }
+  }
 
   const { data: upd, error: uErr } = await db.from('shop_orders').update(patch as any).eq('id', o.id).eq('status', o.status).select('*').maybeSingle();
   if (uErr) return { error: uErr.message };
@@ -422,16 +486,23 @@ async function notifyCustomer(o: ShopOrder) {
   const text: Record<ShopOrderStatus, string> = {
     new: '',
     accepted:
-      o.method === 'delivery'
-        ? "✅ To'lovingiz tasdiqlandi, buyurtma tayyorlanmoqda. Yo'lga chiqqanda xabar beramiz."
-        : "✅ To'lovingiz tasdiqlandi, buyurtma tayyorlanmoqda. Tayyor bo'lganda xabar beramiz.",
-    ready: "📦 Buyurtmangiz tayyor! Do'kondan olib ketishingiz mumkin.",
-    shipped: "🚚 Buyurtmangiz yo'lga chiqdi.",
+      (o.pay_method === 'card' ? "✅ To'lovingiz tasdiqlandi. " : '✅ Buyurtmangiz tasdiqlandi. ') +
+      (o.method === 'delivery' ? "🧺 Mahsulotlar yig'ilmoqda — yo'lga chiqqanda xabar beramiz." : "🧺 Mahsulotlar yig'ilmoqda — tayyor bo'lganda xabar beramiz."),
+    ready:
+      "📦 Buyurtmangiz tayyor! Do'kondan olib ketishingiz mumkin." +
+      (o.pay_method === 'cash' ? `\n💵 To'lov: <b>${fmt(o.total)} so'm</b> naqd` : ''),
+    shipped:
+      "🚚 Buyurtmangiz yo'lga chiqdi." +
+      (o.delivery_fee > 0 ? `\nYetkazish: ${fmt(o.delivery_fee)} so'm` : '') +
+      (o.pay_method === 'cash' ? `\n💵 Kuryerga to'lov: <b>${fmt(o.total)} so'm</b> naqd` : '') +
+      (o.taxi_url ? '\n\n🚕 Taksini kuzatish uchun pastdagi tugmani bosing.' : ''),
     done: '🎉 Buyurtma topshirildi. Xaridingiz uchun rahmat!',
-    cancelled: `❌ Buyurtma bekor qilindi.${o.cancel_reason ? `\nSabab: ${esc(o.cancel_reason)}` : ''}\n\nTo'lov qaytarilishi bo'yicha do'kon siz bilan bog'lanadi.`,
+    cancelled: `❌ Buyurtma bekor qilindi.${o.cancel_reason ? `\nSabab: ${esc(o.cancel_reason)}` : ''}${o.pay_method === 'card' ? "\n\nTo'lov qaytarilishi bo'yicha do'kon siz bilan bog'lanadi." : ''}`,
   };
   if (!text[o.status]) return;
-  await sendTelegramMessage(o.chat_id, `${head}\n\n${text[o.status]}`);
+  await sendTelegramMessage(o.chat_id, `${head}\n\n${text[o.status]}`, {
+    replyMarkup: o.status === 'shipped' && o.taxi_url ? { inline_keyboard: [[{ text: '🚕 Taksini kuzatish', url: o.taxi_url }]] } : undefined,
+  });
 }
 
 /** Bot: xodim inline tugmani bosdi (so:a|x|r|s|d:<id>). */

@@ -93,7 +93,16 @@ export async function tgStoreCatalogAction(initData: string, slug: string, q: st
 export async function tgPlaceShopOrderAction(
   initData: string,
   slug: string,
-  input: { items: { id: string; qty: number }[]; method: 'pickup' | 'delivery'; address: string; comment: string; receipt: string }
+  input: {
+    items: { id: string; qty: number }[];
+    method: 'pickup' | 'delivery';
+    pay: 'card' | 'cash';
+    lat: number | null;
+    lng: number | null;
+    address: string;
+    comment: string;
+    receipt: string;
+  }
 ): Promise<{ ok: true; number: number } | { error: string }> {
   const tgUser = verifyInitData(initData);
   if (!tgUser) return { error: "Telegram ma'lumoti tasdiqlanmadi. Botni qayta oching." };
@@ -105,6 +114,9 @@ export async function tgPlaceShopOrderAction(
     return await placeShopOrder(tgUser.id, row.tenantId, row.name, {
       items: Array.isArray(input.items) ? input.items : [],
       method: input.method === 'delivery' ? 'delivery' : 'pickup',
+      pay: input.pay === 'cash' ? 'cash' : 'card',
+      lat: typeof input.lat === 'number' ? input.lat : null,
+      lng: typeof input.lng === 'number' ? input.lng : null,
       address: String(input.address ?? ''),
       comment: String(input.comment ?? ''),
       receipt: String(input.receipt ?? ''),

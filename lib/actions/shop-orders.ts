@@ -12,6 +12,8 @@ const settingsSchema = z.object({
   cardName: z.string().max(80),
   pickup: z.boolean(),
   delivery: z.boolean(),
+  payCash: z.boolean(),
+  payCard: z.boolean(),
   fee: z.number().min(0).max(10_000_000),
   note: z.string().max(200),
 });
@@ -23,7 +25,8 @@ export async function saveShopOrderSettingsAction(input: z.input<typeof settings
   if (!p.success) return { error: "Ma'lumotlar noto'g'ri" };
   const d = p.data;
   const digits = d.card.replace(/\D/g, '');
-  if (d.enabled && digits.length !== 16) return { error: 'Karta raqami 16 ta raqamdan iborat bo\'lishi kerak' };
+  if (d.enabled && !d.payCash && !d.payCard) return { error: "Kamida bitta to'lov turini yoqing: naqd yoki karta" };
+  if (d.enabled && d.payCard && digits.length !== 16) return { error: 'Karta raqami 16 ta raqamdan iborat bo\'lishi kerak' };
   if (d.enabled && !d.pickup && !d.delivery) return { error: 'Kamida bitta usulni yoqing: olib ketish yoki yetkazish' };
   const { data: t } = await createAdminClient(user.tenantId).from('tenants').select('modules').eq('id', user.tenantId).maybeSingle();
   if (d.enabled && (t as any)?.modules?.online_orders === false) return { error: "«Onlayn buyurtmalar» moduli tarifingizda yo'q (Biznes yoki Pro)" };
@@ -34,6 +37,8 @@ export async function saveShopOrderSettingsAction(input: z.input<typeof settings
       shop_card: digits ? digits.replace(/(\d{4})(?=\d)/g, '$1 ') : null,
       shop_card_name: d.cardName.trim() || null,
       shop_pickup: d.pickup,
+      shop_pay_cash: d.payCash,
+      shop_pay_card: d.payCard,
       shop_delivery: d.delivery,
       shop_delivery_fee: d.fee,
       shop_delivery_note: d.note.trim() || null,
@@ -49,7 +54,7 @@ export async function getShopOrderSettings() {
   if (!user.tenantId) throw new Error('Biznes aniqlanmadi');
   const { data } = await createAdminClient(user.tenantId)
     .from('company_settings')
-    .select('shop_orders_enabled, shop_card, shop_card_name, shop_pickup, shop_delivery, shop_delivery_fee, shop_delivery_note')
+    .select('*')
     .eq('tenant_id', user.tenantId)
     .maybeSingle();
   const c = (data ?? {}) as Record<string, any>;
@@ -58,6 +63,8 @@ export async function getShopOrderSettings() {
     card: String(c.shop_card ?? ''),
     cardName: String(c.shop_card_name ?? ''),
     pickup: c.shop_pickup !== false,
+    payCash: c.shop_pay_cash !== false,
+    payCard: c.shop_pay_card !== false,
     delivery: c.shop_delivery === true,
     fee: Number(c.shop_delivery_fee ?? 0),
     note: String(c.shop_delivery_note ?? ''),
@@ -71,11 +78,19 @@ export async function listShopOrdersAction() {
   return tenantShopOrders(user.tenantId);
 }
 
-export async function changeShopOrderAction(id: string, action: 'accept' | 'cancel' | 'ready' | 'shipped' | 'done', reason?: string) {
+export async function changeShopOrderAction(
+  id: string,
+  action: 'accept' | 'cancel' | 'ready' | 'shipped' | 'done' | 'taxi',
+  opts: { reason?: string; taxiUrl?: string; fee?: number | null } = {}
+) {
   const user = await requireRole(['admin', 'menejer', 'operator', 'kassir']);
   if (!user.tenantId || !z.string().uuid().safeParse(id).success) return { error: 'Buyurtma topilmadi' };
   const { changeShopOrder } = await import('@/lib/shop-orders/server');
-  const r = await changeShopOrder(user.tenantId, id, action, user.fullName || 'Xodim', reason);
+  const r = await changeShopOrder(user.tenantId, id, action, user.fullName || 'Xodim', {
+    reason: typeof opts.reason === 'string' ? opts.reason : undefined,
+    taxiUrl: typeof opts.taxiUrl === 'string' ? opts.taxiUrl : undefined,
+    fee: typeof opts.fee === 'number' ? opts.fee : null,
+  });
   revalidatePath('/orders/bot');
   if ('error' in r) return { error: r.error };
   return { ok: true as const };

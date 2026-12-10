@@ -1803,4 +1803,16 @@ alter table public.shop_orders enable row level security;
 grant select, insert, update, delete on public.shop_orders to service_role;
 `,
   },
+  {
+    // Bot buyurtmalari: naqd/karta, mijoz tasdiqlagan joylashuv, taksi havolasi
+    id: '2026-12-10-08-shop-orders-delivery',
+    sql: String.raw`
+alter table public.shop_orders add column if not exists pay_method text not null default 'card';
+alter table public.shop_orders add column if not exists lat numeric(9,6);
+alter table public.shop_orders add column if not exists lng numeric(9,6);
+alter table public.shop_orders add column if not exists taxi_url text;
+alter table public.company_settings add column if not exists shop_pay_cash boolean not null default true;
+alter table public.company_settings add column if not exists shop_pay_card boolean not null default true;
+`,
+  },
 ];

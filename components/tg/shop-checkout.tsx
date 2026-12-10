@@ -1,11 +1,100 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { createPortal } from 'react-dom';
-import { Camera, Check, ChevronLeft, Copy, ImageOff, Minus, Plus, Store, Trash2, Truck, X } from 'lucide-react';
+import { Banknote, Camera, Check, ChevronLeft, ChevronRight, Copy, CreditCard, ImageOff, LocateFixed, MapPin, Minus, Plus, Store, Trash2, Truck, X } from 'lucide-react';
+
+const LocationPicker = dynamic(() => import('@/components/maps/leaflet-map').then((m) => m.LocationPicker), { ssr: false });
 import { tgMyShopOrdersAction, tgPlaceShopOrderAction, type PublicProduct } from '@/lib/actions/telegram-webapp';
 
-export type ShopCfg = { pickup: boolean; delivery: boolean; fee: number; note: string | null; card: string; cardName: string | null };
+export type ShopCfg = { pickup: boolean; delivery: boolean; fee: number; note: string | null; card: string; cardName: string | null; cash: boolean };
+type Geo = { lat: number; lng: number };
+
+/** Yetkazish joyini xaritada tanlash va tasdiqlash. */
+function GeoSheet({ value, onDone, onClose }: { value: Geo | null; onDone: (g: Geo) => void; onClose: () => void }) {
+  const [geo, setGeo] = useState<Geo | null>(value);
+  const [label, setLabel] = useState('');
+  const [locating, setLocating] = useState(false);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    if (!value) locate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function locate() {
+    if (!navigator.geolocation) return setErr("Telefon joylashuvni bermadi — xaritada belgilang");
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        setGeo({ lat: p.coords.latitude, lng: p.coords.longitude });
+        setLocating(false);
+        setErr('');
+      },
+      () => {
+        setLocating(false);
+        setErr("Joylashuvga ruxsat berilmadi — xaritani surib belgilang");
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
+  async function reverse(v: Geo) {
+    try {
+      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&lat=${v.lat}&lon=${v.lng}`, { headers: { 'Accept-Language': 'uz,ru' } });
+      const j = (await r.json()) as { address?: Record<string, string>; display_name?: string };
+      const a = j.address ?? {};
+      setLabel([a.city || a.town || a.village || a.state, a.suburb || a.neighbourhood, [a.road, a.house_number].filter(Boolean).join(' ')].filter(Boolean).join(', ') || j.display_name || '');
+    } catch {}
+  }
+
+  return (
+    <div className="fixed inset-0 z-[95] flex flex-col bg-surface">
+      <div className="flex items-center gap-2 px-2 py-2">
+        <button type="button" aria-label="Yopish" onClick={onClose} className="flex h-11 w-11 items-center justify-center rounded-full text-rose">
+          <X size={22} />
+        </button>
+        <p className="flex-1 text-[18px] font-bold text-ink">Yetkazish joyi</p>
+      </div>
+      <div className="relative flex-1 px-3">
+        {geo || !locating ? (
+          <LocationPicker
+            value={geo}
+            onChange={(v) => {
+              setGeo(v);
+              void reverse(v);
+            }}
+            className="h-full w-full overflow-hidden rounded-3xl"
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center text-warm-gray">Joylashuv aniqlanmoqda…</div>
+        )}
+        <button
+          type="button"
+          onClick={locate}
+          className="absolute left-6 top-3 z-[500] flex h-11 items-center gap-2 rounded-full bg-surface px-4 text-[14px] font-semibold text-rose shadow-lg"
+        >
+          <LocateFixed size={18} className={locating ? 'animate-pulse' : ''} /> Hozirgi joyim
+        </button>
+      </div>
+      <div className="space-y-2 px-4 pt-3" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 0.75rem)' }}>
+        <div className="flex items-center gap-3 rounded-2xl bg-ink/[0.04] px-4 py-3">
+          <MapPin size={18} className="shrink-0 text-rose" />
+          <span className="min-w-0 flex-1 text-[15px] leading-snug text-ink">{err || label || "Xaritani surib, belgini uyingiz ustiga qo'ying"}</span>
+        </div>
+        <button
+          type="button"
+          disabled={!geo}
+          onClick={() => geo && onDone(geo)}
+          className="h-14 w-full rounded-2xl bg-rose text-[16px] font-semibold text-white disabled:opacity-40"
+        >
+          Shu joyni tasdiqlash
+        </button>
+      </div>
+    </div>
+  );
+}
 export type CartLine = { p: PublicProduct; qty: number };
 
 const fmt = (n: number) => Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ');
@@ -99,6 +188,17 @@ export function ShopCheckout({
     }
   });
   const [comment, setComment] = useState('');
+  const [pay, setPay] = useState<'cash' | 'card'>(cfg.cash ? 'cash' : 'card');
+  const [geo, setGeo] = useState<Geo | null>(() => {
+    try {
+      const g = JSON.parse(localStorage.getItem('merko-geo') ?? 'null');
+      return g && typeof g.lat === 'number' && typeof g.lng === 'number' ? g : null;
+    } catch {
+      return null;
+    }
+  });
+  const [geoOk, setGeoOk] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [receipt, setReceipt] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [err, setErr] = useState('');
@@ -128,27 +228,33 @@ export function ShopCheckout({
   }
 
   async function submit() {
-    if (!receipt) return setErr("Chek suratini yuklang");
+    if (pay === 'card' && !receipt) return setErr('Chek suratini yuklang');
     setErr('');
     setSending(true);
     const r = await tgPlaceShopOrderAction(initData(), slug, {
       items: cart.map((l) => ({ id: l.p.id, qty: l.qty })),
       method,
+      pay,
+      lat: method === 'delivery' ? geo?.lat ?? null : null,
+      lng: method === 'delivery' ? geo?.lng ?? null : null,
       address,
       comment,
-      receipt,
+      receipt: pay === 'card' ? receipt ?? '' : '',
     }).catch(() => ({ error: "Internet bilan muammo — qayta urinib ko'ring" }));
     setSending(false);
     if ('error' in r) return setErr(r.error);
     try {
-      if (method === 'delivery') localStorage.setItem('merko-addr', address);
+      if (method === 'delivery') {
+        localStorage.setItem('merko-addr', address);
+        if (geo) localStorage.setItem('merko-geo', JSON.stringify(geo));
+      }
     } catch {}
     setNumber(r.number);
     setStep('done');
     clear();
   }
 
-  const canNext = cart.length > 0 && (method === 'pickup' || address.trim().length >= 5);
+  const canNext = cart.length > 0 && (method === 'pickup' || (!!geo && geoOk));
 
   return createPortal(
     <div className="fixed inset-0 z-[90] flex flex-col bg-porcelain">
@@ -207,7 +313,7 @@ export function ShopCheckout({
                       <Icon size={22} className="text-rose" />
                       <span className="text-[15px] font-semibold text-ink">{label}</span>
                       <span className="text-[12px] text-warm-gray">
-                        {k === 'pickup' ? 'Bepul' : cfg.fee ? `${fmt(cfg.fee)} so'm` : 'Bepul'}
+                        {k === 'pickup' ? 'Bepul' : cfg.fee ? `~${fmt(cfg.fee)} so'm` : 'Taksi narxida'}
                       </span>
                     </button>
                   ))}
@@ -215,14 +321,55 @@ export function ShopCheckout({
               {method === 'delivery' && (
                 <>
                   {cfg.note && <p className="px-1 text-[13px] text-warm-gray">{cfg.note}</p>}
+                  <button
+                    type="button"
+                    onClick={() => setPicking(true)}
+                    className={`flex w-full items-center gap-3 rounded-2xl p-4 text-left ${geo && geoOk ? 'bg-surface' : 'bg-rose/[0.08] ring-2 ring-rose/30'}`}
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose text-white">
+                      <MapPin size={20} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] font-semibold text-ink">{geo && geoOk ? 'Joylashuv tasdiqlandi ✓' : 'Joylashuvni tasdiqlang'}</span>
+                      <span className="block text-[13px] text-warm-gray">{geo && geoOk ? "O'zgartirish uchun bosing" : 'Kuryer aynan shu joyga keladi'}</span>
+                    </span>
+                    <ChevronRight size={18} className="shrink-0 text-ink/30" />
+                  </button>
                   <textarea
                     value={address}
                     onChange={(e) => setAddress(e.target.value.slice(0, 300))}
                     rows={2}
-                    placeholder="Manzil: tuman, ko'cha, uy, xonadon, mo'ljal"
+                    placeholder="Qo'shimcha: podyezd, qavat, xonadon, mo'ljal"
                     className="w-full resize-none rounded-2xl bg-surface p-4 text-[16px] text-ink outline-none placeholder:text-warm-gray focus:ring-2 focus:ring-rose/30"
                   />
                 </>
+              )}
+              {cfg.cash && !!cfg.card && (
+                <>
+                  <p className="px-1 pt-1 text-[13px] font-semibold text-warm-gray">To&apos;lov turi</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(
+                      [
+                        ['cash', 'Naqd', Banknote, method === 'delivery' ? "Kuryerga to'laysiz" : "Olganda to'laysiz"],
+                        ['card', 'Karta', CreditCard, "O'tkazma + chek"],
+                      ] as const
+                    ).map(([k, label, Icon, hint]) => (
+                      <button
+                        key={k}
+                        type="button"
+                        onClick={() => setPay(k)}
+                        className={`flex flex-col items-start gap-1 rounded-2xl border-2 bg-surface p-3 text-left ${pay === k ? 'border-rose' : 'border-transparent'}`}
+                      >
+                        <Icon size={22} className="text-rose" />
+                        <span className="text-[15px] font-semibold text-ink">{label}</span>
+                        <span className="text-[12px] text-warm-gray">{hint}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              {!(cfg.cash && !!cfg.card) && (
+                <p className="px-1 pt-1 text-[13px] text-warm-gray">To&apos;lov: {cfg.cash ? 'naqd' : "kartaga o'tkazma"}</p>
               )}
               <input
                 value={comment}
@@ -239,7 +386,7 @@ export function ShopCheckout({
                 {method === 'delivery' && (
                   <div className="flex justify-between text-ink">
                     <span>Yetkazish</span>
-                    <span className="font-data">{fee ? fmt(fee) : 'Bepul'}</span>
+                    <span className="font-data">{fee ? `~${fmt(fee)}` : 'Taksi narxida'}</span>
                   </div>
                 )}
                 <div className="flex justify-between border-t border-ink/[0.06] pt-2 text-[17px] font-bold text-ink">
@@ -312,7 +459,7 @@ export function ShopCheckout({
               </span>
               <p className="text-[22px] font-bold text-ink">Buyurtma #{number} yuborildi</p>
               <p className="mt-2 text-[15px] leading-snug text-warm-gray">
-                {storeName} to&apos;lovni tekshirib tasdiqlaydi. Holati haqida botga xabar keladi.
+                {storeName} buyurtmani tekshirib tasdiqlaydi. Holati haqida botga xabar keladi.
               </p>
             </div>
           )}
@@ -321,19 +468,32 @@ export function ShopCheckout({
         </div>
       </div>
 
+      {picking && (
+        <GeoSheet
+          value={geo}
+          onClose={() => setPicking(false)}
+          onDone={(g) => {
+            setGeo(g);
+            setGeoOk(true);
+            setPicking(false);
+          }}
+        />
+      )}
+
       <div className="fixed inset-x-0 bottom-0 bg-surface/95 px-4 pt-3 backdrop-blur" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 0.75rem)' }}>
         <div className="mx-auto max-w-md">
           {step === 'cart' && (
             <button
               type="button"
-              disabled={!canNext}
+              disabled={!canNext || sending}
               onClick={() => {
                 setErr('');
-                setStep('pay');
+                if (pay === 'cash') void submit();
+                else setStep('pay');
               }}
               className="h-14 w-full rounded-2xl bg-rose text-[16px] font-semibold text-white disabled:opacity-40"
             >
-              To&apos;lovga o&apos;tish · {fmt(total)} so&apos;m
+              {pay === 'cash' ? (sending ? 'Yuborilmoqda…' : `Buyurtma berish · ${fmt(total)} so'm`) : `To'lovga o'tish · ${fmt(total)} so'm`}
             </button>
           )}
           {step === 'pay' && (
