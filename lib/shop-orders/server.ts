@@ -322,10 +322,10 @@ async function staffChats(tenantId: string): Promise<number[]> {
   return [...new Set(((data ?? []) as any[]).map((r) => Number(r.chat_id)))];
 }
 
-async function staffName(tenantId: string, chatId: number): Promise<string | null> {
+async function staffName(tenantId: string, chatId: number): Promise<{ id: string; name: string } | null> {
   const { data } = await createAdminClient(tenantId)
     .from('telegram_users')
-    .select('profiles!inner(full_name, role, is_active, tenant_id)')
+    .select('profiles!inner(id, full_name, role, is_active, tenant_id)')
     .eq('chat_id', chatId)
     .eq('is_active', true)
     .eq('profiles.tenant_id', tenantId)
@@ -334,7 +334,27 @@ async function staffName(tenantId: string, chatId: number): Promise<string | nul
     .limit(1)
     .maybeSingle();
   if (!data) return null;
-  return String((data as any).profiles?.full_name ?? 'Xodim');
+  const pr = (data as any).profiles;
+  return { id: String(pr?.id), name: String(pr?.full_name ?? 'Xodim') };
+}
+
+/** Sotuvni kim nomidan yozamiz: tasdiqlagan xodim; bo'lmasa — biznesning faol bosh admini. */
+export async function tenantActorId(tenantId: string, preferred?: string | null): Promise<string | null> {
+  const db = createAdminClient(tenantId);
+  if (preferred) {
+    const { data } = await db.from('profiles').select('id').eq('id', preferred).eq('tenant_id', tenantId).eq('is_active', true).maybeSingle();
+    if (data) return preferred;
+  }
+  const { data } = await db
+    .from('profiles')
+    .select('id')
+    .eq('tenant_id', tenantId)
+    .eq('is_active', true)
+    .eq('role', 'admin')
+    .order('created_at')
+    .limit(1)
+    .maybeSingle();
+  return ((data as any)?.id as string) ?? null;
 }
 
 function staffCaption(o: ShopOrder, storeName: string) {
@@ -441,7 +461,7 @@ export async function changeShopOrder(
   id: string,
   action: ShopAction,
   actor: string,
-  opts: { reason?: string; taxiUrl?: string; fee?: number | null; taxiService?: string } = {}
+  opts: { reason?: string; taxiUrl?: string; fee?: number | null; taxiService?: string; actorId?: string | null } = {}
 ): Promise<{ ok: true; order: ShopOrder } | { error: string }> {
   const reason = opts.reason;
   const db = createAdminClient(tenantId);
@@ -455,8 +475,11 @@ export async function changeShopOrder(
 
   if (action === 'accept') {
     // Merko'da sotuv: qoldiq kamayadi, to'lov — karta (o'tkazma)
+    const cashier = await tenantActorId(tenantId, opts.actorId);
+    if (!cashier) return { error: "Faol xodim topilmadi — sotuvni yozib bo'lmadi" };
     const { data: created, error } = await db.rpc('create_order_core' as any, {
       p_channel: 'api',
+      p_cashier_id: cashier,
       p_items: o.items.map((i) => ({ product_id: i.id, quantity: i.qty })),
       p_payments: [{ payment_type: o.pay_method === 'cash' ? 'naqd' : 'karta', amount: o.subtotal }],
       p_customer_id: o.customer_id,
@@ -536,12 +559,13 @@ export async function handleShopOrderCallback(q: { id: string; data: string; cha
   const action: ShopAction = ({ a: 'accept', x: 'cancel', r: 'ready', s: 'shipped', d: 'done' } as const)[m[1] as 'a'];
   const { data } = await createAdminClient().from('shop_orders').select('tenant_id').eq('id', m[2]).maybeSingle();
   const tenantId = (data as any)?.tenant_id as string | undefined;
-  const actor = tenantId ? await staffName(tenantId, q.chatId) : null;
+  const staff = tenantId ? await staffName(tenantId, q.chatId) : null;
+  const actor = staff?.name ?? null;
   if (!tenantId || !actor) {
     await answerCallbackQuery(q.id, { text: "Ruxsat yo'q", showAlert: true });
     return true;
   }
-  const r = await changeShopOrder(tenantId, m[2], action, actor);
+  const r = await changeShopOrder(tenantId, m[2], action, actor, { actorId: staff?.id });
   await answerCallbackQuery(q.id, 'error' in r ? { text: r.error, showAlert: true } : { text: SHOP_STATUS_LABEL[r.order.status] });
   return true;
 }

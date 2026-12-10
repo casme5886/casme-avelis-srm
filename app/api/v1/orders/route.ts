@@ -148,8 +148,12 @@ export const POST = withApi({ scope: 'write', resource: 'orders' }, async (req, 
     }
   }
 
+  // Ombordan chiqim (fulfill) faol xodim nomidan yoziladi — API kaliti uchun biznesning bosh admini
+  const { tenantActorId } = await import('@/lib/shop-orders/server');
+  const cashier = await tenantActorId(tid);
   const { data: created, error } = await db.rpc('create_order_core', {
     p_channel: 'api',
+    p_cashier_id: cashier,
     p_items: items,
     p_payments: b.payments.map((p) => ({ payment_type: p.type, amount: p.amount })),
     p_customer_id: customerId,

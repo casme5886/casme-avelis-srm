@@ -106,6 +106,7 @@ export async function changeShopOrderAction(
     taxiUrl: typeof opts.taxiUrl === 'string' ? opts.taxiUrl : undefined,
     fee: typeof opts.fee === 'number' ? opts.fee : null,
     taxiService: typeof opts.taxiService === 'string' ? opts.taxiService.slice(0, 40) : undefined,
+    actorId: user.id,
   });
   revalidatePath('/orders/bot');
   if ('error' in r) return { error: r.error };
