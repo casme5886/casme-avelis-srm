@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export const GET = withApi({}, async (req, ctx) =>
   NextResponse.json({
     data: {
-      business: { id: ctx.tenant.id, name: ctx.tenant.name, slug: ctx.tenant.slug },
+      business: { id: ctx.tenant.id, name: ctx.tenant.name, slug: ctx.tenant.slug, plan: ctx.tenant.plan_name, is_trial: !!ctx.tenant.is_trial },
       scopes: ctx.scopes,
       warehouse_ids: ctx.warehouseIds,
       // IP cheklovini sozlash uchun: so'rov qaysi manzildan kelgani.

@@ -93,7 +93,7 @@ export async function authenticateApi(
   const db = createAdminClient();
   const { data: key } = await db
     .from('api_keys')
-    .select('id, tenant_id, scopes, resources, warehouse_ids, expires_at, allowed_ips, revoked_at, last_used_at')
+    .select('id, name, tenant_id, scopes, resources, warehouse_ids, expires_at, allowed_ips, revoked_at, last_used_at')
     .eq('key_hash', hashKey(raw))
     .maybeSingle();
   if (!key || (key as any).revoked_at) return { res: apiError(401, 'unauthorized', "API kaliti topilmadi yoki o'chirilgan") };
@@ -124,7 +124,8 @@ export async function authenticateApi(
   const tenant = await getTenantById(k.tenant_id);
   if (!tenant) return fail(401, 'unauthorized', 'Biznes topilmadi');
   if (tenantAccess(tenant) !== 'ok') return fail(403, 'subscription_inactive', 'Obuna faol emas');
-  if (!apiModuleOn(tenant)) return fail(403, 'module_disabled', 'API moduli tarifingizda yoqilmagan');
+  // MarketHub — Merko'ning o'z ilovasi: uning kaliti har qanday tarifda ishlaydi (API moduli faqat tashqi tizimlar uchun)
+  if ((k as any).name !== 'MarketHub' && !apiModuleOn(tenant)) return fail(403, 'module_disabled', 'API moduli tarifingizda yoqilmagan');
   if (!k.scopes.includes(need)) return fail(403, 'forbidden', `Bu kalitda "${need}" ruxsati yo'q`);
   if (resource && k.resources?.length && !k.resources.includes(resource)) {
     return fail(403, 'forbidden', `Bu kalitga "${resource}" bo'limi ochilmagan`);
