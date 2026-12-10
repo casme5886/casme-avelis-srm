@@ -456,9 +456,12 @@ export function DiscountPage({
   initialValue,
   onBack,
   onApply,
+  subtotal = 0,
 }: {
   initialMode: 'percent' | 'amount';
   initialValue: string;
+  /** Savatdagi jami (chegirmasiz) — UZS rejimida tayyor summalarni taklif qilish uchun */
+  subtotal?: number;
   onBack: () => void;
   onApply: (mode: 'percent' | 'amount', value: string) => void;
 }) {
@@ -510,6 +513,29 @@ export function DiscountPage({
                 {p}%
               </button>
             ))}
+          </div>
+        )}
+        {mode === 'amount' && subtotal > 0 && (
+          // Billz'dagidek: foizlardan kelib chiqib to'lanadigan summa takliflari
+          <div className="mt-3 flex flex-wrap gap-2">
+            {[15, 30, 50, 75].map((p) => {
+              const raw = subtotal * (1 - p / 100);
+              const pay = subtotal >= 10000 ? Math.round(raw / 1000) * 1000 : Math.round(raw);
+              const v = String(pay);
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setValue(v)}
+                  className={`flex h-10 items-center gap-1.5 rounded-full border px-4 text-[15px] font-semibold ${
+                    value === v ? 'border-rose bg-rose text-white' : 'border-ink/10 bg-ink/[0.04] text-rose'
+                  }`}
+                >
+                  {pay.toLocaleString('ru-RU').replace(/\u00a0/g, ' ')} UZS
+                  <span className={`text-[12px] font-medium ${value === v ? 'text-white/80' : 'text-warm-gray'}`}>−{p}%</span>
+                </button>
+              );
+            })}
           </div>
         )}
       </div>

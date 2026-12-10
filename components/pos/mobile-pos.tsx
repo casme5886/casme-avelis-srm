@@ -989,6 +989,7 @@ export function MobilePos({
         <DiscountPage
           initialMode={discountMode}
           initialValue={discountValue}
+          subtotal={subtotal}
           onBack={() => setPage(null)}
           onApply={(m, v) => {
             onDiscount(m, v);
