@@ -99,7 +99,11 @@ export async function changeShopOrderAction(
 /** Sayt ichidagi jonli bildirishnoma: yangi (tasdiqlanmagan) bot buyurtmalari. */
 export async function pendingShopOrdersAction() {
   const user = await requireRole(['admin', 'menejer', 'operator', 'kassir']).catch(() => null);
-  if (!user?.tenantId) return { count: 0, latest: [] as { id: string; number: number; customer_name: string | null; total: number; created_at: string }[] };
+  if (!user?.tenantId) return { enabled: false, count: 0, latest: [] as { id: string; number: number; customer_name: string | null; total: number; created_at: string }[] };
   const { pendingShopOrders } = await import('@/lib/shop-orders/server');
-  return pendingShopOrders(user.tenantId);
+  const [r, { data: cs }] = await Promise.all([
+    pendingShopOrders(user.tenantId),
+    createAdminClient(user.tenantId).from('company_settings').select('shop_orders_enabled').eq('tenant_id', user.tenantId).maybeSingle(),
+  ]);
+  return { enabled: (cs as { shop_orders_enabled?: boolean } | null)?.shop_orders_enabled === true || r.count > 0, ...r };
 }

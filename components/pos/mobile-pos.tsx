@@ -26,6 +26,7 @@ import {
   Clock3,
 } from 'lucide-react';
 import { AccountSheet } from '@/components/account/account-sheet';
+import { BotOrdersBell } from '@/components/orders/bot-orders-bell';
 import { CustomerPage, SellerPage, DiscountPage, NotePage, PromoSheet, PayAmountSheet } from '@/components/pos/mobile-pos-pages';
 import { listPosSellersAction } from '@/lib/actions/pos';
 import { Modal } from '@/components/ui/modal';
@@ -372,6 +373,7 @@ export function MobilePos({
             </button>
           </div>
           <div className="flex shrink-0 items-center gap-2.5">
+            <BotOrdersBell />
             <button
               type="button"
               onClick={() => setSheet('more')}
