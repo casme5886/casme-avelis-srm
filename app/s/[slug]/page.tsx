@@ -183,7 +183,12 @@ export default async function StorePublicPage({
                     </div>
                     <div className="p-3">
                       <p className="line-clamp-2 min-h-[2.5rem] text-[14px] font-medium leading-snug">{p.name}</p>
-                      <p className="mt-1 text-[16px] font-bold text-[#4745DB]">{fmt(p.price)} so&apos;m</p>
+                      {p.price > 0 ? (
+                        <p className="mt-1 text-[16px] font-bold text-[#4745DB]">{fmt(p.price)} so&apos;m</p>
+                      ) : (
+                        <p className="mt-1 text-[14px] font-semibold text-[#6B6B70]">Narxi do&apos;konda</p>
+                      )}
+                      {(p.offline || !(p.price > 0)) && <p className="mt-0.5 text-[12px] text-[#6B6B70]">🏪 Faqat do&apos;konda sotiladi</p>}
                     </div>
                   </div>
                 ))}

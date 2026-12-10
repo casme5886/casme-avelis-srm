@@ -189,7 +189,7 @@ export async function placeShopOrder(
   if (!want.size) return { error: "Savat bo'sh" };
   const ids = [...want.keys()];
   const [{ data: prods }, { data: stock }, { data: imgs }] = await Promise.all([
-    db.from('products').select('id, name_i18n, sale_price, is_active, deleted_at, is_variant_parent').eq('tenant_id', tenantId).in('id', ids),
+    db.from('products').select('id, name_i18n, sale_price, is_active, deleted_at, is_variant_parent, online_hidden, moderation_hidden').eq('tenant_id', tenantId).in('id', ids),
     db.from('warehouse_stock').select('product_id, total_quantity, reserved_quantity').eq('tenant_id', tenantId).in('product_id', ids),
     db
       .from('product_images')
@@ -211,6 +211,8 @@ export async function placeShopOrder(
   for (const [id, qty] of want) {
     const p = ((prods ?? []) as any[]).find((x) => x.id === id);
     if (!p || p.deleted_at || p.is_active === false || p.is_variant_parent) return { error: 'Savatdagi mahsulotlardan biri endi sotuvda yo\'q' };
+    if (p.online_hidden || p.moderation_hidden || !(Number(p.sale_price) > 0))
+      return { error: `«${nameOf(p)}» faqat do'konda sotiladi — savatdan olib tashlang` };
     const left = avail.get(id) ?? 0;
     if (left < qty) return { error: `«${nameOf(p)}» — omborda ${Math.max(0, Math.floor(left))} ta qoldi` };
     const img = imgOf.get(id);

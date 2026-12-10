@@ -26,7 +26,8 @@ export type PublicStore = {
   key?: string;
 };
 
-export type PublicProduct = { id: string; name: string; price: number; qty: number; image: string | null; category: string | null };
+/** offline — onlayn sotuvi o'chirilgan: ko'rinadi, lekin faqat do'konda sotiladi. */
+export type PublicProduct = { id: string; name: string; price: number; qty: number; image: string | null; category: string | null; offline?: boolean };
 
 type Row = PublicStore & { tenantId: string; pageEnabled: boolean };
 
@@ -97,6 +98,7 @@ export async function storeCatalog(tenantId: string, q: string, offset: number, 
     qty: Number(r.qty),
     image: r.image ? getR2PublicUrl(r.image as string) : null,
     category: (r.category as string) ?? null,
+    offline: r.offline === true,
   }));
   return { products: rows.slice(0, limit), hasMore: rows.length > limit };
 }

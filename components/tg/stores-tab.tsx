@@ -277,11 +277,12 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
   const reqId = useRef(0);
   const [cfg, setCfg] = useState<ShopCfg | null>(null);
   const [checkout, setCheckout] = useState(false);
+  const [inStore, setInStore] = useState<PublicProduct | null>(null);
   const cartKey = `merko-cart:${slug}`;
   const [cart, setCart] = useState<CartLine[]>(() => {
     try {
       const raw = JSON.parse(localStorage.getItem(`merko-cart:${slug}`) ?? '[]');
-      return Array.isArray(raw) ? raw.filter((l: CartLine) => l?.p?.id && l.qty > 0) : [];
+      return Array.isArray(raw) ? raw.filter((l: CartLine) => l?.p?.id && l.qty > 0 && l.p.price > 0 && !l.p.offline) : [];
     } catch {
       return [];
     }
@@ -533,10 +534,24 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
             </button>
             <div className="flex flex-1 flex-col p-3">
               <p className="line-clamp-2 min-h-[2.5rem] text-[14px] font-medium leading-snug text-ink">{p.name}</p>
-              <p className="mt-1 text-[16px] font-bold text-rose">{fmt(p.price)} so&apos;m</p>
+              {p.price > 0 ? (
+                <p className="mt-1 text-[16px] font-bold text-rose">{fmt(p.price)} so&apos;m</p>
+              ) : (
+                <p className="mt-1 text-[14px] font-semibold text-warm-gray">Narxi do&apos;konda</p>
+              )}
               {cfg && (
                 <div className="mt-auto pt-2.5">
-                  <QtyControl line={cart.find((l) => l.p.id === p.id)} product={p} onChange={(q) => setQty(p, q)} />
+                  {p.offline || !(p.price > 0) ? (
+                    <button
+                      type="button"
+                      onClick={() => setInStore(p)}
+                      className="flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-ink/[0.06] text-[13px] font-semibold text-ink/70 active:scale-95"
+                    >
+                      <Store size={16} /> Faqat do&apos;konda
+                    </button>
+                  ) : (
+                    <QtyControl line={cart.find((l) => l.p.id === p.id)} product={p} onChange={(q) => setQty(p, q)} />
+                  )}
                 </div>
               )}
             </div>
@@ -569,6 +584,41 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
             </button>
           </div>
         </>
+      )}
+
+      {inStore && (
+        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/40" onClick={() => setInStore(null)}>
+          <div
+            className="w-full max-w-md space-y-3 rounded-t-[28px] bg-surface p-5"
+            style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1.25rem)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-rose/[0.1] text-rose">
+                <Store size={24} />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[18px] font-bold leading-snug text-ink">Faqat do&apos;konda sotiladi</p>
+                <p className="mt-1 text-[15px] leading-snug text-warm-gray">
+                  «{inStore.name}»ni onlayn buyurtma qilib bo&apos;lmaydi. Uni do&apos;konga borib sotib olishingiz mumkin.
+                </p>
+              </div>
+            </div>
+            {store?.address && (
+              <p className="flex items-start gap-2 rounded-2xl bg-ink/[0.04] px-4 py-3 text-[14px] text-ink">
+                <MapPin size={16} className="mt-0.5 shrink-0 text-rose" /> {store.address}
+              </p>
+            )}
+            {digits ? (
+              <a href={`tel:+${digits}`} className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-rose text-[16px] font-semibold text-white">
+                <Phone size={19} /> {prettyPhone}
+              </a>
+            ) : null}
+            <button type="button" onClick={() => setInStore(null)} className="h-12 w-full rounded-2xl bg-ink/[0.06] text-[15px] font-semibold text-ink">
+              Tushunarli
+            </button>
+          </div>
+        </div>
       )}
 
       {checkout && cfg && store && (
