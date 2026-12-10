@@ -96,15 +96,17 @@ function DispatchSheet({
   onSave: (url: string, fee: number | null, service: string) => void;
 }) {
   const pay = o.pay_method === 'cash' ? 'cash' : 'card';
-  const [svcKey, setSvcKey] = useState<'card' | 'cash' | 'other'>(() => {
-    if (o.taxi_service) return o.taxi_service === taxi.card.name ? 'card' : o.taxi_service === taxi.cash.name ? 'cash' : 'other';
-    return pay;
-  });
-  const [other, setOther] = useState(o.taxi_service && svcKey === 'other' ? o.taxi_service : '');
+  // To'lov turiga mos taksilar birinchi ("Tavsiya"), keyin qolganlari
+  const rec = taxi[pay];
+  const rest = taxi[pay === 'cash' ? 'card' : 'cash'].filter((t) => !rec.includes(t));
+  const options = [...rec, ...rest];
+  const [svcName, setSvcName] = useState<string>(() => o.taxi_service ?? rec[0] ?? rest[0] ?? '');
+  const [isOther, setIsOther] = useState(() => !!o.taxi_service && !options.includes(o.taxi_service));
+  const [other, setOther] = useState(isOther ? (o.taxi_service ?? '') : '');
   const [url, setUrl] = useState(o.taxi_url ?? '');
   const [fee, setFee] = useState(o.delivery_fee ? String(Math.round(o.delivery_fee)) : '');
   const [copied, setCopied] = useState(false);
-  const svc = svcKey === 'other' ? { name: other, phone: '' } : taxi[svcKey];
+  const svc = { name: isOther || !options.length ? other : svcName };
   const to = o.lat != null && o.lng != null ? { lat: Number(o.lat), lng: Number(o.lng) } : null;
   const total = Number(o.subtotal) + (Number(fee) || 0);
   const ticket = [
@@ -117,14 +119,14 @@ function DispatchSheet({
     .filter(Boolean)
     .join('\n');
 
-  const chip = (k: 'card' | 'cash' | 'other', label: string, hint?: string) => (
+  const chip = (key: string, label: string, active: boolean, onClick: () => void, hint?: string) => (
     <button
-      key={k}
+      key={key}
       type="button"
-      onClick={() => setSvcKey(k)}
-      className={`flex min-w-0 flex-1 flex-col items-start rounded-2xl border-2 px-3 py-2 text-left ${svcKey === k ? 'border-rose bg-rose/[0.05]' : 'border-transparent bg-ink/[0.04]'}`}
+      onClick={onClick}
+      className={`flex flex-col items-start rounded-2xl border-2 px-3 py-2 text-left ${active ? 'border-rose bg-rose/[0.05]' : 'border-transparent bg-ink/[0.04]'}`}
     >
-      <span className="truncate text-[14px] font-semibold text-ink">{label}</span>
+      <span className="text-[14px] font-semibold text-ink">{label}</span>
       {hint && <span className="text-[11px] text-warm-gray">{hint}</span>}
     </button>
   );
@@ -143,12 +145,16 @@ function DispatchSheet({
           {pay === 'cash' ? `💵 Naqd — kuryer mijozdan ${fmt(total)} so'm oladi` : "💳 Karta orqali to'langan"}
         </p>
 
-        <div className="flex gap-2">
-          {chip('card', taxi.card.name, pay === 'card' ? 'Tavsiya' : undefined)}
-          {chip('cash', taxi.cash.name, pay === 'cash' ? 'Tavsiya' : undefined)}
-          {chip('other', 'Boshqa')}
+        <div className="flex flex-wrap gap-2">
+          {options.map((t) =>
+            chip(t, t, !isOther && svcName === t, () => {
+              setIsOther(false);
+              setSvcName(t);
+            }, rec.includes(t) ? 'Tavsiya' : undefined)
+          )}
+          {chip('__other', 'Boshqa', isOther || !options.length, () => setIsOther(true))}
         </div>
-        {svcKey === 'other' && (
+        {(isOther || !options.length) && (
           <input
             value={other}
             list="uz-taxis"

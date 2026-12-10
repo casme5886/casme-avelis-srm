@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronRight, ShoppingBag } from 'lucide-react';
+import { Check, ChevronRight, Plus, ShoppingBag } from 'lucide-react';
 import { saveShopOrderSettingsAction } from '@/lib/actions/shop-orders';
 import { UZ_TAXIS } from '@/lib/shop-orders/taxi';
 import { useToast } from '@/lib/hooks/use-toast';
@@ -33,46 +33,45 @@ function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (v: bool
   );
 }
 
-/** O'zbekistondagi taksilardan tanlash; ro'yxatda yo'q bo'lsa — «Boshqa» va nomini yozish. */
-function TaxiPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const known = (UZ_TAXIS as readonly string[]).includes(value);
-  const [custom, setCustom] = useState(!known && !!value);
+/** O'zbekistondagi taksilardan bir nechtasini tanlash; ro'yxatda yo'q bo'lsa — «Boshqa» bilan qo'shish. */
+function TaxiPicker({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState('');
+  const extra = value.filter((v) => !(UZ_TAXIS as readonly string[]).includes(v));
+  const toggle = (t: string) => onChange(value.includes(t) ? value.filter((x) => x !== t) : [...value, t]);
+  const pill = (on: boolean) => `flex h-10 items-center gap-1.5 rounded-full px-4 text-[14px] font-semibold ${on ? 'bg-rose text-white' : 'bg-surface text-ink ring-1 ring-ink/10'}`;
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        {UZ_TAXIS.map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => {
-              setCustom(false);
-              onChange(t);
-            }}
-            className={`h-10 rounded-full px-4 text-[14px] font-semibold ${!custom && value === t ? 'bg-rose text-white' : 'bg-surface text-ink ring-1 ring-ink/10'}`}
-          >
+        {[...UZ_TAXIS, ...extra].map((t) => (
+          <button key={t} type="button" onClick={() => toggle(t)} className={pill(value.includes(t))} aria-pressed={value.includes(t)}>
+            {value.includes(t) && <Check size={15} strokeWidth={3} />}
             {t}
           </button>
         ))}
-        <button
-          type="button"
-          onClick={() => {
-            setCustom(true);
-            if (known) onChange('');
-          }}
-          className={`h-10 rounded-full px-4 text-[14px] font-semibold ${custom ? 'bg-rose text-white' : 'bg-surface text-ink ring-1 ring-ink/10'}`}
-        >
-          Boshqa
+        <button type="button" onClick={() => setAdding((v) => !v)} className={pill(false)}>
+          <Plus size={15} strokeWidth={2.6} /> Boshqa
         </button>
       </div>
-      {custom && (
-        <input
-          className={input}
-          placeholder="Taksi nomi"
-          value={value}
-          autoFocus
-          onChange={(e) => onChange(e.target.value.slice(0, 40))}
-        />
+      {adding && (
+        <div className="flex gap-2">
+          <input className={input} placeholder="Taksi nomi" value={draft} onChange={(e) => setDraft(e.target.value.slice(0, 40))} />
+          <button
+            type="button"
+            disabled={!draft.trim()}
+            onClick={() => {
+              const t = draft.trim();
+              if (t && !value.includes(t)) onChange([...value, t]);
+              setDraft('');
+              setAdding(false);
+            }}
+            className="h-14 shrink-0 rounded-2xl bg-rose px-5 text-[15px] font-semibold text-white disabled:opacity-40"
+          >
+            Qo&apos;shish
+          </button>
+        </div>
       )}
+      {value.length === 0 && <p className="px-1 text-[12px] text-warm-gray">Hech biri tanlanmagan — yetkazishda taksini o&apos;zingiz yozasiz.</p>}
     </div>
   );
 }
@@ -96,7 +95,7 @@ export function ShopOrdersForm({
     maxKm: number;
     hasStoreGeo: boolean;
     storeGeo?: { lat: number; lng: number } | null;
-    taxi: { card: { name: string; phone: string }; cash: { name: string; phone: string } };
+    taxi: { card: string[]; cash: string[] };
     note: string;
   };
   available: boolean;
@@ -210,7 +209,7 @@ export function ShopOrdersForm({
                   ).map(([k, label]) => (
                     <div key={k} className="space-y-1.5 rounded-2xl bg-ink/[0.03] p-3">
                       <p className="px-1 text-[13px] font-semibold text-ink">{label}</p>
-                      <TaxiPicker value={s.taxi[k].name} onChange={(name) => set('taxi', { ...s.taxi, [k]: { ...s.taxi[k], name } })} />
+                      <TaxiPicker value={s.taxi[k]} onChange={(list) => set('taxi', { ...s.taxi, [k]: list })} />
                     </div>
                   ))}
                 </div>

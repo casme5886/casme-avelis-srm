@@ -486,7 +486,7 @@ export async function changeShopOrder(
     else if (action === 'shipped') {
       // Botdagi tugma: to'lov turiga qarab sozlamadagi taksi (karta — Yandex Go, naqd — Millennium)
       const { data: cs } = await db.from('company_settings').select('shop_taxi').eq('tenant_id', tenantId).maybeSingle();
-      patch.taxi_service = normTaxi((cs as any)?.shop_taxi)[o.pay_method === 'cash' ? 'cash' : 'card'].name;
+      patch.taxi_service = normTaxi((cs as any)?.shop_taxi)[o.pay_method === 'cash' ? 'cash' : 'card'][0] ?? null;
     }
     if (opts.fee != null && Number.isFinite(opts.fee) && opts.fee >= 0) {
       patch.delivery_fee = Math.round(opts.fee);

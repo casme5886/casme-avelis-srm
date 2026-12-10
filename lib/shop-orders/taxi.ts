@@ -1,21 +1,20 @@
-/** 🚕 Yetkazish uchun taksi xizmatlari: to'lov turiga qarab tavsiya. */
-export type TaxiService = { name: string; phone: string };
-export type TaxiConfig = { card: TaxiService; cash: TaxiService };
+/** 🚕 Yetkazish uchun taksi xizmatlari: to'lov turiga qarab bir nechta tanlash mumkin. */
+export type TaxiConfig = { card: string[]; cash: string[] };
 
 /** O'zbekistondagi taksi xizmatlari (tanlash ro'yxati). */
 export const UZ_TAXIS = ['Yandex Go', 'MyTaxi', 'Uklon', 'Millennium taxi', 'Fasten', 'WB Taxi', 'inDrive', 'Biznes Taxi 1064', 'Royal Taxi'] as const;
 
-export const DEFAULT_TAXI: TaxiConfig = {
-  card: { name: 'Yandex Go', phone: '' },
-  cash: { name: 'Millennium taxi', phone: '' },
-};
+export const DEFAULT_TAXI: TaxiConfig = { card: ['Yandex Go'], cash: ['Millennium taxi'] };
 
+/** Eski ko'rinish ({ name }) ham, yangi (['…']) ham qabul qilinadi. */
 export function normTaxi(v: unknown): TaxiConfig {
-  const o = (v ?? {}) as Partial<Record<'card' | 'cash', Partial<TaxiService>>>;
-  const one = (k: 'card' | 'cash'): TaxiService => ({
-    name: String(o[k]?.name ?? '').trim().slice(0, 40) || DEFAULT_TAXI[k].name,
-    phone: String(o[k]?.phone ?? '').replace(/[^\d+]/g, '').slice(0, 16),
-  });
+  const o = (v ?? {}) as Record<string, unknown>;
+  const one = (k: 'card' | 'cash'): string[] => {
+    const raw = o[k];
+    const arr = Array.isArray(raw) ? raw : raw && typeof raw === 'object' && 'name' in (raw as object) ? [(raw as { name: unknown }).name] : [];
+    const list = [...new Set(arr.map((x) => String(x ?? '').trim().slice(0, 40)).filter(Boolean))].slice(0, 12);
+    return list.length || raw !== undefined ? list : DEFAULT_TAXI[k];
+  };
   return { card: one('card'), cash: one('cash') };
 }
 

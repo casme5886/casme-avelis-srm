@@ -19,7 +19,7 @@ const settingsSchema = z.object({
   baseKm: z.number().min(0).max(500),
   perKm: z.number().min(0).max(1_000_000),
   maxKm: z.number().min(0).max(1000),
-  taxi: z.object({ card: z.object({ name: z.string().max(40), phone: z.string().max(20) }), cash: z.object({ name: z.string().max(40), phone: z.string().max(20) }) }),
+  taxi: z.object({ card: z.array(z.string().max(40)).max(12), cash: z.array(z.string().max(40)).max(12) }),
   note: z.string().max(200),
 });
 
