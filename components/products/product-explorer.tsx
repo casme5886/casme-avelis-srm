@@ -405,13 +405,13 @@ export function ProductExplorer({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-0 md:space-y-4">
       {/* ✅ YANGI: mobil filter-chip qatori (Barchasi / Faol / Nofaol) —
           Billz uslubidagi katalog sahifasiga o'xshab, gorizontal scroll
           qiluvchi "pill" tugmalar. Xuddi shu `statusFilter` holatini
           boshqaradi — pastdagi to'liq filter panelidagi <select> bilan
           bir xil manba (DRY). */}
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:hidden">
+      <div className="-mx-4 flex gap-2 overflow-x-auto rounded-t-[24px] bg-surface px-4 pb-2 pt-3 [scrollbar-width:none] md:hidden [&::-webkit-scrollbar]:hidden">
         {(['all', 'active', 'out'] as const).map((key) => (
           <button
             key={key}
@@ -443,7 +443,7 @@ export function ProductExplorer({
         )}
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="max-md:-mx-4 max-md:border-b max-md:border-ink/[0.06] max-md:bg-surface max-md:px-4 max-md:pb-3 max-md:pt-1 flex items-center gap-2 sm:gap-3">
         {/* ✅ YANGI: qidiruv + "Filtrlar" + "+" (mahsulot qo'shish) bitta
             qatorda — mobil ekranda ham yonma-yon, alohida qatorlarga
             bo'linib ketmaydi. */}
@@ -459,7 +459,7 @@ export function ProductExplorer({
                 setPage(1);
               }}
               placeholder={t('search')}
-              className="w-full rounded-2xl border border-ink/10 bg-surface py-2.5 pl-11 pr-4 text-[15px] outline-none transition-colors focus:border-rose focus:ring-4 focus:ring-rose-soft/50"
+              className="w-full rounded-2xl border border-ink/10 bg-surface py-2.5 pl-11 pr-4 text-[15px] outline-none transition-colors focus:border-rose focus:ring-4 focus:ring-rose-soft/50 max-md:border-transparent max-md:bg-ink/[0.05] max-md:py-3"
             />
           </div>
 
@@ -541,7 +541,7 @@ export function ProductExplorer({
       </div>
 
       {showArchived && canSeeArchive ? (
-        <Card className="overflow-hidden">
+        <Card className="overflow-hidden max-md:-mx-4 max-md:rounded-none max-md:rounded-b-[24px] max-md:shadow-none">
           {isLoadingArchived ? (
             <p className="p-6 text-center text-sm text-warm-gray">{t('loading')}</p>
           ) : archivedProducts.length === 0 ? (
@@ -640,7 +640,7 @@ export function ProductExplorer({
         </div>
       )}
 
-      <Card className="overflow-hidden">
+      <Card className="overflow-hidden max-md:-mx-4 max-md:rounded-none max-md:rounded-b-[24px] max-md:shadow-none">
         {pageItems.length === 0 ? (
           <EmptyState
             title={t('product_not_found')}
