@@ -471,8 +471,9 @@ export function ProductEditForm({
 
             {submitError && <p className="rounded-lg bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{submitError}</p>}
 
+            {/* Telefonda saqlash — tepadagi ✓ tugma; pastdagi tugmalar faqat kompyuterda */}
             {canManage && (
-              <div className="flex justify-end gap-2 border-t border-ink/10 pt-5">
+              <div className="hidden justify-end gap-2 border-t border-ink/10 pt-5 sm:flex">
                 <Button type="button" variant="secondary" onClick={() => router.back()}>
                   {t('cancel')}
                 </Button>
