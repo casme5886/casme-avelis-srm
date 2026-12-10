@@ -56,6 +56,8 @@ export function moduleHiddenHrefs(modules?: NavModules): string[] {
 }
 
 export const ORDER_ROLES: UserRole[] = ['admin', 'menejer', 'operator', 'omborchi'];
+/** Telegram (bot) buyurtmalari: ko'rish va tasdiqlash — kassirlar ham. */
+export const BOT_ORDER_ROLES: UserRole[] = ['admin', 'menejer', 'operator', 'kassir'];
 
 export type NavGroup = {
   labelKey: TranslationKey | null;

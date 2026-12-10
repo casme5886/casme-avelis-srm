@@ -9,7 +9,7 @@ import { moduleOn } from '@/lib/tenant/plans';
  *
  * Oqim: mijoz savatni to'ldiradi → olib ketish/yetkazishni tanlaydi →
  * do'kon kartasiga o'tkazadi va chek suratini yuklaydi → buyurtma «new».
- * Do'kon xodimlariga (admin/menejer/operator) chek bilan xabar boradi:
+ * Do'kon xodimlariga (admin/menejer/operator/kassir) chek bilan xabar boradi:
  *   ✅ Qabul qilish → Merko'da sotuv yaratiladi (qoldiq kamayadi, to'lov «karta»)
  *   ❌ Bekor qilish → mijozga xabar (pul qaytarish do'kon bilan kelishiladi)
  * Keyin: 📦 Tayyor (olib ketish) / 🚚 Yo'lga chiqdi (yetkazish) → ✅ Topshirildi.
@@ -258,7 +258,7 @@ function itemsText(o: ShopOrder) {
 // Xodimlar: bildirishnoma va tugmalar
 // ---------------------------------------------------------------------
 
-const STAFF_ROLES = ['admin', 'menejer', 'operator'];
+const STAFF_ROLES = ['admin', 'menejer', 'operator', 'kassir'];
 
 async function staffChats(tenantId: string): Promise<number[]> {
   const { data } = await createAdminClient(tenantId)

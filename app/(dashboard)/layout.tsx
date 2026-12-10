@@ -97,7 +97,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <Topbar />
           <main className="min-w-0 flex-1 overflow-x-clip p-4 pb-36 sm:p-6 md:pb-6">
             <VersionWatcher />
-            {modules.botOrders && ['admin', 'menejer', 'operator'].includes(user.role) && <BotOrderWatcher />}
+            {modules.botOrders && ['admin', 'menejer', 'operator', 'kassir'].includes(user.role) && <BotOrderWatcher />}
             <NoticeBar subscription={null} announcements={announcements} supportPhone={process.env.SUPPORT_PHONE || '+998979494499'} />
             <LimitedGuard limited={gate.ok && !!gate.limited} blockDate={limitedUntil}>
               {children}

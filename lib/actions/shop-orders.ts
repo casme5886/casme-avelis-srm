@@ -45,7 +45,7 @@ export async function saveShopOrderSettingsAction(input: z.input<typeof settings
 }
 
 export async function getShopOrderSettings() {
-  const user = await requireRole(['admin', 'menejer', 'operator']);
+  const user = await requireRole(['admin', 'menejer', 'operator', 'kassir']);
   if (!user.tenantId) throw new Error('Biznes aniqlanmadi');
   const { data } = await createAdminClient(user.tenantId)
     .from('company_settings')
@@ -65,14 +65,14 @@ export async function getShopOrderSettings() {
 }
 
 export async function listShopOrdersAction() {
-  const user = await requireRole(['admin', 'menejer', 'operator']);
+  const user = await requireRole(['admin', 'menejer', 'operator', 'kassir']);
   if (!user.tenantId) return [];
   const { tenantShopOrders } = await import('@/lib/shop-orders/server');
   return tenantShopOrders(user.tenantId);
 }
 
 export async function changeShopOrderAction(id: string, action: 'accept' | 'cancel' | 'ready' | 'shipped' | 'done', reason?: string) {
-  const user = await requireRole(['admin', 'menejer', 'operator']);
+  const user = await requireRole(['admin', 'menejer', 'operator', 'kassir']);
   if (!user.tenantId || !z.string().uuid().safeParse(id).success) return { error: 'Buyurtma topilmadi' };
   const { changeShopOrder } = await import('@/lib/shop-orders/server');
   const r = await changeShopOrder(user.tenantId, id, action, user.fullName || 'Xodim', reason);
@@ -83,7 +83,7 @@ export async function changeShopOrderAction(id: string, action: 'accept' | 'canc
 
 /** Sayt ichidagi jonli bildirishnoma: yangi (tasdiqlanmagan) bot buyurtmalari. */
 export async function pendingShopOrdersAction() {
-  const user = await requireRole(['admin', 'menejer', 'operator']).catch(() => null);
+  const user = await requireRole(['admin', 'menejer', 'operator', 'kassir']).catch(() => null);
   if (!user?.tenantId) return { count: 0, latest: [] as { id: string; number: number; customer_name: string | null; total: number; created_at: string }[] };
   const { pendingShopOrders } = await import('@/lib/shop-orders/server');
   return pendingShopOrders(user.tenantId);

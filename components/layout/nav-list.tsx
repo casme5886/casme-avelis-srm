@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { ShoppingBag } from 'lucide-react';
-import { NAV, ORDER_ROLES, moduleHiddenHrefs, type NavGroup, type NavModules } from './nav-config';
+import { NAV, ORDER_ROLES, BOT_ORDER_ROLES, moduleHiddenHrefs, type NavGroup, type NavModules } from './nav-config';
 import { useTranslation } from '@/lib/i18n/language-context';
 import type { UserRole } from '@/lib/auth/get-current-user';
 
@@ -27,7 +27,7 @@ export function NavList({
 
   // «Buyurtmalar» — faqat onlayn buyurtma yoqilgan do'konlar bo'lsa.
   const stores = modules?.orderStores ?? [];
-  const botItems = modules?.botOrders ? [{ href: '/orders/bot', labelKey: 'Telegram buyurtmalar' as never, icon: ShoppingBag, roles: ORDER_ROLES }] : [];
+  const botItems = modules?.botOrders ? [{ href: '/orders/bot', labelKey: 'Telegram buyurtmalar' as never, icon: ShoppingBag, roles: BOT_ORDER_ROLES }] : [];
   const groups: NavGroup[] = stores.length || botItems.length
     ? [
         NAV[0],
