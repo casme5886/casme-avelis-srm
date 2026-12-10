@@ -567,23 +567,23 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
       )}
 
       {cfg && cartCount > 0 && !checkout && (
-        <>
-          <div className="h-20" />
-          <div className="fixed inset-x-0 bottom-0 z-40 px-4" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 0.75rem)' }}>
-            <button
-              type="button"
-              onClick={() => setCheckout(true)}
-              className="mx-auto flex h-14 w-full max-w-md items-center gap-3 rounded-2xl bg-rose px-4 text-white shadow-[0_10px_30px_-8px_rgba(71,69,219,0.6)] active:scale-[0.98]"
-            >
-              <span className="relative">
-                <ShoppingCart size={22} />
-                <span className="absolute -right-2.5 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[11px] font-bold text-rose">{cartCount}</span>
-              </span>
-              <span className="flex-1 text-left text-[16px] font-semibold">Savat</span>
-              <span className="font-data text-[16px] font-bold">{fmt(cartSum)} so&apos;m</span>
-            </button>
-          </div>
-        </>
+        <div
+          className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-end px-4"
+          style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1rem)' }}
+        >
+          <button
+            type="button"
+            onClick={() => setCheckout(true)}
+            aria-label={`Savat: ${cartCount} ta, ${fmt(cartSum)} so'm`}
+            className="pointer-events-auto flex h-14 items-center gap-2.5 rounded-full bg-rose pl-4 pr-5 text-white shadow-[0_10px_30px_-8px_rgba(71,69,219,0.6)] active:scale-95"
+          >
+            <span className="relative">
+              <ShoppingCart size={22} />
+              <span className="absolute -right-2.5 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[11px] font-bold text-rose">{cartCount}</span>
+            </span>
+            <span className="font-data text-[15px] font-bold">{fmt(cartSum)}</span>
+          </button>
+        </div>
       )}
 
       {inStore && (
