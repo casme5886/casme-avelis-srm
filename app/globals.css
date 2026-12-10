@@ -223,3 +223,8 @@ input[type='search']::-webkit-search-decoration {
     font-size: max(16px, 1em);
   }
 }
+
+/* Katalog statistikasi ochilganda u tepadagi panel bilan bitta oq blok bo'lib ko'rinsin (Billz'dagidek) */
+@media (max-width: 639px) {
+  body:has([data-stats-strip]) [data-topbar] { border-bottom-color: transparent; background: rgb(var(--surface)); }
+}

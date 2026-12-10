@@ -90,20 +90,21 @@ export function CatalogStatsStrip({ stats }: { stats: CatalogStats }) {
     <div
       className="-mx-4 -mt-4 rounded-b-[24px] bg-surface pb-3 pt-1 animate-fade-in sm:mx-0 sm:mt-0 sm:rounded-[24px] sm:bg-transparent sm:p-0"
       role="region"
+      data-stats-strip
       aria-label="Katalog statistikasi"
     >
       <div className="flex snap-x gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:px-0 [&::-webkit-scrollbar]:hidden">
         {cards.map((c) => (
           <div
             key={c.label}
-            className="flex min-w-[170px] shrink-0 snap-start items-center gap-2.5 rounded-2xl bg-surface px-3.5 py-2.5 shadow-[0_1px_2px_rgb(0_0_0/0.05),0_2px_10px_-2px_rgb(0_0_0/0.08)] ring-1 ring-ink/[0.04]"
+            className="flex min-w-[190px] shrink-0 snap-start items-center gap-3 rounded-2xl bg-surface px-4 py-3 shadow-[0_1px_2px_rgb(0_0_0/0.05),0_2px_10px_-2px_rgb(0_0_0/0.08)] ring-1 ring-ink/[0.04]"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-rose/10 text-rose [&>svg]:h-[18px] [&>svg]:w-[18px]">{c.icon}</span>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose/10 text-rose [&>svg]:h-5 [&>svg]:w-5">{c.icon}</span>
             <span className="min-w-0">
-              <span className="block whitespace-nowrap text-[13px] font-semibold leading-tight text-ink">{c.label}</span>
+              <span className="block whitespace-nowrap text-[15px] font-semibold leading-tight text-ink">{c.label}</span>
               <span className="block whitespace-nowrap">
-                <b className="font-display text-[16px] font-bold text-rose">{c.value}</b>
-                <span className="ml-1 text-[12px] text-warm-gray">{c.unit}</span>
+                <b className="font-display text-[17px] font-bold text-rose">{c.value}</b>
+                <span className="ml-1 text-[14px] text-warm-gray">{c.unit}</span>
               </span>
             </span>
           </div>
