@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { createPortal } from 'react-dom';
 import { Banknote, Camera, Check, ChevronLeft, ChevronRight, Copy, CreditCard, ImageOff, LocateFixed, MapPin, Minus, Plus, Store, Trash2, Truck, X } from 'lucide-react';
@@ -143,6 +143,64 @@ function Stepper({ qty, max, onChange }: { qty: number; max: number; onChange: (
   );
 }
 
+/** Chapga surib o'chirish: qizil «O'chirish» ochiladi; oxirigacha surilsa — darhol o'chadi. */
+function SwipeRow({ children, onDelete }: { children: React.ReactNode; onDelete: () => void }) {
+  const [x, setX] = useState(0);
+  const [gone, setGone] = useState(false);
+  const st = useRef<{ x0: number; y0: number; base: number; lock: 'h' | 'v' | null } | null>(null);
+  const W = 96;
+  const remove = () => {
+    setGone(true);
+    setTimeout(onDelete, 220);
+  };
+  return (
+    <div className={`relative overflow-hidden rounded-[24px] bg-danger transition-all duration-200 ${gone ? 'max-h-0 opacity-0' : 'max-h-[300px]'}`}>
+      <button
+        type="button"
+        onClick={remove}
+        className="absolute inset-y-0 right-0 flex w-24 flex-col items-center justify-center gap-1 text-[13px] font-semibold text-white"
+        aria-label="O'chirish"
+      >
+        <Trash2 size={22} />
+        O&apos;chirish
+      </button>
+      <div
+        className="relative bg-surface"
+        style={{ transform: `translateX(${gone ? -600 : x}px)`, transition: st.current ? 'none' : 'transform 0.25s ease', touchAction: 'pan-y' }}
+        onPointerDown={(e) => {
+          st.current = { x0: e.clientX, y0: e.clientY, base: x, lock: null };
+        }}
+        onPointerMove={(e) => {
+          const s = st.current;
+          if (!s) return;
+          const dx = e.clientX - s.x0;
+          const dy = e.clientY - s.y0;
+          if (!s.lock) {
+            if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+            s.lock = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v';
+            if (s.lock === 'h') (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+          }
+          if (s.lock !== 'h') return;
+          setX(Math.min(0, Math.max(-320, s.base + dx)));
+        }}
+        onPointerUp={() => {
+          const s = st.current;
+          st.current = null;
+          if (!s || s.lock !== 'h') return;
+          if (x < -180) remove();
+          else setX(x < -W / 2 ? -W : 0);
+        }}
+        onPointerCancel={() => {
+          st.current = null;
+          setX(0);
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export function QtyControl({ line, product, onChange }: { line: CartLine | undefined; product: PublicProduct; onChange: (q: number) => void }) {
   if (!line)
     return (
@@ -279,28 +337,45 @@ export function ShopCheckout({
         <div className="mx-auto max-w-md space-y-3">
           {step === 'cart' && (
             <>
-              <div className="overflow-hidden rounded-[22px] bg-surface">
-                {cart.map((l, i) => (
-                  <div key={l.p.id} className={`flex items-center gap-3 p-3 ${i ? 'border-t border-ink/[0.06]' : ''}`}>
-                    <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-ink/[0.04] text-warm-gray">
-                      {l.p.image ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={l.p.image} alt="" className="h-full w-full object-cover" />
-                      ) : (
-                        <ImageOff size={20} />
-                      )}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="line-clamp-2 text-[14px] font-medium leading-snug text-ink">{l.p.name}</p>
-                      <p className="text-[15px] font-bold text-ink">{fmt(l.p.price * l.qty)} so&apos;m</p>
+              <div className="flex items-baseline justify-between px-1">
+                <p className="text-[24px] font-bold text-ink">{count} ta mahsulot</p>
+                <p className="text-[12px] text-warm-gray">O&apos;chirish uchun chapga suring</p>
+              </div>
+              <div className="space-y-3">
+                {cart.map((l) => (
+                  <SwipeRow key={l.p.id} onDelete={() => setQty(l.p.id, 0)}>
+                    <div className="flex gap-3.5 p-3">
+                      <span className="flex h-[96px] w-[96px] shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-ink/[0.04] text-warm-gray">
+                        {l.p.image ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={l.p.image} alt="" className="h-full w-full object-cover" draggable={false} />
+                        ) : (
+                          <ImageOff size={26} />
+                        )}
+                      </span>
+                      <div className="flex min-w-0 flex-1 flex-col justify-between py-0.5">
+                        <p className="line-clamp-2 text-[16px] font-semibold leading-snug text-ink">{l.p.name}</p>
+                        <div className="flex items-end justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-data text-[19px] font-bold leading-tight text-ink">{fmt(l.p.price * l.qty)}</p>
+                            {l.qty > 1 && <p className="font-data text-[12px] text-warm-gray">{fmt(l.p.price)} × {l.qty}</p>}
+                          </div>
+                          <Stepper qty={l.qty} max={Math.floor(l.p.qty)} onChange={(q) => setQty(l.p.id, q)} />
+                        </div>
+                      </div>
                     </div>
-                    <Stepper qty={l.qty} max={Math.floor(l.p.qty)} onChange={(q) => setQty(l.p.id, q)} />
-                  </div>
+                  </SwipeRow>
                 ))}
               </div>
-              <div className="flex justify-between rounded-[22px] bg-surface p-4 text-[17px] font-bold text-ink">
-                <span>Mahsulotlar ({count} ta)</span>
-                <span className="font-data">{fmt(subtotal)} so&apos;m</span>
+              <div className="space-y-2 rounded-[24px] bg-surface p-4">
+                <div className="flex justify-between text-[15px] text-warm-gray">
+                  <span>Mahsulotlar ({count} ta)</span>
+                  <span className="font-data">{fmt(subtotal)} so&apos;m</span>
+                </div>
+                <div className="flex justify-between border-t border-ink/[0.06] pt-2 text-[20px] font-bold text-ink">
+                  <span>Jami</span>
+                  <span className="font-data">{fmt(subtotal)} so&apos;m</span>
+                </div>
               </div>
             </>
           )}
