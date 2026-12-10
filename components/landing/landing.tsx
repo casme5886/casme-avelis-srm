@@ -21,6 +21,21 @@ import {
   Monitor,
   Apple,
   Download,
+  Sparkles,
+  Footprints,
+  ShoppingBasket,
+  Hammer,
+  Watch,
+  Sofa,
+  Baby,
+  Package,
+  ArrowRight,
+  X as XIcon,
+  NotebookPen,
+  Repeat,
+  ShieldCheck,
+  Headphones,
+  Gift,
 } from 'lucide-react';
 import { submitLeadAction } from '@/lib/actions/leads';
 import { PLANS, EXTRA_STORE_PRICE, TRIAL_LABEL, YEARLY_PAID_MONTHS } from '@/lib/tenant/plans';
@@ -358,6 +373,7 @@ export function Landing({ supportPhone, supportTelegram }: { supportPhone: strin
             <img src="/brand/merko-word.png" alt="Merko" className="h-6 w-auto" />
           </Link>
           <nav className="hidden items-center gap-7 text-[15px] text-[#55557A] md:flex">
+            <a href="#nega" className="hover:text-[#15153A]">Nega Merko</a>
             <a href="#imkoniyatlar" className="hover:text-[#15153A]">Imkoniyatlar</a>
             <a href="#bot" className="hover:text-[#15153A]">Telegram bot</a>
             <a href="#ilovalar" className="hover:text-[#15153A]">Ilovalar</a>
@@ -379,7 +395,7 @@ export function Landing({ supportPhone, supportTelegram }: { supportPhone: strin
       <section className="mx-auto grid max-w-6xl items-center gap-14 px-5 pb-20 pt-12 lg:grid-cols-[1.05fr_1fr] lg:pt-20">
         <div>
           <h1 className="text-[40px] font-extrabold leading-[1.04] tracking-[-0.03em] sm:text-[58px]">
-            Do&apos;koningiz kassasi, ombori va mijozlari — bitta telefonda.
+            Do&apos;koningizni telefondan boshqaring. Qoldiq doim aniq.
           </h1>
           <p className="mt-6 max-w-[34rem] text-[18px] leading-[1.55] text-[#4A4A6A]">
             Merko bilan sotuvni telefondan qilasiz, qoldiqni real vaqtda ko&apos;rasiz, mijozlaringiz esa har xariddan keyin chek va bonusni
@@ -393,17 +409,77 @@ export function Landing({ supportPhone, supportTelegram }: { supportPhone: strin
               <Phone size={18} /> {phonePretty}
             </a>
           </div>
-          <p className="mt-5 text-[14px] text-[#6B6B8A]">Karta talab qilinmaydi. Mahsulotlaringizni Excel&apos;dan o&apos;zimiz yuklab beramiz.</p>
+          <ul className="mt-7 grid max-w-[34rem] grid-cols-2 gap-x-6 gap-y-2.5 text-[15px] text-[#3A3A5C]">
+            {[`${TRIAL_LABEL} bepul, Pro tarifida`, 'Karta talab qilinmaydi', "Bepul ko'chirib beramiz", "O'zbek tilida yordam"].map((x) => (
+              <li key={x} className="flex items-center gap-2">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#12B886] text-white">
+                  <Check size={13} strokeWidth={3} />
+                </span>
+                {x}
+              </li>
+            ))}
+          </ul>
         </div>
         <PhoneMock />
       </section>
 
-      {/* Kimlar uchun */}
-      <section className="border-y border-[#15153A]/[0.06] bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-3 px-5 py-6 text-[15px] text-[#55557A]">
-          <span className="font-semibold text-[#15153A]">Kimlar uchun:</span>
-          {['Kosmetika', 'Kiyim va poyabzal', 'Oziq-ovqat', 'Telefon aksessuarlari', 'Bolalar mollari', "Qurilish mollari", 'Ulgurji savdo'].map((x) => (
-            <span key={x}>{x}</span>
+      {/* Nega Merko: eski dasturdagi muammolar */}
+      <section id="nega" className="scroll-mt-20 bg-white">
+        <div className="mx-auto max-w-6xl px-5 py-24">
+          <h2 className="max-w-[44rem] text-[34px] font-extrabold leading-[1.1] tracking-[-0.02em] sm:text-[44px]">
+            Kassa dasturidagi muammolardan charchadingizmi?
+          </h2>
+          <p className="mt-4 max-w-[38rem] text-[17px] leading-[1.6] text-[#55557A]">
+            Ko&apos;p do&apos;kon egalari bir xil muammoga duch keladi. Merko aynan shularni hal qilish uchun yaratilgan.
+          </p>
+          <div className="mt-12 grid gap-4 md:grid-cols-2">
+            {[
+              ['Dasturda 20 ta, javonda 12 ta', "Merko'da qoldiq minusga tushmaydi. Har bir kirim, sotuv, qaytarish va brak — kim, qachon qilgani bilan yoziladi."],
+              ['Sahifalar sekin ochiladi', "Telefonda ham tez: katalog, kassa va savdolar bir zumda. Internet uzilsa, sotuv yo'qolmaydi."],
+              ['Yordam kutib qolasiz', "Telegram va telefon orqali o'zbek tilida javob beramiz. Savolingiz javobsiz qolmaydi."],
+              ["O'tish qo'rqinchli", "Mahsulot, qoldiq va mijozlaringizni o'zimiz ko'chiramiz. Siz faqat sotishni davom ettirasiz."],
+            ].map(([pain, fix]) => (
+              <div key={pain} className="rounded-[28px] bg-[#F6F6FB] p-7">
+                <p className="flex items-center gap-2.5 text-[17px] font-semibold text-[#B4232C]">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#B4232C]/10">
+                    <XIcon size={16} strokeWidth={2.5} />
+                  </span>
+                  {pain}
+                </p>
+                <p className="mt-4 flex gap-2.5 text-[16px] leading-[1.6] text-[#15153A]">
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#12B886] text-white">
+                    <Check size={16} strokeWidth={3} />
+                  </span>
+                  <span>{fix}</span>
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Sohalar */}
+      <section className="mx-auto max-w-6xl px-5 pt-24">
+        <h2 className="text-[34px] font-extrabold leading-[1.1] tracking-[-0.02em] sm:text-[44px]">Merko istalgan do&apos;konga mos</h2>
+        <div className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {(
+            [
+              [Sparkles, 'Kosmetika'],
+              [Shirt, 'Kiyim'],
+              [Footprints, 'Poyabzal'],
+              [ShoppingBasket, 'Oziq-ovqat'],
+              [Smartphone, 'Elektronika va aksessuar'],
+              [Hammer, "Qurilish mollari"],
+              [Baby, 'Bolalar mollari'],
+              [Sofa, "Uy-ro'zg'or"],
+            ] as const
+          ).map(([Icon, label]) => (
+            <div key={label} className="flex items-center gap-3 rounded-[22px] bg-white px-5 py-5">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#E9E8FB] text-[#4745DB]">
+                <Icon size={22} />
+              </span>
+              <span className="text-[16px] font-semibold leading-tight">{label}</span>
+            </div>
           ))}
         </div>
       </section>
@@ -533,6 +609,50 @@ export function Landing({ supportPhone, supportTelegram }: { supportPhone: strin
               </div>
               <p className="mt-2 text-[14px]">4/6 — sovg&apos;agacha 2 ta xarid</p>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* O'rnatamiz. Sozlaymiz. O'rgatamiz. */}
+      <section className="mx-auto max-w-6xl px-5 pt-24">
+        <div className="rounded-[32px] bg-[#15153A] p-8 text-white sm:p-12">
+          <h2 className="max-w-[40rem] text-[32px] font-extrabold leading-[1.1] tracking-[-0.02em] sm:text-[42px]">
+            Ulaymiz. Sozlaymiz. O&apos;rgatamiz. Bepul.
+          </h2>
+          <p className="mt-4 max-w-[36rem] text-[17px] leading-[1.6] text-white/75">
+            Qayerdan kelishingizdan qat&apos;i nazar, birinchi kundan to&apos;g&apos;ri ishlashingiz uchun hamma narsani o&apos;zimiz qilamiz.
+          </p>
+          <div className="mt-10 grid gap-4 md:grid-cols-2">
+            {[
+              [NotebookPen, "Daftar yoki Excel'da yuritasiz", "Ro'yxatingizni yuborasiz — mahsulot, narx va qoldiqni o'zimiz kiritamiz, shtrix-kodlarni tayyorlaymiz."],
+              [Repeat, 'Boshqa dasturdan o‘tasiz', "Mahsulotlar, qoldiqlar, rasmlar va mijozlar bazasini ko'chirib beramiz."],
+            ].map(([Icon, t, d]) => {
+              const I = Icon as typeof NotebookPen;
+              return (
+                <div key={t as string} className="rounded-[24px] bg-white/[0.07] p-7">
+                  <I size={28} className="text-[#A9A7F5]" />
+                  <p className="mt-5 text-[21px] font-bold">{t as string}</p>
+                  <p className="mt-2 text-[15px] leading-[1.6] text-white/70">{d as string}</p>
+                  <a href="#ariza" className="mt-6 inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-[15px] font-semibold text-[#15153A] hover:bg-white/90">
+                    Menejer bilan bog&apos;lanish <ArrowRight size={17} />
+                  </a>
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-8 flex flex-wrap gap-x-8 gap-y-3 text-[15px] text-white/80">
+            {(
+              [
+                [Gift, `${TRIAL_LABEL} bepul, Pro tarifida`],
+                [ShieldCheck, "Ma'lumotlar har kuni zaxiralanadi"],
+                [Headphones, "O'zbek va rus tilida yordam"],
+                [Package, 'Skaner va printer ulashga yordam'],
+              ] as const
+            ).map(([Icon, t]) => (
+              <span key={t} className="flex items-center gap-2">
+                <Icon size={18} className="text-[#12B886]" /> {t}
+              </span>
+            ))}
           </div>
         </div>
       </section>
@@ -671,18 +791,42 @@ export function Landing({ supportPhone, supportTelegram }: { supportPhone: strin
       </section>
 
       <footer className="bg-[#15153A] text-white/60">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-10 text-[14px]">
-          <span>© {new Date().getFullYear()} Merko</span>
-          <div className="flex gap-6">
-            <Link href="/oferta" className="hover:text-white">
-              Ommaviy oferta
-            </Link>
-            <Link href="/privacy" className="hover:text-white">
-              Maxfiylik siyosati
-            </Link>
-            <Link href="/kirish" target="_blank" rel="noopener" className="hover:text-white">
-              Tizimga kirish
-            </Link>
+        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 text-[15px] sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/merko-word.png" alt="Merko" className="h-7 w-auto brightness-0 invert" />
+            <p className="mt-4 max-w-[16rem] leading-[1.6]">Do&apos;konlar uchun kassa, ombor va mijozlar tizimi. O&apos;zbekiston.</p>
+          </div>
+          <div className="space-y-2.5">
+            <p className="font-semibold text-white">Mahsulot</p>
+            <a href="#imkoniyatlar" className="block hover:text-white">Imkoniyatlar</a>
+            <a href="#bot" className="block hover:text-white">Telegram bot</a>
+            <a href="#ilovalar" className="block hover:text-white">Ilovalar</a>
+            <a href="#tariflar" className="block hover:text-white">Tariflar</a>
+          </div>
+          <div className="space-y-2.5">
+            <p className="font-semibold text-white">Yordam</p>
+            <a href="#savollar" className="block hover:text-white">Savollar</a>
+            <a href="#ariza" className="block hover:text-white">Ariza qoldirish</a>
+            <Link href="/kirish" target="_blank" rel="noopener" className="block hover:text-white">Tizimga kirish</Link>
+          </div>
+          <div className="space-y-2.5">
+            <p className="font-semibold text-white">Aloqa</p>
+            <a href={`tel:${tel}`} className="block hover:text-white">{phonePretty}</a>
+            {supportTelegram && (
+              <a href={`https://t.me/${supportTelegram.replace(/^@/, '')}`} target="_blank" rel="noreferrer" className="block hover:text-white">
+                @{supportTelegram.replace(/^@/, '')}
+              </a>
+            )}
+          </div>
+        </div>
+        <div className="border-t border-white/10">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-6 text-[14px]">
+            <span>© {new Date().getFullYear()} Merko</span>
+            <div className="flex gap-6">
+              <Link href="/oferta" className="hover:text-white">Ommaviy oferta</Link>
+              <Link href="/privacy" className="hover:text-white">Maxfiylik siyosati</Link>
+            </div>
           </div>
         </div>
       </footer>
