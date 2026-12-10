@@ -1901,4 +1901,63 @@ end;
 $f$;
 `,
   },
+  {
+    // Mijoz mini-ilovasi: do'kon mahsulotlarini kategoriya va brend bo'yicha filtrlash
+    id: '2026-12-11-04-catalog-filters',
+    sql: String.raw`
+drop function if exists public.public_store_catalog(uuid, text, int, int);
+create or replace function public.public_store_catalog(p_tenant uuid, p_q text, p_limit int, p_offset int, p_category text default null, p_brand text default null)
+returns table(id uuid, name text, price numeric, qty numeric, image text, category text, offline boolean, brand text)
+language sql stable security definer set search_path = public as $f$
+  select p.id,
+         coalesce(nullif(p.name_i18n->>'uz', ''), p.name_i18n->>'ru', ''),
+         p.sale_price,
+         s.qty,
+         (select coalesce(pi.path_thumb_medium, pi.path_thumb_small, pi.storage_path)
+            from product_images pi
+           where pi.product_id = p.id and pi.deleted_at is null
+           order by pi.is_cover desc, pi.display_order limit 1),
+         c.name,
+         coalesce(p.online_hidden, false),
+         b.name
+    from products p
+    join (select ws.product_id, sum(ws.total_quantity - coalesce(ws.reserved_quantity, 0)) as qty
+            from warehouse_stock ws where ws.tenant_id = p_tenant group by ws.product_id) s on s.product_id = p.id
+    left join categories c on c.id = p.category_id
+    left join brands b on b.id = p.brand_id
+   where p.tenant_id = p_tenant
+     and p.deleted_at is null
+     and coalesce(p.is_active, true)
+     and not coalesce(p.is_variant_parent, false)
+     and not coalesce(p.moderation_hidden, false)
+     and s.qty > 0
+     and (coalesce(p_q, '') = '' or coalesce(p.name_i18n->>'uz', '') ilike '%' || p_q || '%')
+     and (p_category is null or c.name = p_category)
+     and (p_brand is null or b.name = p_brand)
+   order by 2
+   limit least(greatest(p_limit, 1), 100) offset greatest(p_offset, 0);
+$f$;
+revoke all on function public.public_store_catalog(uuid, text, int, int, text, text) from public, anon, authenticated;
+grant execute on function public.public_store_catalog(uuid, text, int, int, text, text) to service_role;
+
+create or replace function public.public_store_facets(p_tenant uuid)
+returns table(kind text, name text, n bigint)
+language sql stable security definer set search_path = public as $f$
+  with vis as (
+    select p.category_id, p.brand_id
+      from products p
+      join (select ws.product_id, sum(ws.total_quantity - coalesce(ws.reserved_quantity, 0)) as qty
+              from warehouse_stock ws where ws.tenant_id = p_tenant group by ws.product_id) s on s.product_id = p.id
+     where p.tenant_id = p_tenant and p.deleted_at is null and coalesce(p.is_active, true)
+       and not coalesce(p.is_variant_parent, false) and not coalesce(p.moderation_hidden, false) and s.qty > 0
+  )
+  select 'category', c.name, count(*) from vis join categories c on c.id = vis.category_id group by c.name
+  union all
+  select 'brand', b.name, count(*) from vis join brands b on b.id = vis.brand_id group by b.name
+  order by 1, 3 desc, 2;
+$f$;
+revoke all on function public.public_store_facets(uuid) from public, anon, authenticated;
+grant execute on function public.public_store_facets(uuid) to service_role;
+`,
+  },
 ];

@@ -266,6 +266,86 @@ function initials(name: string) {
   );
 }
 
+/** Mahsulot filtri: kategoriya va brend (do'konda bor bo'lganlari, soni bilan). */
+function FilterSheet({
+  facets,
+  value,
+  onClose,
+  onApply,
+}: {
+  facets: { categories: { name: string; n: number }[]; brands: { name: string; n: number }[] };
+  value: { category: string | null; brand: string | null };
+  onClose: () => void;
+  onApply: (v: { category: string | null; brand: string | null }) => void;
+}) {
+  const [v, setV] = useState(value);
+  const [tab, setTab] = useState<'category' | 'brand'>(facets.categories.length ? 'category' : 'brand');
+  const list = tab === 'category' ? facets.categories : facets.brands;
+  const cur = v[tab];
+  return (
+    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/40" onClick={onClose}>
+      <div
+        className="flex max-h-[85vh] w-full max-w-md flex-col rounded-t-[28px] bg-surface pt-4"
+        style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1rem)' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between px-5 pb-3">
+          <p className="text-[20px] font-bold text-ink">Filtr</p>
+          <button type="button" onClick={() => setV({ category: null, brand: null })} className="text-[15px] font-semibold text-rose">
+            Tozalash
+          </button>
+        </div>
+        <div className="mx-5 grid grid-cols-2 gap-1 rounded-2xl bg-ink/[0.06] p-1">
+          {(
+            [
+              ['category', 'Kategoriya', facets.categories.length, v.category],
+              ['brand', 'Brend', facets.brands.length, v.brand],
+            ] as const
+          ).map(([k, label, n, sel]) => (
+            <button
+              key={k}
+              type="button"
+              disabled={!n}
+              onClick={() => setTab(k)}
+              className={`h-10 rounded-xl text-[14px] font-semibold disabled:opacity-40 ${tab === k ? 'bg-surface text-rose shadow-sm' : 'text-ink/60'}`}
+            >
+              {label}
+              {sel ? ' · 1' : ''}
+            </button>
+          ))}
+        </div>
+        <div className="mt-3 flex-1 overflow-y-auto px-3">
+          <button
+            type="button"
+            onClick={() => setV((x) => ({ ...x, [tab]: null }))}
+            className={`flex h-12 w-full items-center gap-3 rounded-2xl px-3 text-left text-[16px] ${!cur ? 'font-semibold text-rose' : 'text-ink'}`}
+          >
+            <span className="flex-1">Barchasi</span>
+            {!cur && <span className="text-rose">✓</span>}
+          </button>
+          {list.map((it) => (
+            <button
+              key={it.name}
+              type="button"
+              onClick={() => setV((x) => ({ ...x, [tab]: it.name }))}
+              className={`flex h-12 w-full items-center gap-3 rounded-2xl px-3 text-left text-[16px] ${cur === it.name ? 'bg-rose/[0.08] font-semibold text-rose' : 'text-ink'}`}
+            >
+              <span className="min-w-0 flex-1 truncate">{it.name}</span>
+              <span className="text-[13px] text-warm-gray">{it.n}</span>
+              {cur === it.name && <span className="text-rose">✓</span>}
+            </button>
+          ))}
+        </div>
+        <div className="px-5 pt-3">
+          <button type="button" onClick={() => onApply(v)} className="h-14 w-full rounded-2xl bg-rose text-[16px] font-semibold text-white">
+            Ko&apos;rsatish
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function StoreView({ slug, initData, onBack }: { slug: string; initData: () => string; onBack: () => void }) {
   const [store, setStore] = useState<PublicStore | null>(null);
   const [products, setProducts] = useState<PublicProduct[]>([]);
@@ -278,6 +358,11 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
   const [cfg, setCfg] = useState<ShopCfg | null>(null);
   const [checkout, setCheckout] = useState(false);
   const [inStore, setInStore] = useState<PublicProduct | null>(null);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [facets, setFacets] = useState<{ categories: { name: string; n: number }[]; brands: { name: string; n: number }[] } | null>(null);
+  const [filter, setFilter] = useState<{ category: string | null; brand: string | null }>({ category: null, brand: null });
+  const [filterOpen, setFilterOpen] = useState(false);
+  const filterCount = (filter.category ? 1 : 0) + (filter.brand ? 1 : 0);
   const cartKey = `merko-cart:${slug}`;
   const [cart, setCart] = useState<CartLine[]>(() => {
     try {
@@ -309,10 +394,11 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
   const cartCount = cart.reduce((s, l) => s + l.qty, 0);
   const cartSum = cart.reduce((s, l) => s + l.p.price * l.qty, 0);
 
-  async function load(reset: boolean, query = q) {
+  async function load(reset: boolean, query = q, f = filter) {
     const id = ++reqId.current;
     setLoading(true);
-    const r = await tgStoreCatalogAction(initData(), slug, query, reset ? 0 : products.length);
+    const r = await tgStoreCatalogAction(initData(), slug, query, reset ? 0 : products.length, f);
+    if ('facets' in r && r.facets && !facets) setFacets(r.facets);
     if (id !== reqId.current) return;
     if (r.store) setStore(r.store);
     if ('orders' in r && r.orders !== undefined) setCfg((r.orders as ShopCfg | null) ?? null);
@@ -334,10 +420,10 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
   }, [slug]);
 
   useEffect(() => {
-    const tmr = setTimeout(() => void load(true, q), 350);
+    const tmr = setTimeout(() => void load(true, q, filter), 350);
     return () => clearTimeout(tmr);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q]);
+  }, [q, filter]);
 
   const digits = store?.phone ? store.phone.replace(/\D/g, '') : '';
   const prettyPhone = digits.length === 12 ? `+${digits.slice(0, 3)} ${digits.slice(3, 5)} ${digits.slice(5, 8)} ${digits.slice(8, 10)} ${digits.slice(10)}` : store?.phone ?? '';
@@ -410,7 +496,16 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
           ))}
         </div>
 
-        <div className="border-t border-ink/[0.06]">
+        <button
+          type="button"
+          onClick={() => setInfoOpen((v) => !v)}
+          className="flex w-full items-center justify-between border-t border-ink/[0.06] px-4 py-3 text-left text-[15px] font-semibold text-ink active:bg-ink/[0.03]"
+          aria-expanded={infoOpen}
+        >
+          Do&apos;kon ma&apos;lumotlari
+          <ChevronRight size={18} className={`text-ink/30 transition-transform ${infoOpen ? 'rotate-90' : ''}`} />
+        </button>
+        <div className={`border-t border-ink/[0.06] ${infoOpen ? '' : 'hidden'}`}>
           {store && hasGeo && (
             <button type="button" onClick={() => setMapSheet(true)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-ink/[0.03]">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink/[0.05] text-ink/70">
@@ -487,7 +582,21 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
             (document.activeElement as HTMLElement | null)?.blur();
           }}
         >
-        <label className="group flex h-[52px] items-center gap-2.5 rounded-full bg-surface pl-4 pr-1.5 shadow-[0_2px_12px_rgba(15,23,42,0.06)] ring-1 ring-ink/[0.06] transition-shadow focus-within:shadow-[0_4px_18px_rgba(71,69,219,0.18)] focus-within:ring-2 focus-within:ring-rose/40">
+        <div className="flex items-center gap-2">
+        {facets && (facets.categories.length > 0 || facets.brands.length > 0) && (
+          <button
+            type="button"
+            onClick={() => setFilterOpen(true)}
+            aria-label="Filtr"
+            className={`relative flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full shadow-[0_2px_12px_rgba(15,23,42,0.06)] ring-1 active:scale-95 ${filterCount ? 'bg-rose text-white ring-rose' : 'bg-surface text-ink ring-ink/[0.06]'}`}
+          >
+            <SlidersHorizontal size={21} />
+            {filterCount > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-bold text-white ring-2 ring-porcelain">{filterCount}</span>
+            )}
+          </button>
+        )}
+        <label className="group flex h-[52px] min-w-0 flex-1 items-center gap-2.5 rounded-full bg-surface pl-4 pr-1.5 shadow-[0_2px_12px_rgba(15,23,42,0.06)] ring-1 ring-ink/[0.06] transition-shadow focus-within:shadow-[0_4px_18px_rgba(71,69,219,0.18)] focus-within:ring-2 focus-within:ring-rose/40">
           <Search size={20} className="shrink-0 text-warm-gray transition-colors group-focus-within:text-rose" />
           <input
             value={q}
@@ -508,8 +617,42 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
             </button>
           )}
         </label>
+        </div>
         </form>
+        {filterCount > 0 && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {(
+              [
+                ['category', filter.category],
+                ['brand', filter.brand],
+              ] as const
+            )
+              .filter(([, v]) => v)
+              .map(([k, v]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setFilter((f) => ({ ...f, [k]: null }))}
+                  className="flex h-8 items-center gap-1.5 rounded-full bg-rose/[0.1] pl-3 pr-2 text-[13px] font-semibold text-rose"
+                >
+                  {v} <X size={14} />
+                </button>
+              ))}
+          </div>
+        )}
       </div>
+
+      {filterOpen && facets && (
+        <FilterSheet
+          facets={facets}
+          value={filter}
+          onClose={() => setFilterOpen(false)}
+          onApply={(v) => {
+            setFilter(v);
+            setFilterOpen(false);
+          }}
+        />
+      )}
 
       {products.length === 0 && !loading && <div className="flex flex-col items-center rounded-[22px] bg-surface px-6 py-10 text-center">
           <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-rose/[0.08] text-rose">

@@ -73,17 +73,22 @@ export async function tgStoresAction(initData: string) {
   return { stores: await onlineStores() };
 }
 
-export async function tgStoreCatalogAction(initData: string, slug: string, q: string, offset: number) {
+export async function tgStoreCatalogAction(initData: string, slug: string, q: string, offset: number, filter: { category?: string | null; brand?: string | null } = {}) {
   type P = import('@/lib/store-page/public').PublicProduct;
   type S = import('@/lib/store-page/public').PublicStore;
   if (!verifyInitData(initData)) return { store: null as S | null, products: [] as P[], hasMore: false };
-  const { storeBySlug, storeCatalog } = await import('@/lib/store-page/public');
+  const { storeBySlug, storeCatalog, storeFacets } = await import('@/lib/store-page/public');
   const row = await storeBySlug(slug);
   if (!row || !row.online) return { store: null as S | null, products: [] as P[], hasMore: false };
   const { tenantId, ...store } = row;
   const { shopConfig } = await import('@/lib/shop-orders/server');
-  const [{ products, hasMore }, cfg] = await Promise.all([storeCatalog(tenantId, q, offset), offset ? Promise.resolve(undefined) : shopConfig(tenantId)]);
-  return { store: store as S | null, products, hasMore, orders: cfg === undefined ? undefined : cfg };
+  const f = { category: typeof filter?.category === 'string' ? filter.category.slice(0, 120) : null, brand: typeof filter?.brand === 'string' ? filter.brand.slice(0, 120) : null };
+  const [{ products, hasMore }, cfg, facets] = await Promise.all([
+    storeCatalog(tenantId, q, offset, 40, f),
+    offset ? Promise.resolve(undefined) : shopConfig(tenantId),
+    offset ? Promise.resolve(undefined) : storeFacets(tenantId),
+  ]);
+  return { store: store as S | null, products, hasMore, orders: cfg === undefined ? undefined : cfg, facets };
 }
 
 // =====================================================================

@@ -27,7 +27,7 @@ export type PublicStore = {
 };
 
 /** offline — onlayn sotuvi o'chirilgan: ko'rinadi, lekin faqat do'konda sotiladi. */
-export type PublicProduct = { id: string; name: string; price: number; qty: number; image: string | null; category: string | null; offline?: boolean };
+export type PublicProduct = { id: string; name: string; price: number; qty: number; image: string | null; category: string | null; offline?: boolean; brand?: string | null };
 
 type Row = PublicStore & { tenantId: string; pageEnabled: boolean };
 
@@ -84,12 +84,14 @@ export async function storeBySlug(slug: string): Promise<Row | null> {
   return (await loadStores()).find((s) => s.slug === slug) ?? null;
 }
 
-export async function storeCatalog(tenantId: string, q: string, offset: number, limit = 40) {
+export async function storeCatalog(tenantId: string, q: string, offset: number, limit = 40, filter: { category?: string | null; brand?: string | null } = {}) {
   const { data } = await createAdminClient().rpc('public_store_catalog' as any, {
     p_tenant: tenantId,
     p_q: (q ?? '').trim().slice(0, 60),
     p_limit: limit + 1,
     p_offset: Math.max(0, offset | 0),
+    p_category: filter.category || null,
+    p_brand: filter.brand || null,
   } as any);
   const rows: PublicProduct[] = ((data ?? []) as any[]).map((r) => ({
     id: r.id as string,
@@ -99,6 +101,17 @@ export async function storeCatalog(tenantId: string, q: string, offset: number, 
     image: r.image ? getR2PublicUrl(r.image as string) : null,
     category: (r.category as string) ?? null,
     offline: r.offline === true,
+    brand: (r.brand as string) ?? null,
   }));
   return { products: rows.slice(0, limit), hasMore: rows.length > limit };
+}
+
+/** Do'kondagi mavjud kategoriyalar va brendlar (filtr uchun), mahsulot soni bilan. */
+export async function storeFacets(tenantId: string) {
+  const { data } = await createAdminClient().rpc('public_store_facets' as any, { p_tenant: tenantId } as any);
+  const rows = (data ?? []) as { kind: string; name: string; n: number }[];
+  return {
+    categories: rows.filter((r) => r.kind === 'category').map((r) => ({ name: r.name, n: Number(r.n) })),
+    brands: rows.filter((r) => r.kind === 'brand').map((r) => ({ name: r.name, n: Number(r.n) })),
+  };
 }
