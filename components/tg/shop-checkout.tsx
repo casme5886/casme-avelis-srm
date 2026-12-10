@@ -565,8 +565,16 @@ export function ShopCheckout({
                   />
                 </label>
                 {receipt && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={receipt} alt="Chek" className="max-h-80 w-full rounded-2xl object-contain ring-1 ring-ink/[0.06]" />
+                  <div className="rounded-2xl bg-ink/[0.04] p-2">
+                    <div className="flex items-center justify-between px-1 pb-2">
+                      <span className="text-[13px] font-semibold text-warm-gray">Siz tanlagan chek surati</span>
+                      <button type="button" onClick={() => setReceipt(null)} className="flex items-center gap-1 text-[13px] font-semibold text-danger">
+                        <X size={14} /> Olib tashlash
+                      </button>
+                    </div>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={receipt} alt="Chek" className="pointer-events-none max-h-72 w-full rounded-xl bg-surface object-contain" />
+                  </div>
                 )}
               </div>
               <p className="px-1 text-[13px] leading-snug text-warm-gray">
@@ -639,7 +647,7 @@ export function ShopCheckout({
               onClick={submit}
               className="h-14 w-full rounded-2xl bg-rose text-[16px] font-semibold text-white disabled:opacity-40"
             >
-              {sending ? 'Yuborilmoqda…' : 'Buyurtma berish'}
+              {sending ? 'Yuborilmoqda…' : receipt ? 'Buyurtma berish' : 'Avval chekni yuklang'}
             </button>
           )}
           {step === 'done' && (
