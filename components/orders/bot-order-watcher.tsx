@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ShoppingBag, X } from 'lucide-react';
-import { pendingShopOrdersAction } from '@/lib/actions/shop-orders';
+import { usePendingBotOrders } from '@/lib/hooks/use-pending-bot-orders';
 
 const fmt = (n: number) => Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ');
 
@@ -38,42 +38,31 @@ export function BotOrderWatcher() {
   const seen = useRef<Set<string> | null>(null);
   const [toast, setToast] = useState<{ id: string; number: number; customer_name: string | null; total: number } | null>(null);
 
+  const pending = usePendingBotOrders();
+
   useEffect(() => {
-    let stop = false;
-    let timer: ReturnType<typeof setTimeout>;
-    async function tick() {
-      try {
-        const r = await pendingShopOrdersAction();
-        if (stop) return;
-        if (!seen.current) seen.current = new Set(r.latest.map((o) => o.id));
-        else {
-          const fresh = r.latest.filter((o) => !seen.current!.has(o.id));
-          fresh.forEach((o) => seen.current!.add(o.id));
-          if (fresh.length) {
-            const o = fresh[0];
-            setToast(o);
-            beep();
-            try {
-              if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
-                const n = new Notification(`🛒 Telegram buyurtma #${o.number}`, { body: `${o.customer_name ?? 'Mijoz'} · ${fmt(o.total)} so'm`, tag: o.id });
-                n.onclick = () => {
-                  window.focus();
-                  router.push('/orders/bot');
-                };
-              }
-            } catch {}
-            router.refresh();
-          }
-        }
-      } catch {}
-      if (!stop) timer = setTimeout(tick, document.hidden ? 60_000 : 20_000);
+    if (!pending.enabled && !pending.latest.length) return;
+    if (!seen.current) {
+      seen.current = new Set(pending.latest.map((o) => o.id));
+      return;
     }
-    void tick();
-    return () => {
-      stop = true;
-      clearTimeout(timer);
-    };
-  }, [router]);
+    const fresh = pending.latest.filter((o) => !seen.current!.has(o.id));
+    fresh.forEach((o) => seen.current!.add(o.id));
+    if (!fresh.length) return;
+    const o = fresh[0];
+    setToast(o);
+    beep();
+    try {
+      if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
+        const n = new Notification(`🛒 Telegram buyurtma #${o.number}`, { body: `${o.customer_name ?? 'Mijoz'} · ${fmt(o.total)} so'm`, tag: o.id });
+        n.onclick = () => {
+          window.focus();
+          router.push('/orders/bot');
+        };
+      }
+    } catch {}
+    router.refresh();
+  }, [pending, router]);
 
   if (!toast || pathname === '/orders/bot') return null;
   return (

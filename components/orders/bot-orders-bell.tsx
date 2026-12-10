@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Bell } from 'lucide-react';
-import { pendingShopOrdersAction } from '@/lib/actions/shop-orders';
+import { usePendingBotOrders } from '@/lib/hooks/use-pending-bot-orders';
 
 /**
  * 🔔 Sotuv (kassa) tepasidagi qo'ng'iroqcha: botdan kelgan, tasdiqlanmagan
@@ -11,32 +11,19 @@ import { pendingShopOrdersAction } from '@/lib/actions/shop-orders';
  * Bot buyurtmalari yoqilmagan do'konda ko'rinmaydi.
  */
 export function BotOrdersBell({ className = '' }: { className?: string }) {
-  const [state, setState] = useState<{ enabled: boolean; count: number }>({ enabled: false, count: 0 });
+  const state = usePendingBotOrders();
   const [ring, setRing] = useState(false);
+  const prev = useRef(-1);
 
   useEffect(() => {
-    let stop = false;
-    let prev = -1;
-    let timer: ReturnType<typeof setTimeout>;
-    async function tick() {
-      try {
-        const r = await pendingShopOrdersAction();
-        if (stop) return;
-        setState({ enabled: r.enabled, count: r.count });
-        if (prev >= 0 && r.count > prev) {
-          setRing(true);
-          setTimeout(() => setRing(false), 2500);
-        }
-        prev = r.count;
-      } catch {}
-      if (!stop) timer = setTimeout(tick, document.hidden ? 60_000 : 20_000);
+    if (prev.current >= 0 && state.count > prev.current) {
+      setRing(true);
+      const t = setTimeout(() => setRing(false), 2500);
+      prev.current = state.count;
+      return () => clearTimeout(t);
     }
-    void tick();
-    return () => {
-      stop = true;
-      clearTimeout(timer);
-    };
-  }, []);
+    prev.current = state.count;
+  }, [state.count]);
 
   if (!state.enabled) return null;
   return (

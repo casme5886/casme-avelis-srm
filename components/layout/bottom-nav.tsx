@@ -7,6 +7,7 @@ import { getBottomNavItems, type NavModules } from './nav-config';
 import { BottomNavGlyph } from './bottom-nav-glyphs';
 import { useTranslation } from '@/lib/i18n/language-context';
 import type { UserRole } from '@/lib/auth/get-current-user';
+import { usePendingBotOrders } from '@/lib/hooks/use-pending-bot-orders';
 
 /**
  * Billz uslubidagi mobil pastki tab-navigatsiya (faqat mobil, `md:hidden`).
@@ -15,11 +16,13 @@ import type { UserRole } from '@/lib/auth/get-current-user';
 const TAB =
   'flex min-h-[68px] min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 pb-2 pt-2.5 text-[12.5px] font-medium outline-none transition-colors active:scale-95';
 
-export function BottomNav({ role }: { role: UserRole; modules?: NavModules }) {
+export function BottomNav({ role, modules }: { role: UserRole; modules?: NavModules }) {
   const pathname = usePathname();
   const { t } = useTranslation();
   const items = getBottomNavItems(role);
   const menuActive = pathname === '/menu';
+  // 🔴 Botdan yangi buyurtma bor — «Sotuv» ustida qizil nuqta
+  const pending = usePendingBotOrders(!!modules?.botOrders && ['admin', 'menejer', 'operator', 'kassir'].includes(role));
 
   return (
     <nav
@@ -37,11 +40,21 @@ export function BottomNav({ role }: { role: UserRole; modules?: NavModules }) {
             className={cn(TAB, isActive ? 'text-rose' : 'text-slate-400 dark:text-slate-500')}
             aria-current={isActive ? 'page' : undefined}
           >
-            {item.glyph ? (
-              <BottomNavGlyph name={item.glyph} size={28} />
-            ) : (
-              <Icon size={27} strokeWidth={isActive ? 2.25 : 1.9} />
-            )}
+            <span className="relative">
+              {item.glyph ? (
+                <BottomNavGlyph name={item.glyph} size={28} />
+              ) : (
+                <Icon size={27} strokeWidth={isActive ? 2.25 : 1.9} />
+              )}
+              {item.href === '/pos' && pending.count > 0 && (
+                <span
+                  aria-label={`${pending.count} ta yangi buyurtma`}
+                  className="absolute -right-2 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger px-1 text-[11px] font-bold leading-none text-white ring-2 ring-surface"
+                >
+                  {pending.count > 9 ? '9+' : pending.count}
+                </span>
+              )}
+            </span>
             <span className="max-w-full truncate">{t(item.labelKey)}</span>
           </Link>
         );
