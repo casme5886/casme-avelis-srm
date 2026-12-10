@@ -400,7 +400,8 @@ async function storeTitle(tenantId: string) {
 async function notifyStaffNew(o: ShopOrder, storeName: string) {
   const chats = await staffChats(o.tenant_id);
   if (!chats.length) return;
-  const photo = o.receipt_path ? getR2PublicUrl(o.receipt_path) : null;
+  // Chek bo'lsa — chek, bo'lmasa (naqd) — birinchi mahsulot surati
+  const photo = o.receipt_path ? getR2PublicUrl(o.receipt_path) : (o.items.find((i) => i.image)?.image ?? null);
   const msgs: { chat: number; msg: number }[] = [];
   for (const chat of chats) {
     const r = photo

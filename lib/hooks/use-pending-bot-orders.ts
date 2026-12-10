@@ -48,3 +48,10 @@ export function usePendingBotOrders(enabled = true): PendingBotOrders {
     () => EMPTY
   );
 }
+
+/** Buyurtma holati o'zgarganda — belgilarni darhol yangilash (20 s kutmasdan). */
+export function refreshPendingBotOrders() {
+  if (!subs.size) return;
+  if (timer) clearTimeout(timer);
+  void tick();
+}

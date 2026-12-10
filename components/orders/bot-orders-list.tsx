@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Banknote, CreditCard, MapPin, Phone, Store, Truck, X } from 'lucide-react';
 import { changeShopOrderAction } from '@/lib/actions/shop-orders';
 import { useToast } from '@/lib/hooks/use-toast';
+import { refreshPendingBotOrders } from '@/lib/hooks/use-pending-bot-orders';
 import { isYandex, UZ_TAXIS, yandexGoLink, type TaxiConfig } from '@/lib/shop-orders/taxi';
 
 type Item = { id: string; name: string; price: number; qty: number; image: string | null };
@@ -261,6 +262,7 @@ export function BotOrdersList({
     setBusy(null);
     if ('error' in r && r.error) return showToast(r.error, 'error');
     showToast(action === 'accept' ? "Tasdiqlandi — sotuv tranzaksiyalarga qo'shildi" : 'Saqlandi', 'success');
+    refreshPendingBotOrders();
     router.refresh();
   }
 
@@ -367,11 +369,25 @@ export function BotOrdersList({
 
               <div className="space-y-1 rounded-2xl bg-ink/[0.03] p-3">
                 {o.items.map((i) => (
-                  <div key={i.id} className="flex gap-2 text-[14px]">
+                  <div key={i.id} className="flex items-center gap-3 py-1 text-[14px]">
+                    <button
+                      type="button"
+                      onClick={() => i.image && setPhoto(i.image)}
+                      className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface text-warm-gray ring-1 ring-ink/[0.06]"
+                      aria-label={i.name}
+                    >
+                      {i.image ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={i.image} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        <Store size={18} />
+                      )}
+                    </button>
                     <span className="min-w-0 flex-1 text-ink">
-                      {i.name} <span className="text-warm-gray">× {i.qty}</span>
+                      <span className="line-clamp-2">{i.name}</span>
+                      <span className="text-warm-gray">{fmt(i.price)} × {i.qty}</span>
                     </span>
-                    <span className="shrink-0 font-data text-ink">{fmt(i.price * i.qty)}</span>
+                    <span className="shrink-0 font-data font-semibold text-ink">{fmt(i.price * i.qty)}</span>
                   </div>
                 ))}
                 {(o.method === 'delivery' || o.delivery_fee > 0) && (
