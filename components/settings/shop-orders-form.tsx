@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ChevronRight, ShoppingBag } from 'lucide-react';
 import { saveShopOrderSettingsAction } from '@/lib/actions/shop-orders';
 import { useToast } from '@/lib/hooks/use-toast';
+import { formatPhoneInput } from '@/lib/phone';
 
 /** 8600123412341234 → «8600 1234 1234 1234» (yozayotganda). */
 const fmtCard = (v: string) =>
@@ -176,8 +177,8 @@ export function ShopOrdersForm({
                           className={input}
                           inputMode="tel"
                           placeholder="Telefon (ixtiyoriy)"
-                          value={s.taxi[k].phone}
-                          onChange={(e) => set('taxi', { ...s.taxi, [k]: { ...s.taxi[k], phone: e.target.value.replace(/[^\d+ ]/g, '').slice(0, 18) } })}
+                          value={formatPhoneInput(s.taxi[k].phone)}
+                          onChange={(e) => set('taxi', { ...s.taxi, [k]: { ...s.taxi[k], phone: formatPhoneInput(e.target.value) } })}
                         />
                       </div>
                     </div>

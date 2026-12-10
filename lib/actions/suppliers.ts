@@ -1,6 +1,7 @@
 'use server';
 
 import { tokenOrFilters } from '@/lib/search';
+import { stripPhone } from '@/lib/phone';
 import { formatZodError } from '@/lib/utils/zod-error';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
@@ -151,7 +152,7 @@ export async function createSupplierAction(input: z.input<typeof createSupplierS
 
   const { data, error } = await supabase
     .from('suppliers')
-    .insert({ name: d.name, phone: d.phone ?? null, address: d.address ?? null })
+    .insert({ name: d.name, phone: d.phone ? stripPhone(d.phone) : null, address: d.address ?? null })
     .select()
     .single();
 
@@ -178,7 +179,7 @@ export async function updateSupplierAction(input: z.input<typeof updateSupplierS
 
   const updatePayload: Record<string, unknown> = {};
   if (rest.name !== undefined) updatePayload.name = rest.name;
-  if (rest.phone !== undefined) updatePayload.phone = rest.phone;
+  if (rest.phone !== undefined) updatePayload.phone = rest.phone ? stripPhone(rest.phone) : rest.phone;
   if (rest.address !== undefined) updatePayload.address = rest.address;
 
   const supabase = await createClient();

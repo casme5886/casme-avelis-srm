@@ -8,6 +8,7 @@ import { PLANS, TRIAL_DAYS, TRIAL_PLAN, TRIAL_MAX_STORES, YEARLY_PAID_MONTHS, pl
 import { ModulesPicker } from './modules-picker';
 import { useToast } from '@/lib/hooks/use-toast';
 import { Section, Field, Toggle, Segmented, fieldCls, slugify } from './tenant-form-bits';
+import { formatPhoneInput } from '@/lib/phone';
 
 export type NewTenantPrefill = {
   business?: string;
@@ -197,7 +198,7 @@ export function NewTenantForm({ baseDomain, prefill = {} }: { baseDomain: string
           <input value={adminName} onChange={(e) => setAdminName(e.target.value)} className={fieldCls} />
         </Field>
         <Field label="Telefon (kirish uchun)">
-          <input inputMode="tel" value={adminPhone} onChange={(e) => setAdminPhone(e.target.value)} className={fieldCls} />
+          <input type="tel" inputMode="tel" value={adminPhone} onChange={(e) => setAdminPhone(formatPhoneInput(e.target.value))} placeholder="+998 90 123 45 67" className={fieldCls} />
         </Field>
         <Field label="Parol" hint="Kamida 6 belgi. Mijozga o'zingiz yetkazasiz, keyin u o'zgartirishi mumkin.">
           <div className="flex items-center rounded-xl bg-ink/[0.06] pr-2 focus-within:ring-2 focus-within:ring-rose/40">

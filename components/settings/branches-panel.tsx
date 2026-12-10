@@ -8,6 +8,7 @@ import { useToast } from '@/lib/hooks/use-toast';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { formatPhoneInput } from '@/lib/phone';
 
 type BranchRow = { id: string; name: string; address: string | null; phone: string | null; is_active: boolean };
 type TillRow = { id: string; name: string; branch_id: string; is_active: boolean };
@@ -111,9 +112,10 @@ export function BranchesPanel({ branches, tills }: { branches: BranchRow[]; till
               className="rounded-lg border border-ink/10 px-3 py-2 text-sm outline-none focus:border-rose"
             />
             <input
-              type="text"
+              type="tel"
+              inputMode="tel"
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={(e) => setPhone(formatPhoneInput(e.target.value))}
               placeholder={t('phone')}
               className="rounded-lg border border-ink/10 px-3 py-2 text-sm outline-none focus:border-rose"
             />

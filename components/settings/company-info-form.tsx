@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { updateCompanySettingsAction } from '@/lib/actions/admin';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { useToast } from '@/lib/hooks/use-toast';
+import { formatPhoneInput } from '@/lib/phone';
 
 type Settings = {
   company_name: string | null;
@@ -130,7 +131,14 @@ export function CompanyInfoForm({ settings, mode = 'company' }: { settings: Sett
           <input value={v.companyAddress} onChange={set('companyAddress')} placeholder={t('co_address_ph')} className={input} />
         </F>
         <F label={t('phone')}>
-          <input type="tel" value={v.companyPhone} onChange={set('companyPhone')} placeholder="+998 90 123 45 67" className={`${input} font-data`} />
+          <input
+            type="tel"
+            inputMode="tel"
+            value={formatPhoneInput(v.companyPhone)}
+            onChange={(e) => setV((s) => ({ ...s, companyPhone: formatPhoneInput(e.target.value) }))}
+            placeholder="+998 90 123 45 67"
+            className={`${input} font-data`}
+          />
         </F>
       </Group>
 

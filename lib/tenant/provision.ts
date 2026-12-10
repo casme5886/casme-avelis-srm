@@ -1,4 +1,5 @@
 import 'server-only';
+import { stripPhone } from '@/lib/phone';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { phoneToAuthEmail } from '@/lib/utils/phone-auth';
 import { clearTenantCache } from '@/lib/tenant/server';
@@ -47,7 +48,7 @@ export async function provisionTenant(d: ProvisionInput): Promise<{ id: string; 
       is_trial: !!d.trial,
       billing_period: d.billingPeriod ?? 'monthly',
       contact_name: d.adminName,
-      contact_phone: d.contactPhone || d.adminPhone,
+      contact_phone: stripPhone(d.contactPhone || d.adminPhone),
       modules: d.modules ?? {},
     })
     .select('id')
@@ -109,7 +110,7 @@ export async function provisionTenant(d: ProvisionInput): Promise<{ id: string; 
   const pr = await tdb.from('profiles').insert({
     id: authUser.user.id,
     full_name: d.adminName,
-    phone: d.adminPhone,
+    phone: stripPhone(d.adminPhone),
     role: 'admin',
     is_active: true,
   });

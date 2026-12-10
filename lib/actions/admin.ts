@@ -1,6 +1,7 @@
 'use server';
 
 import { tokenOrFilters } from '@/lib/search';
+import { formatPhoneInput } from '@/lib/phone';
 import { formatZodError } from '@/lib/utils/zod-error';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
@@ -297,7 +298,8 @@ export async function updateCompanySettingsAction(
   if (d.companyName !== undefined) updatePayload.company_name = d.companyName;
   if (d.companyLogoUrl !== undefined) updatePayload.company_logo_url = d.companyLogoUrl;
   if (d.companyAddress !== undefined) updatePayload.company_address = d.companyAddress;
-  if (d.companyPhone !== undefined) updatePayload.company_phone = d.companyPhone;
+  // Ko'rinish uchun saqlanadi: «+998 90 123 45 67»
+  if (d.companyPhone !== undefined) updatePayload.company_phone = d.companyPhone ? formatPhoneInput(d.companyPhone) : d.companyPhone;
   if (d.taxId !== undefined) updatePayload.tax_id = d.taxId;
   if (d.legalEntityInfo !== undefined) updatePayload.legal_entity_info = d.legalEntityInfo;
   if (d.receiptQrContent !== undefined) updatePayload.receipt_qr_content = d.receiptQrContent;

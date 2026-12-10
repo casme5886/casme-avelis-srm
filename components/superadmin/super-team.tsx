@@ -6,6 +6,7 @@ import { ShieldCheck, UserPlus } from 'lucide-react';
 import { createSuperHelperAction, updateSuperHelperAction, type listSuperTeamAction } from '@/lib/actions/super-security';
 import { useToast } from '@/lib/hooks/use-toast';
 import { fieldCls } from './tenant-form-bits';
+import { formatPhoneInput } from '@/lib/phone';
 
 type Team = Awaited<ReturnType<typeof listSuperTeamAction>>;
 
@@ -95,7 +96,7 @@ export function SuperTeam({ team, meId, perms }: { team: Team; meId: string; per
         <div className="space-y-3 p-4">
           <div className="grid gap-2.5 sm:grid-cols-3">
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ism" className={fieldCls} />
-            <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+998 90 123 45 67" className={`${fieldCls} font-data`} />
+            <input type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(formatPhoneInput(e.target.value))} placeholder="+998 90 123 45 67" className={`${fieldCls} font-data`} />
             <input value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Parol (kamida 8 belgi)" className={fieldCls} />
           </div>
           <div className="space-y-1.5">

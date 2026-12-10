@@ -8,6 +8,7 @@ import { useTranslation } from '@/lib/i18n/language-context';
 import type { TranslationKey } from '@/lib/i18n/translations';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/products/form-fields';
+import { stripPhone } from '@/lib/phone';
 
 const formSchema = z.object({
   name: z.string().min(2, 'v_title_min2'),
@@ -32,7 +33,7 @@ export function SupplierForm({ supplier }: { supplier?: Supplier }) {
 
     const raw = {
       name: formData.get('name') as string,
-      phone: (formData.get('phone') as string) || undefined,
+      phone: stripPhone(formData.get('phone')) || undefined,
       address: (formData.get('address') as string) || undefined,
     };
 
@@ -63,7 +64,7 @@ export function SupplierForm({ supplier }: { supplier?: Supplier }) {
   return (
     <form action={handleSubmit} className="space-y-4">
       <Field label={t('name')} name="name" defaultValue={supplier?.name} error={errors.name} required />
-      <Field label={t('phone')} name="phone" defaultValue={supplier?.phone ?? undefined} />
+      <Field label={t('phone')} name="phone" phone defaultValue={supplier?.phone ?? undefined} />
       <Field label={t('address')} name="address" defaultValue={supplier?.address ?? undefined} />
 
       {submitError && <p className="text-sm text-red-700">{submitError}</p>}

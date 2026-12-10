@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 
-/** MDH davlatlari telefon kodlari. `mask` — raqam guruhlari (bo'sh joy bilan ajratiladi). */
+/** Telefon kodlari (MDH va boshqa ko'p ishlatiladigan davlatlar). `mask` — raqam guruhlari (bo'sh joy bilan ajratiladi). */
 export const PHONE_COUNTRIES = [
   { iso: 'UZ', flag: '🇺🇿', name: "O'zbekiston", code: '998', mask: [2, 3, 2, 2] },
   { iso: 'KZ', flag: '🇰🇿', name: "Qozog'iston", code: '7', mask: [3, 3, 2, 2] },
@@ -17,6 +17,14 @@ export const PHONE_COUNTRIES = [
   { iso: 'BY', flag: '🇧🇾', name: 'Belarus', code: '375', mask: [2, 3, 2, 2] },
   { iso: 'MD', flag: '🇲🇩', name: 'Moldova', code: '373', mask: [2, 3, 3] },
   { iso: 'GE', flag: '🇬🇪', name: 'Gruziya', code: '995', mask: [3, 2, 2, 2] },
+  { iso: 'UA', flag: '🇺🇦', name: 'Ukraina', code: '380', mask: [2, 3, 2, 2] },
+  { iso: 'TR', flag: '🇹🇷', name: 'Turkiya', code: '90', mask: [3, 3, 2, 2] },
+  { iso: 'AE', flag: '🇦🇪', name: 'BAA', code: '971', mask: [2, 3, 4] },
+  { iso: 'KR', flag: '🇰🇷', name: 'Janubiy Koreya', code: '82', mask: [2, 4, 4] },
+  { iso: 'CN', flag: '🇨🇳', name: 'Xitoy', code: '86', mask: [3, 4, 4] },
+  { iso: 'DE', flag: '🇩🇪', name: 'Germaniya', code: '49', mask: [3, 4, 4] },
+  { iso: 'GB', flag: '🇬🇧', name: 'Buyuk Britaniya', code: '44', mask: [4, 6] },
+  { iso: 'US', flag: '🇺🇸', name: 'AQSh', code: '1', mask: [3, 3, 4] },
 ] as const;
 
 export type PhoneCountry = (typeof PHONE_COUNTRIES)[number];

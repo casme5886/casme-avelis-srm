@@ -8,6 +8,7 @@ import { useTranslation } from '@/lib/i18n/language-context';
 import type { TranslationKey } from '@/lib/i18n/translations';
 import { Button } from '@/components/ui/button';
 import { Field, SelectField, type Option } from '@/components/products/form-fields';
+import { stripPhone } from '@/lib/phone';
 
 const phoneRegex = /^\+?[0-9]{9,15}$/;
 
@@ -49,7 +50,7 @@ export function CustomerForm({
 
     const raw = {
       fullName: formData.get('fullName') as string,
-      phone: formData.get('phone') as string,
+      phone: stripPhone(formData.get('phone')),
       address: (formData.get('address') as string) || undefined,
       tierId: (formData.get('tierId') as string) || undefined,
     };
@@ -107,6 +108,7 @@ export function CustomerForm({
       <Field
         label={t('phone')}
         name="phone"
+        phone
         defaultValue={customer?.phone}
         error={errors.phone}
         hint={t('phone_hint')}

@@ -1,6 +1,7 @@
 'use server';
 
 import { tokenOrFilters } from '@/lib/search';
+import { stripPhone } from '@/lib/phone';
 import { z } from 'zod';
 import { revalidateTag, revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -157,7 +158,7 @@ export async function updateTenantAction(input: z.input<typeof updateSchema>): P
   if (d.modules !== undefined) patch.modules = d.modules;
   if (d.domains !== undefined) patch.domains = d.domains.filter(Boolean);
   if (d.contactName !== undefined) patch.contact_name = d.contactName;
-  if (d.contactPhone !== undefined) patch.contact_phone = d.contactPhone;
+  if (d.contactPhone !== undefined) patch.contact_phone = stripPhone(d.contactPhone) || null;
   if (d.note !== undefined) patch.note = d.note;
   if (d.graceDays !== undefined) patch.grace_days = d.graceDays;
   const { error } = await createAdminClient().from('tenants').update(patch).eq('id', d.id);

@@ -6,6 +6,7 @@ import { listCustomersAction, createCustomerAction } from '@/lib/actions/custome
 import { useTranslation } from '@/lib/i18n/language-context';
 import { Button } from '@/components/ui/button';
 import { formatNumber } from '@/lib/utils/format';
+import { formatPhoneInput } from '@/lib/phone';
 
 type SelectedCustomer = { id: string; fullName: string; phone: string; bonusBalance: number };
 
@@ -201,10 +202,11 @@ export function CustomerPicker({
             className="w-full rounded border border-ink/10 px-2 py-1.5 text-sm outline-none focus:border-rose"
           />
           <input
-            type="text"
+            type="tel"
+            inputMode="tel"
             value={newPhone}
-            onChange={(e) => setNewPhone(e.target.value)}
-            placeholder="+998901234567"
+            onChange={(e) => setNewPhone(formatPhoneInput(e.target.value))}
+            placeholder="+998 90 123 45 67"
             className="w-full rounded border border-ink/10 px-2 py-1.5 text-sm font-data outline-none focus:border-rose"
           />
           <div className="grid grid-cols-2 gap-2">

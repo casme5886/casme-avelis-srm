@@ -1,6 +1,7 @@
 'use server';
 
 import { createHash, randomInt } from 'crypto';
+import { stripPhone } from '@/lib/phone';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
@@ -96,7 +97,7 @@ export async function createSuperHelperAction(input: { name: string; phone: stri
     id: au.user.id,
     tenant_id: (sys as any).id,
     full_name: name,
-    phone: input.phone,
+    phone: stripPhone(input.phone),
     role: 'admin',
     is_active: true,
     is_superadmin: true,

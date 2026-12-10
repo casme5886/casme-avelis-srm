@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 import { submitLeadAction } from '@/lib/actions/leads';
 import { PLANS, EXTRA_STORE_PRICE, TRIAL_LABEL, YEARLY_PAID_MONTHS } from '@/lib/tenant/plans';
+import { formatPhoneOnInput } from '@/lib/phone';
 
 const onest = Onest({ subsets: ['latin', 'cyrillic'], weight: ['400', '500', '600', '700', '800'], display: 'swap' });
 
@@ -288,7 +289,7 @@ function LeadForm() {
       <p className="text-[22px] font-bold">Bepul sinashni boshlang</p>
       <p className="pb-2 text-[15px] text-[#55557A]">Qo&apos;ng&apos;iroq qilib, hisobingizni ochamiz va mahsulotlaringizni yuklashga yordam beramiz.</p>
       <input name="name" required autoComplete="name" placeholder="Ismingiz" className={input} />
-      <input name="phone" required inputMode="tel" autoComplete="tel" placeholder="Telefon: 90 123 45 67" className={input} />
+      <input name="phone" type="tel" required inputMode="tel" autoComplete="tel" onInput={formatPhoneOnInput} placeholder="+998 90 123 45 67" className={input} />
       <input name="business" placeholder="Do'kon nomi" className={input} />
       <div className="grid grid-cols-2 gap-3">
         <select name="type" defaultValue="" className={input}>

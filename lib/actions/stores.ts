@@ -1,6 +1,7 @@
 'use server';
 
 import { z } from 'zod';
+import { stripPhone } from '@/lib/phone';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { requireGlobalAdmin } from '@/lib/auth/require-role';
@@ -75,7 +76,7 @@ export async function createStoreAction(
   const supabase = await createClient();
   const { data: branch, error: bErr } = await supabase
     .from('branches')
-    .insert({ name: d.name, address: d.address || null, phone: d.phone || null, is_active: true })
+    .insert({ name: d.name, address: d.address || null, phone: d.phone ? stripPhone(d.phone) : null, is_active: true })
     .select('id')
     .single();
   if (bErr || !branch) return { error: bErr?.message ?? "Do'kon yaratilmadi" };

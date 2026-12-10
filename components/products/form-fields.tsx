@@ -2,6 +2,7 @@
 
 import { PickerField } from '@/components/ui/picker-field';
 import { useTranslation } from '@/lib/i18n/language-context';
+import { formatPhoneInput, formatPhoneOnInput } from '@/lib/phone';
 
 export type Option = { id: string; name: string };
 
@@ -16,9 +17,12 @@ export function Field({
   required,
   hint,
   disabled,
+  phone,
 }: {
   label: string;
   name: string;
+  /** Telefon maydoni: yozayotganda «+998 90 123 45 67» ko'rinishiga keltiradi. */
+  phone?: boolean;
   type?: string;
   defaultValue?: string | number;
   /** Ixtiyoriy — berilsa, input "controlled" rejimda ishlaydi (masalan
@@ -43,9 +47,12 @@ export function Field({
       <input
         id={name}
         name={name}
-        type={type}
+        type={phone ? 'tel' : type}
         step={type === 'number' ? '0.01' : undefined}
-        {...(isControlled ? { value, onChange } : { defaultValue })}
+        {...(phone ? { inputMode: 'tel' as const, autoComplete: 'tel', onInput: formatPhoneOnInput, placeholder: '+998 90 123 45 67' } : {})}
+        {...(isControlled
+          ? { value: phone ? formatPhoneInput(value ?? '') : value, onChange }
+          : { defaultValue: phone && typeof defaultValue === 'string' ? formatPhoneInput(defaultValue) : defaultValue })}
         disabled={disabled}
         className="w-full rounded-lg border border-ink/10 bg-surface px-3.5 py-2.5 text-sm font-data outline-none transition-colors focus:border-rose focus:ring-4 focus:ring-rose-soft/40 disabled:bg-ink/5 disabled:text-warm-gray"
       />

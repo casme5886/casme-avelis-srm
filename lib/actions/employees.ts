@@ -1,6 +1,7 @@
 'use server';
 
 import { tokenOrFilters } from '@/lib/search';
+import { stripPhone } from '@/lib/phone';
 import { formatZodError } from '@/lib/utils/zod-error';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
@@ -185,7 +186,7 @@ export async function createEmployeeAction(input: z.input<typeof createEmployeeS
     .insert({
       id: authUser.user.id,
       full_name: d.fullName,
-      phone: d.phone,
+      phone: stripPhone(d.phone),
       role: d.role,
       branch_id: d.branchId ?? null,
       till_id: d.tillId ?? null,
@@ -566,7 +567,7 @@ export async function createBranchAction(input: z.input<typeof createBranchSchem
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('branches')
-    .insert({ name: d.name, address: d.address ?? null, phone: d.phone ?? null, is_active: true })
+    .insert({ name: d.name, address: d.address ?? null, phone: d.phone ? stripPhone(d.phone) : null, is_active: true })
     .select()
     .single();
 

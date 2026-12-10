@@ -15,6 +15,7 @@ const LocationPicker = dynamic(() => import('@/components/maps/leaflet-map').the
 import { updateCompanySettingsAction } from '@/lib/actions/admin';
 import { useToast } from '@/lib/hooks/use-toast';
 import { useTranslation } from '@/lib/i18n/language-context';
+import { formatPhoneInput } from '@/lib/phone';
 
 const input =
   'h-14 w-full rounded-2xl bg-ink/[0.05] px-4 text-[16px] text-ink outline-none placeholder:text-warm-gray/70 focus:ring-2 focus:ring-rose/30';
@@ -183,7 +184,7 @@ export function OnlineStoreForm({
           </label>
           <label className="block">
             <span className="mb-1.5 block px-1 text-[14px] font-medium text-warm-gray">{t('phone')}</span>
-            <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+998 90 123 45 67" className={`${input} font-data`} />
+            <input type="tel" inputMode="tel" value={formatPhoneInput(phone)} onChange={(e) => setPhone(formatPhoneInput(e.target.value))} placeholder="+998 90 123 45 67" className={`${input} font-data`} />
           </label>
           <div>
             <span className="mb-1.5 block px-1 text-[14px] font-medium text-warm-gray">{t('co_hours')}</span>

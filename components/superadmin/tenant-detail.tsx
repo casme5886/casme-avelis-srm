@@ -12,6 +12,7 @@ import { useToast } from '@/lib/hooks/use-toast';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { formatNumber } from '@/lib/utils/format';
 import { Section, Field, Toggle, Segmented, fieldCls } from './tenant-form-bits';
+import { formatPhoneInput } from '@/lib/phone';
 
 type Detail = {
   tenant: {
@@ -333,7 +334,7 @@ export function TenantDetail({ data, baseDomain }: { data: Detail; baseDomain: s
             <input value={contactName} onChange={(e) => setContactName(e.target.value)} className={fieldCls} />
           </Field>
           <Field label="Telefon">
-            <input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} className={fieldCls} />
+            <input type="tel" inputMode="tel" value={formatPhoneInput(contactPhone)} onChange={(e) => setContactPhone(formatPhoneInput(e.target.value))} className={fieldCls} />
           </Field>
         </div>
         <Field label="Izoh">

@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronDown, Search, Plus, Check, CalendarDays, Tag, X } from 'lucide-react';
-import { getCountries, getCountryCallingCode, AsYouType, type CountryCode } from 'libphonenumber-js/min';
+import { getCountries, getCountryCallingCode, type CountryCode } from 'libphonenumber-js/min';
+import { formatPhoneInput, phoneE164 } from '@/lib/phone';
 import { listCustomersAction, createCustomerAction } from '@/lib/actions/customers';
 import { CustomerQrScan, QrIcon } from '@/components/customers/customer-qr-scan';
 import { useVisualViewport } from '@/lib/hooks/use-visual-viewport';
@@ -188,7 +189,12 @@ function PhoneField({
   onCountry: () => void;
   onChange: (digits: string) => void;
 }) {
-  const display = useMemo(() => new AsYouType(country).input(value), [country, value]);
+  // «90 123 45 67» — bo'sh joy bilan (qavs va chiziqchasiz), davlat uzunligidan oshmaydi
+  const code = getCountryCallingCode(country);
+  const display = useMemo(() => {
+    const full = formatPhoneInput(`+${code}${value}`);
+    return full.startsWith(`+${code}`) ? full.slice(code.length + 1).trim() : value;
+  }, [code, value]);
   return (
     <div className="flex h-14 overflow-hidden rounded-2xl bg-ink/[0.06]">
       <button type="button" onClick={onCountry} className="flex shrink-0 items-center gap-2 border-r border-ink/[0.08] pl-4 pr-3">
@@ -199,8 +205,8 @@ function PhoneField({
       <input
         inputMode="tel"
         value={display}
-        onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 12))}
-        placeholder={country === 'UZ' ? '(XX) XXX XX XX' : ''}
+        onChange={(e) => onChange(phoneE164(`+${code}${e.target.value.replace(/\D/g, '')}`).slice(code.length + 1))}
+        placeholder={country === 'UZ' ? 'XX XXX XX XX' : ''}
         className="min-w-0 flex-1 bg-transparent px-3.5 text-[17px] text-ink outline-none placeholder:text-warm-gray/70"
       />
     </div>

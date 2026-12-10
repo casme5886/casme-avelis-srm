@@ -7,6 +7,7 @@ import { Phone, Send, UserPlus, Search, Plus, ChevronDown, CalendarClock, Messag
 import { updateLeadAction, addLeadNoteAction, createLeadManualAction, type Lead, type LeadNote, type LeadStatus } from '@/lib/actions/leads';
 import { fieldCls } from './tenant-form-bits';
 import { matchesQuery } from '@/lib/search';
+import { formatPhoneOnInput } from '@/lib/phone';
 
 const STATUS: Record<LeadStatus, { label: string; cls: string; dot: string }> = {
   new: { label: 'Yangi', cls: 'bg-rose text-white', dot: 'bg-rose' },
@@ -411,7 +412,7 @@ function AddLead({ plans, onClose, onDone }: { plans: string[]; onClose: () => v
           </button>
         </div>
         <input name="name" required placeholder="Ism" className={fieldCls} />
-        <input name="phone" required inputMode="tel" placeholder="Telefon" className={fieldCls} />
+        <input name="phone" type="tel" required inputMode="tel" onInput={formatPhoneOnInput} placeholder="+998 90 123 45 67" className={fieldCls} />
         <input name="business" placeholder="Do'kon nomi" className={fieldCls} />
         <div className="grid grid-cols-2 gap-2.5">
           <select name="type" defaultValue="" className={fieldCls}>
