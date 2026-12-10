@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { ChevronLeft, ChevronRight, Clock, ImageOff, LayoutGrid, Map as MapIcon, MapPin, Navigation, Phone, Search, Share2, SlidersHorizontal, Store, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, ImageOff, LayoutGrid, Map as MapIcon, MapPin, Navigation, Phone, Search, Share2, SlidersHorizontal, Store, X, Filter } from 'lucide-react';
 
 const StoresMap = dynamic(() => import('@/components/maps/leaflet-map').then((m) => m.StoresMap), { ssr: false });
 import { tgStoreCatalogAction, tgStoresAction, type PublicProduct, type PublicStore } from '@/lib/actions/telegram-webapp';
@@ -582,21 +582,7 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
             (document.activeElement as HTMLElement | null)?.blur();
           }}
         >
-        <div className="flex items-center gap-2">
-        {facets && (facets.categories.length > 0 || facets.brands.length > 0) && (
-          <button
-            type="button"
-            onClick={() => setFilterOpen(true)}
-            aria-label="Filtr"
-            className={`relative flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full shadow-[0_2px_12px_rgba(15,23,42,0.06)] ring-1 active:scale-95 ${filterCount ? 'bg-rose text-white ring-rose' : 'bg-surface text-ink ring-ink/[0.06]'}`}
-          >
-            <SlidersHorizontal size={21} />
-            {filterCount > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-bold text-white ring-2 ring-porcelain">{filterCount}</span>
-            )}
-          </button>
-        )}
-        <label className="group flex h-[52px] min-w-0 flex-1 items-center gap-2.5 rounded-full bg-surface pl-4 pr-1.5 shadow-[0_2px_12px_rgba(15,23,42,0.06)] ring-1 ring-ink/[0.06] transition-shadow focus-within:shadow-[0_4px_18px_rgba(71,69,219,0.18)] focus-within:ring-2 focus-within:ring-rose/40">
+        <label className="group flex h-[52px] items-center gap-2.5 rounded-full bg-surface pl-4 pr-1.5 shadow-[0_2px_12px_rgba(15,23,42,0.06)] ring-1 ring-ink/[0.06] transition-shadow focus-within:shadow-[0_4px_18px_rgba(71,69,219,0.18)] focus-within:ring-2 focus-within:ring-rose/40">
           <Search size={20} className="shrink-0 text-warm-gray transition-colors group-focus-within:text-rose" />
           <input
             value={q}
@@ -616,8 +602,23 @@ function StoreView({ slug, initData, onBack }: { slug: string; initData: () => s
               <X size={17} />
             </button>
           )}
+          {facets && (facets.categories.length > 0 || facets.brands.length > 0) && (
+            <>
+              <span className="h-7 w-px shrink-0 bg-ink/10" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() => setFilterOpen(true)}
+                aria-label="Filtr"
+                className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full active:scale-90 ${filterCount ? 'bg-rose text-white' : 'text-rose'}`}
+              >
+                <Filter size={20} fill="currentColor" />
+                {filterCount > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white ring-2 ring-surface">{filterCount}</span>
+                )}
+              </button>
+            </>
+          )}
         </label>
-        </div>
         </form>
         {filterCount > 0 && (
           <div className="mt-2 flex flex-wrap gap-2">

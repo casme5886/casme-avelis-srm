@@ -143,7 +143,7 @@ function Stepper({ qty, max, onChange }: { qty: number; max: number; onChange: (
   );
 }
 
-/** Chapga surib o'chirish: qizil «O'chirish» ochiladi; oxirigacha surilsa — darhol o'chadi. */
+/** Chapga surib o'chirish: qizil «O'chirish» tugmasi ochiladi, o'chirish — faqat uni bosganda. */
 function SwipeRow({ children, onDelete }: { children: React.ReactNode; onDelete: () => void }) {
   const [x, setX] = useState(0);
   const [gone, setGone] = useState(false);
@@ -154,11 +154,12 @@ function SwipeRow({ children, onDelete }: { children: React.ReactNode; onDelete:
     setTimeout(onDelete, 220);
   };
   return (
-    <div className={`relative overflow-hidden rounded-[24px] bg-danger transition-all duration-200 ${gone ? 'max-h-0 opacity-0' : 'max-h-[300px]'}`}>
+    <div className={`relative overflow-hidden rounded-[24px] transition-all duration-200 ${gone ? 'max-h-0 opacity-0' : 'max-h-[300px]'}`}>
       <button
         type="button"
         onClick={remove}
-        className="absolute inset-y-0 right-0 flex w-24 flex-col items-center justify-center gap-1 text-[13px] font-semibold text-white"
+        tabIndex={x < 0 ? 0 : -1}
+        className="absolute inset-y-0 right-0 flex w-[120px] flex-col items-center justify-center gap-1 rounded-r-[24px] bg-danger pl-6 text-[13px] font-semibold text-white"
         aria-label="O'chirish"
       >
         <Trash2 size={22} />
@@ -181,14 +182,15 @@ function SwipeRow({ children, onDelete }: { children: React.ReactNode; onDelete:
             if (s.lock === 'h') (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
           }
           if (s.lock !== 'h') return;
-          setX(Math.min(0, Math.max(-320, s.base + dx)));
+          // Tugma kengligidan ortiq surilmaydi (ozgina «rezina» bilan)
+          const nx = s.base + dx;
+          setX(Math.min(0, nx < -W ? -W + (nx + W) * 0.15 : nx));
         }}
         onPointerUp={() => {
           const s = st.current;
           st.current = null;
           if (!s || s.lock !== 'h') return;
-          if (x < -180) remove();
-          else setX(x < -W / 2 ? -W : 0);
+          setX(x < -W / 2 ? -W : 0);
         }}
         onPointerCancel={() => {
           st.current = null;
