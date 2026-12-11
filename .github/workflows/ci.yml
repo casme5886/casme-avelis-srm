@@ -7,9 +7,9 @@ name: CI
 # sozlansa, bu workflow FAIL bo'lganda deploy BLOKLANADI.
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
-    branches: [main]
+    branches: [main, dev]
   workflow_dispatch: {} # qo'lda ham ishga tushirish mumkin
 
 env:

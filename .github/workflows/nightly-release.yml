@@ -1,0 +1,54 @@
+name: Nightly release (dev → main)
+
+# Merko'ga kun davomida qilingan o'zgarishlar `dev` branchiga yig'iladi.
+# Har kecha soat 03:00 (Toshkent, UTC+5) da hammasi bittada `main`ga o'tadi —
+# Coolify `main`dagi o'zgarishni ko'rib, bir marta deploy qiladi.
+# Shoshilinch tuzatish kerak bo'lsa: Actions → «Nightly release» → «Run workflow».
+on:
+  schedule:
+    - cron: '0 22 * * *' # 22:00 UTC = 03:00 Toshkent
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nightly-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: dev'da yangi narsa bormi?
+        id: check
+        run: |
+          git fetch origin dev
+          AHEAD=$(git rev-list --count origin/main..origin/dev)
+          echo "ahead=$AHEAD" >> "$GITHUB_OUTPUT"
+          echo "dev main'dan $AHEAD ta commit oldinda"
+
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.ahead != '0'
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Tekshiruv (typecheck) — buzilgan kod production'ga chiqmasin
+        if: steps.check.outputs.ahead != '0'
+        run: |
+          git checkout --detach origin/dev
+          npm ci --no-audit --no-fund
+          npx tsc --noEmit
+
+      - name: dev → main (fast-forward)
+        if: steps.check.outputs.ahead != '0'
+        run: |
+          git checkout main
+          git merge --ff-only origin/dev || { echo "::error::main'da dev'da yo'q commit bor — fast-forward bo'lmadi"; exit 1; }
+          git push origin main
