@@ -29,6 +29,8 @@ const filtersSchema = z.object({
   cashierId: z.string().max(2000).regex(/^[0-9a-f,-]+$/i).optional(),
   amountMin: z.number().nonnegative().optional(),
   amountMax: z.number().nonnegative().optional(),
+  /** Faqat onlayn sotuvlar (bot / sayt / API orqali) */
+  online: z.boolean().optional(),
 });
 
 export type TransactionFilters = z.input<typeof filtersSchema>;
@@ -85,6 +87,7 @@ export async function listTransactionsAction(input: TransactionFilters): Promise
   if (f.paymentType) q = q.in('payments.payment_type', list(f.paymentType));
   if (f.amountMin !== undefined) q = q.gte('total_amount', f.amountMin);
   if (f.amountMax !== undefined) q = q.lte('total_amount', f.amountMax);
+  if (f.online) q = q.eq('channel', 'api');
   if (scoped) q = q.in('warehouse_id', safeInList(scoped));
 
   const { data, error } = await q;

@@ -36,6 +36,8 @@ export type ShopConfig = FeeRule & {
   postCod: boolean;
   /** Pochtaga qayerdan topshiriladi (narx hisobi uchun) */
   postFrom: { region: string; district: string } | null;
+  /** Narxi avtomatik hisoblanmaydigan pochtalar uchun taxminiy muddat */
+  postManualDays: string;
   /** Bitta mahsulotning o'rtacha og'irligi, gramm */
   itemGrams: number;
 };
@@ -63,6 +65,8 @@ export type ShopOrder = {
   district: string | null;
   post_track: string | null;
   post_door: boolean;
+  /** Taksi narxi — mijoz haydovchiga o'zi to'laydi (buyurtma summasiga kirmaydi) */
+  taxi_fee: number | null;
   address: string | null;
   lat: number | null;
   lng: number | null;
@@ -139,6 +143,7 @@ export async function shopConfig(tenantId: string): Promise<ShopConfig | null> {
     postCod: cs.shop_post_cod === true,
     postFrom: cs.shop_post_from_region && cs.shop_post_from_district ? { region: String(cs.shop_post_from_region), district: String(cs.shop_post_from_district) } : null,
     itemGrams: Math.max(10, Number(cs.shop_post_item_grams ?? 150) || 150),
+    postManualDays: String(cs.shop_post_manual_days ?? '').trim() || '1–3 kun',
   };
 }
 
@@ -176,8 +181,9 @@ export async function shopPostQuotes(cfg: ShopConfig, region: string, district: 
   if (!cfg.post || !isUzRegion(region, district)) return [];
   const from = cfg.postFrom && isUzRegion(cfg.postFrom.region, cfg.postFrom.district) ? cfg.postFrom : null;
   const grams = Math.max(1, count) * cfg.itemGrams;
-  if (!from) return cfg.postServices.map((s) => ({ service: s, price: cfg.postFee > 0 ? cfg.postFee : null, days: null, auto: false, door: false }));
-  return postQuotes(cfg.postServices, from, { region, district }, grams, cfg.postFee, door);
+  if (!from) return cfg.postServices.map((s) => ({ service: s, price: cfg.postFee > 0 ? cfg.postFee : null, days: cfg.postManualDays, auto: false, door: false }));
+  const list = await postQuotes(cfg.postServices, from, { region, district }, grams, cfg.postFee, door);
+  return list.map((q) => (q.auto ? q : { ...q, days: cfg.postManualDays }));
 }
 
 // ---------------------------------------------------------------------
@@ -221,7 +227,6 @@ export async function placeShopOrder(
   if (input.method === 'post') {
     if (!isUzRegion(region, district)) return { error: 'Viloyat va tumanni tanlang' };
     if (!cfg.postServices.includes(postService)) return { error: 'Pochtani tanlang' };
-    if (input.address.trim().length < 5) return { error: "Manzilni yozing: mahalla, ko'cha, uy (yoki pochta bo'limi)" };
   }
   if (input.pay === 'card' && !cfg.card) return { error: "Karta orqali to'lov mavjud emas" };
   if (input.pay === 'cash' && input.method !== 'post' && !cfg.cash) return { error: "Naqd to'lov mavjud emas" };
@@ -450,6 +455,7 @@ function staffCaption(o: ShopOrder, storeName: string) {
     o.pay_method === 'card'
       ? `💳 Kartaga o'tkazma: <b>${fmt(o.total)} so'm</b> (chek ilova)`
       : `💵 Naqd: <b>${fmt(o.total)} so'm</b> — ${o.method === 'post' ? 'pochtada olganda (nalojka)' : 'topshirishda olinadi'}`,
+    o.taxi_fee ? `🚕 Taksi narxi: ${fmt(Number(o.taxi_fee))} so'm (mijoz haydovchiga o'zi to'laydi)` : '',
     o.method !== 'post' && (o.taxi_url || o.taxi_service) ? `🚕 ${o.taxi_service ? esc(o.taxi_service) : 'Taksi'}${o.taxi_url ? ` · <a href="${esc(o.taxi_url)}">kuzatish</a>` : ''}` : '',
     o.comment ? `💬 ${esc(o.comment)}` : '',
     '',
@@ -616,10 +622,8 @@ export async function changeShopOrder(
       const { data: cs } = await db.from('company_settings').select('shop_taxi').eq('tenant_id', tenantId).maybeSingle();
       patch.taxi_service = normTaxi((cs as any)?.shop_taxi)[o.pay_method === 'cash' ? 'cash' : 'card'][0] ?? null;
     }
-    if (opts.fee != null && Number.isFinite(opts.fee) && opts.fee >= 0) {
-      patch.delivery_fee = Math.round(opts.fee);
-      patch.total = Number(o.subtotal) + Math.round(opts.fee);
-    }
+    // Taksi narxi — alohida: mijoz haydovchiga o'zi to'laydi, buyurtma summasi o'zgarmaydi
+    if (opts.fee !== undefined) patch.taxi_fee = opts.fee != null && Number.isFinite(opts.fee) && opts.fee > 0 ? Math.round(opts.fee) : null;
   }
 
   const { data: upd, error: uErr } = await db.from('shop_orders').update(patch as any).eq('id', o.id).eq('status', o.status).select('*').maybeSingle();
@@ -700,8 +704,8 @@ async function notifyCustomer(o: ShopOrder) {
           "\n\nPochtadan olganingizda «Buyurtmani ko'rish» → «Qabul qildim» ni bosing."
         :
       `🚚 Buyurtmangiz yo'lga chiqdi${o.taxi_service ? ` (${esc(o.taxi_service)})` : ''}.` +
-      (o.delivery_fee > 0 ? `\nYetkazish: ${fmt(o.delivery_fee)} so'm` : '') +
-      (o.pay_method === 'cash' ? `\n💵 Kuryerga to'lov: <b>${fmt(o.total)} so'm</b> naqd` : '') +
+      (o.taxi_fee ? `\n🚕 Taksi narxi: <b>${fmt(Number(o.taxi_fee))} so'm</b> — haydovchiga o'zingiz to'laysiz` : '') +
+      (o.pay_method === 'cash' ? `\n💵 Buyurtma uchun kuryerga: <b>${fmt(o.total)} so'm</b> naqd` : '') +
       (o.taxi_url ? '\n\n🚕 Taksini kuzatish uchun pastdagi tugmani bosing.' : ''),
     done: '🎉 Buyurtma topshirildi. Xaridingiz uchun rahmat!',
     cancelled: `❌ Buyurtma bekor qilindi.${o.cancel_reason ? `\nSabab: ${esc(o.cancel_reason)}` : ''}${o.pay_method === 'card' ? "\n\nTo'lov qaytarilishi bo'yicha do'kon siz bilan bog'lanadi." : ''}`,
@@ -791,7 +795,7 @@ export type MyShopOrder = Awaited<ReturnType<typeof myShopOrders>>[number];
 export async function myShopOrders(chatId: number) {
   const { data } = await createAdminClient()
     .from('shop_orders')
-    .select('id, tenant_id, number, items, subtotal, delivery_fee, total, method, pay_method, address, region, district, post_track, post_door, lat, lng, phone, extra_phone, comment, taxi_url, taxi_service, distance_km, status, status_log, created_at, updated_at, cancel_reason')
+    .select('id, tenant_id, number, items, subtotal, delivery_fee, taxi_fee, total, method, pay_method, address, region, district, post_track, post_door, lat, lng, phone, extra_phone, comment, taxi_url, taxi_service, distance_km, status, status_log, created_at, updated_at, cancel_reason')
     .eq('chat_id', chatId)
     .order('created_at', { ascending: false })
     .limit(30);
@@ -811,6 +815,7 @@ export async function myShopOrders(chatId: number) {
       count: items.reduce((s, i) => s + i.qty, 0),
       subtotal: Number(r.subtotal),
       deliveryFee: Number(r.delivery_fee) || 0,
+      taxiFee: Number(r.taxi_fee) || 0,
       total: Number(r.total),
       method: r.method as 'pickup' | 'delivery' | 'post',
       region: (r.region as string | null) ?? null,

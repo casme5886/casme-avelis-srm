@@ -22,6 +22,7 @@ type Order = {
   items: Item[];
   subtotal: number;
   delivery_fee: number;
+  taxi_fee?: number | null;
   total: number;
   method: 'pickup' | 'delivery' | 'post';
   pay_method: 'card' | 'cash' | null;
@@ -179,18 +180,20 @@ function DispatchSheet({
   const [isOther, setIsOther] = useState(() => !!o.taxi_service && !options.includes(o.taxi_service));
   const [other, setOther] = useState(isOther ? (o.taxi_service ?? '') : '');
   const [url, setUrl] = useState(o.taxi_url ?? '');
-  const [fee, setFee] = useState(o.delivery_fee ? String(Math.round(o.delivery_fee)) : '');
+  const [fee, setFee] = useState(o.taxi_fee ? String(Math.round(Number(o.taxi_fee))) : '');
   const [copied, setCopied] = useState(false);
   const [appHint, setAppHint] = useState(false);
   const svc = { name: isOther || !options.length ? other : svcName };
   const to = o.lat != null && o.lng != null ? { lat: Number(o.lat), lng: Number(o.lng) } : null;
-  const total = Number(o.subtotal) + (Number(fee) || 0);
+  // Buyurtma summasi o'zgarmaydi; taksi narxini mijoz haydovchiga o'zi to'laydi
+  const total = Number(o.total);
   const ticket = [
     `Buyurtma #${o.number}`,
     `Mijoz: ${o.customer_name ?? ''} ${o.phone ?? ''}`.trim(),
     to ? `Manzil: https://yandex.uz/maps/?pt=${to.lng},${to.lat}&z=17&l=map` : '',
     o.address ? `Qo'shimcha: ${o.address}` : '',
-    pay === 'cash' ? `Mijozdan naqd olinsin: ${fmt(total)} so'm` : "To'langan (karta)",
+    pay === 'cash' ? `Mijozdan buyurtma uchun naqd olinsin: ${fmt(total)} so'm` : "Buyurtma to'langan (karta)",
+    Number(fee) > 0 ? `Taksi: ${fmt(Number(fee))} so'm — mijoz o'zi to'laydi` : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -303,7 +306,7 @@ function DispatchSheet({
           className="h-14 w-full rounded-2xl bg-ink/[0.05] px-4 text-[16px] text-ink outline-none placeholder:text-warm-gray/70 focus:ring-2 focus:ring-rose/30"
         />
         <div>
-          <p className="mb-1.5 px-1 text-[13px] font-semibold text-warm-gray">Yetkazish narxi (so&apos;m)</p>
+          <p className="mb-1.5 px-1 text-[13px] font-semibold text-warm-gray">Taksi narxi, so&apos;m (ixtiyoriy)</p>
           <input
             value={fee}
             onChange={(e) => setFee(e.target.value.replace(/\D/g, '').slice(0, 8))}
@@ -311,8 +314,8 @@ function DispatchSheet({
             placeholder="0"
             className="h-14 w-full rounded-2xl bg-ink/[0.05] px-4 text-[16px] text-ink outline-none placeholder:text-warm-gray/70 focus:ring-2 focus:ring-rose/30"
           />
-          <p className="mt-1.5 px-1 text-[13px] text-warm-gray">
-            Mijoz to&apos;laydi: {fmt(total)} so&apos;m{pay === 'cash' ? ' (naqd, kuryerga)' : ''}
+          <p className="mt-1.5 px-1 text-[13px] leading-snug text-warm-gray">
+            Taksi narxini mijoz haydovchiga o&apos;zi to&apos;laydi — buyurtma summasiga qo&apos;shilmaydi. Mijozga botda «Taksi narxi» bo&apos;lib boradi.
           </p>
         </div>
         <button
@@ -596,10 +599,16 @@ export function BotOrderDetail({
           </div>
         ))}
         <div className="mt-2 space-y-1 rounded-2xl bg-ink/[0.03] p-3 text-[14px]">
-          {(o.method === 'delivery' || o.delivery_fee > 0) && (
+          {o.delivery_fee > 0 && (
             <div className="flex justify-between text-warm-gray">
               <span>{o.method === 'post' ? 'Pochta' : 'Yetkazish'}</span>
-              <span className="font-data">{o.delivery_fee > 0 ? fmt(o.delivery_fee) : '—'}</span>
+              <span className="font-data">{fmt(o.delivery_fee)}</span>
+            </div>
+          )}
+          {Number(o.taxi_fee) > 0 && (
+            <div className="flex justify-between text-warm-gray">
+              <span>🚕 Taksi (mijoz o&apos;zi to&apos;laydi)</span>
+              <span className="font-data">{fmt(Number(o.taxi_fee))}</span>
             </div>
           )}
           <div className="flex justify-between text-[17px] font-bold text-ink">

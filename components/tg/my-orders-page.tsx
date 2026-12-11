@@ -385,9 +385,14 @@ function OrderDetail({ o, onBack, onChanged }: { o: Order; onBack: () => void; o
               <Navigation size={18} /> Taksini kuzatish
             </button>
           )}
+          {o.taxiFee > 0 && (
+            <p className="mt-3 rounded-2xl bg-ink/[0.04] px-3 py-2.5 text-[14px] text-ink">
+              🚕 Taksi narxi: <b>{fmt(o.taxiFee)} so&apos;m</b> — haydovchiga o&apos;zingiz to&apos;laysiz
+            </p>
+          )}
           {o.status === 'shipped' && o.pay === 'cash' && (
             <p className="mt-3 rounded-2xl bg-amber-50 px-3 py-2.5 text-[14px] text-amber-800">
-              💵 Kuryerga naqd to&apos;lov: <b>{fmt(o.total)} so&apos;m</b>
+              💵 Buyurtma uchun kuryerga naqd: <b>{fmt(o.total)} so&apos;m</b>
             </p>
           )}
         </Section>
@@ -469,7 +474,13 @@ function OrderDetail({ o, onBack, onChanged }: { o: Order; onBack: () => void; o
           {o.method === 'delivery' && (
             <div className="flex justify-between text-warm-gray">
               <span>Yetkazish{o.distanceKm ? ` · ${o.distanceKm} km` : ''}</span>
-              <span className="font-data">{o.deliveryFee > 0 ? `${fmt(o.deliveryFee)} so'm` : 'Kelishiladi'}</span>
+              <span className="font-data">{o.deliveryFee > 0 ? `${fmt(o.deliveryFee)} so'm` : o.taxiFee > 0 ? 'Taksiga alohida' : 'Taksi narxida'}</span>
+            </div>
+          )}
+          {o.taxiFee > 0 && (
+            <div className="flex justify-between text-warm-gray">
+              <span>🚕 Taksi (haydovchiga o&apos;zingiz)</span>
+              <span className="font-data">{fmt(o.taxiFee)} so&apos;m</span>
             </div>
           )}
           <div className="flex justify-between pt-1 text-[17px] font-bold text-ink">

@@ -23,6 +23,7 @@ export default async function TransactionsPage({
     cashierId: sp.seller || undefined,
     amountMin: num(sp.min),
     amountMax: num(sp.max),
+    online: sp.online === '1' || undefined,
   };
 
   const [{ rows, truncated }, options, user, account] = await Promise.all([

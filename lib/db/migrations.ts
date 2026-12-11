@@ -2016,4 +2016,22 @@ alter table public.company_settings add column if not exists shop_post_item_gram
 alter table public.shop_orders add column if not exists post_door boolean not null default false;
 `,
   },
+  {
+    id: '2026-12-11-12-shop-orders-taxi-fee',
+    sql: String.raw`
+alter table public.shop_orders add column if not exists taxi_fee numeric;
+-- Yetkazishga berishda kiritilgan taksi narxi buyurtma summasiga qo'shilib ketgan edi:
+-- do'kon yetkazish narxini belgilamagan («taksi narxida») bo'lsa, u taksi narxi — alohida
+update public.shop_orders o set taxi_fee = o.delivery_fee, delivery_fee = 0, total = o.subtotal
+  from public.company_settings c
+ where c.tenant_id = o.tenant_id and o.method = 'delivery' and o.delivery_fee > 0 and o.taxi_fee is null
+   and coalesce(c.shop_delivery_fee, 0) = 0 and coalesce(c.shop_delivery_per_km, 0) = 0;
+`,
+  },
+  {
+    id: '2026-12-11-13-shop-post-manual-days',
+    sql: String.raw`
+alter table public.company_settings add column if not exists shop_post_manual_days text;
+`,
+  },
 ];

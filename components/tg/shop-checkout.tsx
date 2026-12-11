@@ -33,6 +33,60 @@ const ls = (k: string) => {
   }
 };
 
+/** Xarita ko'rinishi: tanlangan joy (OSM plitkalari) yoki «xaritadan belgilang» namunasi. */
+function MapThumb({ geo, height = 132 }: { geo: Geo | null; height?: number }) {
+  if (!geo) {
+    return (
+      <span className="relative block overflow-hidden" style={{ height }}>
+        <svg viewBox="0 0 320 132" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" aria-hidden>
+          <rect width="320" height="132" fill="#eef1f6" />
+          <path d="M-10 92 C60 70 110 110 180 84 S300 60 340 76" stroke="#fff" strokeWidth="14" fill="none" />
+          <path d="M70 -10 L120 150" stroke="#fff" strokeWidth="10" />
+          <path d="M230 -10 C215 50 250 90 236 150" stroke="#fff" strokeWidth="8" />
+          <rect x="18" y="14" width="44" height="30" rx="6" fill="#dde6d5" />
+          <rect x="250" y="16" width="52" height="34" rx="6" fill="#dde6d5" />
+          <rect x="140" y="98" width="60" height="26" rx="6" fill="#e6e1d6" />
+        </svg>
+        <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-full">
+          <MapPin size={34} className="fill-rose text-white drop-shadow" />
+        </span>
+      </span>
+    );
+  }
+  const z = 15;
+  const n = 2 ** z;
+  const xf = ((geo.lng + 180) / 360) * n;
+  const lat = (geo.lat * Math.PI) / 180;
+  const yf = ((1 - Math.log(Math.tan(lat) + 1 / Math.cos(lat)) / Math.PI) / 2) * n;
+  const x0 = Math.floor(xf) - 1;
+  const y0 = Math.floor(yf) - 1;
+  // Nuqta markazda turishi uchun 3×3 plitkani suramiz
+  const px = (xf - x0) * 256;
+  const py = (yf - y0) * 256;
+  return (
+    <span className="relative block overflow-hidden bg-[#eef1f6]" style={{ height }}>
+      <span className="absolute left-1/2 top-1/2" style={{ width: 768, height: 768, transform: `translate(${-px}px, ${-py}px)` }}>
+        {[0, 1, 2].flatMap((dy) =>
+          [0, 1, 2].map((dx) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={`${dx}-${dy}`}
+              src={`https://tile.openstreetmap.org/${z}/${x0 + dx}/${y0 + dy}.png`}
+              alt=""
+              draggable={false}
+              className="absolute h-64 w-64 max-w-none"
+              style={{ left: dx * 256, top: dy * 256 }}
+            />
+          ))
+        )}
+      </span>
+      <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-full">
+        <MapPin size={34} className="fill-rose text-white drop-shadow" />
+      </span>
+    </span>
+  );
+}
+
 /** Ro'yxatdan tanlash oynasi (qidiruv bilan) — viloyat / tuman. */
 function PickSheet({ title, items, value, onPick, onClose }: { title: string; items: string[]; value: string; onPick: (v: string) => void; onClose: () => void }) {
   const [q, setQ] = useState('');
@@ -470,7 +524,7 @@ export function ShopCheckout({
     clear();
   }
 
-  const postReady = !!region && !!district && !!postQuote && !quoting && postAddr.trim().length >= 5;
+  const postReady = !!region && !!district && !!postQuote && !quoting;
   const canNext =
     cart.length > 0 && (method === 'pickup' || (method === 'post' ? postReady : !!geo && geoOk && !quoteErr)) && ((pay === 'cash' && cashOk) || (pay === 'card' && cardOk));
   const regionDistricts = UZ_REGIONS.find((r) => r.name === region)?.districts ?? [];
@@ -638,14 +692,12 @@ export function ShopCheckout({
                                 <span className="block text-[15px] font-semibold text-ink">{q.service}</span>
                                 <span className="block text-[12px] text-warm-gray">
                                   {q.price == null
-                                    ? q.note
-                                      ? `${q.note} — pochtada to'lanadi`
-                                      : "Narxi pochtada to'lanadi"
+                                    ? [q.note ?? "Narxi olganda to'lanadi", q.days].filter(Boolean).join(' · ')
                                     : [q.door ? '🏠 Uygacha' : postDoor ? 'Uyga yetkazmaydi — punktgacha' : 'Punktgacha', q.days].filter(Boolean).join(' · ')}
                                 </span>
                               </span>
                               <span className={`shrink-0 font-data text-[16px] font-bold ${q.price == null ? 'text-warm-gray' : 'text-ink'}`}>
-                                {q.price == null ? '—' : `${fmt(q.price)} so'm`}
+                                {q.price == null ? <span className="text-[13px] font-semibold">Olganda</span> : `${fmt(q.price)} so'm`}
                               </span>
                             </button>
                           ))}
@@ -656,7 +708,7 @@ export function ShopCheckout({
                     value={postAddr}
                     onChange={(e) => setPostAddr(e.target.value.slice(0, 300))}
                     rows={2}
-                    placeholder={postDoor ? "To'liq manzil: mahalla, ko'cha, uy, xonadon, mo'ljal" : "Mahalla, ko'cha, uy — yoki pochta bo'limi"}
+                    placeholder={postDoor ? "Manzil (ixtiyoriy): mahalla, ko'cha, uy, xonadon" : "Manzil yoki pochta bo'limi (ixtiyoriy)"}
                     className="w-full resize-none rounded-2xl bg-surface p-4 text-[16px] text-ink outline-none placeholder:text-warm-gray focus:ring-2 focus:ring-rose/30"
                   />
                   <p className="px-1 text-[12px] leading-snug text-warm-gray">
@@ -670,22 +722,25 @@ export function ShopCheckout({
                   <button
                     type="button"
                     onClick={() => setPicking(true)}
-                    className={`flex w-full items-center gap-3 rounded-2xl p-4 text-left ${geo && geoOk ? 'bg-surface' : 'bg-rose/[0.08] ring-2 ring-rose/30'}`}
+                    className={`block w-full overflow-hidden rounded-[22px] text-left ${geo && geoOk ? 'bg-surface' : 'bg-surface ring-2 ring-rose/40'}`}
                   >
+                    <MapThumb geo={geo && geoOk ? geo : null} />
+                    <span className="flex items-center gap-3 p-4">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose text-white">
                       <MapPin size={20} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] font-semibold text-ink">{geo && geoOk ? 'Yetkazish joyi ✓' : 'Joylashuvni tasdiqlang'}</span>
+                      <span className="block text-[15px] font-semibold text-ink">{geo && geoOk ? 'Yetkazish joyi ✓' : 'Yetkazish manzilini xaritadan belgilang'}</span>
                       <span className="block text-[13px] text-warm-gray">
                         {geo && geoOk
                           ? km != null
                             ? `~${km} km · yetkazish ${fee ? `${fmt(fee)} so'm` : 'taksi narxida'}`
                             : "O'zgartirish uchun bosing"
-                          : 'Kuryer aynan shu joyga keladi'}
+                          : 'Xaritani bosing va uyingizni belgilang'}
                       </span>
                     </span>
                     <ChevronRight size={18} className="shrink-0 text-ink/30" />
+                    </span>
                   </button>
                   {quoteErr && <p className="rounded-2xl bg-danger/[0.08] p-3 text-[14px] leading-snug text-danger">{quoteErr}</p>}
                   <textarea
@@ -958,34 +1013,18 @@ export function MyShopOrders({ initData }: { initData: () => string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   if (!rows?.length) return null;
-  const active = rows.filter((o) => ['new', 'accepted', 'ready', 'shipped'].includes(o.status));
-  const shown = (active.length ? active : rows).slice(0, 3);
+  const active = rows.filter((o) => ['new', 'accepted', 'ready', 'shipped'].includes(o.status)).length;
   return (
-    <div className="overflow-hidden rounded-[24px] bg-surface">
-      <a href="/c/orders" className="flex items-center justify-between px-4 pb-1 pt-3.5">
-        <span className="text-[13px] font-semibold text-warm-gray">Buyurtmalarim{active.length ? ` · ${active.length} ta faol` : ''}</span>
-        <span className="flex items-center text-[13px] font-semibold text-rose">
-          Hammasi <ChevronRight size={15} />
-        </span>
-      </a>
-      {shown.map((o, i) => (
-        <a key={o.id} href={`/c/orders?id=${o.id}`} className={`flex items-center gap-3 px-4 py-3 active:bg-ink/[0.03] ${i ? 'border-t border-ink/[0.06]' : ''}`}>
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose/[0.08] text-rose">
-            {o.method === 'delivery' ? <Truck size={18} /> : <Store size={18} />}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[15px] font-semibold text-ink">
-              #{o.number} · {o.store}
-            </span>
-            <span className="block truncate text-[13px] text-warm-gray">{o.label}</span>
-          </span>
-          <span className="shrink-0 text-right">
-            <span className="block font-data text-[15px] font-bold text-ink">{fmt(o.total)}</span>
-            <span className="block text-[12px] text-warm-gray">{o.count} ta</span>
-          </span>
-          <ChevronRight size={16} className="shrink-0 text-ink/25" />
-        </a>
-      ))}
-    </div>
+    <a href="/c/orders" className="flex items-center gap-3 rounded-[22px] bg-surface px-4 py-3.5 active:bg-ink/[0.03]">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose/[0.1] text-rose">
+        <Package size={19} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[16px] font-semibold text-ink">Buyurtmalarim</span>
+        <span className="block text-[13px] text-warm-gray">{active ? `${active} ta faol buyurtma` : `${rows.length} ta buyurtma`}</span>
+      </span>
+      {active > 0 && <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-rose px-2 text-[13px] font-bold text-white">{active}</span>}
+      <ChevronRight size={18} className="shrink-0 text-ink/30" />
+    </a>
   );
 }

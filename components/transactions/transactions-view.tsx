@@ -91,7 +91,7 @@ export function TransactionsView({
       window.removeEventListener('scroll', onScroll);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters.from, filters.to, filters.warehouseId, filters.paymentType, filters.cashierId, filters.amountMin, filters.amountMax]);
+  }, [filters.from, filters.to, filters.warehouseId, filters.paymentType, filters.cashierId, filters.amountMin, filters.amountMax, filters.online]);
 
   function navigate(next: Partial<TransactionFilters>) {
     const f = { ...filters, ...next };
@@ -103,6 +103,7 @@ export function TransactionsView({
     if (f.cashierId) p.set('seller', f.cashierId);
     if (f.amountMin !== undefined) p.set('min', String(f.amountMin));
     if (f.amountMax !== undefined) p.set('max', String(f.amountMax));
+    if (f.online) p.set('online', '1');
     startTransition(() => router.push(`/transactions?${p.toString()}`));
   }
 
@@ -126,6 +127,7 @@ export function TransactionsView({
     (filters.warehouseId ? 1 : 0) +
     (filters.paymentType ? 1 : 0) +
     (filters.cashierId ? 1 : 0) +
+    (filters.online ? 1 : 0) +
     (filters.amountMin !== undefined || filters.amountMax !== undefined ? 1 : 0);
 
   const rangeLabel =
@@ -332,11 +334,12 @@ function FilterSheet({
   const [seller, setSeller] = useState<string[]>(split(filters.cashierId));
   const [min, setMin] = useState(filters.amountMin !== undefined ? String(filters.amountMin) : '');
   const [max, setMax] = useState(filters.amountMax !== undefined ? String(filters.amountMax) : '');
+  const [online, setOnline] = useState(!!filters.online);
   const [picker, setPicker] = useState<null | 'wh' | 'pay' | 'seller'>(null);
   const [draft, setDraft] = useState<string[]>([]);
   const [q, setQ] = useState('');
 
-  const dirty = wh.length || pay.length || seller.length || min || max;
+  const dirty = wh.length || pay.length || seller.length || min || max || online;
   const toNum = (v: string) => {
     const n = Number(v.replace(/\s/g, ''));
     return v.trim() && Number.isFinite(n) ? n : undefined;
@@ -442,6 +445,20 @@ function FilterSheet({
           </div>
         ) : (
           <>
+            <button
+              type="button"
+              onClick={() => setOnline((v) => !v)}
+              aria-pressed={online}
+              className="flex w-full items-center justify-between gap-3 rounded-3xl bg-surface px-5 py-5 text-left"
+            >
+              <span className="min-w-0">
+                <span className="block text-lg font-semibold text-ink">Sayt orqali sotuv</span>
+                <span className="block text-[13px] text-warm-gray">Faqat bot, onlayn do&apos;kon va marketpleys buyurtmalari</span>
+              </span>
+              <span className={`relative h-8 w-[52px] shrink-0 rounded-full transition-colors ${online ? 'bg-rose' : 'bg-ink/15'}`}>
+                <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${online ? 'left-[24px]' : 'left-1'}`} />
+              </span>
+            </button>
             {rows.map((r) => (
               <button
                 key={r.kind}
@@ -488,7 +505,7 @@ function FilterSheet({
           <button
             type="button"
             disabled={!dirty}
-            onClick={() => onApply({ warehouseId: undefined, paymentType: undefined, cashierId: undefined, amountMin: undefined, amountMax: undefined })}
+            onClick={() => onApply({ warehouseId: undefined, paymentType: undefined, cashierId: undefined, amountMin: undefined, amountMax: undefined, online: undefined })}
             className="flex-1 rounded-2xl bg-ink/[0.05] py-4 text-[15px] font-semibold text-ink/70 disabled:text-ink/30"
           >
             {t('tx_reset_all')}
@@ -502,6 +519,7 @@ function FilterSheet({
                 cashierId: seller.length ? seller.join(',') : undefined,
                 amountMin: toNum(min),
                 amountMax: toNum(max),
+                online: online || undefined,
               })
             }
             className="flex-1 rounded-2xl bg-rose py-4 text-[15px] font-semibold text-white"

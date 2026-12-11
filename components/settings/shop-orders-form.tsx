@@ -105,6 +105,7 @@ export function ShopOrdersForm({
     postFromRegion: string;
     postFromDistrict: string;
     itemGrams: number;
+    postManualDays: string;
   };
   available: boolean;
 }) {
@@ -273,6 +274,14 @@ export function ShopOrdersForm({
                         {s.postServices.filter((p) => !(AUTO_POSTS as readonly string[]).includes(p)).join(', ')} narxi, so&apos;m (avtomatik hisoblanmaydi; 0 — mijoz pochtada to&apos;laydi)
                       </span>
                       <input className={input} inputMode="numeric" placeholder="0" value={s.postFee ? String(s.postFee) : ''} onChange={(e) => set('postFee', num(e.target.value))} />
+                    </label>
+                  )}
+                  {s.postServices.some((p) => !(AUTO_POSTS as readonly string[]).includes(p)) && (
+                    <label className="block space-y-1">
+                      <span className="block px-1 text-[12px] text-warm-gray">
+                        {s.postServices.filter((p) => !(AUTO_POSTS as readonly string[]).includes(p)).join(', ')} yetkazish muddati
+                      </span>
+                      <input className={input} placeholder="1–3 kun" value={s.postManualDays} onChange={(e) => set('postManualDays', e.target.value.slice(0, 30))} />
                     </label>
                   )}
                   <div className="divide-y divide-ink/[0.06]">

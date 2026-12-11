@@ -28,6 +28,7 @@ const settingsSchema = z.object({
   postFromRegion: z.string().max(60).default(''),
   postFromDistrict: z.string().max(60).default(''),
   itemGrams: z.number().int().min(10).max(50_000).default(150),
+  postManualDays: z.string().max(30).default(''),
 });
 
 export async function saveShopOrderSettingsAction(input: z.input<typeof settingsSchema>): Promise<{ ok: true } | { error: string }> {
@@ -70,6 +71,7 @@ export async function saveShopOrderSettingsAction(input: z.input<typeof settings
       shop_post_from_region: d.postFromRegion || null,
       shop_post_from_district: d.postFromDistrict || null,
       shop_post_item_grams: d.itemGrams,
+      shop_post_manual_days: d.postManualDays.trim() || null,
     } as any)
     .eq('tenant_id', user.tenantId);
   if (error) return { error: error.message };
@@ -109,6 +111,7 @@ export async function getShopOrderSettings() {
     postFromRegion: String(c.shop_post_from_region ?? ''),
     postFromDistrict: String(c.shop_post_from_district ?? ''),
     itemGrams: Number(c.shop_post_item_grams ?? 150) || 150,
+    postManualDays: String(c.shop_post_manual_days ?? ''),
   };
 }
 
