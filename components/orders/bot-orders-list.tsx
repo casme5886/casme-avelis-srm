@@ -7,6 +7,7 @@ import { Banknote, CreditCard, MapPin, Phone, Store, Truck, X } from 'lucide-rea
 import { changeShopOrderAction } from '@/lib/actions/shop-orders';
 import { useToast } from '@/lib/hooks/use-toast';
 import { refreshPendingBotOrders } from '@/lib/hooks/use-pending-bot-orders';
+import { CANCEL_REASONS } from '@/lib/shop-orders/reasons';
 import { isYandex, UZ_TAXIS, yandexGoLink, type TaxiConfig } from '@/lib/shop-orders/taxi';
 
 type Item = { id: string; name: string; price: number; qty: number; image: string | null };
@@ -248,16 +249,17 @@ export function BotOrdersList({
   const [busy, setBusy] = useState<string | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   const [dispatch, setDispatch] = useState<{ o: Order; update: boolean } | null>(null);
+  const [cancelFor, setCancelFor] = useState<Order | null>(null);
+  const [customReason, setCustomReason] = useState('');
 
   const isOpen = (o: Order) => !['done', 'cancelled'].includes(o.status);
   const list = useMemo(() => orders.filter((o) => (tab === 'open' ? !['done', 'cancelled'].includes(o.status) : o.status === tab)), [orders, tab]);
   const count = (k: string) => orders.filter((o) => (k === 'open' ? isOpen(o) : o.status === k)).length;
 
   async function act(o: Order, action: Action, opts: { reason?: string; taxiUrl?: string; fee?: number | null; taxiService?: string } = {}) {
-    if (action === 'cancel') {
-      const r = window.prompt('Bekor qilish sababi (mijozga yuboriladi):', '');
-      if (r === null) return;
-      opts.reason = r;
+    if (action === 'cancel' && opts.reason === undefined) {
+      setCancelFor(o);
+      return;
     }
     setBusy(o.id);
     const r = await changeShopOrderAction(o.id, action, opts).catch((e: Error) => ({ error: e.message }));
@@ -479,6 +481,55 @@ export function BotOrdersList({
           }}
         />
       )}
+
+      {cancelFor &&
+        createPortal(
+          <div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/40 sm:items-center" onClick={() => setCancelFor(null)}>
+            <div
+              className="w-full max-w-md space-y-2 rounded-t-[28px] bg-surface p-5 sm:rounded-[28px]"
+              style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1.25rem)' }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <p className="text-[20px] font-bold text-ink">Bekor qilish · #{cancelFor.number}</p>
+              <p className="pb-1 text-[14px] text-warm-gray">Sababni tanlang — u mijozga botda «Sabab: …» bo&apos;lib boradi.</p>
+              {CANCEL_REASONS.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => {
+                    const o = cancelFor;
+                    setCancelFor(null);
+                    void act(o, 'cancel', { reason: t });
+                  }}
+                  className="flex h-12 w-full items-center rounded-2xl bg-ink/[0.04] px-4 text-left text-[15px] font-medium text-ink active:bg-ink/[0.08]"
+                >
+                  {t}
+                </button>
+              ))}
+              <div className="flex gap-2 pt-1">
+                <input
+                  value={customReason}
+                  onChange={(e) => setCustomReason(e.target.value.slice(0, 200))}
+                  placeholder="Boshqa sabab…"
+                  className="h-12 min-w-0 flex-1 rounded-2xl bg-ink/[0.05] px-4 text-[16px] text-ink outline-none focus:ring-2 focus:ring-rose/30"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const o = cancelFor;
+                    setCancelFor(null);
+                    void act(o, 'cancel', { reason: customReason.trim() });
+                    setCustomReason('');
+                  }}
+                  className="h-12 shrink-0 rounded-2xl bg-danger px-4 text-[15px] font-semibold text-white"
+                >
+                  Bekor qilish
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {photo && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4" onClick={() => setPhoto(null)}>

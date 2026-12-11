@@ -5,6 +5,7 @@ import { getR2PublicUrl } from '@/lib/utils/r2-client';
 import { moduleOn } from '@/lib/tenant/plans';
 import { deliveryQuote, type FeeRule } from '@/lib/shop-orders/fee';
 import { normTaxi } from '@/lib/shop-orders/taxi';
+import { CANCEL_REASONS } from '@/lib/shop-orders/reasons';
 
 /**
  * 🛒 Telegram bot orqali buyurtmalar (Merko mijozlar mini-ilovasi).
@@ -627,10 +628,32 @@ async function notifyCustomer(o: ShopOrder) {
   }
 }
 
-/** Bot: xodim inline tugmani bosdi (so:a|x|r|s|d:<id>). */
-export async function handleShopOrderCallback(q: { id: string; data: string; chatId: number }): Promise<boolean> {
-  const m = /^so:([axrsd]):([0-9a-f-]{36})$/.exec(q.data);
+export { CANCEL_REASONS } from '@/lib/shop-orders/reasons';
+
+/** Bot: xodim inline tugmani bosdi (so:a|x|r|s|d:<id>; bekor qilish sababi — so:c<n>:<id>, orqaga — so:b:<id>). */
+export async function handleShopOrderCallback(q: { id: string; data: string; chatId: number; messageId?: number }): Promise<boolean> {
+  // «Bekor qilish» → avval sababni tanlash tugmalari
+  const ask = /^so:(x|b):([0-9a-f-]{36})$/.exec(q.data);
+  if (ask && q.messageId) {
+    const id = ask[2];
+    const kb =
+      ask[1] === 'x'
+        ? {
+            inline_keyboard: [
+              ...CANCEL_REASONS.map((t, i) => [{ text: `❌ ${t}`, callback_data: `so:c${i}:${id}` }]),
+              [{ text: '❌ Sababsiz bekor qilish', callback_data: `so:c9:${id}` }],
+              [{ text: '⬅️ Orqaga', callback_data: `so:b:${id}` }],
+            ],
+          }
+        : { inline_keyboard: [[{ text: '✅ Qabul qilish', callback_data: `so:a:${id}` }, { text: '❌ Bekor qilish', callback_data: `so:x:${id}` }]] };
+    await callTelegramApi('editMessageReplyMarkup', { chat_id: q.chatId, message_id: q.messageId, reply_markup: kb });
+    await answerCallbackQuery(q.id, ask[1] === 'x' ? { text: 'Sababni tanlang — mijozga yuboriladi' } : {});
+    return true;
+  }
+  const cm = /^so:c(\d):([0-9a-f-]{36})$/.exec(q.data);
+  const m: readonly string[] | null = cm ? ['', 'x', cm[2]] : /^so:([ards]):([0-9a-f-]{36})$/.exec(q.data);
   if (!m) return false;
+  const reason = cm ? (CANCEL_REASONS[Number(cm[1])] ?? '') : undefined;
   const action: ShopAction = ({ a: 'accept', x: 'cancel', r: 'ready', s: 'shipped', d: 'done' } as const)[m[1] as 'a'];
   const { data } = await createAdminClient().from('shop_orders').select('tenant_id').eq('id', m[2]).maybeSingle();
   const tenantId = (data as any)?.tenant_id as string | undefined;
@@ -640,7 +663,7 @@ export async function handleShopOrderCallback(q: { id: string; data: string; cha
     await answerCallbackQuery(q.id, { text: "Ruxsat yo'q", showAlert: true });
     return true;
   }
-  const r = await changeShopOrder(tenantId, m[2], action, actor, { actorId: staff?.id });
+  const r = await changeShopOrder(tenantId, m[2], action, actor, { actorId: staff?.id, reason });
   await answerCallbackQuery(q.id, 'error' in r ? { text: r.error, showAlert: true } : { text: SHOP_STATUS_LABEL[r.order.status] });
   return true;
 }
@@ -652,7 +675,7 @@ export async function handleShopOrderCallback(q: { id: string; data: string; cha
 export async function myShopOrders(chatId: number) {
   const { data } = await createAdminClient()
     .from('shop_orders')
-    .select('id, tenant_id, number, items, total, method, status, created_at')
+    .select('id, tenant_id, number, items, total, method, status, created_at, cancel_reason')
     .eq('chat_id', chatId)
     .order('created_at', { ascending: false })
     .limit(20);
@@ -669,6 +692,7 @@ export async function myShopOrders(chatId: number) {
     method: r.method as 'pickup' | 'delivery',
     status: r.status as ShopOrderStatus,
     label: SHOP_STATUS_LABEL[r.status as ShopOrderStatus],
+    reason: r.status === 'cancelled' ? ((r.cancel_reason as string | null) ?? null) : null,
     created_at: r.created_at as string,
   }));
 }

@@ -703,6 +703,7 @@ export function MyShopOrders({ initData }: { initData: () => string }) {
               #{o.number} · {o.store}
             </span>
             <span className="block truncate text-[13px] text-warm-gray">{o.label}</span>
+            {o.reason && <span className="block text-[13px] leading-snug text-danger">Sabab: {o.reason}</span>}
           </span>
           <span className="shrink-0 text-right">
             <span className="block font-data text-[15px] font-bold text-ink">{fmt(o.total)}</span>
