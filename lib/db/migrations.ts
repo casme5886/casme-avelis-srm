@@ -2042,4 +2042,99 @@ alter table public.company_settings add column if not exists bts_password_enc te
 alter table public.company_settings add column if not exists bts_server text;
 `,
   },
+  {
+    id: '2026-12-11-15-fix-process-return-roles',
+    sql: String.raw`
+-- BUG: qaytarish kassir/menejerda ishlamas edi — process_return ichidagi receive_stock_batch()
+-- faqat admin/omborchiga ruxsat beradi. Endi qoldiq to'g'ridan-to'g'ri shu funksiyada qaytariladi.
+-- Shuningdek: tannarx yo'q (NULL) bo'lsa 0 olinadi, pul qaytarish to'langan summadan oshmaydi.
+CREATE OR REPLACE FUNCTION public.process_return(p_order_item_id uuid, p_quantity numeric, p_reason text, p_is_resellable boolean, p_refund_amount numeric DEFAULT 0, p_refund_payment_type text DEFAULT 'naqd', p_processed_by uuid DEFAULT NULL::uuid, p_serial_number text DEFAULT NULL::text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  oi record;
+  o record;
+  v_already_returned numeric(12,2);
+  v_return_id uuid;
+  v_batch_id uuid;
+  v_refund numeric(12,2);
+  v_refund_id uuid;
+begin
+  perform require_role(p_processed_by, array['admin', 'menejer', 'kassir', 'operator']::user_role[]);
+
+  if p_quantity is null or p_quantity <= 0 then
+    raise exception 'Qaytariladigan miqdor musbat bo''lishi kerak';
+  end if;
+
+  select * into oi from order_items where id = p_order_item_id for update;
+  if oi is null then
+    raise exception 'Order item topilmadi: %', p_order_item_id;
+  end if;
+
+  select * into o from orders where id = oi.order_id for update;
+
+  select coalesce(sum(quantity), 0) into v_already_returned
+    from returns where order_item_id = p_order_item_id;
+
+  if v_already_returned + p_quantity > oi.quantity then
+    raise exception
+      'Qaytarilayotgan miqdor sotilgan miqdordan oshib ketdi. Sotilgan: %, oldin qaytarilgan: %, hozir: %',
+      oi.quantity, v_already_returned, p_quantity;
+  end if;
+
+  insert into returns (
+    tenant_id, order_id, order_item_id, product_id, warehouse_id, quantity,
+    reason, is_resellable, refund_amount, channel, processed_by
+  ) values (
+    o.tenant_id, o.id, p_order_item_id, oi.product_id, o.warehouse_id, p_quantity,
+    p_reason, p_is_resellable, greatest(coalesce(p_refund_amount, 0), 0), o.channel, p_processed_by
+  )
+  returning id into v_return_id;
+
+  -- Qoldiqqa qaytarish (yangi partiya, sotilgandagi tannarx bilan)
+  insert into stock_batches (tenant_id, product_id, warehouse_id, cost_price, initial_quantity, remaining_quantity, created_by)
+  values (o.tenant_id, oi.product_id, o.warehouse_id, greatest(coalesce(oi.cost_price, 0), 0), p_quantity, p_quantity, p_processed_by)
+  returning id into v_batch_id;
+
+  insert into stock_movements (tenant_id, product_id, warehouse_id, batch_id, type, reason, quantity, related_order_id, created_by)
+  values (o.tenant_id, oi.product_id, o.warehouse_id, v_batch_id, 'kirim', 'qaytarish', p_quantity, o.id, p_processed_by);
+
+  if not p_is_resellable then
+    update stock_batches set remaining_quantity = remaining_quantity - p_quantity where id = v_batch_id;
+    insert into stock_movements (tenant_id, product_id, warehouse_id, batch_id, type, reason, quantity, related_order_id, created_by)
+    values (o.tenant_id, oi.product_id, o.warehouse_id, v_batch_id, 'chiqim', 'brak', p_quantity, o.id, p_processed_by);
+  end if;
+
+  perform recalculate_warehouse_stock(oi.product_id, o.warehouse_id);
+
+  if p_serial_number is not null then
+    update product_serials
+      set status = 'returned', order_item_id = null
+      where serial_number = p_serial_number and product_id = oi.product_id;
+  end if;
+
+  -- Pul qaytarish: to'langan summadan oshmaydi
+  v_refund := least(greatest(coalesce(p_refund_amount, 0), 0), greatest(coalesce(o.paid_amount, 0), 0));
+  if v_refund > 0 then
+    insert into refunds (tenant_id, order_id, amount, payment_type, reason, processed_by)
+    values (o.tenant_id, o.id, v_refund, p_refund_payment_type, 'Qaytarish: ' || coalesce(p_reason, ''), p_processed_by)
+    returning id into v_refund_id;
+    update orders set paid_amount = paid_amount - v_refund where id = o.id;
+    insert into audit_logs (table_name, record_id, action, new_data, user_id)
+    values ('refunds', v_refund_id, 'insert', jsonb_build_object('order_id', o.id, 'amount', v_refund, 'reason', p_reason), p_processed_by);
+  end if;
+
+  insert into audit_logs (table_name, record_id, action, new_data, user_id)
+  values ('returns', v_return_id, 'insert',
+    jsonb_build_object('order_item_id', p_order_item_id, 'quantity', p_quantity, 'resellable', p_is_resellable),
+    p_processed_by);
+
+  return v_return_id;
+end;
+$function$;
+`,
+  },
 ];

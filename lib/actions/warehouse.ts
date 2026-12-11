@@ -298,7 +298,7 @@ export async function processReturnAction(input: {
   refundPaymentType?: string;
   serialNumber?: string;
 }) {
-  const user = await requireRole(['admin', 'menejer', 'kassir']);
+  const user = await requireRole(['admin', 'menejer', 'kassir', 'operator']);
   const supabase = await createClient();
 
   if (user.branchId !== null) {
