@@ -329,6 +329,22 @@ export async function processReturnAction(input: {
   return data;
 }
 
+/**
+ * Qaytarish formasi uchun: xato bo'lsa — tashlamasdan aniq matn bilan qaytaradi
+ * (production'da tashlangan xato matni yashiriladi va kassir sababni ko'rmaydi).
+ */
+export async function submitReturnAction(input: Parameters<typeof processReturnAction>[0]): Promise<{ ok: true; id: string | null } | { error: string }> {
+  try {
+    const id = await processReturnAction(input);
+    return { ok: true, id: (id as string | null) ?? null };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (/NEXT_REDIRECT/.test(msg)) throw e;
+    console.error('[return] failed', input.orderItemId, msg);
+    return { error: msg || 'Qaytarishda xatolik' };
+  }
+}
+
 // =====================================================================
 // INVENTARIZATSIYA
 // RISK MATRIX: close_inventory_count — 🔴 YUQORI (stockni sokin

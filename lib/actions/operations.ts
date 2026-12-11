@@ -125,7 +125,7 @@ export async function getReturnByIdAction(returnId: string) {
  * qaytaramiz.
  */
 export async function findOrderForReturnAction(orderNumber: string) {
-  await requireRole(['admin', 'menejer', 'kassir']);
+  await requireRole(['admin', 'menejer', 'kassir', 'operator']);
 
   const parsed = z.string().min(1).safeParse(orderNumber);
   if (!parsed.success) throw formatZodError(parsed.error);

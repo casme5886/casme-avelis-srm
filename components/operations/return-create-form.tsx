@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, Minus, Plus, Search, Loader2, PackageX } from 'lucide-react';
 import { findOrderForReturnAction } from '@/lib/actions/operations';
-import { processReturnAction } from '@/lib/actions/warehouse';
+import { submitReturnAction } from '@/lib/actions/warehouse';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { useToast } from '@/lib/hooks/use-toast';
 import { isStaleVersionError } from '@/components/version-watcher';
@@ -109,8 +109,10 @@ export function ReturnCreateForm({
   const autoRefund = Math.round(selected.reduce((a, i) => a + unitPaid(i) * (qty[i.id] ?? 0), 0));
   const totalQty = selected.reduce((a, i) => a + (qty[i.id] ?? 0), 0);
 
+  // Pul qaytarish summasi avtomatik qo'yilmaydi: yozilmasa — pul qaytarilmaydi.
+  // Hisoblangan summa pastda taklif sifatida ko'rinadi (bosilsa qo'yiladi).
   useEffect(() => {
-    if (!refundTouched) setRefund(autoRefund ? String(autoRefund) : '');
+    if (!refundTouched) setRefund('');
   }, [autoRefund, refundTouched]);
 
   function setItemQty(i: OrderItem, v: number) {
@@ -137,7 +139,7 @@ export function ReturnCreateForm({
         const i = selected[n];
         const share = n === selected.length - 1 ? left : Math.round((refundTotal * values[n]) / valSum);
         left -= share;
-        lastId = await processReturnAction({
+        const r = await submitReturnAction({
           orderItemId: i.id,
           quantity: qty[i.id],
           reason,
@@ -145,6 +147,13 @@ export function ReturnCreateForm({
           refundAmount: Math.max(0, share),
           refundPaymentType: method,
         });
+        if ('error' in r) {
+          setSubmitError(r.error);
+          setIsSubmitting(false);
+          router.refresh();
+          return;
+        }
+        lastId = r.id;
       }
       showToast(t('rt_done'), 'success');
       if (initialOrderNumber && window.history.length > 1) {
@@ -298,13 +307,22 @@ export function ReturnCreateForm({
               />
               <span className="pr-5 text-[16px] text-warm-gray">UZS</span>
             </div>
-            <p className="px-1 text-[13px] text-warm-gray">
-              {refundTouched && Number(refund) !== autoRefund ? (
-                <button type="button" className="text-rose" onClick={() => setRefundTouched(false)}>
-                  {t('rt_use_auto').replace('{n}', formatNumber(autoRefund))}
-                </button>
-              ) : (
-                t('rt_refund_hint')
+            <p className="px-1 text-[13px] leading-snug text-warm-gray">
+              {Number(refund) > 0 ? 'Mijozga shu summa qaytariladi.' : "Summa yozilmasa — pul qaytarilmaydi, faqat mahsulot omborga qaytadi."}
+              {autoRefund > 0 && Number(refund) !== autoRefund && (
+                <>
+                  {' '}
+                  <button
+                    type="button"
+                    className="font-semibold text-rose"
+                    onClick={() => {
+                      setRefundTouched(true);
+                      setRefund(String(autoRefund));
+                    }}
+                  >
+                    Hisoblangan: {formatNumber(autoRefund)} UZS — qo&apos;yish
+                  </button>
+                </>
               )}
             </p>
             <div className="flex flex-wrap gap-2">
