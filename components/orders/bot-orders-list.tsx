@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Banknote, CreditCard, MapPin, Phone, Store, Truck, X } from 'lucide-react';
+import { Banknote, ChevronLeft, ChevronRight, CreditCard, MapPin, Phone, Store, Truck, X } from 'lucide-react';
 import { changeShopOrderAction } from '@/lib/actions/shop-orders';
 import { useToast } from '@/lib/hooks/use-toast';
 import { refreshPendingBotOrders } from '@/lib/hooks/use-pending-bot-orders';
@@ -234,43 +235,23 @@ function DispatchSheet({
   );
 }
 
-export function BotOrdersList({
-  orders,
-  taxi,
-  storeGeo,
-}: {
-  orders: Order[];
-  taxi: TaxiConfig;
-  storeGeo: { lat: number; lng: number } | null;
-}) {
-  const router = useRouter();
-  const { showToast } = useToast();
-  const [tab, setTab] = useState<(typeof TABS)[number][0]>('open');
-  const [busy, setBusy] = useState<string | null>(null);
-  const [photo, setPhoto] = useState<string | null>(null);
-  const [dispatch, setDispatch] = useState<{ o: Order; update: boolean } | null>(null);
-  const [cancelFor, setCancelFor] = useState<Order | null>(null);
-  const [customReason, setCustomReason] = useState('');
+export type BotOrder = Order;
 
+const ago = (iso: string) => {
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 1) return 'hozirgina';
+  if (m < 60) return `${m} daq oldin`;
+  if (m < 24 * 60) return `${Math.round(m / 60)} soat oldin`;
+  return new Date(iso).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+};
+
+/** Ro'yxat: ixcham qatorlar — bosilsa buyurtma alohida sahifada ochiladi. */
+export function BotOrdersList({ orders }: { orders: Order[] }) {
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>('open');
   const isOpen = (o: Order) => !['done', 'cancelled'].includes(o.status);
   const list = useMemo(() => orders.filter((o) => (tab === 'open' ? !['done', 'cancelled'].includes(o.status) : o.status === tab)), [orders, tab]);
   const count = (k: string) => orders.filter((o) => (k === 'open' ? isOpen(o) : o.status === k)).length;
 
-  async function act(o: Order, action: Action, opts: { reason?: string; taxiUrl?: string; fee?: number | null; taxiService?: string } = {}) {
-    if (action === 'cancel' && opts.reason === undefined) {
-      setCancelFor(o);
-      return;
-    }
-    setBusy(o.id);
-    const r = await changeShopOrderAction(o.id, action, opts).catch((e: Error) => ({ error: e.message }));
-    setBusy(null);
-    if ('error' in r && r.error) return showToast(r.error, 'error');
-    showToast(action === 'accept' ? "Tasdiqlandi — sotuv tranzaksiyalarga qo'shildi" : 'Saqlandi', 'success');
-    refreshPendingBotOrders();
-    router.refresh();
-  }
-
-  const btn = 'h-11 rounded-xl px-4 text-[14px] font-semibold';
   return (
     <div className="space-y-3 pb-6">
       <div data-own-header className="space-y-3 rounded-b-3xl bg-surface px-4 pb-3 pt-3 shadow-sm sm:rounded-3xl">
@@ -289,257 +270,339 @@ export function BotOrdersList({
         </div>
       </div>
 
-      <div className="grid gap-3 px-3 sm:px-0 lg:grid-cols-2">
-        {list.length === 0 && <p className="rounded-3xl bg-surface p-8 text-center text-[15px] text-warm-gray lg:col-span-2">Buyurtma yo&apos;q</p>}
-        {list.map((o) => {
+      <div className="mx-3 overflow-hidden rounded-[24px] bg-surface sm:mx-0">
+        {list.length === 0 && <p className="p-8 text-center text-[15px] text-warm-gray">Buyurtma yo&apos;q</p>}
+        {list.map((o, idx) => {
           const [lbl, cls] = LABEL[o.status];
-          const digits = (o.phone ?? '').replace(/\D/g, '');
           const pay = o.pay_method ?? 'card';
-          const hasGeo = o.lat != null && o.lng != null;
+          const imgs = o.items.filter((i) => i.image).slice(0, 3);
+          const qty = o.items.reduce((s, i) => s + i.qty, 0);
           return (
-            <div key={o.id} className={`space-y-3 rounded-3xl bg-surface p-4 ${busy === o.id ? 'pointer-events-none opacity-60' : ''}`}>
-              <div className="flex items-start gap-3">
-                <div className="min-w-0 flex-1">
-                  <p className="text-[18px] font-bold text-ink">
+            <Link
+              key={o.id}
+              href={`/orders/bot/${o.id}`}
+              className={`flex items-center gap-3 px-4 py-3 active:bg-ink/[0.03] ${idx ? 'border-t border-ink/[0.06]' : ''}`}
+            >
+              <span className="relative h-14 w-14 shrink-0">
+                {imgs.length ? (
+                  imgs.map((i, k) => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      key={k}
+                      src={i.image!}
+                      alt=""
+                      className="absolute h-11 w-11 rounded-xl object-cover ring-2 ring-surface"
+                      style={{ left: k * 5, top: k * 5, zIndex: 3 - k }}
+                    />
+                  ))
+                ) : (
+                  <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-rose/[0.08] text-rose">
+                    <Store size={22} />
+                  </span>
+                )}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2">
+                  <span className="truncate text-[16px] font-bold text-ink">
                     #{o.number} · {o.customer_name || 'Mijoz'}
-                  </p>
-                  <p className="text-[13px] text-warm-gray">
-                    {new Date(o.created_at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
-                    {o.handled_by ? ` · ${o.handled_by}` : ''}
-                  </p>
-                </div>
-                <span className={`shrink-0 rounded-full px-3 py-1 text-[12px] font-semibold ${cls}`}>{lbl}</span>
-              </div>
-
-              <Steps o={o} />
-
-              <div className="flex flex-wrap gap-2 text-[14px]">
-                {digits && (
-                  <a href={`tel:+${digits}`} className="flex items-center gap-1.5 rounded-xl bg-ink/[0.05] px-3 py-2 font-data text-rose">
-                    <Phone size={15} /> {o.phone}
-                  </a>
-                )}
-                {o.extra_phone && (
-                  <a href={`tel:${o.extra_phone.replace(/[^\d+]/g, '')}`} className="flex items-center gap-1.5 rounded-xl bg-ink/[0.05] px-3 py-2 font-data text-rose">
-                    <Phone size={15} /> {o.extra_phone}
-                  </a>
-                )}
-                <span className="flex items-center gap-1.5 rounded-xl bg-ink/[0.05] px-3 py-2 text-ink">
-                  {pay === 'cash' ? <Banknote size={15} /> : <CreditCard size={15} />}
-                  {pay === 'cash' ? 'Naqd' : 'Karta (chek)'}
+                  </span>
+                  {o.status === 'new' && <span className="h-2 w-2 shrink-0 rounded-full bg-danger" />}
                 </span>
-                <span className="flex items-center gap-1.5 rounded-xl bg-ink/[0.05] px-3 py-2 text-ink">
-                  {o.method === 'delivery' ? <Truck size={15} /> : <Store size={15} />}
-                  {o.method === 'delivery' ? `Yetkazib berish${o.distance_km != null ? ` · ~${Number(o.distance_km)} km` : ''}` : 'Olib ketadi'}
+                <span className="mt-0.5 flex items-center gap-1.5 text-[13px] text-warm-gray">
+                  {o.method === 'delivery' ? <Truck size={14} /> : <Store size={14} />}
+                  {pay === 'cash' ? <Banknote size={14} /> : <CreditCard size={14} />}
+                  <span className="truncate">
+                    {qty} ta · {ago(o.created_at)}
+                  </span>
                 </span>
-              </div>
-
-              {o.method === 'delivery' && (
-                <div className="space-y-2 rounded-2xl bg-ink/[0.03] p-3">
-                  {hasGeo && (
-                    <div className="flex flex-wrap gap-2">
-                      <a
-                        href={`https://yandex.uz/maps/?pt=${o.lng},${o.lat}&z=17&l=map`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center gap-1.5 rounded-xl bg-surface px-3 py-2 text-[14px] font-semibold text-rose"
-                      >
-                        <MapPin size={15} /> Yandex xarita
-                      </a>
-                      <a
-                        href={`https://www.google.com/maps?q=${o.lat},${o.lng}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center gap-1.5 rounded-xl bg-surface px-3 py-2 text-[14px] font-semibold text-rose"
-                      >
-                        <MapPin size={15} /> Google xarita
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void navigator.clipboard?.writeText(`${o.lat},${o.lng}`);
-                          showToast("Koordinata nusxalandi — taksi ilovasiga qo'ying", 'success');
-                        }}
-                        className="rounded-xl bg-surface px-3 py-2 text-[14px] font-semibold text-ink"
-                      >
-                        Koordinatani nusxalash
-                      </button>
-                    </div>
-                  )}
-                  {o.address && <p className="text-[14px] text-ink">🏠 {o.address}</p>}
-                  {o.taxi_service && <p className="text-[14px] font-semibold text-ink">🚕 {o.taxi_service}</p>}
-                  {o.taxi_url && (
-                    <a href={o.taxi_url} target="_blank" rel="noreferrer" className="block truncate text-[14px] font-semibold text-rose">
-                      {o.taxi_url}
-                    </a>
-                  )}
-                </div>
-              )}
-
-              <div className="space-y-1 rounded-2xl bg-ink/[0.03] p-3">
-                {o.items.map((i) => (
-                  <div key={i.id} className="flex items-center gap-3 py-1 text-[14px]">
-                    <button
-                      type="button"
-                      onClick={() => i.image && setPhoto(i.image)}
-                      className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface text-warm-gray ring-1 ring-ink/[0.06]"
-                      aria-label={i.name}
-                    >
-                      {i.image ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={i.image} alt="" className="h-full w-full object-cover" />
-                      ) : (
-                        <Store size={18} />
-                      )}
-                    </button>
-                    <span className="min-w-0 flex-1 text-ink">
-                      <span className="line-clamp-2">{i.name}</span>
-                      <span className="text-warm-gray">{fmt(i.price)} × {i.qty}</span>
-                    </span>
-                    <span className="shrink-0 font-data font-semibold text-ink">{fmt(i.price * i.qty)}</span>
-                  </div>
-                ))}
-                {(o.method === 'delivery' || o.delivery_fee > 0) && (
-                  <div className="flex gap-2 text-[14px] text-warm-gray">
-                    <span className="flex-1">Yetkazish</span>
-                    <span className="font-data">{o.delivery_fee > 0 ? fmt(o.delivery_fee) : '—'}</span>
-                  </div>
-                )}
-                <div className="flex gap-2 border-t border-ink/[0.06] pt-1.5 text-[15px] font-bold text-ink">
-                  <span className="flex-1">{pay === 'cash' ? 'Naqd olinadi' : "Kartaga o'tkazildi"}</span>
-                  <span className="font-data">{fmt(o.total)} so&apos;m</span>
-                </div>
-              </div>
-              {o.comment && <p className="text-[14px] text-warm-gray">💬 {o.comment}</p>}
-              {o.status === 'cancelled' && o.cancel_reason && <p className="text-[14px] text-danger">Sabab: {o.cancel_reason}</p>}
-
-              <div className="flex flex-wrap gap-2">
-                {(o.receipt_urls?.length ? o.receipt_urls : o.receipt_url ? [o.receipt_url] : []).map((u, i, arr) => (
-                  <button key={u} type="button" onClick={() => setPhoto(u)} className={`${btn} bg-ink/[0.06] text-ink`}>
-                    🧾 {arr.length > 1 ? `Chek ${i + 1}` : "Chekni ko'rish"}
-                  </button>
-                ))}
-                {o.status === 'new' && (
-                  <button type="button" onClick={() => act(o, 'accept')} className={`${btn} flex-1 bg-rose text-white`}>
-                    ✅ Tasdiqlash
-                  </button>
-                )}
-                {o.status === 'accepted' && o.method === 'delivery' && (
-                  <button type="button" onClick={() => setDispatch({ o, update: false })} className={`${btn} flex-1 bg-rose text-white`}>
-                    🚚 Yetkazishga berish
-                  </button>
-                )}
-                {o.status === 'accepted' && o.method === 'pickup' && (
-                  <button type="button" onClick={() => act(o, 'ready')} className={`${btn} flex-1 bg-rose text-white`}>
-                    📦 Tayyor
-                  </button>
-                )}
-                {o.status === 'shipped' && (
-                  <>
-                    <button type="button" onClick={() => setDispatch({ o, update: true })} className={`${btn} bg-ink/[0.06] text-ink`}>
-                      🚕 Taksi havolasi
-                    </button>
-                    <button type="button" onClick={() => act(o, 'done')} className={`${btn} flex-1 bg-rose text-white`}>
-                      ✅ Mijozga yetkazildi
-                    </button>
-                  </>
-                )}
-                {o.status === 'ready' && (
-                  <button type="button" onClick={() => act(o, 'done')} className={`${btn} flex-1 bg-rose text-white`}>
-                    ✅ Topshirildi
-                  </button>
-                )}
-                {o.status === 'new' && (
-                  <button type="button" onClick={() => act(o, 'cancel')} className={`${btn} bg-danger/10 text-danger`}>
-                    Bekor qilish
-                  </button>
-                )}
-              </div>
-              {o.status !== 'new' && isOpen(o) && (
-                <p className="text-[12px] leading-snug text-warm-gray">
-                  Sotuv tranzaksiyalarga yozilgan. Mijoz rad etsa — Tranzaksiyalar bo&apos;limidan shu sotuvga «Qaytarish» qiling.
-                </p>
-              )}
-              <div className="hidden">
-              </div>
-            </div>
+                <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${cls}`}>{lbl}</span>
+              </span>
+              <span className="shrink-0 text-right">
+                <span className="block font-data text-[16px] font-bold text-ink">{fmt(o.total)}</span>
+                <ChevronRight size={18} className="ml-auto mt-1 text-ink/25" />
+              </span>
+            </Link>
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** Bitta buyurtma sahifasi: to'liq ma'lumot va amallar. */
+export function BotOrderDetail({
+  order: o,
+  taxi,
+  storeGeo,
+}: {
+  order: Order;
+  taxi: TaxiConfig;
+  storeGeo: { lat: number; lng: number } | null;
+}) {
+  const router = useRouter();
+  const { showToast } = useToast();
+  const [busy, setBusy] = useState(false);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [dispatch, setDispatch] = useState<{ update: boolean } | null>(null);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [reason, setReason] = useState('');
+
+  async function act(action: Action, opts: { reason?: string; taxiUrl?: string; fee?: number | null; taxiService?: string } = {}) {
+    setBusy(true);
+    const r = await changeShopOrderAction(o.id, action, opts).catch((e: Error) => ({ error: e.message }));
+    setBusy(false);
+    if ('error' in r && r.error) return showToast(r.error, 'error');
+    showToast(action === 'accept' ? "Tasdiqlandi — sotuv tranzaksiyalarga qo'shildi" : 'Saqlandi', 'success');
+    refreshPendingBotOrders();
+    setCancelOpen(false);
+    router.refresh();
+  }
+
+  const [lbl, cls] = LABEL[o.status];
+  const digits = (o.phone ?? '').replace(/\D/g, '');
+  const pay = o.pay_method ?? 'card';
+  const hasGeo = o.lat != null && o.lng != null;
+  const receipts = o.receipt_urls?.length ? o.receipt_urls : o.receipt_url ? [o.receipt_url] : [];
+  const chip = 'flex items-center gap-1.5 rounded-xl bg-ink/[0.05] px-3 py-2 text-[14px]';
+  const btn = 'h-12 rounded-2xl px-4 text-[15px] font-semibold active:scale-[0.98]';
+
+  return (
+    <div className={`space-y-3 pb-28 ${busy ? 'pointer-events-none opacity-60' : ''}`}>
+      <div data-own-header className="rounded-b-3xl bg-surface px-4 pb-4 pt-3 shadow-sm sm:rounded-3xl">
+        <Link href="/orders/bot" className="mb-2 inline-flex items-center gap-1 text-[15px] font-semibold text-rose">
+          <ChevronLeft size={18} /> Buyurtmalar
+        </Link>
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-[24px] font-bold leading-tight text-ink">
+              #{o.number} · {o.customer_name || 'Mijoz'}
+            </p>
+            <p className="mt-0.5 text-[13px] text-warm-gray">
+              {new Date(o.created_at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+              {o.handled_by ? ` · ${o.handled_by}` : ''}
+            </p>
+          </div>
+          <span className={`shrink-0 rounded-full px-3 py-1 text-[12px] font-semibold ${cls}`}>{lbl}</span>
+        </div>
+        <div className="mt-3">
+          <Steps o={o} />
+        </div>
+      </div>
+
+      <section className="mx-3 space-y-3 rounded-[24px] bg-surface p-4 sm:mx-0">
+        <div className="flex flex-wrap gap-2">
+          {digits && (
+            <a href={`tel:+${digits}`} className={`${chip} font-data text-rose`}>
+              <Phone size={15} /> {o.phone}
+            </a>
+          )}
+          {o.extra_phone && (
+            <a href={`tel:${o.extra_phone.replace(/[^\d+]/g, '')}`} className={`${chip} font-data text-rose`}>
+              <Phone size={15} /> {o.extra_phone}
+            </a>
+          )}
+          <span className={`${chip} text-ink`}>
+            {pay === 'cash' ? <Banknote size={15} /> : <CreditCard size={15} />}
+            {pay === 'cash' ? 'Naqd' : 'Karta (chek)'}
+          </span>
+          <span className={`${chip} text-ink`}>
+            {o.method === 'delivery' ? <Truck size={15} /> : <Store size={15} />}
+            {o.method === 'delivery' ? `Yetkazib berish${o.distance_km != null ? ` · ~${Number(o.distance_km)} km` : ''}` : 'Olib ketadi'}
+          </span>
+        </div>
+        {o.method === 'delivery' && (
+          <div className="space-y-2">
+            {hasGeo && (
+              <div className="grid grid-cols-3 gap-2">
+                <a href={`https://yandex.uz/maps/?pt=${o.lng},${o.lat}&z=17&l=map`} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center gap-1 rounded-xl bg-rose/[0.08] text-[13px] font-semibold text-rose">
+                  <MapPin size={15} /> Yandex
+                </a>
+                <a href={`https://www.google.com/maps?q=${o.lat},${o.lng}`} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center gap-1 rounded-xl bg-rose/[0.08] text-[13px] font-semibold text-rose">
+                  <MapPin size={15} /> Google
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(`${o.lat},${o.lng}`);
+                    showToast('Koordinata nusxalandi', 'success');
+                  }}
+                  className="flex h-11 items-center justify-center rounded-xl bg-ink/[0.05] text-[13px] font-semibold text-ink"
+                >
+                  Koordinata
+                </button>
+              </div>
+            )}
+            {o.address && <p className="text-[14px] text-ink">🏠 {o.address}</p>}
+            {o.taxi_service && <p className="text-[14px] font-semibold text-ink">🚕 {o.taxi_service}</p>}
+            {o.taxi_url && (
+              <a href={o.taxi_url} target="_blank" rel="noreferrer" className="block truncate text-[14px] font-semibold text-rose">
+                {o.taxi_url}
+              </a>
+            )}
+          </div>
+        )}
+        {o.comment && <p className="rounded-xl bg-amber/[0.08] px-3 py-2 text-[14px] text-ink">💬 {o.comment}</p>}
+      </section>
+
+      <section className="mx-3 rounded-[24px] bg-surface p-4 sm:mx-0">
+        {o.items.map((i) => (
+          <div key={i.id} className="flex items-center gap-3 border-b border-ink/[0.06] py-2.5 last:border-0">
+            <button
+              type="button"
+              onClick={() => i.image && setPhoto(i.image)}
+              className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-ink/[0.04] text-warm-gray"
+              aria-label={i.name}
+            >
+              {i.image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={i.image} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <Store size={20} />
+              )}
+            </button>
+            <span className="min-w-0 flex-1">
+              <span className="line-clamp-2 text-[15px] font-medium leading-snug text-ink">{i.name}</span>
+              <span className="text-[13px] text-warm-gray">
+                {fmt(i.price)} × {i.qty}
+              </span>
+            </span>
+            <span className="shrink-0 font-data text-[15px] font-bold text-ink">{fmt(i.price * i.qty)}</span>
+          </div>
+        ))}
+        <div className="mt-2 space-y-1 rounded-2xl bg-ink/[0.03] p-3 text-[14px]">
+          {(o.method === 'delivery' || o.delivery_fee > 0) && (
+            <div className="flex justify-between text-warm-gray">
+              <span>Yetkazish</span>
+              <span className="font-data">{o.delivery_fee > 0 ? fmt(o.delivery_fee) : '—'}</span>
+            </div>
+          )}
+          <div className="flex justify-between text-[17px] font-bold text-ink">
+            <span>{pay === 'cash' ? 'Naqd olinadi' : "Kartaga o'tkazildi"}</span>
+            <span className="font-data">{fmt(o.total)} so&apos;m</span>
+          </div>
+        </div>
+        {receipts.length > 0 && (
+          <div className="mt-3 flex gap-2">
+            {receipts.map((u, i) => (
+              <button key={u} type="button" onClick={() => setPhoto(u)} className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-ink/[0.06] text-[14px] font-semibold text-ink">
+                🧾 {receipts.length > 1 ? `Chek ${i + 1}` : "Chekni ko'rish"}
+              </button>
+            ))}
+          </div>
+        )}
+        {o.status === 'cancelled' && o.cancel_reason && <p className="mt-3 rounded-xl bg-danger/[0.08] px-3 py-2 text-[14px] text-danger">Sabab: {o.cancel_reason}</p>}
+      </section>
+
+      {/* Bekor qilish — shu sahifaning o'zida, sabab ixtiyoriy */}
+      {cancelOpen && o.status === 'new' && (
+        <section className="mx-3 space-y-2 rounded-[24px] bg-surface p-4 ring-2 ring-danger/20 sm:mx-0">
+          <p className="text-[16px] font-bold text-ink">Bekor qilish sababi</p>
+          <p className="text-[13px] text-warm-gray">Mijozga botda «Sabab: …» bo&apos;lib boradi. Yozmasangiz — sababsiz bekor qilinadi.</p>
+          <div className="flex flex-wrap gap-2">
+            {CANCEL_REASONS.map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setReason((r) => (r === t ? '' : t))}
+                className={`rounded-full px-3 py-2 text-[13px] font-semibold ${reason === t ? 'bg-danger text-white' : 'bg-ink/[0.05] text-ink'}`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+          <textarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value.slice(0, 200))}
+            rows={2}
+            placeholder="Yoki o'zingiz yozing…"
+            className="w-full resize-none rounded-2xl bg-ink/[0.05] p-3 text-[16px] text-ink outline-none focus:ring-2 focus:ring-danger/30"
+          />
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setCancelOpen(false)} className={`${btn} bg-ink/[0.06] text-ink`}>
+              Orqaga
+            </button>
+            <button type="button" onClick={() => act('cancel', { reason: reason.trim() })} className={`${btn} flex-1 bg-danger text-white`}>
+              {reason.trim() ? 'Bekor qilish' : 'Sababsiz bekor qilish'}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {o.status !== 'new' && !['done', 'cancelled'].includes(o.status) && (
+        <p className="mx-4 text-[12px] leading-snug text-warm-gray">
+          Sotuv tranzaksiyalarga yozilgan. Mijoz rad etsa — Tranzaksiyalar bo&apos;limidan shu sotuvga «Qaytarish» qiling.
+        </p>
+      )}
+
+      {/* Pastdagi asosiy amal */}
+      {!['done', 'cancelled'].includes(o.status) && !cancelOpen && (
+        <div className="fixed inset-x-0 bottom-[calc(68px+max(env(safe-area-inset-bottom),30px))] z-30 px-4 pb-2 sm:static sm:px-0">
+          <div className="mx-auto flex max-w-xl gap-2 rounded-[22px] bg-surface/95 p-2 shadow-[0_8px_30px_rgba(15,23,42,0.15)] backdrop-blur">
+            {o.status === 'new' && (
+              <>
+                <button type="button" onClick={() => setCancelOpen(true)} className={`${btn} bg-danger/10 text-danger`}>
+                  Bekor qilish
+                </button>
+                <button type="button" onClick={() => act('accept')} className={`${btn} flex-1 bg-rose text-white`}>
+                  ✅ Tasdiqlash
+                </button>
+              </>
+            )}
+            {o.status === 'accepted' && o.method === 'delivery' && (
+              <button type="button" onClick={() => setDispatch({ update: false })} className={`${btn} flex-1 bg-rose text-white`}>
+                🚚 Yetkazishga berish
+              </button>
+            )}
+            {o.status === 'accepted' && o.method === 'pickup' && (
+              <button type="button" onClick={() => act('ready')} className={`${btn} flex-1 bg-rose text-white`}>
+                📦 Tayyor
+              </button>
+            )}
+            {o.status === 'shipped' && (
+              <>
+                <button type="button" onClick={() => setDispatch({ update: true })} className={`${btn} bg-ink/[0.06] text-ink`}>
+                  🚕 Taksi
+                </button>
+                <button type="button" onClick={() => act('done')} className={`${btn} flex-1 bg-rose text-white`}>
+                  ✅ Mijozga yetkazildi
+                </button>
+              </>
+            )}
+            {o.status === 'ready' && (
+              <button type="button" onClick={() => act('done')} className={`${btn} flex-1 bg-rose text-white`}>
+                ✅ Topshirildi
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {dispatch && (
         <DispatchSheet
-          o={dispatch.o}
+          o={o}
           update={dispatch.update}
           taxi={taxi}
           storeGeo={storeGeo}
           onClose={() => setDispatch(null)}
           onSave={(url, fee, service) => {
-            const { o, update } = dispatch;
+            const upd = dispatch.update;
             setDispatch(null);
-            void act(o, update ? 'taxi' : 'shipped', { taxiUrl: url, fee, taxiService: service });
+            void act(upd ? 'taxi' : 'shipped', { taxiUrl: url, fee, taxiService: service });
           }}
         />
       )}
 
-      {cancelFor &&
+      {photo &&
         createPortal(
-          <div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/40 sm:items-center" onClick={() => setCancelFor(null)}>
-            <div
-              className="w-full max-w-md space-y-2 rounded-t-[28px] bg-surface p-5 sm:rounded-[28px]"
-              style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1.25rem)' }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <p className="text-[20px] font-bold text-ink">Bekor qilish · #{cancelFor.number}</p>
-              <p className="pb-1 text-[14px] text-warm-gray">Sababni tanlang — u mijozga botda «Sabab: …» bo&apos;lib boradi.</p>
-              {CANCEL_REASONS.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => {
-                    const o = cancelFor;
-                    setCancelFor(null);
-                    void act(o, 'cancel', { reason: t });
-                  }}
-                  className="flex h-12 w-full items-center rounded-2xl bg-ink/[0.04] px-4 text-left text-[15px] font-medium text-ink active:bg-ink/[0.08]"
-                >
-                  {t}
-                </button>
-              ))}
-              <div className="flex gap-2 pt-1">
-                <input
-                  value={customReason}
-                  onChange={(e) => setCustomReason(e.target.value.slice(0, 200))}
-                  placeholder="Boshqa sabab…"
-                  className="h-12 min-w-0 flex-1 rounded-2xl bg-ink/[0.05] px-4 text-[16px] text-ink outline-none focus:ring-2 focus:ring-rose/30"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    const o = cancelFor;
-                    setCancelFor(null);
-                    void act(o, 'cancel', { reason: customReason.trim() });
-                    setCustomReason('');
-                  }}
-                  className="h-12 shrink-0 rounded-2xl bg-danger px-4 text-[15px] font-semibold text-white"
-                >
-                  Bekor qilish
-                </button>
-              </div>
-            </div>
+          <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/85 p-4" onClick={() => setPhoto(null)}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photo} alt="" className="max-h-[85vh] max-w-full rounded-2xl object-contain" />
+            <button type="button" aria-label="Yopish" className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white">
+              <X size={22} />
+            </button>
           </div>,
           document.body
         )}
-
-      {photo && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4" onClick={() => setPhoto(null)}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={photo} alt="Chek" className="max-h-[85vh] max-w-full rounded-2xl object-contain" />
-          <button type="button" aria-label="Yopish" className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white">
-            <X size={22} />
-          </button>
-        </div>
-      )}
     </div>
   );
 }
