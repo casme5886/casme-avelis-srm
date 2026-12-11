@@ -195,16 +195,17 @@ function DispatchSheet({
                   const place = o.address?.trim() || (to ? `${to.lat.toFixed(6)}, ${to.lng.toFixed(6)}` : '');
                   void navigator.clipboard?.writeText(place).catch(() => null);
                   setAppHint(true);
-                  window.open(taxiAppLink(svc.name, navigator.userAgent), '_blank', 'noopener');
+                  const link = taxiAppLink(svc.name, navigator.userAgent);
+                  if (link) window.location.href = link;
                 }}
                 className="col-span-2 flex h-12 items-center justify-center gap-2 rounded-2xl bg-ink text-[15px] font-semibold text-white"
               >
-                🚕 {svc.name}ni ochish · manzil nusxalanadi
+                🚕 {svc.name} uchun manzilni nusxalash
               </button>
               <p className="col-span-2 -mt-1 px-1 text-[12px] leading-snug text-warm-gray">
                 {appHint
-                  ? `✓ Manzil nusxalandi — ${svc.name} ilovasida «Qayerga» maydoniga qo'ying.`
-                  : `${svc.name} manzilni avtomatik qabul qilmaydi (faqat Yandex Go qiladi), shuning uchun manzil nusxalanib, ilova ochiladi.`}
+                  ? `✓ Manzil nusxalandi — ${svc.name} ilovasini oching va «Qayerga» maydoniga qo'ying.`
+                  : `${svc.name} manzilni havola orqali qabul qilmaydi (buni faqat Yandex Go qiladi). Manzil nusxalanadi${typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent) ? ' va ilova ochiladi' : ''}.`}
               </p>
             </>
           )}

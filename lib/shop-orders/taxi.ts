@@ -31,21 +31,22 @@ export function yandexGoLink(from: { lat: number; lng: number } | null, to: { la
 }
 
 /**
- * Boshqa taksilar marshrut bilan ochiladigan ochiq havola (deeplink) bermaydi —
- * shuning uchun ilovaning o'zini ochamiz (App Store / Google Play sahifasi; o'rnatilgan
- * bo'lsa «Ochish» tugmasi chiqadi), manzil esa oldindan nusxalanadi.
+ * Boshqa taksilar marshrut bilan ochiladigan ochiq havola (deeplink) bermaydi.
+ * Android: ilovaning o'zi paket nomi orqali ochiladi (o'rnatilmagan bo'lsa — Google Play).
+ * iPhone: iOS boshqa ilovani faqat uning maxfiy sxemasi orqali ochishga ruxsat beradi,
+ * bu taksilar uni e'lon qilmagan — shuning uchun faqat manzil nusxalanadi (null).
  */
-const TAXI_APPS: Record<string, { ios?: string; android?: string }> = {
-  uklon: { ios: '654646098' },
-  mytaxi: { ios: '865012817', android: 'com.uznewmax.mytaxi' },
-  millennium: { ios: '6472701175' },
-  indrive: { ios: '780125801' },
+const TAXI_ANDROID: Record<string, string> = {
+  uklon: 'ua.com.uklontaxi',
+  mytaxi: 'com.uznewmax.mytaxi',
+  indrive: 'sinet.startup.inDriver',
 };
 
-export function taxiAppLink(name: string, ua: string): string {
-  const key = Object.keys(TAXI_APPS).find((k) => name.toLowerCase().replace(/\s+/g, '').includes(k));
-  const app = key ? TAXI_APPS[key] : undefined;
-  const q = encodeURIComponent(`${name} taxi`);
-  if (/iphone|ipad|ipod|mac os/i.test(ua)) return app?.ios ? `https://apps.apple.com/app/id${app.ios}` : `https://apps.apple.com/search?term=${q}`;
-  return app?.android ? `https://play.google.com/store/apps/details?id=${app.android}` : `https://play.google.com/store/search?q=${q}&c=apps`;
+export function taxiAppLink(name: string, ua: string): string | null {
+  if (!/android/i.test(ua)) return null;
+  const key = Object.keys(TAXI_ANDROID).find((k) => name.toLowerCase().replace(/\s+/g, '').includes(k));
+  if (!key) return null;
+  const pkg = TAXI_ANDROID[key];
+  const store = encodeURIComponent(`https://play.google.com/store/apps/details?id=${pkg}`);
+  return `intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${pkg};S.browser_fallback_url=${store};end`;
 }
