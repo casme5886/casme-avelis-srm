@@ -9,7 +9,7 @@ import { changeShopOrderAction } from '@/lib/actions/shop-orders';
 import { useToast } from '@/lib/hooks/use-toast';
 import { refreshPendingBotOrders } from '@/lib/hooks/use-pending-bot-orders';
 import { CANCEL_REASONS } from '@/lib/shop-orders/reasons';
-import { isYandex, UZ_TAXIS, yandexGoLink, type TaxiConfig } from '@/lib/shop-orders/taxi';
+import { isYandex, UZ_TAXIS, yandexGoLink, type TaxiConfig, taxiAppLink } from '@/lib/shop-orders/taxi';
 
 type Item = { id: string; name: string; price: number; qty: number; image: string | null };
 type Status = 'new' | 'accepted' | 'ready' | 'shipped' | 'done' | 'cancelled';
@@ -111,6 +111,7 @@ function DispatchSheet({
   const [url, setUrl] = useState(o.taxi_url ?? '');
   const [fee, setFee] = useState(o.delivery_fee ? String(Math.round(o.delivery_fee)) : '');
   const [copied, setCopied] = useState(false);
+  const [appHint, setAppHint] = useState(false);
   const svc = { name: isOther || !options.length ? other : svcName };
   const to = o.lat != null && o.lng != null ? { lat: Number(o.lat), lng: Number(o.lng) } : null;
   const total = Number(o.subtotal) + (Number(fee) || 0);
@@ -185,6 +186,27 @@ function DispatchSheet({
             >
               🚕 {svc.name}da manzil bilan ochish
             </a>
+          )}
+          {!isYandex(svc.name) && svc.name.trim() && (to || o.address) && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  const place = o.address?.trim() || (to ? `${to.lat.toFixed(6)}, ${to.lng.toFixed(6)}` : '');
+                  void navigator.clipboard?.writeText(place).catch(() => null);
+                  setAppHint(true);
+                  window.open(taxiAppLink(svc.name, navigator.userAgent), '_blank', 'noopener');
+                }}
+                className="col-span-2 flex h-12 items-center justify-center gap-2 rounded-2xl bg-ink text-[15px] font-semibold text-white"
+              >
+                🚕 {svc.name}ni ochish · manzil nusxalanadi
+              </button>
+              <p className="col-span-2 -mt-1 px-1 text-[12px] leading-snug text-warm-gray">
+                {appHint
+                  ? `✓ Manzil nusxalandi — ${svc.name} ilovasida «Qayerga» maydoniga qo'ying.`
+                  : `${svc.name} manzilni avtomatik qabul qilmaydi (faqat Yandex Go qiladi), shuning uchun manzil nusxalanib, ilova ochiladi.`}
+              </p>
+            </>
           )}
           <button
             type="button"

@@ -29,3 +29,23 @@ export function yandexGoLink(from: { lat: number; lng: number } | null, to: { la
   }
   return `https://3.redirect.appmetrica.yandex.com/route?${p.toString()}&appmetrica_tracking_id=1178268795219780156`;
 }
+
+/**
+ * Boshqa taksilar marshrut bilan ochiladigan ochiq havola (deeplink) bermaydi —
+ * shuning uchun ilovaning o'zini ochamiz (App Store / Google Play sahifasi; o'rnatilgan
+ * bo'lsa «Ochish» tugmasi chiqadi), manzil esa oldindan nusxalanadi.
+ */
+const TAXI_APPS: Record<string, { ios?: string; android?: string }> = {
+  uklon: { ios: '654646098' },
+  mytaxi: { ios: '865012817', android: 'com.uznewmax.mytaxi' },
+  millennium: { ios: '6472701175' },
+  indrive: { ios: '780125801' },
+};
+
+export function taxiAppLink(name: string, ua: string): string {
+  const key = Object.keys(TAXI_APPS).find((k) => name.toLowerCase().replace(/\s+/g, '').includes(k));
+  const app = key ? TAXI_APPS[key] : undefined;
+  const q = encodeURIComponent(`${name} taxi`);
+  if (/iphone|ipad|ipod|mac os/i.test(ua)) return app?.ios ? `https://apps.apple.com/app/id${app.ios}` : `https://apps.apple.com/search?term=${q}`;
+  return app?.android ? `https://play.google.com/store/apps/details?id=${app.android}` : `https://play.google.com/store/search?q=${q}&c=apps`;
+}
