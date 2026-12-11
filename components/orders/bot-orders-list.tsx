@@ -34,6 +34,7 @@ type Order = {
   cancel_reason: string | null;
   handled_by: string | null;
   receipt_url: string | null;
+  receipt_urls?: string[];
   created_at: string;
 };
 type Action = 'accept' | 'cancel' | 'ready' | 'shipped' | 'done' | 'taxi';
@@ -411,11 +412,11 @@ export function BotOrdersList({
               {o.status === 'cancelled' && o.cancel_reason && <p className="text-[14px] text-danger">Sabab: {o.cancel_reason}</p>}
 
               <div className="flex flex-wrap gap-2">
-                {o.receipt_url && (
-                  <button type="button" onClick={() => setPhoto(o.receipt_url)} className={`${btn} bg-ink/[0.06] text-ink`}>
-                    🧾 Chekni ko&apos;rish
+                {(o.receipt_urls?.length ? o.receipt_urls : o.receipt_url ? [o.receipt_url] : []).map((u, i, arr) => (
+                  <button key={u} type="button" onClick={() => setPhoto(u)} className={`${btn} bg-ink/[0.06] text-ink`}>
+                    🧾 {arr.length > 1 ? `Chek ${i + 1}` : "Chekni ko'rish"}
                   </button>
-                )}
+                ))}
                 {o.status === 'new' && (
                   <button type="button" onClick={() => act(o, 'accept')} className={`${btn} flex-1 bg-rose text-white`}>
                     ✅ Tasdiqlash

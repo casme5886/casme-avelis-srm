@@ -108,6 +108,7 @@ export async function tgPlaceShopOrderAction(
     comment: string;
     extraPhone?: string;
     receipt: string;
+    receipts?: string[];
   }
 ): Promise<{ ok: true; number: number } | { error: string }> {
   const tgUser = verifyInitData(initData);
@@ -127,6 +128,7 @@ export async function tgPlaceShopOrderAction(
       comment: String(input.comment ?? ''),
       extraPhone: String(input.extraPhone ?? ''),
       receipt: String(input.receipt ?? ''),
+      receipts: Array.isArray(input.receipts) ? input.receipts.map(String).slice(0, 3) : undefined,
     });
   } catch (e) {
     console.error('[tgPlaceShopOrder]', e);

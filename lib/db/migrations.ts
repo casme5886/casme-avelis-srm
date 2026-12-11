@@ -1975,4 +1975,11 @@ alter table public.shop_orders add column if not exists home_refresh_at timestam
 create index if not exists shop_orders_home_refresh_idx on public.shop_orders (home_refresh_at) where home_refresh_at is not null;
 `,
   },
+  {
+    // Bot buyurtmasi: bir nechta chek surati (uy serveridagi yopiq omborda)
+    id: '2026-12-11-07-shop-orders-receipts',
+    sql: String.raw`
+alter table public.shop_orders add column if not exists receipt_paths text[];
+`,
+  },
 ];

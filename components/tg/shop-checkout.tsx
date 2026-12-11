@@ -276,7 +276,8 @@ export function ShopCheckout({
     }
   });
   const [picking, setPicking] = useState(false);
-  const [receipt, setReceipt] = useState<string | null>(null);
+  const [receipts, setReceipts] = useState<string[]>([]);
+  const receipt = receipts[0] ?? null;
   const [sending, setSending] = useState(false);
   const [err, setErr] = useState('');
   const [copied, setCopied] = useState<string | null>(null);
@@ -321,6 +322,7 @@ export function ShopCheckout({
       comment,
       extraPhone: phone2,
       receipt: pay === 'card' ? receipt ?? '' : '',
+      receipts: pay === 'card' ? receipts : [],
     }).catch(() => ({ error: "Internet bilan muammo — qayta urinib ko'ring" }));
     setSending(false);
     if ('error' in r) return setErr(r.error);
@@ -551,31 +553,42 @@ export function ShopCheckout({
                   </span>
                 </button>
                 <p className="text-[15px] text-ink">2. To&apos;lov chekining skrinshotini yuklang.</p>
-                <label className="flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-ink/[0.06] text-[15px] font-semibold text-ink">
-                  <Camera size={20} /> {receipt ? 'Boshqa surat tanlash' : 'Chek suratini tanlash'}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) shrink(f).then(setReceipt).catch(() => setErr("Suratni o'qib bo'lmadi"));
-                      e.target.value = '';
-                    }}
-                  />
-                </label>
-                {receipt && (
-                  <div className="rounded-2xl bg-ink/[0.04] p-2">
-                    <div className="flex items-center justify-between px-1 pb-2">
-                      <span className="text-[13px] font-semibold text-warm-gray">Siz tanlagan chek surati</span>
-                      <button type="button" onClick={() => setReceipt(null)} className="flex items-center gap-1 text-[13px] font-semibold text-danger">
-                        <X size={14} /> Olib tashlash
+                <div className="grid grid-cols-3 gap-2">
+                  {receipts.map((src, i) => (
+                    <div key={i} className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-ink/[0.04] ring-1 ring-ink/[0.06]">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={src} alt={`Chek ${i + 1}`} className="pointer-events-none h-full w-full object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => setReceipts((r) => r.filter((_, j) => j !== i))}
+                        aria-label="Chekni o'chirish"
+                        className="absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white active:scale-90"
+                      >
+                        <Trash2 size={15} />
                       </button>
                     </div>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={receipt} alt="Chek" className="pointer-events-none max-h-72 w-full rounded-xl bg-surface object-contain" />
-                  </div>
-                )}
+                  ))}
+                  {receipts.length < 3 && (
+                    <label className="flex aspect-[3/4] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-rose/30 bg-rose/[0.04] text-center text-[13px] font-semibold text-rose">
+                      <Camera size={24} />
+                      {receipts.length ? 'Yana surat' : 'Chek surati'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f)
+                            shrink(f)
+                              .then((d) => setReceipts((r) => [...r, d].slice(0, 3)))
+                              .catch(() => setErr("Suratni o'qib bo'lmadi"));
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                  )}
+                </div>
+                {receipts.length > 0 && <p className="px-1 text-[12px] text-warm-gray">3 tagacha surat yuklash mumkin. O&apos;chirish uchun suratdagi 🗑 belgisini bosing.</p>}
               </div>
               <p className="px-1 text-[13px] leading-snug text-warm-gray">
                 Do&apos;kon to&apos;lovni tekshirib buyurtmani tasdiqlaydi. Holati shu botga xabar bo&apos;lib keladi.

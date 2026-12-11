@@ -1,7 +1,7 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { callTelegramApi, sendTelegramMessage, answerCallbackQuery } from '@/lib/telegram/client';
-import { getR2PublicUrl, uploadToR2 } from '@/lib/utils/r2-client';
+import { getR2PublicUrl } from '@/lib/utils/r2-client';
 import { moduleOn } from '@/lib/tenant/plans';
 import { deliveryQuote, type FeeRule } from '@/lib/shop-orders/fee';
 import { normTaxi } from '@/lib/shop-orders/taxi';
@@ -55,6 +55,7 @@ export type ShopOrder = {
   distance_km: number | null;
   comment: string | null;
   receipt_path: string | null;
+  receipt_paths: string[] | null;
   status: ShopOrderStatus;
   order_id: string | null;
   cancel_reason: string | null;
@@ -162,6 +163,7 @@ export async function placeShopOrder(
     comment: string;
     extraPhone?: string;
     receipt: string;
+    receipts?: string[];
   }
 ): Promise<{ ok: true; number: number } | { error: string }> {
   const cfg = await shopConfig(tenantId);
@@ -241,16 +243,22 @@ export async function placeShopOrder(
     distanceKm = q.km;
   }
 
-  // Chek surati (faqat karta orqali to'lovda; data:image/jpeg;base64,...)
-  let path: string | null = null;
+  // Chek suratlari (faqat karta orqali to'lovda, 3 tagacha) — uy serveridagi yopiq omborga
+  const paths: string[] = [];
   if (input.pay === 'card') {
-    const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(input.receipt);
-    if (!m) return { error: 'Chek suratini yuklang' };
-    if (m[2].length > 4_000_000) return { error: 'Surat juda katta' };
-    path = `shop-receipts/${tenantId}/${crypto.randomUUID()}.${m[1].split('/')[1]}`;
-    const up = await uploadToR2(path, new Blob([Buffer.from(m[2], 'base64')]), { contentType: m[1] });
-    if (up.error) return { error: "Chekni saqlab bo'lmadi — qayta urinib ko'ring" };
+    const list = (input.receipts?.length ? input.receipts : [input.receipt]).filter(Boolean).slice(0, 3);
+    if (!list.length) return { error: 'Chek suratini yuklang' };
+    const { saveReceipt } = await import('@/lib/shop-orders/receipts');
+    for (const raw of list) {
+      const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(raw);
+      if (!m) return { error: 'Chek suratini yuklang' };
+      if (m[2].length > 4_000_000) return { error: 'Surat juda katta' };
+      const up = await saveReceipt(tenantId, Buffer.from(m[2], 'base64'), m[1]);
+      if ('error' in up) return { error: "Chekni saqlab bo'lmadi — qayta urinib ko'ring" };
+      paths.push(up.path);
+    }
   }
+  const path = paths[0] ?? null;
 
   const customerId = await ensureCustomer(tenantId, chatId, prof.full_name, prof.phone);
 
@@ -280,6 +288,7 @@ export async function placeShopOrder(
         extra_phone: extraPhone,
         comment: input.comment.trim().slice(0, 500) || null,
         receipt_path: path,
+        receipt_paths: paths,
       } as any)
       .select('*')
       .single();
@@ -404,10 +413,20 @@ async function storeTitle(tenantId: string) {
 async function notifyStaffNew(o: ShopOrder, storeName: string) {
   const chats = await staffChats(o.tenant_id);
   if (!chats.length) return;
-  // Chek bo'lsa — chek, bo'lmasa (naqd) — birinchi mahsulot surati
-  const photo = o.receipt_path ? getR2PublicUrl(o.receipt_path) : (o.items.find((i) => i.image)?.image ?? null);
+  // Chek bo'lsa — chek fayli (uy serveridan, ochiq havolasiz), bo'lmasa (naqd) — birinchi mahsulot surati
+  const { readReceipt, sendTelegramPhotoBytes } = await import('@/lib/shop-orders/receipts');
+  const receiptPaths = o.receipt_paths?.length ? o.receipt_paths : o.receipt_path ? [o.receipt_path] : [];
+  const files = (await Promise.all(receiptPaths.map((pth) => readReceipt(pth)))).filter((x): x is { bytes: Buffer; mime: string } => !!x);
+  const photo = files.length ? null : (o.items.find((i) => i.image)?.image ?? null);
   const msgs: { chat: number; msg: number }[] = [];
   for (const chat of chats) {
+    if (files.length) {
+      // Qo'shimcha cheklar — alohida suratlar, asosiysi (tugmalar bilan) oxirida
+      for (const f of files.slice(1)) await sendTelegramPhotoBytes(chat, f);
+      const id = await sendTelegramPhotoBytes(chat, files[0], staffCaption(o, storeName), staffKeyboard(o));
+      if (id) msgs.push({ chat, msg: id });
+      continue;
+    }
     const r = photo
       ? await callTelegramApi<{ message_id: number }>('sendPhoto', {
           chat_id: chat,
@@ -661,7 +680,12 @@ export async function tenantShopOrders(tenantId: string) {
     .eq('tenant_id', tenantId)
     .order('created_at', { ascending: false })
     .limit(200);
-  return ((data ?? []) as ShopOrder[]).map((o) => ({ ...o, receipt_url: o.receipt_path ? getR2PublicUrl(o.receipt_path) : null }));
+  // Cheklar ochiq havolasiz — Merko orqali (xodim sessiyasi bilan) ko'rsatiladi
+  return ((data ?? []) as ShopOrder[]).map((o) => {
+    const n = o.receipt_paths?.length || (o.receipt_path ? 1 : 0);
+    const urls = Array.from({ length: n }, (_, i) => `/api/shop-orders/receipt?o=${o.id}&i=${i}`);
+    return { ...o, receipt_url: urls[0] ?? null, receipt_urls: urls };
+  });
 }
 
 /** Merko sayti: tasdiq kutayotgan bot buyurtmalari (jonli bildirishnoma uchun). */
