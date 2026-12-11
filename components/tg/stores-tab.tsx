@@ -658,18 +658,22 @@ function StoreView({ slug, initData, onBack, autoCart }: { slug: string; initDat
       </div>
 
       {socials.length > 0 && (
-        <div className="flex flex-wrap items-center justify-center gap-3 rounded-[26px] bg-surface px-4 py-3.5">
-          {socials.map((l, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => openUrl(l.url)}
-              aria-label={l.label || STORE_PLATFORMS.find((p) => p.id === l.platform)?.name || 'Havola'}
-              className="rounded-full transition-transform active:scale-90"
-            >
-              <BrandIcon platform={l.platform} size={46} />
-            </button>
-          ))}
+        <div className={`grid gap-2.5 ${socials.length === 1 ? 'grid-cols-1' : socials.length === 2 ? 'grid-cols-2' : socials.length === 3 ? 'grid-cols-3' : 'grid-cols-4'}`}>
+          {socials.map((l, i) => {
+            const name = l.label || STORE_PLATFORMS.find((p) => p.id === l.platform)?.name || 'Havola';
+            return (
+              <button
+                key={i}
+                type="button"
+                onClick={() => openUrl(l.url)}
+                aria-label={name}
+                className="flex min-w-0 flex-col items-center gap-2 rounded-[22px] border border-black/[0.05] bg-surface px-2 py-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-transform active:scale-95"
+              >
+                <BrandIcon platform={l.platform} size={44} square />
+                <span className="w-full truncate text-center text-[13px] font-semibold text-ink">{name}</span>
+              </button>
+            );
+          })}
         </div>
       )}
 

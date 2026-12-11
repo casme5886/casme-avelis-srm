@@ -28,12 +28,12 @@ const BG: Record<string, string> = {
 };
 const LUCIDE: Record<string, LucideIcon> = { uzum: ShoppingBag, yandex: ShoppingBag, website: Globe, phone: Phone, location: MapPin, other: Link2 };
 
-export function BrandIcon({ platform, size = 40 }: { platform: string; size?: number }) {
+export function BrandIcon({ platform, size = 40, square = false }: { platform: string; size?: number; square?: boolean }) {
   const d = PATHS[platform];
   const Icon = LUCIDE[platform] ?? Link2;
   const fg = platform === 'yandex' ? '#000' : '#fff';
   return (
-    <span className="flex shrink-0 items-center justify-center rounded-full" style={{ width: size, height: size, background: BG[platform] ?? BG.other }}>
+    <span className={`flex shrink-0 items-center justify-center ${square ? '' : 'rounded-full'}`} style={{ width: size, height: size, background: BG[platform] ?? BG.other, borderRadius: square ? size * 0.28 : undefined }}>
       {d ? (
         <svg viewBox="0 0 24 24" width={size * 0.52} height={size * 0.52} fill={fg} aria-hidden>
           <path d={d} />
