@@ -51,6 +51,7 @@ const ACTIVE: Status[] = ['new', 'accepted', 'ready', 'shipped'];
 /** Holat ko'rinishi: rang, sarlavha va mijozga tushuntirish. */
 function look(o: Order) {
   const del = o.method === 'delivery';
+  const post = o.method === 'post';
   const map: Record<Status, { title: string; hint: string; tone: string; dot: string; icon: typeof Clock }> = {
     new: {
       title: 'Tasdiqlash kutilmoqda',
@@ -61,7 +62,11 @@ function look(o: Order) {
     },
     accepted: {
       title: "Yig'ilmoqda",
-      hint: del ? "Buyurtma tasdiqlandi — yo'lga chiqqanda xabar beramiz" : "Buyurtma tasdiqlandi — tayyor bo'lganda xabar beramiz",
+      hint: post
+        ? 'Buyurtma tasdiqlandi — pochtaga topshirganda xabar beramiz'
+        : del
+          ? "Buyurtma tasdiqlandi — yo'lga chiqqanda xabar beramiz"
+          : "Buyurtma tasdiqlandi — tayyor bo'lganda xabar beramiz",
       tone: 'from-sky-500 to-indigo-500',
       dot: 'bg-sky-500',
       icon: ShoppingBag,
@@ -74,8 +79,12 @@ function look(o: Order) {
       icon: Package,
     },
     shipped: {
-      title: "Yo'lda",
-      hint: o.taxiService ? `${o.taxiService} orqali sizga kelmoqda` : 'Kuryer sizga kelmoqda',
+      title: post ? 'Pochtada' : "Yo'lda",
+      hint: post
+        ? `${o.taxiService ?? 'Pochta'} orqali ${o.district ?? ''}ga yuborildi`
+        : o.taxiService
+          ? `${o.taxiService} orqali sizga kelmoqda`
+          : 'Kuryer sizga kelmoqda',
       tone: 'from-indigo-500 to-blue-600',
       dot: 'bg-indigo-500',
       icon: Truck,
@@ -87,6 +96,13 @@ function look(o: Order) {
 }
 
 function steps(o: Order): { key: Status; label: string }[] {
+  if (o.method === 'post')
+    return [
+      { key: 'new', label: 'Buyurtma berildi' },
+      { key: 'accepted', label: "Tasdiqlandi · yig'ilmoqda" },
+      { key: 'shipped', label: 'Pochtaga topshirildi' },
+      { key: 'done', label: 'Qabul qilindi' },
+    ];
   return o.method === 'delivery'
     ? [
         { key: 'new', label: 'Buyurtma berildi' },
@@ -208,7 +224,7 @@ function OrderCard({ o, onOpen }: { o: Order; onOpen: () => void }) {
         <span className="flex min-w-0 items-center gap-2.5">
           <Thumbs items={o.items} size={38} />
           <span className="truncate text-[13px] text-warm-gray">
-            {o.count} ta · {o.method === 'delivery' ? 'Yetkazish' : 'Olib ketish'}
+            {o.count} ta · {o.method === 'post' ? 'Pochta' : o.method === 'delivery' ? 'Yetkazish' : 'Olib ketish'}
           </span>
         </span>
         <span className="shrink-0 font-data text-[16px] font-bold text-ink">{fmt(o.total)} so&apos;m</span>
@@ -256,6 +272,7 @@ function OrderDetail({ o, onBack, onChanged }: { o: Order; onBack: () => void; o
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [copied, setCopied] = useState(false);
   const st = o.storeInfo;
 
   async function received() {
@@ -301,6 +318,48 @@ function OrderDetail({ o, onBack, onChanged }: { o: Order; onBack: () => void; o
         </div>
         <p className="relative mt-3 text-[12px] text-white/70">Yangilandi: {when(o.updated_at)}</p>
       </div>
+
+      {/* Pochta */}
+      {o.method === 'post' && (
+        <Section>
+          <div className="flex items-center gap-3">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sky-500 text-[24px]">📮</span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[16px] font-bold text-ink">{o.taxiService || 'Pochta'}</p>
+              <p className="text-[13px] text-warm-gray">
+                {o.region}, {o.district}
+              </p>
+            </div>
+          </div>
+          {o.track ? (
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard?.writeText(o.track!).catch(() => null);
+                haptic('success');
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1500);
+              }}
+              className="mt-3 flex w-full items-center justify-between rounded-2xl bg-ink/[0.04] px-4 py-3 text-left"
+            >
+              <span>
+                <span className="block text-[12px] text-warm-gray">Trek raqami</span>
+                <span className="block font-data text-[18px] font-bold tracking-wide text-ink">{o.track}</span>
+              </span>
+              <span className="text-[13px] font-semibold text-rose">{copied ? 'Nusxalandi ✓' : 'Nusxa'}</span>
+            </button>
+          ) : (
+            <p className="mt-3 text-[13px] text-warm-gray">
+              {o.status === 'shipped' ? "Trek raqami hali qo'shilmagan." : "Pochtaga topshirilgach, trek raqami shu yerda ko'rinadi."}
+            </p>
+          )}
+          {o.status === 'shipped' && o.pay === 'cash' && (
+            <p className="mt-3 rounded-2xl bg-amber-50 px-3 py-2.5 text-[14px] text-amber-800">
+              💵 Pochtada olganda to&apos;lov: <b>{fmt(o.total)} so&apos;m</b>
+            </p>
+          )}
+        </Section>
+      )}
 
       {/* Taksi */}
       {o.method === 'delivery' && (o.status === 'shipped' || (o.status === 'done' && o.taxiService)) && (
@@ -401,6 +460,12 @@ function OrderDetail({ o, onBack, onChanged }: { o: Order; onBack: () => void; o
             <span>Mahsulotlar</span>
             <span className="font-data">{fmt(o.subtotal)} so&apos;m</span>
           </div>
+          {o.method === 'post' && (
+            <div className="flex justify-between text-warm-gray">
+              <span>Pochta</span>
+              <span className="font-data">{o.deliveryFee > 0 ? `${fmt(o.deliveryFee)} so'm` : 'Pochtada to\'lanadi'}</span>
+            </div>
+          )}
           {o.method === 'delivery' && (
             <div className="flex justify-between text-warm-gray">
               <span>Yetkazish{o.distanceKm ? ` · ${o.distanceKm} km` : ''}</span>
@@ -418,7 +483,14 @@ function OrderDetail({ o, onBack, onChanged }: { o: Order; onBack: () => void; o
       <Section title="Ma'lumotlar">
         <div className="divide-y divide-ink/[0.05]">
           <Row icon={o.pay === 'cash' ? Banknote : CreditCard} label="To'lov" value={o.pay === 'cash' ? 'Naqd pul' : "Karta (o'tkazma)"} />
-          <Row icon={o.method === 'delivery' ? Truck : Store} label="Olish usuli" value={o.method === 'delivery' ? 'Yetkazib berish' : "Do'kondan olib ketish"} />
+          <Row
+            icon={o.method === 'post' ? Package : o.method === 'delivery' ? Truck : Store}
+            label="Olish usuli"
+            value={o.method === 'post' ? `Pochta orqali${o.taxiService ? ` · ${o.taxiService}` : ''}` : o.method === 'delivery' ? 'Yetkazib berish' : "Do'kondan olib ketish"}
+          />
+          {o.method === 'post' && (
+            <Row icon={MapPin} label="Manzil" value={[`${o.region ?? ''}, ${o.district ?? ''}`, o.address].filter(Boolean).join(' · ')} />
+          )}
           {o.method === 'delivery' && (o.address || o.lat != null) && (
             <Row
               icon={MapPin}

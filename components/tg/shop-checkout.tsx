@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { createPortal } from 'react-dom';
-import { Banknote, Camera, Check, ChevronLeft, ChevronRight, Copy, CreditCard, ImageOff, LocateFixed, MapPin, Minus, Plus, Store, Trash2, Truck, X } from 'lucide-react';
+import { Banknote, Camera, Check, ChevronLeft, ChevronRight, Copy, CreditCard, ImageOff, LocateFixed, MapPin, Minus, Package, Plus, Store, Trash2, Truck, X } from 'lucide-react';
+import { UZ_REGIONS } from '@/lib/uz-regions';
 
 import { deliveryQuote, type FeeRule } from '@/lib/shop-orders/fee';
 import { formatPhoneInput } from '@/lib/phone';
@@ -11,7 +12,77 @@ import { formatPhoneInput } from '@/lib/phone';
 const LocationPicker = dynamic(() => import('@/components/maps/leaflet-map').then((m) => m.LocationPicker), { ssr: false });
 import { tgMyShopOrdersAction, tgPlaceShopOrderAction, type PublicProduct } from '@/lib/actions/telegram-webapp';
 
-export type ShopCfg = FeeRule & { pickup: boolean; delivery: boolean; note: string | null; card: string; cardName: string | null; cash: boolean };
+export type ShopCfg = FeeRule & {
+  pickup: boolean;
+  delivery: boolean;
+  note: string | null;
+  card: string;
+  cardName: string | null;
+  cash: boolean;
+  post?: boolean;
+  postServices?: string[];
+  postFee?: number;
+  postCod?: boolean;
+};
+type Method = 'pickup' | 'delivery' | 'post';
+const ls = (k: string) => {
+  try {
+    return localStorage.getItem(k) ?? '';
+  } catch {
+    return '';
+  }
+};
+
+/** Ro'yxatdan tanlash oynasi (qidiruv bilan) — viloyat / tuman. */
+function PickSheet({ title, items, value, onPick, onClose }: { title: string; items: string[]; value: string; onPick: (v: string) => void; onClose: () => void }) {
+  const [q, setQ] = useState('');
+  const norm = (x: string) => x.toLowerCase().replace(/[ʻʼ'`‘’]/g, '');
+  const list = q.trim() ? items.filter((x) => norm(x).includes(norm(q.trim()))) : items;
+  return createPortal(
+    <div className="fixed inset-0 z-[120] flex items-end bg-black/40" onClick={onClose}>
+      <div
+        className="flex max-h-[82vh] w-full flex-col rounded-t-[28px] bg-porcelain"
+        style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1rem)', animation: 'sheet-up .25s cubic-bezier(.16,1,.3,1)' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-ink/15" />
+        <div className="flex items-center justify-between px-4 pb-2 pt-3">
+          <p className="text-[19px] font-bold text-ink">{title}</p>
+          <button type="button" onClick={onClose} aria-label="Yopish" className="flex h-9 w-9 items-center justify-center rounded-full bg-ink/[0.06]">
+            <X size={18} />
+          </button>
+        </div>
+        {items.length > 8 && (
+          <div className="px-4 pb-2">
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Qidirish…"
+              className="h-11 w-full rounded-xl bg-surface px-4 text-[16px] text-ink outline-none placeholder:text-warm-gray focus:ring-2 focus:ring-rose/30"
+            />
+          </div>
+        )}
+        <div className="flex-1 overflow-y-auto px-4">
+          <div className="overflow-hidden rounded-2xl bg-surface">
+            {list.map((x, i) => (
+              <button
+                key={x}
+                type="button"
+                onClick={() => onPick(x)}
+                className={`flex w-full items-center justify-between px-4 py-3.5 text-left text-[16px] active:bg-ink/[0.04] ${i ? 'border-t border-ink/[0.06]' : ''} ${x === value ? 'font-semibold text-rose' : 'text-ink'}`}
+              >
+                {x}
+                {x === value && <Check size={18} />}
+              </button>
+            ))}
+            {!list.length && <p className="px-4 py-6 text-center text-[14px] text-warm-gray">Topilmadi</p>}
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
 type Geo = { lat: number; lng: number };
 
 /** Yetkazish joyini xaritada tanlash va tasdiqlash. */
@@ -242,7 +313,16 @@ export function ShopCheckout({
   onClose: () => void;
 }) {
   const [step, setStep] = useState<'cart' | 'details' | 'pay' | 'done'>('cart');
-  const [method, setMethod] = useState<'pickup' | 'delivery'>(cfg.pickup ? 'pickup' : 'delivery');
+  const postServices = cfg.postServices ?? [];
+  const [method, setMethod] = useState<Method>(cfg.pickup ? 'pickup' : cfg.delivery ? 'delivery' : 'post');
+  const [region, setRegion] = useState(() => (UZ_REGIONS.some((r) => r.name === ls('merko-region')) ? ls('merko-region') : ''));
+  const [district, setDistrict] = useState(() => {
+    const d = ls('merko-district');
+    return UZ_REGIONS.find((r) => r.name === ls('merko-region'))?.districts.includes(d) ? d : '';
+  });
+  const [postSvc, setPostSvc] = useState(() => (postServices.includes(ls('merko-post')) ? ls('merko-post') : postServices[0] ?? ''));
+  const [postAddr, setPostAddr] = useState(() => ls('merko-post-addr'));
+  const [pick, setPick] = useState<'region' | 'district' | null>(null);
   const [address, setAddress] = useState(() => {
     try {
       return localStorage.getItem('merko-addr') ?? '';
@@ -252,6 +332,13 @@ export function ShopCheckout({
   });
   const [comment, setComment] = useState('');
   const [pay, setPay] = useState<'cash' | 'card'>(cfg.cash ? 'cash' : 'card');
+  // Viloyatga: naqd faqat «pochtada olganda to'lash» yoqilgan bo'lsa
+  const cashOk = method === 'post' ? !!cfg.postCod : cfg.cash;
+  const cardOk = !!cfg.card;
+  useEffect(() => {
+    if (pay === 'cash' && !cashOk && cardOk) setPay('card');
+    if (pay === 'card' && !cardOk && cashOk) setPay('cash');
+  }, [pay, cashOk, cardOk]);
   const [geo, setGeo] = useState<Geo | null>(() => {
     try {
       const g = JSON.parse(localStorage.getItem('merko-geo') ?? 'null');
@@ -286,7 +373,7 @@ export function ShopCheckout({
   const subtotal = cart.reduce((s, l) => s + l.p.price * l.qty, 0);
   const quote = method === 'delivery' && geo && geoOk ? deliveryQuote(cfg, geo.lat, geo.lng) : null;
   const quoteErr = quote && 'error' in quote ? quote.error : '';
-  const fee = method === 'delivery' ? (quote && !('error' in quote) ? quote.fee : cfg.perKm > 0 ? 0 : cfg.fee) : 0;
+  const fee = method === 'delivery' ? (quote && !('error' in quote) ? quote.fee : cfg.perKm > 0 ? 0 : cfg.fee) : method === 'post' ? cfg.postFee ?? 0 : 0;
   const km = quote && !('error' in quote) ? quote.km : null;
   const total = subtotal + fee;
   const count = cart.reduce((s, l) => s + l.qty, 0);
@@ -316,9 +403,12 @@ export function ShopCheckout({
       items: cart.map((l) => ({ id: l.p.id, qty: l.qty })),
       method,
       pay,
+      region: method === 'post' ? region : '',
+      district: method === 'post' ? district : '',
+      postService: method === 'post' ? postSvc : '',
       lat: method === 'delivery' ? geo?.lat ?? null : null,
       lng: method === 'delivery' ? geo?.lng ?? null : null,
-      address,
+      address: method === 'post' ? postAddr : address,
       comment,
       extraPhone: phone2,
       receipt: pay === 'card' ? receipt ?? '' : '',
@@ -327,6 +417,12 @@ export function ShopCheckout({
     setSending(false);
     if ('error' in r) return setErr(r.error);
     try {
+      if (method === 'post') {
+        localStorage.setItem('merko-region', region);
+        localStorage.setItem('merko-district', district);
+        localStorage.setItem('merko-post', postSvc);
+        localStorage.setItem('merko-post-addr', postAddr);
+      }
       if (method === 'delivery') {
         localStorage.setItem('merko-addr', address);
         if (geo) localStorage.setItem('merko-geo', JSON.stringify(geo));
@@ -339,7 +435,10 @@ export function ShopCheckout({
     clear();
   }
 
-  const canNext = cart.length > 0 && (method === 'pickup' || (!!geo && geoOk && !quoteErr));
+  const postReady = !!region && !!district && !!postSvc && postAddr.trim().length >= 5;
+  const canNext =
+    cart.length > 0 && (method === 'pickup' || (method === 'post' ? postReady : !!geo && geoOk && !quoteErr)) && ((pay === 'cash' && cashOk) || (pay === 'card' && cardOk));
+  const regionDistricts = UZ_REGIONS.find((r) => r.name === region)?.districts ?? [];
 
   return createPortal(
     <div className="fixed inset-0 z-[90] flex flex-col bg-porcelain">
@@ -405,29 +504,94 @@ export function ShopCheckout({
           {step === 'details' && (
             <>
               <p className="px-1 text-[13px] font-semibold text-warm-gray">Qanday olasiz?</p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="overflow-hidden rounded-[22px] bg-surface">
                 {(
                   [
-                    ['pickup', "Olib ketaman", Store, cfg.pickup],
-                    ['delivery', 'Yetkazib bering', Truck, cfg.delivery],
+                    ['pickup', "Do'kondan olib ketaman", Store, cfg.pickup, 'Bepul'],
+                    ['delivery', 'Yetkazib bering', Truck, cfg.delivery, cfg.perKm > 0 ? 'Shahar ichida · masofaga qarab' : cfg.fee ? `Shahar ichida · ${fmt(cfg.fee)} so'm` : 'Shahar ichida · taksi narxida'],
+                    ['post', 'Viloyatga pochta orqali', Package, !!cfg.post, cfg.postFee ? `${postServices.join(', ')} · ${fmt(cfg.postFee)} so'm` : `${postServices.join(', ')} · narxi pochtada`],
                   ] as const
                 )
                   .filter((x) => x[3])
-                  .map(([k, label, Icon]) => (
+                  .map(([k, label, Icon, , hint], i) => (
                     <button
                       key={k}
                       type="button"
                       onClick={() => setMethod(k)}
-                      className={`flex flex-col items-start gap-1 rounded-2xl border-2 bg-surface p-3 text-left ${method === k ? 'border-rose' : 'border-transparent'}`}
+                      className={`flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-ink/[0.03] ${i ? 'border-t border-ink/[0.06]' : ''}`}
                     >
-                      <Icon size={22} className="text-rose" />
-                      <span className="text-[15px] font-semibold text-ink">{label}</span>
-                      <span className="text-[12px] text-warm-gray">
-                        {k === 'pickup' ? 'Bepul' : cfg.perKm > 0 ? 'Masofaga qarab' : cfg.fee ? `${fmt(cfg.fee)} so'm` : 'Taksi narxida'}
+                      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${method === k ? 'bg-rose text-white' : 'bg-rose/[0.08] text-rose'}`}>
+                        <Icon size={19} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[15px] font-semibold text-ink">{label}</span>
+                        <span className="block truncate text-[12px] text-warm-gray">{hint}</span>
+                      </span>
+                      <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${method === k ? 'border-rose bg-rose text-white' : 'border-ink/20'}`}>
+                        {method === k && <Check size={14} strokeWidth={3} />}
                       </span>
                     </button>
                   ))}
               </div>
+              {method === 'post' && (
+                <>
+                  <div className="overflow-hidden rounded-[22px] bg-surface">
+                    {(
+                      [
+                        ['region', 'Viloyat', region || 'Tanlang', true],
+                        ['district', 'Tuman / shahar', district || (region ? 'Tanlang' : 'Avval viloyatni tanlang'), !!region],
+                      ] as const
+                    ).map(([k, label, value, on], i) => (
+                      <button
+                        key={k}
+                        type="button"
+                        disabled={!on}
+                        onClick={() => setPick(k)}
+                        className={`flex w-full items-center gap-3 px-4 py-3.5 text-left disabled:opacity-50 ${i ? 'border-t border-ink/[0.06]' : ''}`}
+                      >
+                        <MapPin size={19} className="shrink-0 text-rose" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[12px] text-warm-gray">{label}</span>
+                          <span className={`block truncate text-[16px] ${(k === 'region' ? region : district) ? 'font-semibold text-ink' : 'text-warm-gray'}`}>{value}</span>
+                        </span>
+                        <ChevronRight size={18} className="shrink-0 text-ink/30" />
+                      </button>
+                    ))}
+                  </div>
+                  {postServices.length > 1 ? (
+                    <>
+                      <p className="px-1 pt-1 text-[13px] font-semibold text-warm-gray">Qaysi pochta orqali?</p>
+                      <div className="flex flex-wrap gap-2">
+                        {postServices.map((p) => (
+                          <button
+                            key={p}
+                            type="button"
+                            onClick={() => setPostSvc(p)}
+                            className={`flex h-11 items-center gap-1.5 rounded-full px-4 text-[14px] font-semibold ${postSvc === p ? 'bg-rose text-white' : 'bg-surface text-ink'}`}
+                          >
+                            {postSvc === p && <Check size={15} strokeWidth={3} />}
+                            {p}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <p className="px-1 text-[13px] text-warm-gray">
+                      Pochta: <b className="text-ink">{postSvc}</b>
+                    </p>
+                  )}
+                  <textarea
+                    value={postAddr}
+                    onChange={(e) => setPostAddr(e.target.value.slice(0, 300))}
+                    rows={2}
+                    placeholder="Mahalla, ko'cha, uy — yoki pochta bo'limi"
+                    className="w-full resize-none rounded-2xl bg-surface p-4 text-[16px] text-ink outline-none placeholder:text-warm-gray focus:ring-2 focus:ring-rose/30"
+                  />
+                  <p className="px-1 text-[12px] leading-snug text-warm-gray">
+                    {cfg.postFee ? `Pochta narxi: ${fmt(cfg.postFee)} so'm (jamiga qo'shildi).` : "Pochta xizmati narxini pochtadan olganda o'zingiz to'laysiz."} Yuborilgach, botga trek raqami keladi.
+                  </p>
+                </>
+              )}
               {method === 'delivery' && (
                 <>
                   {cfg.note && <p className="px-1 text-[13px] text-warm-gray">{cfg.note}</p>}
@@ -461,13 +625,13 @@ export function ShopCheckout({
                   />
                 </>
               )}
-              {cfg.cash && !!cfg.card && (
+              {cashOk && cardOk && (
                 <>
                   <p className="px-1 pt-1 text-[13px] font-semibold text-warm-gray">To&apos;lov turi</p>
                   <div className="grid grid-cols-2 gap-2">
                     {(
                       [
-                        ['cash', 'Naqd', Banknote, method === 'delivery' ? "Kuryerga to'laysiz" : "Olganda to'laysiz"],
+                        ['cash', 'Naqd', Banknote, method === 'delivery' ? "Kuryerga to'laysiz" : method === 'post' ? "Pochtada olganda" : "Olganda to'laysiz"],
                         ['card', 'Karta', CreditCard, "O'tkazma + chek"],
                       ] as const
                     ).map(([k, label, Icon, hint]) => (
@@ -485,8 +649,8 @@ export function ShopCheckout({
                   </div>
                 </>
               )}
-              {!(cfg.cash && !!cfg.card) && (
-                <p className="px-1 pt-1 text-[13px] text-warm-gray">To&apos;lov: {cfg.cash ? 'naqd' : "kartaga o'tkazma"}</p>
+              {!(cashOk && cardOk) && (
+                <p className="px-1 pt-1 text-[13px] text-warm-gray">To&apos;lov: {cashOk ? 'naqd' : "kartaga o'tkazma"}</p>
               )}
               <input
                 value={phone2}
@@ -508,6 +672,12 @@ export function ShopCheckout({
                   <span>Mahsulotlar ({count} ta)</span>
                   <span className="font-data">{fmt(subtotal)}</span>
                 </div>
+                {method === 'post' && (
+                  <div className="flex justify-between text-ink">
+                    <span>Pochta</span>
+                    <span className="font-data">{fee ? fmt(fee) : 'Olganda'}</span>
+                  </div>
+                )}
                 {method === 'delivery' && (
                   <div className="flex justify-between text-ink">
                     <span>Yetkazish</span>
@@ -611,6 +781,32 @@ export function ShopCheckout({
           {err && <p className="rounded-2xl bg-danger/[0.08] p-3 text-center text-[14px] text-danger">{err}</p>}
         </div>
       </div>
+
+      {pick === 'region' && (
+        <PickSheet
+          title="Viloyatni tanlang"
+          items={UZ_REGIONS.map((r) => r.name)}
+          value={region}
+          onClose={() => setPick(null)}
+          onPick={(v) => {
+            if (v !== region) setDistrict('');
+            setRegion(v);
+            setPick('district');
+          }}
+        />
+      )}
+      {pick === 'district' && (
+        <PickSheet
+          title={region}
+          items={regionDistricts}
+          value={district}
+          onClose={() => setPick(null)}
+          onPick={(v) => {
+            setDistrict(v);
+            setPick(null);
+          }}
+        />
+      )}
 
       {picking && (
         <GeoSheet

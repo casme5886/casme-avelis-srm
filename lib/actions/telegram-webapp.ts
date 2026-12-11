@@ -100,8 +100,11 @@ export async function tgPlaceShopOrderAction(
   slug: string,
   input: {
     items: { id: string; qty: number }[];
-    method: 'pickup' | 'delivery';
+    method: 'pickup' | 'delivery' | 'post';
     pay: 'card' | 'cash';
+    region?: string;
+    district?: string;
+    postService?: string;
     lat: number | null;
     lng: number | null;
     address: string;
@@ -120,7 +123,10 @@ export async function tgPlaceShopOrderAction(
   try {
     return await placeShopOrder(tgUser.id, row.tenantId, row.name, {
       items: Array.isArray(input.items) ? input.items : [],
-      method: input.method === 'delivery' ? 'delivery' : 'pickup',
+      method: input.method === 'delivery' ? 'delivery' : input.method === 'post' ? 'post' : 'pickup',
+      region: String(input.region ?? '').slice(0, 60),
+      district: String(input.district ?? '').slice(0, 60),
+      postService: String(input.postService ?? '').slice(0, 40),
       pay: input.pay === 'cash' ? 'cash' : 'card',
       lat: typeof input.lat === 'number' ? input.lat : null,
       lng: typeof input.lng === 'number' ? input.lng : null,

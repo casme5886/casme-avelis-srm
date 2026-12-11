@@ -1988,4 +1988,18 @@ alter table public.shop_orders add column if not exists receipt_paths text[];
 alter table public.shop_orders add column if not exists status_log jsonb not null default '{}'::jsonb;
 `,
   },
+  {
+    id: '2026-12-11-09-shop-orders-post',
+    sql: String.raw`
+alter table public.shop_orders drop constraint if exists shop_orders_method_check;
+alter table public.shop_orders add constraint shop_orders_method_check check (method in ('pickup', 'delivery', 'post'));
+alter table public.shop_orders add column if not exists region text;
+alter table public.shop_orders add column if not exists district text;
+alter table public.shop_orders add column if not exists post_track text;
+alter table public.company_settings add column if not exists shop_post boolean not null default false;
+alter table public.company_settings add column if not exists shop_post_services text[] not null default '{}';
+alter table public.company_settings add column if not exists shop_post_fee numeric not null default 0;
+alter table public.company_settings add column if not exists shop_post_cod boolean not null default false;
+`,
+  },
 ];

@@ -13,5 +13,5 @@ export default async function BotOrderPage({ params }: { params: Promise<{ id: s
   const [orders, cfg] = await Promise.all([listShopOrdersAction(), getShopOrderSettings()]);
   const order = (orders as any[]).find((o) => o.id === id);
   if (!order) notFound();
-  return <BotOrderDetail order={order} taxi={cfg.taxi} storeGeo={cfg.storeGeo} />;
+  return <BotOrderDetail order={order} taxi={cfg.taxi} storeGeo={cfg.storeGeo} postServices={cfg.postServices} />;
 }

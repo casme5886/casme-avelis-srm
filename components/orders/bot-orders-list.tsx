@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Banknote, ChevronLeft, ChevronRight, CreditCard, MapPin, Phone, Store, Truck, X } from 'lucide-react';
+import { Banknote, ChevronLeft, ChevronRight, CreditCard, MapPin, Phone, Store, Truck, X, Package as PackageIcon } from 'lucide-react';
 import { changeShopOrderAction } from '@/lib/actions/shop-orders';
 import { useToast } from '@/lib/hooks/use-toast';
 import { refreshPendingBotOrders } from '@/lib/hooks/use-pending-bot-orders';
@@ -23,9 +23,12 @@ type Order = {
   subtotal: number;
   delivery_fee: number;
   total: number;
-  method: 'pickup' | 'delivery';
+  method: 'pickup' | 'delivery' | 'post';
   pay_method: 'card' | 'cash' | null;
   address: string | null;
+  region?: string | null;
+  district?: string | null;
+  post_track?: string | null;
   lat: number | null;
   lng: number | null;
   taxi_url: string | null;
@@ -56,6 +59,12 @@ const STEPS_DELIVERY: [Status, string][] = [
   ['shipped', 'Yetkazish'],
   ['done', 'Topshirildi'],
 ];
+const STEPS_POST: [Status, string][] = [
+  ['new', 'Tasdiqlash'],
+  ['accepted', "Yig'ish"],
+  ['shipped', 'Pochtada'],
+  ['done', 'Oldi'],
+];
 const STEPS_PICKUP: [Status, string][] = [
   ['new', 'Tasdiqlash'],
   ['accepted', "Yig'ish"],
@@ -70,7 +79,7 @@ const TABS = [
 
 function Steps({ o }: { o: Order }) {
   if (o.status === 'cancelled') return null;
-  const steps = o.method === 'delivery' ? STEPS_DELIVERY : STEPS_PICKUP;
+  const steps = o.method === 'post' ? STEPS_POST : o.method === 'delivery' ? STEPS_DELIVERY : STEPS_PICKUP;
   const at = steps.findIndex(([k]) => k === o.status);
   return (
     <div className="flex items-center gap-1">
@@ -81,6 +90,66 @@ function Steps({ o }: { o: Order }) {
         </div>
       ))}
     </div>
+  );
+}
+
+/** Pochtaga topshirish: pochta xizmati va trek raqami (mijozga botda boradi). */
+function PostSheet({
+  o,
+  services,
+  update,
+  onClose,
+  onSave,
+}: {
+  o: Order;
+  services: string[];
+  update: boolean;
+  onClose: () => void;
+  onSave: (service: string, track: string) => void;
+}) {
+  const opts = [...new Set([o.taxi_service ?? '', ...services].filter(Boolean))];
+  const [svc, setSvc] = useState(o.taxi_service ?? opts[0] ?? '');
+  const [track, setTrack] = useState(o.post_track ?? '');
+  return createPortal(
+    <div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
+      <div
+        className="w-full max-w-md space-y-3 rounded-t-[28px] bg-surface p-5 sm:rounded-[28px]"
+        style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1.25rem)' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <p className="text-[20px] font-bold text-ink">
+          {update ? 'Trek raqami' : 'Pochtaga topshirish'} · #{o.number}
+        </p>
+        <p className="rounded-2xl bg-ink/[0.04] px-4 py-3 text-[14px] text-ink">
+          📍 {o.region}, {o.district}
+          {o.address ? <span className="block text-warm-gray">{o.address}</span> : null}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {opts.map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setSvc(t)}
+              className={`rounded-2xl border-2 px-3 py-2 text-[14px] font-semibold ${svc === t ? 'border-rose bg-rose/[0.05] text-ink' : 'border-transparent bg-ink/[0.04] text-ink'}`}
+            >
+              {t}
+              {t === o.taxi_service && <span className="block text-[11px] font-normal text-warm-gray">Mijoz tanlagan</span>}
+            </button>
+          ))}
+        </div>
+        <input
+          value={track}
+          onChange={(e) => setTrack(e.target.value.slice(0, 60))}
+          placeholder="Trek raqami (ixtiyoriy)"
+          className="h-12 w-full rounded-2xl bg-ink/[0.05] px-4 font-data text-[16px] text-ink outline-none focus:ring-2 focus:ring-rose/30"
+        />
+        <p className="px-1 text-[12px] text-warm-gray">Mijozga botda pochta nomi va trek raqami boradi. Trekni keyin ham qo&apos;shish mumkin.</p>
+        <button type="button" onClick={() => onSave(svc, track.trim())} className="h-14 w-full rounded-2xl bg-rose text-[16px] font-semibold text-white">
+          {update ? 'Saqlash va mijozga yuborish' : '📮 Topshirildi — mijozga xabar'}
+        </button>
+      </div>
+    </div>,
+    document.body
   );
 }
 
@@ -332,10 +401,11 @@ export function BotOrdersList({ orders }: { orders: Order[] }) {
                   {o.status === 'new' && <span className="h-2 w-2 shrink-0 rounded-full bg-danger" />}
                 </span>
                 <span className="mt-0.5 flex items-center gap-1.5 text-[13px] text-warm-gray">
-                  {o.method === 'delivery' ? <Truck size={14} /> : <Store size={14} />}
+                  {o.method === 'post' ? <PackageIcon size={14} /> : o.method === 'delivery' ? <Truck size={14} /> : <Store size={14} />}
                   {pay === 'cash' ? <Banknote size={14} /> : <CreditCard size={14} />}
                   <span className="truncate">
-                    {qty} ta · {ago(o.created_at)}
+                    {qty} ta · {o.method === 'post' && o.region ? `${o.region.replace(/ viloyati| Respublikasi/, '')} · ` : ''}
+                    {ago(o.created_at)}
                   </span>
                 </span>
                 <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${cls}`}>{lbl}</span>
@@ -357,8 +427,10 @@ export function BotOrderDetail({
   order: o,
   taxi,
   storeGeo,
+  postServices = [],
 }: {
   order: Order;
+  postServices?: string[];
   taxi: TaxiConfig;
   storeGeo: { lat: number; lng: number } | null;
 }) {
@@ -367,10 +439,11 @@ export function BotOrderDetail({
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null);
   const [dispatch, setDispatch] = useState<{ update: boolean } | null>(null);
+  const [postOpen, setPostOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reason, setReason] = useState('');
 
-  async function act(action: Action, opts: { reason?: string; taxiUrl?: string; fee?: number | null; taxiService?: string } = {}) {
+  async function act(action: Action, opts: { reason?: string; taxiUrl?: string; fee?: number | null; taxiService?: string; track?: string } = {}) {
     setBusy(true);
     const r = await changeShopOrderAction(o.id, action, opts).catch((e: Error) => ({ error: e.message }));
     setBusy(false);
@@ -429,8 +502,8 @@ export function BotOrderDetail({
             {pay === 'cash' ? 'Naqd' : 'Karta (chek)'}
           </span>
           <span className={`${chip} text-ink`}>
-            {o.method === 'delivery' ? <Truck size={15} /> : <Store size={15} />}
-            {o.method === 'delivery' ? `Yetkazib berish${o.distance_km != null ? ` · ~${Number(o.distance_km)} km` : ''}` : 'Olib ketadi'}
+            {o.method === 'post' ? <PackageIcon size={15} /> : o.method === 'delivery' ? <Truck size={15} /> : <Store size={15} />}
+            {o.method === 'post' ? `Pochta · ${o.taxi_service ?? ''}` : o.method === 'delivery' ? `Yetkazib berish${o.distance_km != null ? ` · ~${Number(o.distance_km)} km` : ''}` : 'Olib ketadi'}
           </span>
         </div>
         {o.method === 'delivery' && (
@@ -464,6 +537,35 @@ export function BotOrderDetail({
             )}
           </div>
         )}
+        {o.method === 'post' && (
+          <div className="space-y-1.5 rounded-2xl bg-ink/[0.03] p-3">
+            <p className="text-[15px] font-semibold text-ink">
+              📍 {o.region}, {o.district}
+            </p>
+            {o.address && <p className="text-[14px] text-ink">🏠 {o.address}</p>}
+            <p className="text-[14px] text-ink">
+              📮 {o.taxi_service}
+              {o.post_track ? (
+                <>
+                  {' '}
+                  · Trek: <b className="font-data">{o.post_track}</b>
+                </>
+              ) : null}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard?.writeText(
+                  [`${o.customer_name ?? ''} ${o.phone ?? ''}`.trim(), `${o.region}, ${o.district}`, o.address ?? '', pay === 'cash' ? `Nalojka: ${fmt(o.total)} so'm` : ''].filter(Boolean).join('\n')
+                );
+                showToast("Pochta uchun ma'lumot nusxalandi", 'success');
+              }}
+              className="mt-1 flex h-10 w-full items-center justify-center rounded-xl bg-ink/[0.06] text-[13px] font-semibold text-ink"
+            >
+              📋 Pochta uchun nusxalash (ism, telefon, manzil)
+            </button>
+          </div>
+        )}
         {o.comment && <p className="rounded-xl bg-amber/[0.08] px-3 py-2 text-[14px] text-ink">💬 {o.comment}</p>}
       </section>
 
@@ -495,7 +597,7 @@ export function BotOrderDetail({
         <div className="mt-2 space-y-1 rounded-2xl bg-ink/[0.03] p-3 text-[14px]">
           {(o.method === 'delivery' || o.delivery_fee > 0) && (
             <div className="flex justify-between text-warm-gray">
-              <span>Yetkazish</span>
+              <span>{o.method === 'post' ? 'Pochta' : 'Yetkazish'}</span>
               <span className="font-data">{o.delivery_fee > 0 ? fmt(o.delivery_fee) : '—'}</span>
             </div>
           )}
@@ -576,6 +678,11 @@ export function BotOrderDetail({
                 🚚 Yetkazishga berish
               </button>
             )}
+            {o.status === 'accepted' && o.method === 'post' && (
+              <button type="button" onClick={() => setPostOpen(true)} className={`${btn} flex-1 bg-rose text-white`}>
+                📮 Pochtaga topshirildi
+              </button>
+            )}
             {o.status === 'accepted' && o.method === 'pickup' && (
               <button type="button" onClick={() => act('ready')} className={`${btn} flex-1 bg-rose text-white`}>
                 📦 Tayyor
@@ -583,11 +690,15 @@ export function BotOrderDetail({
             )}
             {o.status === 'shipped' && (
               <>
-                <button type="button" onClick={() => setDispatch({ update: true })} className={`${btn} bg-ink/[0.06] text-ink`}>
-                  🚕 Taksi
+                <button
+                  type="button"
+                  onClick={() => (o.method === 'post' ? setPostOpen(true) : setDispatch({ update: true }))}
+                  className={`${btn} bg-ink/[0.06] text-ink`}
+                >
+                  {o.method === 'post' ? '🔢 Trek' : '🚕 Taksi'}
                 </button>
                 <button type="button" onClick={() => act('done')} className={`${btn} flex-1 bg-rose text-white`}>
-                  ✅ Mijozga yetkazildi
+                  ✅ {o.method === 'post' ? 'Mijoz oldi' : 'Mijozga yetkazildi'}
                 </button>
               </>
             )}
@@ -598,6 +709,19 @@ export function BotOrderDetail({
             )}
           </div>
         </div>
+      )}
+
+      {postOpen && (
+        <PostSheet
+          o={o}
+          services={postServices}
+          update={o.status === 'shipped'}
+          onClose={() => setPostOpen(false)}
+          onSave={(service, track) => {
+            setPostOpen(false);
+            void act(o.status === 'shipped' ? 'taxi' : 'shipped', { taxiService: service, track });
+          }}
+        />
       )}
 
       {dispatch && (

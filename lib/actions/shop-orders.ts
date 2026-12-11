@@ -21,6 +21,10 @@ const settingsSchema = z.object({
   maxKm: z.number().min(0).max(1000),
   taxi: z.object({ card: z.array(z.string().max(40)).max(12), cash: z.array(z.string().max(40)).max(12) }),
   note: z.string().max(200),
+  post: z.boolean().default(false),
+  postServices: z.array(z.string().max(40)).max(12).default([]),
+  postFee: z.number().min(0).max(10_000_000).default(0),
+  postCod: z.boolean().default(false),
 });
 
 export async function saveShopOrderSettingsAction(input: z.input<typeof settingsSchema>): Promise<{ ok: true } | { error: string }> {
@@ -32,7 +36,10 @@ export async function saveShopOrderSettingsAction(input: z.input<typeof settings
   const digits = d.card.replace(/\D/g, '');
   if (d.enabled && !d.payCash && !d.payCard) return { error: "Kamida bitta to'lov turini yoqing: naqd yoki karta" };
   if (d.enabled && d.payCard && digits.length !== 16) return { error: 'Karta raqami 16 ta raqamdan iborat bo\'lishi kerak' };
-  if (d.enabled && !d.pickup && !d.delivery) return { error: 'Kamida bitta usulni yoqing: olib ketish yoki yetkazish' };
+  if (d.enabled && !d.pickup && !d.delivery && !d.post) return { error: 'Kamida bitta usulni yoqing: olib ketish, yetkazish yoki pochta' };
+  const postServices = [...new Set(d.postServices.map((x) => x.trim()).filter(Boolean))];
+  if (d.enabled && d.post && !postServices.length) return { error: 'Viloyatlarga yuborish uchun kamida bitta pochtani tanlang' };
+  if (d.enabled && d.post && !d.payCard && !d.postCod) return { error: "Pochta uchun karta to'lovini yoki «olganda to'lash»ni yoqing" };
   const { data: t } = await createAdminClient(user.tenantId).from('tenants').select('modules').eq('id', user.tenantId).maybeSingle();
   if (d.enabled && (t as any)?.modules?.online_orders === false) return { error: "«Onlayn buyurtmalar» moduli tarifingizda yo'q (Biznes yoki Pro)" };
   const { error } = await createAdminClient(user.tenantId)
@@ -51,6 +58,10 @@ export async function saveShopOrderSettingsAction(input: z.input<typeof settings
       shop_delivery_max_km: d.maxKm,
       shop_taxi: normTaxi(d.taxi),
       shop_delivery_note: d.note.trim() || null,
+      shop_post: d.post,
+      shop_post_services: postServices,
+      shop_post_fee: d.postFee,
+      shop_post_cod: d.postCod,
     } as any)
     .eq('tenant_id', user.tenantId);
   if (error) return { error: error.message };
@@ -83,6 +94,10 @@ export async function getShopOrderSettings() {
     storeGeo: c.geo_lat != null && c.geo_lng != null ? { lat: Number(c.geo_lat), lng: Number(c.geo_lng) } : null,
     taxi: normTaxi(c.shop_taxi),
     note: String(c.shop_delivery_note ?? ''),
+    post: c.shop_post === true,
+    postServices: ((c.shop_post_services ?? []) as string[]).filter(Boolean),
+    postFee: Number(c.shop_post_fee ?? 0),
+    postCod: c.shop_post_cod === true,
   };
 }
 
@@ -96,7 +111,7 @@ export async function listShopOrdersAction() {
 export async function changeShopOrderAction(
   id: string,
   action: 'accept' | 'cancel' | 'ready' | 'shipped' | 'done' | 'taxi',
-  opts: { reason?: string; taxiUrl?: string; fee?: number | null; taxiService?: string } = {}
+  opts: { reason?: string; taxiUrl?: string; fee?: number | null; taxiService?: string; track?: string } = {}
 ) {
   const user = await requireRole(['admin', 'menejer', 'operator', 'kassir']);
   if (!user.tenantId || !z.string().uuid().safeParse(id).success) return { error: 'Buyurtma topilmadi' };
@@ -106,6 +121,7 @@ export async function changeShopOrderAction(
     taxiUrl: typeof opts.taxiUrl === 'string' ? opts.taxiUrl : undefined,
     fee: typeof opts.fee === 'number' ? opts.fee : null,
     taxiService: typeof opts.taxiService === 'string' ? opts.taxiService.slice(0, 40) : undefined,
+    track: typeof opts.track === 'string' ? opts.track.slice(0, 60) : undefined,
     actorId: user.id,
   });
   revalidatePath('/orders/bot');

@@ -28,6 +28,12 @@ export type ShopConfig = FeeRule & {
   card: string;
   cardName: string | null;
   cash: boolean;
+  /** Viloyatlarga pochta orqali */
+  post: boolean;
+  postServices: string[];
+  postFee: number;
+  /** Pochtada olganda to'lash (naqd) */
+  postCod: boolean;
 };
 
 export type ShopOrderItem = { id: string; name: string; price: number; qty: number; image: string | null };
@@ -47,8 +53,11 @@ export type ShopOrder = {
   subtotal: number;
   delivery_fee: number;
   total: number;
-  method: 'pickup' | 'delivery';
+  method: 'pickup' | 'delivery' | 'post';
   pay_method: 'card' | 'cash';
+  region: string | null;
+  district: string | null;
+  post_track: string | null;
   address: string | null;
   lat: number | null;
   lng: number | null;
@@ -100,7 +109,9 @@ export async function shopConfig(tenantId: string): Promise<ShopConfig | null> {
   if (!cs?.shop_orders_enabled) return null;
   const pickup = cs.shop_pickup !== false;
   const delivery = cs.shop_delivery === true;
-  if (!pickup && !delivery) return null;
+  const postServices = ((cs.shop_post_services ?? []) as string[]).filter(Boolean);
+  const post = cs.shop_post === true && postServices.length > 0;
+  if (!pickup && !delivery && !post) return null;
   const card = cs.shop_pay_card !== false && String(cs.shop_card ?? '').replace(/\D/g, '').length >= 16 ? String(cs.shop_card) : '';
   const cash = cs.shop_pay_cash !== false;
   if (!card && !cash) return null;
@@ -117,6 +128,10 @@ export async function shopConfig(tenantId: string): Promise<ShopConfig | null> {
     card,
     cardName: card ? (cs.shop_card_name ?? null) : null,
     cash,
+    post: post && (!!card || cs.shop_post_cod === true),
+    postServices,
+    postFee: Number(cs.shop_post_fee ?? 0) || 0,
+    postCod: cs.shop_post_cod === true,
   };
 }
 
@@ -157,8 +172,11 @@ export async function placeShopOrder(
   storeName: string,
   input: {
     items: { id: string; qty: number }[];
-    method: 'pickup' | 'delivery';
+    method: 'pickup' | 'delivery' | 'post';
     pay: 'card' | 'cash';
+    region?: string;
+    district?: string;
+    postService?: string;
     lat: number | null;
     lng: number | null;
     address: string;
@@ -175,8 +193,19 @@ export async function placeShopOrder(
   if (!cfg) return { error: "Bu do'kon hozircha bot orqali buyurtma qabul qilmaydi" };
   if (input.method === 'pickup' && !cfg.pickup) return { error: "Olib ketish mavjud emas" };
   if (input.method === 'delivery' && !cfg.delivery) return { error: 'Yetkazib berish mavjud emas' };
+  if (input.method === 'post' && !cfg.post) return { error: 'Viloyatlarga yuborish mavjud emas' };
+  if (input.method === 'post' && input.pay === 'cash' && !cfg.postCod) return { error: "Viloyatga buyurtmada to'lov faqat kartaga o'tkazma orqali" };
+  const { isUzRegion } = await import('@/lib/uz-regions');
+  const region = (input.region ?? '').trim();
+  const district = (input.district ?? '').trim();
+  const postService = (input.postService ?? '').trim();
+  if (input.method === 'post') {
+    if (!isUzRegion(region, district)) return { error: 'Viloyat va tumanni tanlang' };
+    if (!cfg.postServices.includes(postService)) return { error: 'Pochtani tanlang' };
+    if (input.address.trim().length < 5) return { error: "Manzilni yozing: mahalla, ko'cha, uy (yoki pochta bo'limi)" };
+  }
   if (input.pay === 'card' && !cfg.card) return { error: "Karta orqali to'lov mavjud emas" };
-  if (input.pay === 'cash' && !cfg.cash) return { error: "Naqd to'lov mavjud emas" };
+  if (input.pay === 'cash' && input.method !== 'post' && !cfg.cash) return { error: "Naqd to'lov mavjud emas" };
   const address = input.address.trim().slice(0, 300);
   const lat = Number(input.lat);
   const lng = Number(input.lng);
@@ -244,6 +273,7 @@ export async function placeShopOrder(
     fee = q.fee;
     distanceKm = q.km;
   }
+  if (input.method === 'post') fee = cfg.postFee;
 
   // Chek suratlari (faqat karta orqali to'lovda, 3 tagacha) — uy serveridagi yopiq omborga
   const paths: string[] = [];
@@ -285,7 +315,10 @@ export async function placeShopOrder(
         pay_method: input.pay,
         lat: input.method === 'delivery' ? lat : null,
         lng: input.method === 'delivery' ? lng : null,
-        address: input.method === 'delivery' ? address || null : null,
+        address: input.method !== 'pickup' ? address || null : null,
+        region: input.method === 'post' ? region : null,
+        district: input.method === 'post' ? district : null,
+        taxi_service: input.method === 'post' ? postService : null,
         distance_km: distanceKm,
         extra_phone: extraPhone,
         comment: input.comment.trim().slice(0, 500) || null,
@@ -377,15 +410,19 @@ function staffCaption(o: ShopOrder, storeName: string) {
     `🛒 <b>Bot buyurtmasi #${o.number}</b> · ${esc(storeName)}`,
     '',
     `👤 ${esc(o.customer_name ?? 'Mijoz')}${o.phone ? ` · ${esc(o.phone)}` : ''}${o.extra_phone ? `\n📞 Qo'shimcha: ${esc(o.extra_phone)}` : ''}`,
-    o.method === 'delivery'
+    o.method === 'post'
+      ? `📮 Pochta: <b>${esc(o.taxi_service ?? '')}</b>\n📍 ${esc(o.region ?? '')}, ${esc(o.district ?? '')}${o.address ? `\n🏠 ${esc(o.address)}` : ''}${o.post_track ? `\n🔢 Trek: <code>${esc(o.post_track)}</code>` : ''}`
+      : o.method === 'delivery'
       ? `🚚 Yetkazish${o.distance_km != null ? ` · ~${Number(o.distance_km)} km` : ''}${o.lat != null && o.lng != null ? ` · <a href="${mapsLink(Number(o.lat), Number(o.lng))}">📍 xaritada</a>` : ''}${o.address ? `\n🏠 ${esc(o.address)}` : ''}`
       : "🏪 Do'kondan olib ketadi",
     '',
     itemsText(o),
     '',
-    o.delivery_fee > 0 ? `Mahsulotlar: ${fmt(o.subtotal)} · Yetkazish: ${fmt(o.delivery_fee)}` : '',
-    o.pay_method === 'card' ? `💳 Kartaga o'tkazma: <b>${fmt(o.total)} so'm</b> (chek ilova)` : `💵 Naqd: <b>${fmt(o.total)} so'm</b> — topshirishda olinadi`,
-    o.taxi_url || o.taxi_service ? `🚕 ${o.taxi_service ? esc(o.taxi_service) : 'Taksi'}${o.taxi_url ? ` · <a href="${esc(o.taxi_url)}">kuzatish</a>` : ''}` : '',
+    o.delivery_fee > 0 ? `Mahsulotlar: ${fmt(o.subtotal)} · ${o.method === 'post' ? 'Pochta' : 'Yetkazish'}: ${fmt(o.delivery_fee)}` : '',
+    o.pay_method === 'card'
+      ? `💳 Kartaga o'tkazma: <b>${fmt(o.total)} so'm</b> (chek ilova)`
+      : `💵 Naqd: <b>${fmt(o.total)} so'm</b> — ${o.method === 'post' ? 'pochtada olganda (nalojka)' : 'topshirishda olinadi'}`,
+    o.method !== 'post' && (o.taxi_url || o.taxi_service) ? `🚕 ${o.taxi_service ? esc(o.taxi_service) : 'Taksi'}${o.taxi_url ? ` · <a href="${esc(o.taxi_url)}">kuzatish</a>` : ''}` : '',
     o.comment ? `💬 ${esc(o.comment)}` : '',
     '',
     `Holat: <b>${SHOP_STATUS_LABEL[o.status]}</b>${o.handled_by ? ` · ${esc(o.handled_by)}` : ''}`,
@@ -397,7 +434,11 @@ function staffCaption(o: ShopOrder, storeName: string) {
 function staffKeyboard(o: ShopOrder) {
   const b = (text: string, a: string) => ({ text, callback_data: `so:${a}:${o.id}` });
   if (o.status === 'new') return { inline_keyboard: [[b('✅ Qabul qilish', 'a'), b('❌ Bekor qilish', 'x')]] };
-  if (o.status === 'accepted') return { inline_keyboard: [[o.method === 'delivery' ? b('🚚 Yetkazishga berish', 's') : b('📦 Tayyor', 'r')]] };
+  if (o.status === 'accepted')
+    return {
+      inline_keyboard: [[o.method === 'post' ? b('📮 Pochtaga topshirildi', 's') : o.method === 'delivery' ? b('🚚 Yetkazishga berish', 's') : b('📦 Tayyor', 'r')]],
+    };
+  if (o.status === 'shipped' && o.method === 'post') return { inline_keyboard: [[b('✅ Mijoz oldi', 'd')]] };
   if (o.status === 'shipped') return { inline_keyboard: [[b('✅ Mijozga yetkazildi', 'd')]] };
   if (o.status === 'ready') return { inline_keyboard: [[b('✅ Topshirildi', 'd')]] };
   return { inline_keyboard: [] as unknown[] };
@@ -487,7 +528,7 @@ export async function changeShopOrder(
   id: string,
   action: ShopAction,
   actor: string,
-  opts: { reason?: string; taxiUrl?: string; fee?: number | null; taxiService?: string; actorId?: string | null } = {}
+  opts: { reason?: string; taxiUrl?: string; fee?: number | null; taxiService?: string; track?: string; actorId?: string | null } = {}
 ): Promise<{ ok: true; order: ShopOrder } | { error: string }> {
   const reason = opts.reason;
   const db = createAdminClient(tenantId);
@@ -528,7 +569,14 @@ export async function changeShopOrder(
     patch.order_id = (row as any)?.id ?? (row as any)?.out_order_id ?? null;
   }
   if (action === 'cancel') patch.cancel_reason = (reason ?? '').slice(0, 200) || null;
-  if (action === 'shipped' || action === 'taxi') {
+  if (o.method === 'post' && (action === 'shipped' || action === 'taxi')) {
+    if (opts.track !== undefined) patch.post_track = opts.track.trim().slice(0, 60) || null;
+    if (opts.taxiService?.trim()) patch.taxi_service = opts.taxiService.trim().slice(0, 40);
+    if (opts.fee != null && Number.isFinite(opts.fee) && opts.fee >= 0) {
+      patch.delivery_fee = Math.round(opts.fee);
+      patch.total = Number(o.subtotal) + Math.round(opts.fee);
+    }
+  } else if (action === 'shipped' || action === 'taxi') {
     if (opts.taxiUrl !== undefined) {
       const url = cleanUrl(opts.taxiUrl);
       if (opts.taxiUrl.trim() && !url) return { error: "Taksi havolasi noto'g'ri" };
@@ -607,11 +655,22 @@ async function notifyCustomer(o: ShopOrder) {
     new: '',
     accepted:
       (o.pay_method === 'card' ? "✅ To'lovingiz tasdiqlandi. " : '✅ Buyurtmangiz tasdiqlandi. ') +
-      (o.method === 'delivery' ? "🧺 Mahsulotlar yig'ilmoqda — yo'lga chiqqanda xabar beramiz." : "🧺 Mahsulotlar yig'ilmoqda — tayyor bo'lganda xabar beramiz."),
+      (o.method === 'post'
+        ? "🧺 Mahsulotlar yig'ilmoqda — pochtaga topshirganda trek raqami bilan xabar beramiz."
+        : o.method === 'delivery'
+          ? "🧺 Mahsulotlar yig'ilmoqda — yo'lga chiqqanda xabar beramiz."
+          : "🧺 Mahsulotlar yig'ilmoqda — tayyor bo'lganda xabar beramiz."),
     ready:
       "📦 Buyurtmangiz tayyor! Do'kondan olib ketishingiz mumkin." +
       (o.pay_method === 'cash' ? `\n💵 To'lov: <b>${fmt(o.total)} so'm</b> naqd` : ''),
     shipped:
+      o.method === 'post'
+        ? `📮 Buyurtmangiz pochtaga topshirildi${o.taxi_service ? ` (<b>${esc(o.taxi_service)}</b>)` : ''}.` +
+          `\n📍 ${esc(o.region ?? '')}, ${esc(o.district ?? '')}` +
+          (o.post_track ? `\n🔢 Trek raqami: <code>${esc(o.post_track)}</code>` : '') +
+          (o.pay_method === 'cash' ? `\n💵 Pochtada olganda to'lov: <b>${fmt(o.total)} so'm</b>` : '') +
+          "\n\nPochtadan olganingizda «Buyurtmani ko'rish» → «Qabul qildim» ni bosing."
+        :
       `🚚 Buyurtmangiz yo'lga chiqdi${o.taxi_service ? ` (${esc(o.taxi_service)})` : ''}.` +
       (o.delivery_fee > 0 ? `\nYetkazish: ${fmt(o.delivery_fee)} so'm` : '') +
       (o.pay_method === 'cash' ? `\n💵 Kuryerga to'lov: <b>${fmt(o.total)} so'm</b> naqd` : '') +
@@ -704,7 +763,7 @@ export type MyShopOrder = Awaited<ReturnType<typeof myShopOrders>>[number];
 export async function myShopOrders(chatId: number) {
   const { data } = await createAdminClient()
     .from('shop_orders')
-    .select('id, tenant_id, number, items, subtotal, delivery_fee, total, method, pay_method, address, lat, lng, phone, extra_phone, comment, taxi_url, taxi_service, distance_km, status, status_log, created_at, updated_at, cancel_reason')
+    .select('id, tenant_id, number, items, subtotal, delivery_fee, total, method, pay_method, address, region, district, post_track, lat, lng, phone, extra_phone, comment, taxi_url, taxi_service, distance_km, status, status_log, created_at, updated_at, cancel_reason')
     .eq('chat_id', chatId)
     .order('created_at', { ascending: false })
     .limit(30);
@@ -725,7 +784,10 @@ export async function myShopOrders(chatId: number) {
       subtotal: Number(r.subtotal),
       deliveryFee: Number(r.delivery_fee) || 0,
       total: Number(r.total),
-      method: r.method as 'pickup' | 'delivery',
+      method: r.method as 'pickup' | 'delivery' | 'post',
+      region: (r.region as string | null) ?? null,
+      district: (r.district as string | null) ?? null,
+      track: (r.post_track as string | null) ?? null,
       pay: (r.pay_method === 'cash' ? 'cash' : 'card') as 'cash' | 'card',
       address: (r.address as string | null) ?? null,
       lat: r.lat != null ? Number(r.lat) : null,

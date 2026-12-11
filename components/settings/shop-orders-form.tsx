@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Check, ChevronRight, Pencil, Plus, ShoppingBag } from 'lucide-react';
 import { saveShopOrderSettingsAction } from '@/lib/actions/shop-orders';
 import { UZ_TAXIS } from '@/lib/shop-orders/taxi';
+import { UZ_POSTS } from '@/lib/uz-regions';
 import { useToast } from '@/lib/hooks/use-toast';
 
 /** 8600123412341234 → «8600 1234 1234 1234» (yozayotganda). */
@@ -34,16 +35,16 @@ function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (v: bool
 }
 
 /** O'zbekistondagi taksilardan bir nechtasini tanlash; ro'yxatda yo'q bo'lsa — «Boshqa» bilan qo'shish. */
-function TaxiPicker({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+function TaxiPicker({ value, onChange, options = UZ_TAXIS, noun = 'Taksi' }: { value: string[]; onChange: (v: string[]) => void; options?: readonly string[]; noun?: string }) {
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState('');
-  const extra = value.filter((v) => !(UZ_TAXIS as readonly string[]).includes(v));
+  const extra = value.filter((v) => !options.includes(v));
   const toggle = (t: string) => onChange(value.includes(t) ? value.filter((x) => x !== t) : [...value, t]);
   const pill = (on: boolean) => `flex h-10 items-center gap-1.5 rounded-full px-4 text-[14px] font-semibold ${on ? 'bg-rose text-white' : 'bg-surface text-ink ring-1 ring-ink/10'}`;
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        {[...UZ_TAXIS, ...extra].map((t) => (
+        {[...options, ...extra].map((t) => (
           <button key={t} type="button" onClick={() => toggle(t)} className={pill(value.includes(t))} aria-pressed={value.includes(t)}>
             {value.includes(t) && <Check size={15} strokeWidth={3} />}
             {t}
@@ -55,7 +56,7 @@ function TaxiPicker({ value, onChange }: { value: string[]; onChange: (v: string
       </div>
       {adding && (
         <div className="flex gap-2">
-          <input className={input} placeholder="Taksi nomi" value={draft} onChange={(e) => setDraft(e.target.value.slice(0, 40))} />
+          <input className={input} placeholder={`${noun} nomi`} value={draft} onChange={(e) => setDraft(e.target.value.slice(0, 40))} />
           <button
             type="button"
             disabled={!draft.trim()}
@@ -71,7 +72,7 @@ function TaxiPicker({ value, onChange }: { value: string[]; onChange: (v: string
           </button>
         </div>
       )}
-      {value.length === 0 && <p className="px-1 text-[12px] text-warm-gray">Hech biri tanlanmagan — yetkazishda taksini o&apos;zingiz yozasiz.</p>}
+      {value.length === 0 && noun === 'Taksi' && <p className="px-1 text-[12px] text-warm-gray">Hech biri tanlanmagan — yetkazishda taksini o&apos;zingiz yozasiz.</p>}
     </div>
   );
 }
@@ -97,6 +98,10 @@ export function ShopOrdersForm({
     storeGeo?: { lat: number; lng: number } | null;
     taxi: { card: string[]; cash: string[] };
     note: string;
+    post: boolean;
+    postServices: string[];
+    postFee: number;
+    postCod: boolean;
   };
   available: boolean;
 }) {
@@ -136,12 +141,19 @@ export function ShopOrdersForm({
     : [
         ['Buyurtma qabul qilish', 'Yoqilgan ✓'],
         ["To'lov", [s.payCash && 'Naqd', s.payCard && `Karta${s.card ? ` · ${s.card.slice(0, 4)} •••• ${s.card.replace(/\D/g, '').slice(-4)}` : ''}`].filter(Boolean).join(', ') || '—'],
-        ['Olish usuli', [s.pickup && 'Olib ketish', s.delivery && 'Yetkazib berish'].filter(Boolean).join(', ') || '—'],
+        ['Olish usuli', [s.pickup && 'Olib ketish', s.delivery && 'Yetkazib berish', s.post && 'Viloyatlarga pochta'].filter(Boolean).join(', ') || '—'],
         ['Yetkazish narxi', deliveryText],
         ...(s.delivery
           ? ([
               ['Taksi (karta)', s.taxi.card.join(', ') || '—'],
               ['Taksi (naqd)', s.taxi.cash.join(', ') || '—'],
+            ] as [string, string][])
+          : []),
+        ...(s.post
+          ? ([
+              ['Pochtalar', s.postServices.join(', ') || '—'],
+              ['Pochta narxi', s.postFee ? money(s.postFee) : 'Mijoz pochtada to\'laydi'],
+              ['Pochtada naqd', s.postCod ? "Olganda to'laydi" : 'Faqat karta'],
             ] as [string, string][])
           : []),
       ];
@@ -211,7 +223,29 @@ export function ShopOrdersForm({
               <div className="divide-y divide-ink/[0.06]">
                 <Toggle on={s.pickup} onChange={(v) => set('pickup', v)} label="Do'kondan olib ketish" />
                 <Toggle on={s.delivery} onChange={(v) => set('delivery', v)} label="Yetkazib berish" />
+                <Toggle on={s.post} onChange={(v) => set('post', v)} label="Viloyatlarga pochta orqali" hint="Mijoz viloyat va tumanni tanlaydi" />
               </div>
+
+              {s.post && (
+                <div className="space-y-3">
+                  <p className="px-1 text-[13px] font-semibold text-warm-gray">Qaysi pochtalar bilan yuborasiz</p>
+                  <div className="rounded-2xl bg-ink/[0.03] p-3">
+                    <TaxiPicker value={s.postServices} onChange={(list) => set('postServices', list)} options={UZ_POSTS} noun="Pochta" />
+                  </div>
+                  <label className="block space-y-1">
+                    <span className="block px-1 text-[12px] text-warm-gray">Pochta narxi, so&apos;m (0 — mijoz pochtada o&apos;zi to&apos;laydi)</span>
+                    <input className={input} inputMode="numeric" placeholder="0" value={s.postFee ? String(s.postFee) : ''} onChange={(e) => set('postFee', num(e.target.value))} />
+                  </label>
+                  <div className="divide-y divide-ink/[0.06]">
+                    <Toggle
+                      on={s.postCod}
+                      onChange={(v) => set('postCod', v)}
+                      label="Pochtada olganda to'lash"
+                      hint="O'chiq bo'lsa, viloyatga faqat kartaga o'tkazma bilan buyurtma beriladi"
+                    />
+                  </div>
+                </div>
+              )}
 
               {s.delivery && (
                 <div className="space-y-3">
