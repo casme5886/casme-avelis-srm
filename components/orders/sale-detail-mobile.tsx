@@ -106,7 +106,7 @@ export function SaleDetailMobile({
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
-  const { isOwner } = usePerms();
+  const { isOwner, canSeeCost } = usePerms();
   const [voidErr, setVoidErr] = useState<string | null>(null);
 
   async function voidSale() {
@@ -131,6 +131,12 @@ export function SaleDetailMobile({
   const created = new Date(order.created_at);
   const dateStr = `${created.toLocaleDateString('ru-RU')} | ${created.toLocaleTimeString('ru-RU')}`;
   const storeName = order.warehouses?.name ?? '—';
+  // Tannarx (faqat ruxsati borlarga): sotilgandagi partiya tannarxi × miqdor
+  const costItems = ((order.order_items ?? []) as any[]).filter((x) => x.cost_price != null);
+  const costTotal = costItems.reduce((a, x) => a + Number(x.cost_price) * Number(x.quantity), 0);
+  const hasCost = canSeeCost && costItems.length > 0;
+  const profit = total - costTotal;
+  const margin = total > 0 ? Math.round((profit / total) * 1000) / 10 : 0;
   const seller = order.cashier?.full_name ?? '—';
 
   async function share() {
@@ -187,6 +193,19 @@ export function SaleDetailMobile({
           <Row label={t('sd_debt')} value={<span className="font-data text-amber">{money(Number(order.debt_amount))} UZS</span>} />
         )}
         <Row accent label={t('total')} value={`${money(total)} UZS`} />
+        {hasCost && (
+          <>
+            <Row label="Tannarx" value={<span className="font-data">{money(costTotal)} <span className="text-warm-gray">UZS</span></span>} />
+            <Row
+              label="Foyda"
+              value={
+                <span className={`font-data font-semibold ${profit >= 0 ? 'text-sage' : 'text-danger'}`}>
+                  {money(profit)} UZS <span className="text-[13px] font-normal text-warm-gray">· {margin}%</span>
+                </span>
+              }
+            />
+          </>
+        )}
       </Section>
 
       <Section title={t('sd_cart')}>
@@ -224,6 +243,17 @@ export function SaleDetailMobile({
                   <p className="flex items-center gap-1 text-[13px] font-medium text-danger">
                     <Tag size={13} />
                     {t('pos_line_discount_pct').replace('{p}', String(pct))}
+                  </p>
+                )}
+                {canSeeCost && it.cost_price != null && (
+                  <p className="font-data text-[13px] text-warm-gray">
+                    Tannarx: {money(Number(it.cost_price))} UZS
+                    {eff > 0 && (
+                      <span className={eff - Number(it.cost_price) >= 0 ? 'text-sage' : 'text-danger'}>
+                        {' '}
+                        · foyda {money(Math.round((eff - Number(it.cost_price)) * 100) / 100)}
+                      </span>
+                    )}
                   </p>
                 )}
                 {meta && <p className="truncate font-data text-[13px] text-warm-gray">{meta}</p>}
