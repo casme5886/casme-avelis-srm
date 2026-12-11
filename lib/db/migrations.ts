@@ -2010,4 +2010,10 @@ alter table public.company_settings add column if not exists shop_post_from_dist
 alter table public.company_settings add column if not exists shop_post_item_grams integer not null default 150;
 `,
   },
+  {
+    id: '2026-12-11-11-shop-orders-post-door',
+    sql: String.raw`
+alter table public.shop_orders add column if not exists post_door boolean not null default false;
+`,
+  },
 ];

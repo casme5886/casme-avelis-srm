@@ -105,6 +105,7 @@ export async function tgPlaceShopOrderAction(
     region?: string;
     district?: string;
     postService?: string;
+    postDoor?: boolean;
     lat: number | null;
     lng: number | null;
     address: string;
@@ -127,6 +128,7 @@ export async function tgPlaceShopOrderAction(
       region: String(input.region ?? '').slice(0, 60),
       district: String(input.district ?? '').slice(0, 60),
       postService: String(input.postService ?? '').slice(0, 40),
+      postDoor: input.postDoor === true,
       pay: input.pay === 'cash' ? 'cash' : 'card',
       lat: typeof input.lat === 'number' ? input.lat : null,
       lng: typeof input.lng === 'number' ? input.lng : null,
@@ -143,7 +145,7 @@ export async function tgPlaceShopOrderAction(
 }
 
 /** Viloyatga pochta: tanlangan manzilgacha pochtalar va narxlari. */
-export async function tgPostQuotesAction(initData: string, slug: string, region: string, district: string, count: number) {
+export async function tgPostQuotesAction(initData: string, slug: string, region: string, district: string, count: number, door = false) {
   const tgUser = verifyInitData(initData);
   if (!tgUser) return { error: "Telegram ma'lumoti tasdiqlanmadi" as const };
   const { storeBySlug } = await import('@/lib/store-page/public');
@@ -152,7 +154,7 @@ export async function tgPostQuotesAction(initData: string, slug: string, region:
   const { shopConfig, shopPostQuotes } = await import('@/lib/shop-orders/server');
   const cfg = await shopConfig(row.tenantId);
   if (!cfg) return { error: "Do'kon buyurtma qabul qilmaydi" as const };
-  const quotes = await shopPostQuotes(cfg, String(region).slice(0, 60), String(district).slice(0, 60), Math.min(200, Math.max(1, Math.floor(Number(count) || 1))));
+  const quotes = await shopPostQuotes(cfg, String(region).slice(0, 60), String(district).slice(0, 60), Math.min(200, Math.max(1, Math.floor(Number(count) || 1))), door === true);
   return { quotes };
 }
 

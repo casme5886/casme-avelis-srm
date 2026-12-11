@@ -486,7 +486,7 @@ function OrderDetail({ o, onBack, onChanged }: { o: Order; onBack: () => void; o
           <Row
             icon={o.method === 'post' ? Package : o.method === 'delivery' ? Truck : Store}
             label="Olish usuli"
-            value={o.method === 'post' ? `Pochta orqali${o.taxiService ? ` · ${o.taxiService}` : ''}` : o.method === 'delivery' ? 'Yetkazib berish' : "Do'kondan olib ketish"}
+            value={o.method === 'post' ? `Pochta orqali${o.taxiService ? ` · ${o.taxiService}` : ''} · ${o.postDoor ? 'uygacha' : 'punktgacha'}` : o.method === 'delivery' ? 'Yetkazib berish' : "Do'kondan olib ketish"}
           />
           {o.method === 'post' && (
             <Row icon={MapPin} label="Manzil" value={[`${o.region ?? ''}, ${o.district ?? ''}`, o.address].filter(Boolean).join(' · ')} />

@@ -62,6 +62,7 @@ export type ShopOrder = {
   region: string | null;
   district: string | null;
   post_track: string | null;
+  post_door: boolean;
   address: string | null;
   lat: number | null;
   lng: number | null;
@@ -169,14 +170,14 @@ async function ensureCustomer(tenantId: string, chatId: number, name: string | n
 }
 
 /** Viloyatga: do'kon tanlagan pochtalar narxi (mijoz tanlagan manzilgacha). */
-export async function shopPostQuotes(cfg: ShopConfig, region: string, district: string, count: number) {
+export async function shopPostQuotes(cfg: ShopConfig, region: string, district: string, count: number, door = false) {
   const { postQuotes } = await import('@/lib/shop-orders/post-rates');
   const { isUzRegion } = await import('@/lib/uz-regions');
   if (!cfg.post || !isUzRegion(region, district)) return [];
   const from = cfg.postFrom && isUzRegion(cfg.postFrom.region, cfg.postFrom.district) ? cfg.postFrom : null;
   const grams = Math.max(1, count) * cfg.itemGrams;
-  if (!from) return cfg.postServices.map((s) => ({ service: s, price: cfg.postFee > 0 ? cfg.postFee : null, days: null, auto: false }));
-  return postQuotes(cfg.postServices, from, { region, district }, grams, cfg.postFee);
+  if (!from) return cfg.postServices.map((s) => ({ service: s, price: cfg.postFee > 0 ? cfg.postFee : null, days: null, auto: false, door: false }));
+  return postQuotes(cfg.postServices, from, { region, district }, grams, cfg.postFee, door);
 }
 
 // ---------------------------------------------------------------------
@@ -194,6 +195,7 @@ export async function placeShopOrder(
     region?: string;
     district?: string;
     postService?: string;
+    postDoor?: boolean;
     lat: number | null;
     lng: number | null;
     address: string;
@@ -283,6 +285,7 @@ export async function placeShopOrder(
   }
   const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
   let fee = 0;
+  let postDoor = false;
   let distanceKm: number | null = null;
   if (input.method === 'delivery') {
     const q = deliveryQuote(cfg, lat, lng);
@@ -292,10 +295,11 @@ export async function placeShopOrder(
   }
   if (input.method === 'post') {
     // Pochta narxi serverda qayta hisoblanadi (mijoz yuborgan narxga ishonilmaydi)
-    const qs = await shopPostQuotes(cfg, region, district, items.reduce((s, i) => s + i.qty, 0));
+    const qs = await shopPostQuotes(cfg, region, district, items.reduce((s, i) => s + i.qty, 0), !!input.postDoor);
     const q = qs.find((x) => x.service === postService);
     if (!q) return { error: `${postService} bu manzilga yetkazmaydi — boshqa pochtani tanlang` };
     fee = q.price ?? 0;
+    postDoor = q.door;
   }
 
   // Chek suratlari (faqat karta orqali to'lovda, 3 tagacha) — uy serveridagi yopiq omborga
@@ -342,6 +346,7 @@ export async function placeShopOrder(
         region: input.method === 'post' ? region : null,
         district: input.method === 'post' ? district : null,
         taxi_service: input.method === 'post' ? postService : null,
+        post_door: input.method === 'post' ? postDoor : false,
         distance_km: distanceKm,
         extra_phone: extraPhone,
         comment: input.comment.trim().slice(0, 500) || null,
@@ -434,7 +439,7 @@ function staffCaption(o: ShopOrder, storeName: string) {
     '',
     `👤 ${esc(o.customer_name ?? 'Mijoz')}${o.phone ? ` · ${esc(o.phone)}` : ''}${o.extra_phone ? `\n📞 Qo'shimcha: ${esc(o.extra_phone)}` : ''}`,
     o.method === 'post'
-      ? `📮 Pochta: <b>${esc(o.taxi_service ?? '')}</b>\n📍 ${esc(o.region ?? '')}, ${esc(o.district ?? '')}${o.address ? `\n🏠 ${esc(o.address)}` : ''}${o.post_track ? `\n🔢 Trek: <code>${esc(o.post_track)}</code>` : ''}`
+      ? `📮 Pochta: <b>${esc(o.taxi_service ?? '')}</b> · ${o.post_door ? '🏠 uygacha' : 'punktgacha'}\n📍 ${esc(o.region ?? '')}, ${esc(o.district ?? '')}${o.address ? `\n🏠 ${esc(o.address)}` : ''}${o.post_track ? `\n🔢 Trek: <code>${esc(o.post_track)}</code>` : ''}`
       : o.method === 'delivery'
       ? `🚚 Yetkazish${o.distance_km != null ? ` · ~${Number(o.distance_km)} km` : ''}${o.lat != null && o.lng != null ? ` · <a href="${mapsLink(Number(o.lat), Number(o.lng))}">📍 xaritada</a>` : ''}${o.address ? `\n🏠 ${esc(o.address)}` : ''}`
       : "🏪 Do'kondan olib ketadi",
@@ -786,7 +791,7 @@ export type MyShopOrder = Awaited<ReturnType<typeof myShopOrders>>[number];
 export async function myShopOrders(chatId: number) {
   const { data } = await createAdminClient()
     .from('shop_orders')
-    .select('id, tenant_id, number, items, subtotal, delivery_fee, total, method, pay_method, address, region, district, post_track, lat, lng, phone, extra_phone, comment, taxi_url, taxi_service, distance_km, status, status_log, created_at, updated_at, cancel_reason')
+    .select('id, tenant_id, number, items, subtotal, delivery_fee, total, method, pay_method, address, region, district, post_track, post_door, lat, lng, phone, extra_phone, comment, taxi_url, taxi_service, distance_km, status, status_log, created_at, updated_at, cancel_reason')
     .eq('chat_id', chatId)
     .order('created_at', { ascending: false })
     .limit(30);
@@ -811,6 +816,7 @@ export async function myShopOrders(chatId: number) {
       region: (r.region as string | null) ?? null,
       district: (r.district as string | null) ?? null,
       track: (r.post_track as string | null) ?? null,
+      postDoor: r.post_door === true,
       pay: (r.pay_method === 'cash' ? 'cash' : 'card') as 'cash' | 'card',
       address: (r.address as string | null) ?? null,
       lat: r.lat != null ? Number(r.lat) : null,

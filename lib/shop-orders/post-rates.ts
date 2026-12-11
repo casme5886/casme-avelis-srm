@@ -11,7 +11,8 @@ import { FARGO_API_NAME, districtOf, regionOf } from '@/lib/uz-regions';
  */
 
 export type PostPoint = { region: string; district: string };
-export type PostQuote = { service: string; price: number | null; days: string | null; auto: boolean; note?: string };
+export type PostQuote = { service: string; price: number | null; days: string | null; auto: boolean; door: boolean; note?: string };
+type Rate = { price: number; days: string | null; door: boolean };
 
 const UA = { 'user-agent': 'Mozilla/5.0 (compatible; MerkoBot/1.0; +https://merko.uz)', accept: 'application/json' };
 const TIMEOUT = 7000;
@@ -53,16 +54,26 @@ const dist = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0
 // ---------------------------------------------------------------------------
 // Fargo
 // ---------------------------------------------------------------------------
-function fargoPoint(p: PostPoint) {
+function fargoPoint(p: PostPoint, type = 2) {
   const r = regionOf(p.region);
   const d = districtOf(p.region, p.district);
   if (!r || !d) return null;
-  return { city_id: r.fargoCityId, city: r.fargoCity, region_id: d[0], district: FARGO_API_NAME[d[0]] ?? d[1], latitude: d[2], longitude: d[3], type: 2 };
+  return { city_id: r.fargoCityId, city: r.fargoCity, region_id: d[0], district: FARGO_API_NAME[d[0]] ?? d[1], latitude: d[2], longitude: d[3], type };
 }
 
-async function fargo(from: PostPoint, to: PostPoint, kg: number): Promise<{ price: number; days: string | null } | null> {
-  const f = fargoPoint(from);
-  const t = fargoPoint(to);
+async function fargo(from: PostPoint, to: PostPoint, kg: number, door: boolean): Promise<Rate | null> {
+  if (door) {
+    const r = await fargoOne(from, to, kg, 1).catch(() => null);
+    if (r) return { ...r, door: true };
+  }
+  const r = await fargoOne(from, to, kg, 2);
+  return r ? { ...r, door: false } : null;
+}
+
+/** Fargo: punktdan (2) → punktga (2) yoki eshikka (1). */
+async function fargoOne(from: PostPoint, to: PostPoint, kg: number, toType: number): Promise<{ price: number; days: string | null } | null> {
+  const f = fargoPoint(from, 2);
+  const t = fargoPoint(to, toType);
   if (!f || !t) return null;
   const j = await getJson('https://fargo.uz/api/calculate-tariff', {
     method: 'POST',
@@ -99,7 +110,7 @@ function matchByName<T extends { name: string; region?: string }>(list: T[], p: 
   return pool.find((c) => key(c.name).kind === want.kind) ?? pool[0];
 }
 
-async function emu(from: PostPoint, to: PostPoint, kg: number): Promise<{ price: number; days: string | null } | null> {
+async function emu(from: PostPoint, to: PostPoint, kg: number, door: boolean): Promise<Rate | null> {
   const cities = (await emuCities()).map((c) => ({ ...c, name: c.uz }));
   const f = matchByName(cities, from);
   const t = matchByName(cities, to);
@@ -107,14 +118,17 @@ async function emu(from: PostPoint, to: PostPoint, kg: number): Promise<{ price:
   const j = await getJson('https://api.emu.uz/api/v1/calculator?platform=app', {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin: 'https://emu.uz', referer: 'https://emu.uz/' },
-    body: JSON.stringify({ sender_city_id: f.id, receiver_city_id: t.id, service: 1, packages: [{ mass: Math.max(0.1, kg), length: 20, width: 15, height: 10 }] }),
+    body: JSON.stringify({ sender_city_id: f.id, receiver_city_id: t.id, service: null, packages: [{ mass: Math.max(0.1, kg), length: 20, width: 15, height: 10 }] }),
   });
-  const r = ((j?.results ?? []) as any[]).find((x) => Number(x.service_id) === 1) ?? (j?.results ?? [])[0];
+  // service 1 — «PVZgacha» (DO OFISA), 3 — «Uygacha» (NA DOM)
+  const list = ((j?.results ?? []) as any[]).filter((x) => Number(x.price_with_vat ?? x.price) > 0);
+  const home = door ? list.find((x) => Number(x.service_id) === 3) : undefined;
+  const r = home ?? list.find((x) => Number(x.service_id) === 1) ?? list[0];
   const price = Number(r?.price_with_vat ?? r?.price);
   if (!(price > 0)) return null;
   const d1 = Number(r.min_delivery_days);
   const d2 = Number(r.max_delivery_days);
-  return { price, days: d1 && d2 ? (d1 === d2 ? `${d1} kun` : `${d1}–${d2} kun`) : null };
+  return { price, days: d1 && d2 ? (d1 === d2 ? `${d1} kun` : `${d1}–${d2} kun`) : null, door: !!home };
 }
 
 // ---------------------------------------------------------------------------
@@ -152,7 +166,8 @@ async function uzpostJurisdiction(p: PostPoint): Promise<number | null> {
   return near && near.km < 25 ? near.x.id : null;
 }
 
-async function uzpost(from: PostPoint, to: PostPoint, kg: number): Promise<{ price: number; days: string | null } | null> {
+/** O'zbekiston pochtasi — faqat bo'limgacha (uyga yetkazish kalkulyatorda yo'q). */
+async function uzpost(from: PostPoint, to: PostPoint, kg: number): Promise<Rate | null> {
   const [f, t] = await Promise.all([uzpostJurisdiction(from), uzpostJurisdiction(to)]);
   if (!f || !t) return null;
   // 2 kg gacha — «Mayda paket», undan og'ir — «Posilka» (30 kg gacha)
@@ -160,12 +175,12 @@ async function uzpost(from: PostPoint, to: PostPoint, kg: number): Promise<{ pri
   const j = await getJson(`${UZPOST}order-price/?ServiceTypeId=${service}&FromJurisdictionId=${f}&Weight=${Math.max(0.05, kg)}&ToJurisdictionId=${t}`);
   const total = Number((Array.isArray(j) ? j : [j])[0]?.data?.list?.[0]?.price?.total);
   if (!(total > 0)) return null;
-  return { price: total, days: null };
+  return { price: total, days: null, door: false };
 }
 
 // ---------------------------------------------------------------------------
 
-const CALC: Record<string, (f: PostPoint, t: PostPoint, kg: number) => Promise<{ price: number; days: string | null } | null>> = {
+const CALC: Record<string, (f: PostPoint, t: PostPoint, kg: number, door: boolean) => Promise<Rate | null>> = {
   Fargo: fargo,
   'EMU Express': emu,
   "O'zbekiston pochtasi": uzpost,
@@ -176,20 +191,29 @@ const CALC: Record<string, (f: PostPoint, t: PostPoint, kg: number) => Promise<{
  * Avtomatik hisoblanadigan pochta shu manzilga xizmat ko'rsatmasa — ro'yxatga kirmaydi.
  * Javob olinmasa (sayt ishlamasa) — narxsiz, «pochtada aniqlanadi» bo'lib qoladi.
  */
-export async function postQuotes(services: string[], from: PostPoint, to: PostPoint, grams: number, manualFee: number): Promise<PostQuote[]> {
+export async function postQuotes(
+  services: string[],
+  from: PostPoint,
+  to: PostPoint,
+  grams: number,
+  manualFee: number,
+  door = false
+): Promise<PostQuote[]> {
   const kg = Math.round(Math.max(50, grams)) / 1000;
   const kgKey = Math.ceil(kg * 10) / 10;
   const out = await Promise.all(
     services.map(async (s): Promise<PostQuote | null> => {
       const fn = CALC[s];
-      if (!fn) return { service: s, price: manualFee > 0 ? manualFee : null, days: null, auto: false };
+      if (!fn) return { service: s, price: manualFee > 0 ? manualFee : null, days: null, auto: false, door: false };
       try {
-        const r = await cached(`q:${s}:${from.region}:${from.district}:${to.region}:${to.district}:${kgKey}`, 6 * 3600_000, () => fn(from, to, kgKey));
+        const r = await cached(`q:${s}:${from.region}:${from.district}:${to.region}:${to.district}:${kgKey}:${door ? 1 : 0}`, 6 * 3600_000, () =>
+          fn(from, to, kgKey, door)
+        );
         if (!r) return null; // bu manzilga xizmat yo'q
-        return { service: s, price: Math.ceil(r.price / 100) * 100, days: r.days, auto: true };
+        return { service: s, price: Math.ceil(r.price / 100) * 100, days: r.days, auto: true, door: r.door };
       } catch (e) {
         console.error('[post-rates]', s, (e as Error).message);
-        return { service: s, price: null, days: null, auto: true, note: 'Narx olinmadi' };
+        return { service: s, price: null, days: null, auto: true, door: false, note: 'Narx olinmadi' };
       }
     })
   );

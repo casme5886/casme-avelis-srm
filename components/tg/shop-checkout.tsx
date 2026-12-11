@@ -321,7 +321,8 @@ export function ShopCheckout({
     return UZ_REGIONS.find((r) => r.name === ls('merko-region'))?.districts.some((x) => x[1] === d) ? d : '';
   });
   const [postSvc, setPostSvc] = useState(() => ls('merko-post'));
-  type Quote = { service: string; price: number | null; days: string | null; auto: boolean; note?: string };
+  type Quote = { service: string; price: number | null; days: string | null; auto: boolean; door: boolean; note?: string };
+  const [postDoor, setPostDoor] = useState(() => ls('merko-post-door') === '1');
   const [quotes, setQuotes] = useState<Quote[] | null>(null);
   const [quoting, setQuoting] = useState(false);
   const [postAddr, setPostAddr] = useState(() => ls('merko-post-addr'));
@@ -391,7 +392,7 @@ export function ShopCheckout({
     }
     let live = true;
     setQuoting(true);
-    tgPostQuotesAction(initData(), slug, region, district, itemCount)
+    tgPostQuotesAction(initData(), slug, region, district, itemCount, postDoor)
       .then((r) => {
         if (!live) return;
         const list = 'quotes' in r ? (r.quotes as Quote[]) : [];
@@ -408,7 +409,7 @@ export function ShopCheckout({
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [method, region, district, itemCount, slug]);
+  }, [method, region, district, itemCount, slug, postDoor]);
 
   useEffect(() => {
     document.body.style.overflow = 'hidden';
@@ -438,6 +439,7 @@ export function ShopCheckout({
       region: method === 'post' ? region : '',
       district: method === 'post' ? district : '',
       postService: method === 'post' ? postSvc : '',
+      postDoor: method === 'post' && postDoor,
       lat: method === 'delivery' ? geo?.lat ?? null : null,
       lng: method === 'delivery' ? geo?.lng ?? null : null,
       address: method === 'post' ? postAddr : address,
@@ -454,6 +456,7 @@ export function ShopCheckout({
         localStorage.setItem('merko-district', district);
         localStorage.setItem('merko-post', postSvc);
         localStorage.setItem('merko-post-addr', postAddr);
+        localStorage.setItem('merko-post-door', postDoor ? '1' : '0');
       }
       if (method === 'delivery') {
         localStorage.setItem('merko-addr', address);
@@ -590,6 +593,23 @@ export function ShopCheckout({
                       </button>
                     ))}
                   </div>
+                  <div className="grid grid-cols-2 gap-1 rounded-2xl bg-ink/[0.06] p-1">
+                    {(
+                      [
+                        [false, 'Pochta punktigacha'],
+                        [true, 'Uygacha'],
+                      ] as const
+                    ).map(([v, label]) => (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={() => setPostDoor(v)}
+                        className={`h-11 rounded-xl text-[14px] font-semibold transition-colors ${postDoor === v ? 'bg-surface text-rose shadow-sm' : 'text-ink/60'}`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                   {region && district && (
                     <>
                       <p className="px-1 pt-1 text-[13px] font-semibold text-warm-gray">Pochtani tanlang</p>
@@ -617,7 +637,11 @@ export function ShopCheckout({
                               <span className="min-w-0 flex-1">
                                 <span className="block text-[15px] font-semibold text-ink">{q.service}</span>
                                 <span className="block text-[12px] text-warm-gray">
-                                  {q.price == null ? (q.note ? `${q.note} — pochtada to'lanadi` : "Narxi pochtada to'lanadi") : q.days ? `Yetkazish: ${q.days}` : 'Pochta bo\'limigacha'}
+                                  {q.price == null
+                                    ? q.note
+                                      ? `${q.note} — pochtada to'lanadi`
+                                      : "Narxi pochtada to'lanadi"
+                                    : [q.door ? '🏠 Uygacha' : postDoor ? 'Uyga yetkazmaydi — punktgacha' : 'Punktgacha', q.days].filter(Boolean).join(' · ')}
                                 </span>
                               </span>
                               <span className={`shrink-0 font-data text-[16px] font-bold ${q.price == null ? 'text-warm-gray' : 'text-ink'}`}>
@@ -632,7 +656,7 @@ export function ShopCheckout({
                     value={postAddr}
                     onChange={(e) => setPostAddr(e.target.value.slice(0, 300))}
                     rows={2}
-                    placeholder="Mahalla, ko'cha, uy — yoki pochta bo'limi"
+                    placeholder={postDoor ? "To'liq manzil: mahalla, ko'cha, uy, xonadon, mo'ljal" : "Mahalla, ko'cha, uy — yoki pochta bo'limi"}
                     className="w-full resize-none rounded-2xl bg-surface p-4 text-[16px] text-ink outline-none placeholder:text-warm-gray focus:ring-2 focus:ring-rose/30"
                   />
                   <p className="px-1 text-[12px] leading-snug text-warm-gray">

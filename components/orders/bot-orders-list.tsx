@@ -29,6 +29,7 @@ type Order = {
   region?: string | null;
   district?: string | null;
   post_track?: string | null;
+  post_door?: boolean;
   lat: number | null;
   lng: number | null;
   taxi_url: string | null;
@@ -544,7 +545,7 @@ export function BotOrderDetail({
             </p>
             {o.address && <p className="text-[14px] text-ink">🏠 {o.address}</p>}
             <p className="text-[14px] text-ink">
-              📮 {o.taxi_service}
+              📮 {o.taxi_service} · {o.post_door ? <b>🏠 uygacha</b> : 'punktgacha'}
               {o.post_track ? (
                 <>
                   {' '}
