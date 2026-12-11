@@ -489,19 +489,26 @@ export async function listProductsAction(searchTerm?: string) {
   await requireAuth();
   const supabase = await createClient();
 
-  let query = supabase
-    .from('products')
-    .select('*, categories(name), brands(name)')
-    .is('deleted_at', null)
-    .order('created_at', { ascending: false });
-
-  if (searchTerm) {
-    for (const f of tokenOrFilters(sanitizeSearchTerm(searchTerm), ['sku', 'barcode', 'name_i18n->>uz'])) query = query.or(f);
+  // Server bir so'rovda ko'pi bilan 1000 qator beradi — katta katalog sahifalab to'liq olinadi
+  const PAGE = 1000;
+  const all: any[] = [];
+  for (let from = 0; from < 50_000; from += PAGE) {
+    let query = supabase
+      .from('products')
+      .select('*, categories(name), brands(name)')
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (searchTerm) {
+      for (const f of tokenOrFilters(sanitizeSearchTerm(searchTerm), ['sku', 'barcode', 'name_i18n->>uz'])) query = query.or(f);
+    }
+    const { data, error } = await query;
+    if (error) throw new Error(error.message);
+    all.push(...(data ?? []));
+    if (!data || data.length < PAGE) break;
   }
-
-  const { data, error } = await query;
-  if (error) throw new Error(error.message);
-  return data;
+  return all;
 }
 
 export async function getProductByIdAction(productId: string) {

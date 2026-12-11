@@ -2,7 +2,7 @@
 
 import { allBarcodes } from '@/lib/utils/barcodes';
 import { usePerms } from '@/lib/auth/perms-context';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Search,
   Trash2,
@@ -261,6 +261,12 @@ export function MobilePos({
   const [debt, setDebt] = useState(false);
 
   const count = cart.reduce((s, l) => s + l.quantity, 0);
+  // Qidiruv bosilganda — sarlavha yashirinib, qidiruv tepaga chiqadi (Billz'dagidek)
+  const [searchOpen, setSearchOpen] = useState(() => !!search.trim());
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (search.trim()) setSearchOpen(true);
+  }, [search]);
 
   // Qidiruv: bitta mahsulotning variantlari bitta qatorga jamlanadi.
   type Hit = { kind: 'product'; p: Product } | { kind: 'group'; parentId: string; name: string; items: Product[]; cover?: string | null };
@@ -285,7 +291,7 @@ export function MobilePos({
           hits.push(g);
         }
       } else hits.push({ kind: 'product', p });
-      if (hits.length >= 12) break;
+      if (hits.length >= 200) break;
     }
     return hits;
   }, [products, search]);
@@ -356,9 +362,11 @@ export function MobilePos({
       <style>{'@media (max-width: 767px) { [data-topbar] { display: none; } }'}</style>
 
       <header
-        className="rounded-b-[24px] bg-surface px-5 pb-4"
+        className={`rounded-b-[24px] bg-surface px-5 pb-4 ${searchOpen ? 'sticky top-0 z-30 shadow-sm' : ''}`}
         style={{ paddingTop: 'max(env(safe-area-inset-top), 1rem)' }}
       >
+        {!searchOpen && (
+          <>
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <h1 className="text-[30px] font-bold tracking-tight text-ink">{t('pm_cart')}</h1>
@@ -391,15 +399,39 @@ export function MobilePos({
           </div>
         </div>
 
-        <div className="relative mt-3.5">
-          <Search size={20} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-warm-gray" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => onSearch(e.target.value)}
-            placeholder={t('pm_search')}
-            className="h-[52px] w-full rounded-2xl bg-ink/[0.06] pl-12 pr-4 text-[17px] text-ink outline-none placeholder:text-warm-gray/80 focus:bg-ink/[0.08]"
-          />
+          </>
+        )}
+        <div className={`flex items-center gap-2 ${searchOpen ? '' : 'mt-3.5'}`}>
+          <div className="relative min-w-0 flex-1">
+            <Search size={20} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-warm-gray" />
+            <input
+              ref={searchRef}
+              type="search"
+              value={search}
+              onChange={(e) => onSearch(e.target.value)}
+              onFocus={() => {
+                setSearchOpen(true);
+                window.scrollTo({ top: 0 });
+              }}
+              placeholder={t('pm_search')}
+              className={`h-[52px] w-full rounded-2xl pl-12 pr-4 text-[17px] text-ink outline-none placeholder:text-warm-gray/80 ${
+                searchOpen ? 'bg-ink/[0.06] ring-2 ring-rose/40' : 'bg-ink/[0.06] focus:bg-ink/[0.08]'
+              }`}
+            />
+          </div>
+          {searchOpen && (
+            <button
+              type="button"
+              onClick={() => {
+                onSearch('');
+                setSearchOpen(false);
+                searchRef.current?.blur();
+              }}
+              className="h-[52px] shrink-0 px-2 text-[16px] font-semibold text-rose"
+            >
+              Bekor
+            </button>
+          )}
         </div>
         {wholesale && (
           <button
@@ -447,6 +479,8 @@ export function MobilePos({
                         onClick={() => {
                           onAdd(p);
                           onSearch('');
+                          setSearchOpen(false);
+                          searchRef.current?.blur();
                         }}
                         className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-ink/[0.04]"
                       >
@@ -462,6 +496,12 @@ export function MobilePos({
                 })}
               </ul>
             )}
+          </div>
+        ) : searchOpen ? (
+          <div className="flex min-h-[40vh] flex-col items-center justify-center rounded-[24px] bg-surface px-8 text-center">
+            <Search size={56} className="text-ink/15" />
+            <p className="mt-5 text-[20px] font-bold text-ink">Mahsulot qidiring</p>
+            <p className="mt-1.5 text-[15px] leading-snug text-warm-gray">Nomi, SKU yoki shtrix-kodini yozing</p>
           </div>
         ) : cart.length === 0 ? (
           <div className="flex min-h-[52vh] flex-col items-center justify-center rounded-[24px] bg-surface px-8 text-center">

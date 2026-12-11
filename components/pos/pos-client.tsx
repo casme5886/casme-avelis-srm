@@ -4,7 +4,7 @@ import { matchesBarcode } from '@/lib/utils/barcodes';
 import { usePerms } from '@/lib/auth/perms-context';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 
-import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition, useCallback } from 'react';
 import { addCustomerByQrAction } from '@/lib/actions/customers';
 import { useRouter } from 'next/navigation';
 import { Search, Plus, Minus, X, ShoppingCart, ImageOff, Wallet, Trash2, Layers, LogOut, Percent, PauseCircle, Gift, CreditCard, Barcode } from 'lucide-react';
@@ -102,7 +102,25 @@ export function PosClient({
   const [openingCash, setOpeningCash] = useState('');
 
   const [cart, setCart] = useState<CartLine[]>([]);
-  const [search, setSearch] = useState('');
+  // Qidiruv matni ekran qulflanib sahifa qayta yuklansa ham saqlanib qoladi
+  const [search, setSearchState] = useState('');
+  useEffect(() => {
+    try {
+      const s = sessionStorage.getItem('merko:pos:search');
+      if (s) setSearchState(s);
+    } catch {
+      /* jim */
+    }
+  }, []);
+  const setSearch = useCallback((v: string) => {
+    setSearchState(v);
+    try {
+      if (v) sessionStorage.setItem('merko:pos:search', v);
+      else sessionStorage.removeItem('merko:pos:search');
+    } catch {
+      /* jim */
+    }
+  }, []);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<{
     orderNumber: string;
