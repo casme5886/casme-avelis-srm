@@ -25,6 +25,9 @@ const settingsSchema = z.object({
   postServices: z.array(z.string().max(40)).max(12).default([]),
   postFee: z.number().min(0).max(10_000_000).default(0),
   postCod: z.boolean().default(false),
+  postFromRegion: z.string().max(60).default(''),
+  postFromDistrict: z.string().max(60).default(''),
+  itemGrams: z.number().int().min(10).max(50_000).default(150),
 });
 
 export async function saveShopOrderSettingsAction(input: z.input<typeof settingsSchema>): Promise<{ ok: true } | { error: string }> {
@@ -39,6 +42,8 @@ export async function saveShopOrderSettingsAction(input: z.input<typeof settings
   if (d.enabled && !d.pickup && !d.delivery && !d.post) return { error: 'Kamida bitta usulni yoqing: olib ketish, yetkazish yoki pochta' };
   const postServices = [...new Set(d.postServices.map((x) => x.trim()).filter(Boolean))];
   if (d.enabled && d.post && !postServices.length) return { error: 'Viloyatlarga yuborish uchun kamida bitta pochtani tanlang' };
+  const { isUzRegion } = await import('@/lib/uz-regions');
+  if (d.enabled && d.post && !isUzRegion(d.postFromRegion, d.postFromDistrict)) return { error: "Pochtani qaysi viloyat va tumandan jo'natishingizni tanlang" };
   if (d.enabled && d.post && !d.payCard && !d.postCod) return { error: "Pochta uchun karta to'lovini yoki «olganda to'lash»ni yoqing" };
   const { data: t } = await createAdminClient(user.tenantId).from('tenants').select('modules').eq('id', user.tenantId).maybeSingle();
   if (d.enabled && (t as any)?.modules?.online_orders === false) return { error: "«Onlayn buyurtmalar» moduli tarifingizda yo'q (Biznes yoki Pro)" };
@@ -62,6 +67,9 @@ export async function saveShopOrderSettingsAction(input: z.input<typeof settings
       shop_post_services: postServices,
       shop_post_fee: d.postFee,
       shop_post_cod: d.postCod,
+      shop_post_from_region: d.postFromRegion || null,
+      shop_post_from_district: d.postFromDistrict || null,
+      shop_post_item_grams: d.itemGrams,
     } as any)
     .eq('tenant_id', user.tenantId);
   if (error) return { error: error.message };
@@ -98,6 +106,9 @@ export async function getShopOrderSettings() {
     postServices: ((c.shop_post_services ?? []) as string[]).filter(Boolean),
     postFee: Number(c.shop_post_fee ?? 0),
     postCod: c.shop_post_cod === true,
+    postFromRegion: String(c.shop_post_from_region ?? ''),
+    postFromDistrict: String(c.shop_post_from_district ?? ''),
+    itemGrams: Number(c.shop_post_item_grams ?? 150) || 150,
   };
 }
 

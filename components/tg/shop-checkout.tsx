@@ -10,7 +10,7 @@ import { deliveryQuote, type FeeRule } from '@/lib/shop-orders/fee';
 import { formatPhoneInput } from '@/lib/phone';
 
 const LocationPicker = dynamic(() => import('@/components/maps/leaflet-map').then((m) => m.LocationPicker), { ssr: false });
-import { tgMyShopOrdersAction, tgPlaceShopOrderAction, type PublicProduct } from '@/lib/actions/telegram-webapp';
+import { tgMyShopOrdersAction, tgPlaceShopOrderAction, tgPostQuotesAction, type PublicProduct } from '@/lib/actions/telegram-webapp';
 
 export type ShopCfg = FeeRule & {
   pickup: boolean;
@@ -318,9 +318,12 @@ export function ShopCheckout({
   const [region, setRegion] = useState(() => (UZ_REGIONS.some((r) => r.name === ls('merko-region')) ? ls('merko-region') : ''));
   const [district, setDistrict] = useState(() => {
     const d = ls('merko-district');
-    return UZ_REGIONS.find((r) => r.name === ls('merko-region'))?.districts.includes(d) ? d : '';
+    return UZ_REGIONS.find((r) => r.name === ls('merko-region'))?.districts.some((x) => x[1] === d) ? d : '';
   });
-  const [postSvc, setPostSvc] = useState(() => (postServices.includes(ls('merko-post')) ? ls('merko-post') : postServices[0] ?? ''));
+  const [postSvc, setPostSvc] = useState(() => ls('merko-post'));
+  type Quote = { service: string; price: number | null; days: string | null; auto: boolean; note?: string };
+  const [quotes, setQuotes] = useState<Quote[] | null>(null);
+  const [quoting, setQuoting] = useState(false);
   const [postAddr, setPostAddr] = useState(() => ls('merko-post-addr'));
   const [pick, setPick] = useState<'region' | 'district' | null>(null);
   const [address, setAddress] = useState(() => {
@@ -373,10 +376,39 @@ export function ShopCheckout({
   const subtotal = cart.reduce((s, l) => s + l.p.price * l.qty, 0);
   const quote = method === 'delivery' && geo && geoOk ? deliveryQuote(cfg, geo.lat, geo.lng) : null;
   const quoteErr = quote && 'error' in quote ? quote.error : '';
-  const fee = method === 'delivery' ? (quote && !('error' in quote) ? quote.fee : cfg.perKm > 0 ? 0 : cfg.fee) : method === 'post' ? cfg.postFee ?? 0 : 0;
+  const postQuote = quotes?.find((q) => q.service === postSvc) ?? null;
+  const fee = method === 'delivery' ? (quote && !('error' in quote) ? quote.fee : cfg.perKm > 0 ? 0 : cfg.fee) : method === 'post' ? postQuote?.price ?? 0 : 0;
   const km = quote && !('error' in quote) ? quote.km : null;
   const total = subtotal + fee;
   const count = cart.reduce((s, l) => s + l.qty, 0);
+
+  // Viloyatga: tanlangan manzilgacha pochtalar narxi (pochtalar kalkulyatori orqali)
+  const itemCount = cart.reduce((s, l) => s + l.qty, 0);
+  useEffect(() => {
+    if (method !== 'post' || !region || !district) {
+      setQuotes(null);
+      return;
+    }
+    let live = true;
+    setQuoting(true);
+    tgPostQuotesAction(initData(), slug, region, district, itemCount)
+      .then((r) => {
+        if (!live) return;
+        const list = 'quotes' in r ? (r.quotes as Quote[]) : [];
+        setQuotes(list);
+        setPostSvc((cur) => {
+          if (list.some((q) => q.service === cur)) return cur;
+          const priced = list.filter((q) => q.price != null).sort((a, b) => a.price! - b.price!);
+          return (priced[0] ?? list[0])?.service ?? '';
+        });
+      })
+      .catch(() => live && setQuotes([]))
+      .finally(() => live && setQuoting(false));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [method, region, district, itemCount, slug]);
 
   useEffect(() => {
     document.body.style.overflow = 'hidden';
@@ -435,7 +467,7 @@ export function ShopCheckout({
     clear();
   }
 
-  const postReady = !!region && !!district && !!postSvc && postAddr.trim().length >= 5;
+  const postReady = !!region && !!district && !!postQuote && !quoting && postAddr.trim().length >= 5;
   const canNext =
     cart.length > 0 && (method === 'pickup' || (method === 'post' ? postReady : !!geo && geoOk && !quoteErr)) && ((pay === 'cash' && cashOk) || (pay === 'card' && cardOk));
   const regionDistricts = UZ_REGIONS.find((r) => r.name === region)?.districts ?? [];
@@ -509,7 +541,7 @@ export function ShopCheckout({
                   [
                     ['pickup', "Do'kondan olib ketaman", Store, cfg.pickup, 'Bepul'],
                     ['delivery', 'Yetkazib bering', Truck, cfg.delivery, cfg.perKm > 0 ? 'Shahar ichida · masofaga qarab' : cfg.fee ? `Shahar ichida · ${fmt(cfg.fee)} so'm` : 'Shahar ichida · taksi narxida'],
-                    ['post', 'Viloyatga pochta orqali', Package, !!cfg.post, cfg.postFee ? `${postServices.join(', ')} · ${fmt(cfg.postFee)} so'm` : `${postServices.join(', ')} · narxi pochtada`],
+                    ['post', 'Viloyatga pochta orqali', Package, !!cfg.post, `${postServices.join(', ')} · narxi manzilga qarab`],
                   ] as const
                 )
                   .filter((x) => x[3])
@@ -558,27 +590,43 @@ export function ShopCheckout({
                       </button>
                     ))}
                   </div>
-                  {postServices.length > 1 ? (
+                  {region && district && (
                     <>
-                      <p className="px-1 pt-1 text-[13px] font-semibold text-warm-gray">Qaysi pochta orqali?</p>
-                      <div className="flex flex-wrap gap-2">
-                        {postServices.map((p) => (
-                          <button
-                            key={p}
-                            type="button"
-                            onClick={() => setPostSvc(p)}
-                            className={`flex h-11 items-center gap-1.5 rounded-full px-4 text-[14px] font-semibold ${postSvc === p ? 'bg-rose text-white' : 'bg-surface text-ink'}`}
-                          >
-                            {postSvc === p && <Check size={15} strokeWidth={3} />}
-                            {p}
-                          </button>
-                        ))}
+                      <p className="px-1 pt-1 text-[13px] font-semibold text-warm-gray">Pochtani tanlang</p>
+                      <div className="overflow-hidden rounded-[22px] bg-surface">
+                        {quoting && (
+                          <div className="flex items-center gap-3 px-4 py-4 text-[14px] text-warm-gray">
+                            <span className="h-4 w-4 animate-spin rounded-full border-2 border-rose/25 border-t-rose" />
+                            Pochta narxlari hisoblanmoqda…
+                          </div>
+                        )}
+                        {!quoting && quotes && quotes.length === 0 && (
+                          <p className="px-4 py-4 text-[14px] leading-snug text-warm-gray">Bu manzilga do&apos;kon yuboradigan pochta topilmadi. Boshqa tumanni tanlang yoki do&apos;konga qo&apos;ng&apos;iroq qiling.</p>
+                        )}
+                        {!quoting &&
+                          quotes?.map((q, i) => (
+                            <button
+                              key={q.service}
+                              type="button"
+                              onClick={() => setPostSvc(q.service)}
+                              className={`flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-ink/[0.03] ${i ? 'border-t border-ink/[0.06]' : ''}`}
+                            >
+                              <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${postSvc === q.service ? 'border-rose bg-rose text-white' : 'border-ink/20'}`}>
+                                {postSvc === q.service && <Check size={14} strokeWidth={3} />}
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-[15px] font-semibold text-ink">{q.service}</span>
+                                <span className="block text-[12px] text-warm-gray">
+                                  {q.price == null ? (q.note ? `${q.note} — pochtada to'lanadi` : "Narxi pochtada to'lanadi") : q.days ? `Yetkazish: ${q.days}` : 'Pochta bo\'limigacha'}
+                                </span>
+                              </span>
+                              <span className={`shrink-0 font-data text-[16px] font-bold ${q.price == null ? 'text-warm-gray' : 'text-ink'}`}>
+                                {q.price == null ? '—' : `${fmt(q.price)} so'm`}
+                              </span>
+                            </button>
+                          ))}
                       </div>
                     </>
-                  ) : (
-                    <p className="px-1 text-[13px] text-warm-gray">
-                      Pochta: <b className="text-ink">{postSvc}</b>
-                    </p>
                   )}
                   <textarea
                     value={postAddr}
@@ -588,7 +636,7 @@ export function ShopCheckout({
                     className="w-full resize-none rounded-2xl bg-surface p-4 text-[16px] text-ink outline-none placeholder:text-warm-gray focus:ring-2 focus:ring-rose/30"
                   />
                   <p className="px-1 text-[12px] leading-snug text-warm-gray">
-                    {cfg.postFee ? `Pochta narxi: ${fmt(cfg.postFee)} so'm (jamiga qo'shildi).` : "Pochta xizmati narxini pochtadan olganda o'zingiz to'laysiz."} Yuborilgach, botga trek raqami keladi.
+                    Pochta narxi taxminiy, pochtalar kalkulyatori bo&apos;yicha hisoblangan va jamiga qo&apos;shilgan. Yuborilgach, botga trek raqami keladi.
                   </p>
                 </>
               )}
@@ -675,7 +723,7 @@ export function ShopCheckout({
                 {method === 'post' && (
                   <div className="flex justify-between text-ink">
                     <span>Pochta</span>
-                    <span className="font-data">{fee ? fmt(fee) : 'Olganda'}</span>
+                    <span className="font-data">{quoting ? '…' : fee ? fmt(fee) : postQuote ? 'Pochtada' : 'Tanlang'}</span>
                   </div>
                 )}
                 {method === 'delivery' && (
@@ -798,7 +846,7 @@ export function ShopCheckout({
       {pick === 'district' && (
         <PickSheet
           title={region}
-          items={regionDistricts}
+          items={regionDistricts.map((d) => d[1])}
           value={district}
           onClose={() => setPick(null)}
           onPick={(v) => {

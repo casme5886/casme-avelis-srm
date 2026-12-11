@@ -34,6 +34,10 @@ export type ShopConfig = FeeRule & {
   postFee: number;
   /** Pochtada olganda to'lash (naqd) */
   postCod: boolean;
+  /** Pochtaga qayerdan topshiriladi (narx hisobi uchun) */
+  postFrom: { region: string; district: string } | null;
+  /** Bitta mahsulotning o'rtacha og'irligi, gramm */
+  itemGrams: number;
 };
 
 export type ShopOrderItem = { id: string; name: string; price: number; qty: number; image: string | null };
@@ -132,6 +136,8 @@ export async function shopConfig(tenantId: string): Promise<ShopConfig | null> {
     postServices,
     postFee: Number(cs.shop_post_fee ?? 0) || 0,
     postCod: cs.shop_post_cod === true,
+    postFrom: cs.shop_post_from_region && cs.shop_post_from_district ? { region: String(cs.shop_post_from_region), district: String(cs.shop_post_from_district) } : null,
+    itemGrams: Math.max(10, Number(cs.shop_post_item_grams ?? 150) || 150),
   };
 }
 
@@ -160,6 +166,17 @@ async function ensureCustomer(tenantId: string, chatId: number, name: string | n
   }
   if (id) await db.from('customer_telegram').upsert({ tenant_id: tenantId, customer_id: id, chat_id: chatId } as any, { onConflict: 'customer_id,chat_id' });
   return id;
+}
+
+/** Viloyatga: do'kon tanlagan pochtalar narxi (mijoz tanlagan manzilgacha). */
+export async function shopPostQuotes(cfg: ShopConfig, region: string, district: string, count: number) {
+  const { postQuotes } = await import('@/lib/shop-orders/post-rates');
+  const { isUzRegion } = await import('@/lib/uz-regions');
+  if (!cfg.post || !isUzRegion(region, district)) return [];
+  const from = cfg.postFrom && isUzRegion(cfg.postFrom.region, cfg.postFrom.district) ? cfg.postFrom : null;
+  const grams = Math.max(1, count) * cfg.itemGrams;
+  if (!from) return cfg.postServices.map((s) => ({ service: s, price: cfg.postFee > 0 ? cfg.postFee : null, days: null, auto: false }));
+  return postQuotes(cfg.postServices, from, { region, district }, grams, cfg.postFee);
 }
 
 // ---------------------------------------------------------------------
@@ -273,7 +290,13 @@ export async function placeShopOrder(
     fee = q.fee;
     distanceKm = q.km;
   }
-  if (input.method === 'post') fee = cfg.postFee;
+  if (input.method === 'post') {
+    // Pochta narxi serverda qayta hisoblanadi (mijoz yuborgan narxga ishonilmaydi)
+    const qs = await shopPostQuotes(cfg, region, district, items.reduce((s, i) => s + i.qty, 0));
+    const q = qs.find((x) => x.service === postService);
+    if (!q) return { error: `${postService} bu manzilga yetkazmaydi — boshqa pochtani tanlang` };
+    fee = q.price ?? 0;
+  }
 
   // Chek suratlari (faqat karta orqali to'lovda, 3 tagacha) — uy serveridagi yopiq omborga
   const paths: string[] = [];

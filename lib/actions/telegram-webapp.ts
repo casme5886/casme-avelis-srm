@@ -142,6 +142,20 @@ export async function tgPlaceShopOrderAction(
   }
 }
 
+/** Viloyatga pochta: tanlangan manzilgacha pochtalar va narxlari. */
+export async function tgPostQuotesAction(initData: string, slug: string, region: string, district: string, count: number) {
+  const tgUser = verifyInitData(initData);
+  if (!tgUser) return { error: "Telegram ma'lumoti tasdiqlanmadi" as const };
+  const { storeBySlug } = await import('@/lib/store-page/public');
+  const row = await storeBySlug(slug);
+  if (!row) return { error: "Do'kon topilmadi" as const };
+  const { shopConfig, shopPostQuotes } = await import('@/lib/shop-orders/server');
+  const cfg = await shopConfig(row.tenantId);
+  if (!cfg) return { error: "Do'kon buyurtma qabul qilmaydi" as const };
+  const quotes = await shopPostQuotes(cfg, String(region).slice(0, 60), String(district).slice(0, 60), Math.min(200, Math.max(1, Math.floor(Number(count) || 1))));
+  return { quotes };
+}
+
 export async function tgMyShopOrdersAction(initData: string) {
   const tgUser = verifyInitData(initData);
   if (!tgUser) return [];

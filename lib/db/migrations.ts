@@ -2002,4 +2002,12 @@ alter table public.company_settings add column if not exists shop_post_fee numer
 alter table public.company_settings add column if not exists shop_post_cod boolean not null default false;
 `,
   },
+  {
+    id: '2026-12-11-10-shop-post-origin',
+    sql: String.raw`
+alter table public.company_settings add column if not exists shop_post_from_region text;
+alter table public.company_settings add column if not exists shop_post_from_district text;
+alter table public.company_settings add column if not exists shop_post_item_grams integer not null default 150;
+`,
+  },
 ];

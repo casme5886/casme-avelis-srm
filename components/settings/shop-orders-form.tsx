@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Check, ChevronRight, Pencil, Plus, ShoppingBag } from 'lucide-react';
 import { saveShopOrderSettingsAction } from '@/lib/actions/shop-orders';
 import { UZ_TAXIS } from '@/lib/shop-orders/taxi';
-import { UZ_POSTS } from '@/lib/uz-regions';
+import { AUTO_POSTS, UZ_POSTS, UZ_REGIONS } from '@/lib/uz-regions';
 import { useToast } from '@/lib/hooks/use-toast';
 
 /** 8600123412341234 → «8600 1234 1234 1234» (yozayotganda). */
@@ -102,6 +102,9 @@ export function ShopOrdersForm({
     postServices: string[];
     postFee: number;
     postCod: boolean;
+    postFromRegion: string;
+    postFromDistrict: string;
+    itemGrams: number;
   };
   available: boolean;
 }) {
@@ -119,7 +122,7 @@ export function ShopOrdersForm({
     const { hasStoreGeo: _g, storeGeo: _sg, ...payload } = s;
     void _g;
     void _sg;
-    const r = await saveShopOrderSettingsAction(payload).catch((e: Error) => ({ error: e.message }));
+    const r = await saveShopOrderSettingsAction({ ...payload, itemGrams: Math.max(10, Math.round(payload.itemGrams || 150)) }).catch((e: Error) => ({ error: e.message }));
     setSaving(false);
     if ('error' in r) return showToast(r.error, 'error');
     showToast('Saqlandi', 'success');
@@ -152,7 +155,8 @@ export function ShopOrdersForm({
         ...(s.post
           ? ([
               ['Pochtalar', s.postServices.join(', ') || '—'],
-              ['Pochta narxi', s.postFee ? money(s.postFee) : 'Mijoz pochtada to\'laydi'],
+              ["Jo'natish joyi", s.postFromDistrict ? `${s.postFromRegion}, ${s.postFromDistrict}` : '—'],
+              ["Mahsulot og'irligi", `~${s.itemGrams} g`],
               ['Pochtada naqd', s.postCod ? "Olganda to'laydi" : 'Faqat karta'],
             ] as [string, string][])
           : []),
@@ -232,10 +236,45 @@ export function ShopOrdersForm({
                   <div className="rounded-2xl bg-ink/[0.03] p-3">
                     <TaxiPicker value={s.postServices} onChange={(list) => set('postServices', list)} options={UZ_POSTS} noun="Pochta" />
                   </div>
+                  <p className="rounded-2xl bg-ink/[0.04] px-4 py-3 text-[13px] leading-snug text-warm-gray">
+                    {AUTO_POSTS.join(', ')} narxi ularning kalkulyatori orqali avtomatik hisoblanadi va mijozga ko&apos;rsatiladi. Mijoz manzilida bo&apos;lmagan pochta
+                    ro&apos;yxatda chiqmaydi.
+                  </p>
+                  <p className="px-1 pt-1 text-[13px] font-semibold text-warm-gray">Pochtaga qayerdan topshirasiz</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      className={input}
+                      value={s.postFromRegion}
+                      onChange={(e) => setS((p) => ({ ...p, postFromRegion: e.target.value, postFromDistrict: '' }))}
+                    >
+                      <option value="">Viloyat</option>
+                      {UZ_REGIONS.map((r) => (
+                        <option key={r.name} value={r.name}>
+                          {r.name}
+                        </option>
+                      ))}
+                    </select>
+                    <select className={input} value={s.postFromDistrict} disabled={!s.postFromRegion} onChange={(e) => set('postFromDistrict', e.target.value)}>
+                      <option value="">Tuman / shahar</option>
+                      {(UZ_REGIONS.find((r) => r.name === s.postFromRegion)?.districts ?? []).map((d) => (
+                        <option key={d[1]} value={d[1]}>
+                          {d[1]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                   <label className="block space-y-1">
-                    <span className="block px-1 text-[12px] text-warm-gray">Pochta narxi, so&apos;m (0 — mijoz pochtada o&apos;zi to&apos;laydi)</span>
-                    <input className={input} inputMode="numeric" placeholder="0" value={s.postFee ? String(s.postFee) : ''} onChange={(e) => set('postFee', num(e.target.value))} />
+                    <span className="block px-1 text-[12px] text-warm-gray">Bitta mahsulotning o&apos;rtacha og&apos;irligi, gramm</span>
+                    <input className={input} inputMode="numeric" placeholder="150" value={s.itemGrams ? String(s.itemGrams) : ''} onChange={(e) => set('itemGrams', num(e.target.value) || 0)} />
                   </label>
+                  {s.postServices.some((p) => !(AUTO_POSTS as readonly string[]).includes(p)) && (
+                    <label className="block space-y-1">
+                      <span className="block px-1 text-[12px] text-warm-gray">
+                        {s.postServices.filter((p) => !(AUTO_POSTS as readonly string[]).includes(p)).join(', ')} narxi, so&apos;m (avtomatik hisoblanmaydi; 0 — mijoz pochtada to&apos;laydi)
+                      </span>
+                      <input className={input} inputMode="numeric" placeholder="0" value={s.postFee ? String(s.postFee) : ''} onChange={(e) => set('postFee', num(e.target.value))} />
+                    </label>
+                  )}
                   <div className="divide-y divide-ink/[0.06]">
                     <Toggle
                       on={s.postCod}
