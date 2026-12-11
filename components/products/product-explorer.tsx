@@ -334,18 +334,44 @@ export function ProductExplorer({
     restoredRef.current = true;
     setRestoreTick(1);
   }, []);
+  // Qaytishda joyni tiklash: Next o'zi sahifani tepaga surib yuborishi, rasmlar va
+  // mahsulotlar kech chizilishi mumkin — shuning uchun ~2,5 soniya davomida joyni ushlab turamiz.
+  // Foydalanuvchi o'zi aylantirsa (barmoq / g'ildirak) — darhol to'xtatamiz.
+  const restoringRef = useRef(false);
   useEffect(() => {
     if (pendingScroll.current == null) return;
     const y = pendingScroll.current;
     pendingScroll.current = null;
-    requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, y)));
+    restoringRef.current = true;
+    const started = performance.now();
+    let raf = 0;
+    let stable = 0;
+    const stop = () => {
+      restoringRef.current = false;
+      cancelAnimationFrame(raf);
+      window.removeEventListener('touchstart', stop);
+      window.removeEventListener('wheel', stop);
+      window.removeEventListener('keydown', stop);
+    };
+    const tick = () => {
+      const maxY = document.documentElement.scrollHeight - window.innerHeight;
+      if (Math.abs(window.scrollY - y) > 4 && maxY >= y - 4) window.scrollTo(0, y);
+      stable = Math.abs(window.scrollY - y) <= 4 ? stable + 1 : 0;
+      if (performance.now() - started > 2500 || stable > 45) return stop();
+      raf = requestAnimationFrame(tick);
+    };
+    window.addEventListener('touchstart', stop, { passive: true });
+    window.addEventListener('wheel', stop, { passive: true });
+    window.addEventListener('keydown', stop);
+    raf = requestAnimationFrame(tick);
+    return stop;
   }, [restoreTick]);
   const stateRef = useRef({ searchTerm, pf, page });
   stateRef.current = { searchTerm, pf, page };
   useEffect(() => {
     let tm: number | undefined;
     const save = () => {
-      if (!restoredRef.current) return;
+      if (!restoredRef.current || restoringRef.current) return;
       try {
         sessionStorage.setItem(STATE_KEY, JSON.stringify({ ...stateRef.current, y: window.scrollY }));
       } catch {
