@@ -6,11 +6,13 @@ import { FARGO_API_NAME, districtOf, regionOf } from '@/lib/uz-regions';
  *  • Fargo        — fargo.uz/api/calculate-tariff  (punktdan punktga)
  *  • EMU Express  — api.emu.uz/api/v1/calculator   (PVZgacha, QQS bilan)
  *  • O'zbekiston pochtasi — new.pochta.uz/api/v1/calculator (mayda paket / posilka)
- * BTS Express kalkulyatori captcha bilan himoyalangan — avtomatik hisoblab bo'lmaydi.
+ *  • BTS Express  — rasmiy API (docs.bts.uz): do'konning BTS login/paroli bilan
  * Natija 6 soat keshlanadi; pochta javob bermasa — «narxi pochtada» ko'rinadi.
  */
 
 export type PostPoint = { region: string; district: string };
+export type BtsCreds = { login: string; password: string; server: string };
+type Ctx = { bts?: BtsCreds | null };
 export type PostQuote = { service: string; price: number | null; days: string | null; auto: boolean; door: boolean; note?: string };
 type Rate = { price: number; days: string | null; door: boolean };
 
@@ -179,11 +181,101 @@ async function uzpost(from: PostPoint, to: PostPoint, kg: number): Promise<Rate 
 }
 
 // ---------------------------------------------------------------------------
+// BTS Express — rasmiy API (login/parol BTS bilan shartnoma asosida beriladi)
+// ---------------------------------------------------------------------------
+const BTS_REGION: Record<string, string> = {
+  'Toshkent shahri': '01',
+  'Toshkent viloyati': '10',
+  'Sirdaryo viloyati': '20',
+  'Jizzax viloyati': '25',
+  'Samarqand viloyati': '30',
+  "Farg'ona viloyati": '40',
+  'Namangan viloyati': '50',
+  'Andijon viloyati': '60',
+  'Qashqadaryo viloyati': '70',
+  'Surxondaryo viloyati': '75',
+  'Buxoro viloyati': '80',
+  'Navoiy viloyati': '85',
+  'Xorazm viloyati': '90',
+  "Qoraqalpog'iston Respublikasi": '95',
+};
+const btsTokens = new Map<string, { token: string; at: number }>();
 
-const CALC: Record<string, (f: PostPoint, t: PostPoint, kg: number, door: boolean) => Promise<Rate | null>> = {
+async function btsToken(c: BtsCreds, fresh = false): Promise<string> {
+  const k = `${c.server}|${c.login}`;
+  const hit = btsTokens.get(k);
+  if (!fresh && hit && Date.now() - hit.at < 20 * 3600_000) return hit.token; // token 24 soat amal qiladi
+  const j = await getJson(`${c.server}/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', language: 'uz' },
+    body: JSON.stringify({ login: c.login, password: c.password }),
+  });
+  const token = String(j?.data?.access_token ?? '');
+  if (!token) throw new Error('BTS login rad etildi');
+  btsTokens.set(k, { token, at: Date.now() });
+  return token;
+}
+
+async function btsGet(c: BtsCreds, path: string, init: RequestInit = {}): Promise<any> {
+  const call = async (fresh: boolean) =>
+    fetch(`${c.server}${path}`, {
+      ...init,
+      headers: { ...UA, 'content-type': 'application/json', language: 'uz', authorization: `Bearer ${await btsToken(c, fresh)}`, ...(init.headers ?? {}) },
+      signal: AbortSignal.timeout(TIMEOUT),
+      cache: 'no-store',
+    });
+  let r = await call(false);
+  if (r.status === 401) r = await call(true);
+  if (!r.ok && r.status !== 422) throw new Error(`BTS ${r.status}`);
+  return r.json();
+}
+
+async function btsCityCode(c: BtsCreds, p: PostPoint): Promise<string | null> {
+  const rc = BTS_REGION[p.region];
+  if (!rc) return null;
+  const items = await cached(`bts:cities:${c.server}:${rc}`, 24 * 3600_000, async () => {
+    const out: { code: string; name: string; office: boolean }[] = [];
+    for (let page = 1; page <= 5; page++) {
+      const j = await btsGet(c, `/v1/directory/cities?regionCode=${rc}&page=${page}&per-page=100`);
+      const list = (j?.data?.items ?? []) as any[];
+      out.push(...list.map((x) => ({ code: String(x.code), name: String(x.name ?? ''), office: x.office_exists !== false })));
+      if (!j?.data?._meta || page >= Number(j.data._meta.pageCount ?? 1)) break;
+    }
+    return out;
+  });
+  return matchByName(items, p)?.code ?? null;
+}
+
+async function bts(from: PostPoint, to: PostPoint, kg: number, door: boolean, ctx: Ctx): Promise<Rate | null> {
+  const c = ctx.bts;
+  if (!c) return null;
+  const [f, t] = await Promise.all([btsCityCode(c, from), btsCityCode(c, to)]);
+  if (!f || !t) return null;
+  const j = await btsGet(c, '/v1/order-calculate/index', {
+    method: 'POST',
+    body: JSON.stringify({
+      senderCityCode: f,
+      receiverCityCode: t,
+      pickup_type: 'branch',
+      dropoff_type: door ? 'courier' : 'branch',
+      is_multiple_cost: 1,
+      weight: Math.max(0.1, kg),
+      volume: { x: 20, y: 15, z: 10 },
+    }),
+  });
+  const d = j?.data ?? {};
+  const home = door && d.branch_to_courier?.available && Number(d.branch_to_courier.price) > 0 ? Number(d.branch_to_courier.price) : 0;
+  const office = d.branch_to_branch?.available && Number(d.branch_to_branch.price) > 0 ? Number(d.branch_to_branch.price) : 0;
+  if (home) return { price: home, days: null, door: true };
+  if (office) return { price: office, days: null, door: false };
+  return null;
+}
+
+const CALC: Record<string, (f: PostPoint, t: PostPoint, kg: number, door: boolean, ctx: Ctx) => Promise<Rate | null>> = {
   Fargo: fargo,
   'EMU Express': emu,
   "O'zbekiston pochtasi": uzpost,
+  'BTS Express': bts,
 };
 
 /**
@@ -197,17 +289,18 @@ export async function postQuotes(
   to: PostPoint,
   grams: number,
   manualFee: number,
-  door = false
+  door = false,
+  ctx: Ctx = {}
 ): Promise<PostQuote[]> {
   const kg = Math.round(Math.max(50, grams)) / 1000;
   const kgKey = Math.ceil(kg * 10) / 10;
   const out = await Promise.all(
     services.map(async (s): Promise<PostQuote | null> => {
-      const fn = CALC[s];
+      const fn = s === 'BTS Express' && !ctx.bts ? undefined : CALC[s];
       if (!fn) return { service: s, price: manualFee > 0 ? manualFee : null, days: null, auto: false, door: false };
       try {
-        const r = await cached(`q:${s}:${from.region}:${from.district}:${to.region}:${to.district}:${kgKey}:${door ? 1 : 0}`, 6 * 3600_000, () =>
-          fn(from, to, kgKey, door)
+        const r = await cached(`q:${s}:${s === 'BTS Express' ? ctx.bts?.login ?? '' : ''}:${from.region}:${from.district}:${to.region}:${to.district}:${kgKey}:${door ? 1 : 0}`, 6 * 3600_000, () =>
+          fn(from, to, kgKey, door, ctx)
         );
         if (!r) return null; // bu manzilga xizmat yo'q
         return { service: s, price: Math.ceil(r.price / 100) * 100, days: r.days, auto: true, door: r.door };

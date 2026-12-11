@@ -40,6 +40,8 @@ export type ShopConfig = FeeRule & {
   postManualDays: string;
   /** Bitta mahsulotning o'rtacha og'irligi, gramm */
   itemGrams: number;
+  /** BTS Express rasmiy API (login/parol do'konniki) */
+  bts: { login: string; password: string; server: string } | null;
 };
 
 export type ShopOrderItem = { id: string; name: string; price: number; qty: number; image: string | null };
@@ -144,6 +146,12 @@ export async function shopConfig(tenantId: string): Promise<ShopConfig | null> {
     postFrom: cs.shop_post_from_region && cs.shop_post_from_district ? { region: String(cs.shop_post_from_region), district: String(cs.shop_post_from_district) } : null,
     itemGrams: Math.max(10, Number(cs.shop_post_item_grams ?? 150) || 150),
     postManualDays: String(cs.shop_post_manual_days ?? '').trim() || '1–3 kun',
+    bts: await (async () => {
+      if (!cs.bts_login || !cs.bts_password_enc) return null;
+      const { decryptSecret } = await import('@/lib/crypto/secret');
+      const password = decryptSecret(cs.bts_password_enc);
+      return password ? { login: String(cs.bts_login), password, server: String(cs.bts_server || 'https://apitest.bts.uz:28345').replace(/\/+$/, '') } : null;
+    })(),
   };
 }
 
@@ -182,7 +190,7 @@ export async function shopPostQuotes(cfg: ShopConfig, region: string, district: 
   const from = cfg.postFrom && isUzRegion(cfg.postFrom.region, cfg.postFrom.district) ? cfg.postFrom : null;
   const grams = Math.max(1, count) * cfg.itemGrams;
   if (!from) return cfg.postServices.map((s) => ({ service: s, price: cfg.postFee > 0 ? cfg.postFee : null, days: cfg.postManualDays, auto: false, door: false }));
-  const list = await postQuotes(cfg.postServices, from, { region, district }, grams, cfg.postFee, door);
+  const list = await postQuotes(cfg.postServices, from, { region, district }, grams, cfg.postFee, door, { bts: cfg.bts });
   return list.map((q) => (q.auto ? q : { ...q, days: cfg.postManualDays }));
 }
 

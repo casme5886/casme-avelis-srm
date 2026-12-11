@@ -2034,4 +2034,12 @@ update public.shop_orders o set taxi_fee = o.delivery_fee, delivery_fee = 0, tot
 alter table public.company_settings add column if not exists shop_post_manual_days text;
 `,
   },
+  {
+    id: '2026-12-11-14-shop-bts-api',
+    sql: String.raw`
+alter table public.company_settings add column if not exists bts_login text;
+alter table public.company_settings add column if not exists bts_password_enc text;
+alter table public.company_settings add column if not exists bts_server text;
+`,
+  },
 ];

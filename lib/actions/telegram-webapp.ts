@@ -88,7 +88,9 @@ export async function tgStoreCatalogAction(initData: string, slug: string, q: st
     offset ? Promise.resolve(undefined) : shopConfig(tenantId),
     offset ? Promise.resolve(undefined) : storeFacets(tenantId),
   ]);
-  return { store: store as S | null, products, hasMore, orders: cfg === undefined ? undefined : cfg, facets };
+  // Mijozga faqat ommaviy sozlamalar: pochta API login/paroli kabi maxfiy ma'lumotlar yuborilmaydi
+  const publicCfg = cfg ? (({ bts: _bts, ...rest }) => ({ ...rest, btsConnected: !!_bts }))(cfg) : cfg;
+  return { store: store as S | null, products, hasMore, orders: publicCfg, facets };
 }
 
 // =====================================================================

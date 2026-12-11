@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronRight, Pencil, Plus, ShoppingBag } from 'lucide-react';
-import { saveShopOrderSettingsAction } from '@/lib/actions/shop-orders';
+import { saveShopOrderSettingsAction, testBtsConnectionAction } from '@/lib/actions/shop-orders';
 import { UZ_TAXIS } from '@/lib/shop-orders/taxi';
 import { AUTO_POSTS, UZ_POSTS, UZ_REGIONS } from '@/lib/uz-regions';
 import { useToast } from '@/lib/hooks/use-toast';
@@ -106,12 +106,16 @@ export function ShopOrdersForm({
     postFromDistrict: string;
     itemGrams: number;
     postManualDays: string;
+    btsLogin: string;
+    btsHasPassword: boolean;
+    btsServer: string;
   };
   available: boolean;
 }) {
   const router = useRouter();
   const { showToast } = useToast();
-  const [s, setS] = useState({ ...initial, card: fmtCard(initial.card) });
+  const [s, setS] = useState({ ...initial, card: fmtCard(initial.card), btsPassword: '' });
+  const [btsTest, setBtsTest] = useState<{ busy?: boolean; msg?: string; ok?: boolean }>({});
   const [saving, setSaving] = useState(false);
   // Saqlangandan keyin yig'iladi; o'zgartirish — «Tahrirlash» orqali
   const [editing, setEditing] = useState(!initial.enabled);
@@ -120,14 +124,16 @@ export function ShopOrdersForm({
 
   async function save() {
     setSaving(true);
-    const { hasStoreGeo: _g, storeGeo: _sg, ...payload } = s;
+    const { hasStoreGeo: _g, storeGeo: _sg, btsHasPassword: _bp, ...payload } = s;
+    void _bp;
     void _g;
     void _sg;
     const r = await saveShopOrderSettingsAction({ ...payload, itemGrams: Math.max(10, Math.round(payload.itemGrams || 150)) }).catch((e: Error) => ({ error: e.message }));
     setSaving(false);
     if ('error' in r) return showToast(r.error, 'error');
     showToast('Saqlandi', 'success');
-    setSavedS(s);
+    setS((p) => ({ ...p, btsPassword: '', btsHasPassword: p.btsLogin.trim() ? p.btsHasPassword || !!p.btsPassword : false }));
+    setSavedS({ ...s, btsPassword: '' });
     setEditing(false);
     router.refresh();
   }
@@ -275,6 +281,43 @@ export function ShopOrdersForm({
                       </span>
                       <input className={input} inputMode="numeric" placeholder="0" value={s.postFee ? String(s.postFee) : ''} onChange={(e) => set('postFee', num(e.target.value))} />
                     </label>
+                  )}
+                  {s.postServices.includes('BTS Express') && (
+                    <div className="space-y-2 rounded-2xl bg-ink/[0.03] p-3">
+                      <p className="px-1 text-[13px] font-semibold text-ink">BTS Express API</p>
+                      <p className="px-1 text-[12px] leading-snug text-warm-gray">
+                        BTS bergan API login va parolni yozing — shunda BTS narxi ham avtomatik hisoblanadi. Parol shifrlangan holda saqlanadi.
+                      </p>
+                      <input className={input} placeholder="BTS API login" autoComplete="off" value={s.btsLogin} onChange={(e) => set('btsLogin', e.target.value)} />
+                      <input
+                        className={input}
+                        type="password"
+                        autoComplete="new-password"
+                        placeholder={s.btsHasPassword ? 'Parol saqlangan — o\'zgartirish uchun yangisini yozing' : 'BTS API parol'}
+                        value={s.btsPassword}
+                        onChange={(e) => set('btsPassword', e.target.value)}
+                      />
+                      <input
+                        className={input}
+                        placeholder="Server (bo'sh — https://apitest.bts.uz:28345)"
+                        autoComplete="off"
+                        value={s.btsServer}
+                        onChange={(e) => set('btsServer', e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        disabled={btsTest.busy || !s.btsLogin.trim()}
+                        onClick={async () => {
+                          setBtsTest({ busy: true });
+                          const r = await testBtsConnectionAction({ login: s.btsLogin, password: s.btsPassword, server: s.btsServer }).catch((e: Error) => ({ error: e.message }));
+                          setBtsTest('error' in r ? { msg: r.error, ok: false } : { msg: 'Ulandi ✓ — BTS narxi avtomatik hisoblanadi (saqlashni unutmang)', ok: true });
+                        }}
+                        className="h-12 w-full rounded-2xl bg-rose/[0.08] text-[15px] font-semibold text-rose disabled:opacity-50"
+                      >
+                        {btsTest.busy ? 'Tekshirilmoqda…' : 'Ulanishni tekshirish'}
+                      </button>
+                      {btsTest.msg && <p className={`px-1 text-[13px] ${btsTest.ok ? 'text-sage' : 'text-danger'}`}>{btsTest.msg}</p>}
+                    </div>
                   )}
                   {s.postServices.some((p) => !(AUTO_POSTS as readonly string[]).includes(p)) && (
                     <label className="block space-y-1">

@@ -29,6 +29,10 @@ const settingsSchema = z.object({
   postFromDistrict: z.string().max(60).default(''),
   itemGrams: z.number().int().min(10).max(50_000).default(150),
   postManualDays: z.string().max(30).default(''),
+  btsLogin: z.string().max(80).default(''),
+  /** Bo'sh — eski parol saqlanib qoladi */
+  btsPassword: z.string().max(120).default(''),
+  btsServer: z.string().max(120).default(''),
 });
 
 export async function saveShopOrderSettingsAction(input: z.input<typeof settingsSchema>): Promise<{ ok: true } | { error: string }> {
@@ -72,6 +76,13 @@ export async function saveShopOrderSettingsAction(input: z.input<typeof settings
       shop_post_from_district: d.postFromDistrict || null,
       shop_post_item_grams: d.itemGrams,
       shop_post_manual_days: d.postManualDays.trim() || null,
+      bts_login: d.btsLogin.trim() || null,
+      bts_server: /^https:\/\/[a-z0-9.-]+(:\d+)?\/?$/i.test(d.btsServer.trim()) ? d.btsServer.trim().replace(/\/+$/, '') : null,
+      ...(d.btsLogin.trim()
+        ? d.btsPassword
+          ? { bts_password_enc: (await import('@/lib/crypto/secret')).encryptSecret(d.btsPassword) }
+          : {}
+        : { bts_password_enc: null }),
     } as any)
     .eq('tenant_id', user.tenantId);
   if (error) return { error: error.message };
@@ -112,7 +123,40 @@ export async function getShopOrderSettings() {
     postFromDistrict: String(c.shop_post_from_district ?? ''),
     itemGrams: Number(c.shop_post_item_grams ?? 150) || 150,
     postManualDays: String(c.shop_post_manual_days ?? ''),
+    btsLogin: String(c.bts_login ?? ''),
+    btsHasPassword: !!c.bts_password_enc,
+    btsServer: String(c.bts_server ?? ''),
   };
+}
+
+/** BTS API ulanishini tekshirish (login/parol to'g'rimi). Parol bo'sh bo'lsa — saqlangani ishlatiladi. */
+export async function testBtsConnectionAction(input: { login: string; password: string; server: string }): Promise<{ ok: true } | { error: string }> {
+  const user = await requireOwner();
+  if (!user.tenantId) return { error: 'Biznes aniqlanmadi' };
+  const login = String(input.login ?? '').trim();
+  if (!login) return { error: 'BTS loginini yozing' };
+  let password = String(input.password ?? '');
+  if (!password) {
+    const { data } = await createAdminClient(user.tenantId).from('company_settings').select('bts_password_enc').eq('tenant_id', user.tenantId).maybeSingle();
+    password = (await import('@/lib/crypto/secret')).decryptSecret((data as any)?.bts_password_enc) ?? '';
+  }
+  if (!password) return { error: 'BTS parolini yozing' };
+  const server = /^https:\/\/[a-z0-9.-]+(:\d+)?\/?$/i.test(String(input.server ?? '').trim()) ? String(input.server).trim().replace(/\/+$/, '') : 'https://apitest.bts.uz:28345';
+  try {
+    const r = await fetch(`${server}/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json', language: 'uz' },
+      body: JSON.stringify({ login, password }),
+      signal: AbortSignal.timeout(8000),
+      cache: 'no-store',
+    });
+    const j = (await r.json().catch(() => null)) as any;
+    if (r.ok && j?.data?.access_token) return { ok: true };
+    if (r.status === 401) return { error: "BTS: login yoki parol noto'g'ri" };
+    return { error: `BTS javobi: ${j?.message ?? r.status}` };
+  } catch (e) {
+    return { error: `BTS serveriga ulanib bo'lmadi (${(e as Error).message})` };
+  }
 }
 
 export async function listShopOrdersAction() {
