@@ -43,6 +43,7 @@ type Product = {
   wholesale_price?: number;
   primary_supplier_id?: string | null;
   is_weighted?: boolean;
+  is_original?: boolean;
   is_active: boolean;
   barcode: string | null;
   categories: { name: string } | null;
@@ -70,6 +71,7 @@ export function ProductExplorer({
   suppliers = [],
   productsByWarehouse = {},
   archivedCount = 0,
+  originalEnabled = false,
 }: {
   products: Product[];
   categories: { id: string; name: string }[];
@@ -84,6 +86,8 @@ export function ProductExplorer({
   /** ombor ID -> shu omborda qoldig'i bor mahsulot ID'lari */
   productsByWarehouse?: Record<string, string[]>;
   archivedCount?: number;
+  /** «Original» filtri — faqat yoqilgan do'konda (Avelis) */
+  originalEnabled?: boolean;
 }) {
   const lowStockSet = useMemo(() => new Set(lowStockProductIds), [lowStockProductIds]);
   const { showToast } = useToast();
@@ -197,6 +201,7 @@ export function ProductExplorer({
       active: products.filter((p) => p.is_active).length,
       inactive: products.filter((p) => !p.is_active).length,
       out: products.filter((p) => !(p as any).is_variant_parent && (stockByProduct[p.id] ?? 0) <= 0).length,
+      original: products.filter((p) => p.is_original).length,
     }),
     [products, stockByProduct]
   );
@@ -279,7 +284,8 @@ export function ProductExplorer({
         inRange(p.sale_price, pf.saleMin, pf.saleMax) &&
         inRange(p.wholesale_price, pf.wholesaleMin, pf.wholesaleMax)
     );
-    if (pf.status === 'out') result = result.filter((p) => !(p as any).is_variant_parent && (stockByProduct[p.id] ?? 0) <= 0);
+    if (pf.status === 'original') result = result.filter((p) => p.is_original);
+    else if (pf.status === 'out') result = result.filter((p) => !(p as any).is_variant_parent && (stockByProduct[p.id] ?? 0) <= 0);
     else if (pf.status !== 'all') result = result.filter((p) => (pf.status === 'active' ? p.is_active : !p.is_active));
     if (pf.weighted !== 'all') result = result.filter((p) => !!p.is_weighted === (pf.weighted === 'yes'));
 
@@ -472,6 +478,21 @@ export function ProductExplorer({
           >
             {t('archive_tab')}
             <span className="font-data text-xs opacity-70">({formatNumber(showArchived ? archivedProducts.length : archivedCount)})</span>
+          </button>
+        )}
+        {originalEnabled && (
+          <button
+            onClick={() => {
+              setShowArchived(false);
+              setStatusFilter('original');
+              setPage(1);
+            }}
+            className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-medium transition-colors ${
+              !showArchived && statusFilter === 'original' ? 'border-rose bg-rose-soft text-rose' : 'border-ink/10 bg-surface text-ink/70'
+            }`}
+          >
+            Original
+            <span className="font-data text-xs opacity-70">({formatNumber(statusCounts.original)})</span>
           </button>
         )}
       </div>

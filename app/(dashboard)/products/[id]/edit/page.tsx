@@ -15,6 +15,7 @@ import { ProductEditHeader } from '@/components/products/product-edit-header';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { listWarehousesAction } from '@/lib/actions/warehouse';
+import { originalFeatureEnabled } from '@/lib/actions/features';
 
 export default async function EditProductPage({
   params,
@@ -37,9 +38,10 @@ export default async function EditProductPage({
   const p = product as any;
   const canReceive = user.role === 'admin' || user.role === 'omborchi';
   const supabase = await createClient();
-  const [stockRes, warehouses] = await Promise.all([
+  const [stockRes, warehouses, originalEnabled] = await Promise.all([
     supabase.from('warehouse_stock').select('total_quantity, min_quantity, warehouses(name)').eq('product_id', id),
     canReceive ? listWarehousesAction().catch(() => []) : Promise.resolve([]),
+    originalFeatureEnabled(),
   ]);
   const stockRows = (stockRes.data ?? []) as any[];
   const stock = stockRows.map((r) => ({
@@ -81,6 +83,7 @@ export default async function EditProductPage({
         minQuantity={minQ != null ? Number(minQ) : null}
         warehouses={(warehouses as any[]).map((w) => ({ id: w.id, name: w.name }))}
         canReceive={canReceive}
+        originalEnabled={originalEnabled}
       />
     </div>
   );

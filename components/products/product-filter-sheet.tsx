@@ -18,7 +18,7 @@ export type ProductFilters = {
   saleMax?: number;
   wholesaleMin?: number;
   wholesaleMax?: number;
-  status: 'all' | 'active' | 'inactive' | 'out';
+  status: 'all' | 'active' | 'inactive' | 'out' | 'original';
   weighted: 'all' | 'yes' | 'no';
   sort: 'newest' | 'name' | 'sku' | 'price_asc' | 'price_desc';
 };

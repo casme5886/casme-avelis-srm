@@ -29,6 +29,7 @@ type CreateProductInput = {
   isBundle?: boolean;
   /** ✅ YANGI: og'irlik bo'yicha sotiladigan mahsulotmi. */
   isWeighted?: boolean;
+  isOriginal?: boolean;
   freePrice?: boolean;
   /** ✅ YANGI: ulgurji savdo narxi — sale_price'dan mustaqil, hozircha faqat ma'lumot uchun. */
   wholesalePrice?: number;
@@ -86,6 +87,7 @@ export async function createProductAction(input: CreateProductInput) {
       has_serial_tracking: input.hasSerialTracking ?? false,
       is_bundle: input.isBundle ?? false,
       is_weighted: input.isWeighted ?? false,
+      ...(input.isOriginal ? { is_original: true } : {}),
       free_price: input.freePrice ?? false,
       wholesale_price: input.wholesalePrice ?? 0,
       primary_supplier_id: input.primarySupplierId ?? null,
@@ -177,6 +179,7 @@ type UpdateProductBasicInfoInput = {
   // endi ikkalasida ham bir xil maydonlar tahrirlanadi.
   unit?: string;
   isWeighted?: boolean;
+  isOriginal?: boolean;
   freePrice?: boolean;
   hasSerialTracking?: boolean;
   wholesalePrice?: number;
@@ -214,6 +217,7 @@ export async function updateProductBasicInfoAction(input: UpdateProductBasicInfo
   if (rest.isActive !== undefined) updatePayload.is_active = rest.isActive;
   if (rest.unit !== undefined) updatePayload.unit = rest.unit;
   if (rest.isWeighted !== undefined) updatePayload.is_weighted = rest.isWeighted;
+  if (rest.isOriginal !== undefined) updatePayload.is_original = rest.isOriginal;
   if (rest.freePrice !== undefined) updatePayload.free_price = rest.freePrice;
   if (rest.hasSerialTracking !== undefined) updatePayload.has_serial_tracking = rest.hasSerialTracking;
   if (rest.wholesalePrice !== undefined) updatePayload.wholesale_price = rest.wholesalePrice;

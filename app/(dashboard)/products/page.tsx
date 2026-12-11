@@ -11,6 +11,7 @@ import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { ProductsHeader } from '@/components/products/products-header';
 import { ProductExplorer } from '@/components/products/product-explorer';
 import { CatalogStatsStrip } from '@/components/products/catalog-stats';
+import { originalFeatureEnabled } from '@/lib/actions/features';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,7 +35,7 @@ export default async function ProductsPage() {
 }
 
 async function renderProductsPage() {
-  const [products, categories, brands, archivedCount, lowStock, expiring, user, warehouseStock, warehouses, suppliers] =
+  const [products, categories, brands, archivedCount, lowStock, expiring, user, warehouseStock, warehouses, suppliers, originalEnabled] =
     await Promise.all([
       listProductsAction(),
       listCategoriesAction(),
@@ -48,6 +49,7 @@ async function renderProductsPage() {
       listSuppliersAction({ pageSize: 100 })
         .then((r) => r.data as { id: string; name: string }[])
         .catch(() => []),
+      originalFeatureEnabled(),
     ]);
 
   const coverImages = await getCoverImagesForProductsAction(products.map((p: any) => p.id));
@@ -125,6 +127,7 @@ async function renderProductsPage() {
         suppliers={suppliers}
         productsByWarehouse={productsByWarehouse}
         archivedCount={archivedCount}
+        originalEnabled={originalEnabled}
       />
     </div>
   );

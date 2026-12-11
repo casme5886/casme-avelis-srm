@@ -2155,4 +2155,17 @@ drop function if exists public.process_return(uuid, numeric, text, boolean, nume
 drop function if exists public.process_refund(uuid, numeric, public.payment_type, text, uuid);
 `,
   },
+  {
+    id: '2026-12-12-01-products-original',
+    sql: String.raw`
+-- «Original» belgisi: hozircha faqat Avelis do'koni uchun yoqiladi (boshqa do'konlarda ko'rinmaydi)
+alter table public.products add column if not exists is_original boolean not null default false;
+alter table public.company_settings add column if not exists feature_original boolean not null default false;
+update public.company_settings c set feature_original = true
+  from public.tenants t
+ where t.id = c.tenant_id
+   and (t.name ilike '%avelis%' or t.slug ilike '%avelis%' or c.company_name ilike '%avelis%')
+   and t.slug is distinct from 'casme';
+`,
+  },
 ];

@@ -6,7 +6,7 @@ import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { AlertTriangle, Barcode as BarcodeIcon, PackagePlus, Scale, Tag, Wand2 } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, Barcode as BarcodeIcon, PackagePlus, Scale, Tag, Wand2 } from 'lucide-react';
 import {
   updateProductBasicInfoAction,
   archiveProductAction,
@@ -45,6 +45,7 @@ type Product = {
   is_active: boolean;
   unit: string | null;
   is_weighted: boolean | null;
+  is_original?: boolean | null;
   free_price?: boolean | null;
   has_serial_tracking: boolean | null;
   wholesale_price: number | null;
@@ -72,6 +73,7 @@ export function ProductEditForm({
   minQuantity,
   warehouses,
   canReceive,
+  originalEnabled = false,
 }: {
   product: Product;
   categories: Option[];
@@ -83,6 +85,7 @@ export function ProductEditForm({
   minQuantity: number | null;
   warehouses: { id: string; name: string }[];
   canReceive: boolean;
+  originalEnabled?: boolean;
 }) {
   const router = useRouter();
   const { t } = useTranslation();
@@ -182,6 +185,7 @@ export function ProductEditForm({
         minQuantity: minQ,
         unit: (formData.get('unit') as string) || undefined,
         isWeighted: formData.get('isWeighted') === 'on',
+        ...(originalEnabled ? { isOriginal: formData.get('isOriginal') === 'on' } : {}),
         freePrice: formData.get('freePrice') === 'on',
         hasSerialTracking: formData.get('isMarked') === 'on',
         wholesalePrice: wholesalePrice === '' ? undefined : Number(wholesalePrice),
@@ -441,6 +445,15 @@ export function ProductEditForm({
                 />
               </div>
               <div className="flex flex-wrap gap-2">
+                {originalEnabled && (
+                  <label className="cursor-pointer">
+                    <input type="checkbox" name="isOriginal" defaultChecked={product.is_original ?? false} disabled={!canManage} className="peer sr-only" />
+                    <span className={CHIP}>
+                      <BadgeCheck size={14} />
+                      Original
+                    </span>
+                  </label>
+                )}
                 <label className="cursor-pointer">
                   <input type="checkbox" name="isWeighted" defaultChecked={product.is_weighted ?? false} disabled={!canManage} className="peer sr-only" />
                   <span className={CHIP}>
