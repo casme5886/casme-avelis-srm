@@ -2137,4 +2137,22 @@ end;
 $function$;
 `,
   },
+  {
+    id: '2026-12-11-16-drop-old-process-return-overload',
+    sql: String.raw`
+-- Eski (payment_type enum) variant yangi (text) variant bilan to'qnashib,
+-- «Could not choose the best candidate function» xatosini berardi — eskisini o'chiramiz.
+drop function if exists public.process_return(uuid, numeric, text, boolean, numeric, public.payment_type, uuid, text);
+drop function if exists public.process_refund(uuid, numeric, public.payment_type, text, uuid);
+`,
+  },
+  {
+    id: '2026-12-11-16-drop-old-return-overloads',
+    sql: String.raw`
+-- BUG: process_return'ning ikki nusxasi qolgan edi (eski — payment_type enum, yangi — text),
+-- shu sababli baza qaysi birini chaqirishni bilmay «Could not choose the best candidate function» deb rad etardi.
+drop function if exists public.process_return(uuid, numeric, text, boolean, numeric, public.payment_type, uuid, text);
+drop function if exists public.process_refund(uuid, numeric, public.payment_type, text, uuid);
+`,
+  },
 ];
