@@ -142,3 +142,10 @@ export async function tgMyShopOrdersAction(initData: string) {
   const { myShopOrders } = await import('@/lib/shop-orders/server');
   return myShopOrders(tgUser.id);
 }
+
+export async function tgShopOrderReceivedAction(initData: string, id: string) {
+  const tgUser = verifyInitData(initData);
+  if (!tgUser) return { error: "Telegram orqali oching" };
+  const { customerReceivedOrder } = await import('@/lib/shop-orders/server');
+  return customerReceivedOrder(tgUser.id, id, [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' '));
+}

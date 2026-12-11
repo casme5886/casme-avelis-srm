@@ -675,26 +675,33 @@ export function ShopCheckout({
   );
 }
 
-/** Mijoz kabineti: bot orqali berilgan buyurtmalar (bo'lmasa — hech narsa ko'rinmaydi). */
+/** Mijoz kabineti: bot buyurtmalari qisqacha (to'liq — /c/orders sahifasida). */
 export function MyShopOrders({ initData }: { initData: () => string }) {
   const [rows, setRows] = useState<Awaited<ReturnType<typeof tgMyShopOrdersAction>> | null>(null);
   useEffect(() => {
+    // Eski havola (/c?tab=orders) — yangi sahifaga
+    if (new URLSearchParams(window.location.search).get('tab') === 'orders') {
+      window.location.replace('/c/orders');
+      return;
+    }
     tgMyShopOrdersAction(initData())
-      .then((r) => {
-        setRows(r);
-        // Botdagi «🛒 Buyurtmalarim» tugmasidan ochilgan bo'lsa — ro'yxatga tushamiz
-        if (r.length && new URLSearchParams(window.location.search).get('tab') === 'orders')
-          setTimeout(() => document.getElementById('my-orders')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
-      })
+      .then(setRows)
       .catch(() => setRows([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   if (!rows?.length) return null;
+  const active = rows.filter((o) => ['new', 'accepted', 'ready', 'shipped'].includes(o.status));
+  const shown = (active.length ? active : rows).slice(0, 3);
   return (
-    <div id="my-orders" className="scroll-mt-4 overflow-hidden rounded-[24px] bg-surface">
-      <p className="px-4 pb-1 pt-3.5 text-[13px] font-semibold text-warm-gray">Buyurtmalarim</p>
-      {rows.map((o, i) => (
-        <div key={o.id} className={`flex items-center gap-3 px-4 py-3 ${i ? 'border-t border-ink/[0.06]' : ''}`}>
+    <div className="overflow-hidden rounded-[24px] bg-surface">
+      <a href="/c/orders" className="flex items-center justify-between px-4 pb-1 pt-3.5">
+        <span className="text-[13px] font-semibold text-warm-gray">Buyurtmalarim{active.length ? ` · ${active.length} ta faol` : ''}</span>
+        <span className="flex items-center text-[13px] font-semibold text-rose">
+          Hammasi <ChevronRight size={15} />
+        </span>
+      </a>
+      {shown.map((o, i) => (
+        <a key={o.id} href={`/c/orders?id=${o.id}`} className={`flex items-center gap-3 px-4 py-3 active:bg-ink/[0.03] ${i ? 'border-t border-ink/[0.06]' : ''}`}>
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose/[0.08] text-rose">
             {o.method === 'delivery' ? <Truck size={18} /> : <Store size={18} />}
           </span>
@@ -703,13 +710,13 @@ export function MyShopOrders({ initData }: { initData: () => string }) {
               #{o.number} · {o.store}
             </span>
             <span className="block truncate text-[13px] text-warm-gray">{o.label}</span>
-            {o.reason && <span className="block text-[13px] leading-snug text-danger">Sabab: {o.reason}</span>}
           </span>
           <span className="shrink-0 text-right">
             <span className="block font-data text-[15px] font-bold text-ink">{fmt(o.total)}</span>
             <span className="block text-[12px] text-warm-gray">{o.count} ta</span>
           </span>
-        </div>
+          <ChevronRight size={16} className="shrink-0 text-ink/25" />
+        </a>
       ))}
     </div>
   );

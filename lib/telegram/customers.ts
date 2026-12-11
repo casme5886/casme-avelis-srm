@@ -145,7 +145,7 @@ export function customerKeyboard(lang?: string | null, withOrders = false) {
   const t = TX[L(lang)];
   return {
     inline_keyboard: [
-      ...(withOrders ? [[{ text: t.kbOrders, web_app: { url: `${appUrl()}/c?tab=orders` } }]] : []),
+      ...(withOrders ? [[{ text: t.kbOrders, web_app: { url: `${appUrl()}/c/orders` } }]] : []),
       [{ text: t.kbBonus, style: 'primary', web_app: { url: `${appUrl()}/c` } }],
       [{ text: t.kbRefresh, callback_data: 'cm:refresh' }],
     ],

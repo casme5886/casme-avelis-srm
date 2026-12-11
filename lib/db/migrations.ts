@@ -1982,4 +1982,10 @@ create index if not exists shop_orders_home_refresh_idx on public.shop_orders (h
 alter table public.shop_orders add column if not exists receipt_paths text[];
 `,
   },
+  {
+    id: '2026-12-11-08-shop-orders-status-log',
+    sql: String.raw`
+alter table public.shop_orders add column if not exists status_log jsonb not null default '{}'::jsonb;
+`,
+  },
 ];

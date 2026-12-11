@@ -6,6 +6,7 @@ import { moduleOn } from '@/lib/tenant/plans';
 import { deliveryQuote, type FeeRule } from '@/lib/shop-orders/fee';
 import { normTaxi } from '@/lib/shop-orders/taxi';
 import { CANCEL_REASONS } from '@/lib/shop-orders/reasons';
+import { appUrl } from '@/lib/config/app-url';
 
 /**
  * 🛒 Telegram bot orqali buyurtmalar (Merko mijozlar mini-ilovasi).
@@ -496,7 +497,10 @@ export async function changeShopOrder(
   const step = NEXT[action];
   if (!step.from.includes(o.status)) return { error: `Buyurtma allaqachon: ${SHOP_STATUS_LABEL[o.status]}` };
 
-  const patch: Record<string, unknown> = { status: step.to, handled_by: actor, updated_at: new Date().toISOString() };
+  const nowIso = new Date().toISOString();
+  const patch: Record<string, unknown> = { status: step.to, handled_by: actor, updated_at: nowIso };
+  // Mijoz sahifasi uchun: har bir holat qachon bo'lgani
+  if (step.to !== o.status) patch.status_log = { ...(((o as any).status_log as Record<string, string> | null) ?? {}), [step.to]: nowIso };
 
   if (action === 'accept') {
     // Merko'da sotuv: qoldiq kamayadi, to'lov — karta (o'tkazma)
@@ -617,7 +621,12 @@ async function notifyCustomer(o: ShopOrder) {
   };
   if (!text[o.status]) return;
   await sendTelegramMessage(o.chat_id, `${head}\n\n${text[o.status]}`, {
-    replyMarkup: o.status === 'shipped' && o.taxi_url ? { inline_keyboard: [[{ text: '🚕 Taksini kuzatish', url: o.taxi_url }]] } : undefined,
+    replyMarkup: {
+      inline_keyboard: [
+        ...(o.status === 'shipped' && o.taxi_url ? [[{ text: '🚕 Taksini kuzatish', url: o.taxi_url }]] : []),
+        [{ text: "📦 Buyurtmani ko'rish", web_app: { url: `${appUrl()}/c/orders?id=${o.id}` } }],
+      ],
+    } as any,
   });
   if (o.status === 'cancelled') {
     // Bekor qilish xabari alohida qoladi; 60 daqiqadan keyin bosh sahifa (QR) yangilanadi
@@ -672,29 +681,80 @@ export async function handleShopOrderCallback(q: { id: string; data: string; cha
 // Ro'yxatlar
 // ---------------------------------------------------------------------
 
+async function storeCard(tenantId: string) {
+  const db = createAdminClient(tenantId);
+  const [{ data: c }, { data: t }] = await Promise.all([
+    db.from('company_settings').select('company_name, company_logo_url, company_phone, company_address, geo_lat, geo_lng').eq('tenant_id', tenantId).maybeSingle(),
+    db.from('tenants').select('name, slug').eq('id', tenantId).maybeSingle(),
+  ]);
+  const cs = (c ?? {}) as any;
+  return {
+    name: String(cs.company_name || (t as any)?.name || "Do'kon"),
+    logo: (cs.company_logo_url as string | null) ?? null,
+    phone: (cs.company_phone as string | null) ?? null,
+    address: (cs.company_address as string | null) ?? null,
+    lat: cs.geo_lat != null ? Number(cs.geo_lat) : null,
+    lng: cs.geo_lng != null ? Number(cs.geo_lng) : null,
+  };
+}
+
+export type MyShopOrder = Awaited<ReturnType<typeof myShopOrders>>[number];
+
+/** Mijoz: o'z bot buyurtmalari — to'liq ma'lumot bilan (Mini App «Buyurtmalarim» sahifasi). */
 export async function myShopOrders(chatId: number) {
   const { data } = await createAdminClient()
     .from('shop_orders')
-    .select('id, tenant_id, number, items, total, method, status, created_at, cancel_reason')
+    .select('id, tenant_id, number, items, subtotal, delivery_fee, total, method, pay_method, address, lat, lng, phone, extra_phone, comment, taxi_url, taxi_service, distance_km, status, status_log, created_at, updated_at, cancel_reason')
     .eq('chat_id', chatId)
     .order('created_at', { ascending: false })
-    .limit(20);
+    .limit(30);
   const rows = (data ?? []) as any[];
-  const tids = [...new Set(rows.map((r) => r.tenant_id))];
-  const names = new Map<string, string>();
-  await Promise.all(tids.map(async (t) => names.set(t, await storeTitle(t))));
-  return rows.map((r) => ({
-    id: r.id as string,
-    number: r.number as number,
-    store: names.get(r.tenant_id) ?? "Do'kon",
-    count: (r.items as ShopOrderItem[]).reduce((s, i) => s + i.qty, 0),
-    total: Number(r.total),
-    method: r.method as 'pickup' | 'delivery',
-    status: r.status as ShopOrderStatus,
-    label: SHOP_STATUS_LABEL[r.status as ShopOrderStatus],
-    reason: r.status === 'cancelled' ? ((r.cancel_reason as string | null) ?? null) : null,
-    created_at: r.created_at as string,
-  }));
+  const tids = [...new Set(rows.map((r) => r.tenant_id as string))];
+  const stores = new Map<string, Awaited<ReturnType<typeof storeCard>>>();
+  await Promise.all(tids.map(async (t) => stores.set(t, await storeCard(t))));
+  return rows.map((r) => {
+    const st = stores.get(r.tenant_id)!;
+    const items = ((r.items ?? []) as ShopOrderItem[]).map((i) => ({ ...i, image: i.image ? (/^https?:/.test(i.image) ? i.image : getR2PublicUrl(i.image)) : null }));
+    return {
+      id: r.id as string,
+      number: r.number as number,
+      store: st?.name ?? "Do'kon",
+      storeInfo: st,
+      items,
+      count: items.reduce((s, i) => s + i.qty, 0),
+      subtotal: Number(r.subtotal),
+      deliveryFee: Number(r.delivery_fee) || 0,
+      total: Number(r.total),
+      method: r.method as 'pickup' | 'delivery',
+      pay: (r.pay_method === 'cash' ? 'cash' : 'card') as 'cash' | 'card',
+      address: (r.address as string | null) ?? null,
+      lat: r.lat != null ? Number(r.lat) : null,
+      lng: r.lng != null ? Number(r.lng) : null,
+      phone: (r.phone as string | null) ?? null,
+      extraPhone: (r.extra_phone as string | null) ?? null,
+      comment: (r.comment as string | null) ?? null,
+      taxiUrl: (r.taxi_url as string | null) ?? null,
+      taxiService: (r.taxi_service as string | null) ?? null,
+      distanceKm: r.distance_km != null ? Number(r.distance_km) : null,
+      status: r.status as ShopOrderStatus,
+      label: SHOP_STATUS_LABEL[r.status as ShopOrderStatus],
+      log: { new: r.created_at as string, ...((r.status_log ?? {}) as Partial<Record<ShopOrderStatus, string>>) },
+      reason: r.status === 'cancelled' ? ((r.cancel_reason as string | null) ?? null) : null,
+      created_at: r.created_at as string,
+      updated_at: r.updated_at as string,
+    };
+  });
+}
+
+/** Mijoz «Qabul qildim» — tayyor yoki yo'ldagi buyurtma topshirildi deb belgilanadi. */
+export async function customerReceivedOrder(chatId: number, id: string, who: string) {
+  if (!/^[0-9a-f-]{36}$/.test(id)) return { error: 'Buyurtma topilmadi' };
+  const { data } = await createAdminClient().from('shop_orders').select('id, tenant_id, status, chat_id').eq('id', id).eq('chat_id', chatId).maybeSingle();
+  const o = data as { id: string; tenant_id: string; status: ShopOrderStatus } | null;
+  if (!o) return { error: 'Buyurtma topilmadi' };
+  if (o.status !== 'shipped' && o.status !== 'ready') return { error: `Buyurtma holati: ${SHOP_STATUS_LABEL[o.status]}` };
+  const r = await changeShopOrder(o.tenant_id, o.id, 'done', `Mijoz${who ? ` (${who})` : ''}`);
+  return 'error' in r ? { error: r.error } : { ok: true as const };
 }
 
 export async function tenantShopOrders(tenantId: string) {

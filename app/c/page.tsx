@@ -43,6 +43,9 @@ export default function CustomerPortal() {
   const [sheet, setSheet] = useState<'bonus' | 'debt' | null>(null);
   const [receipt, setReceipt] = useState<ReceiptData | 'loading' | null>(null);
   const [tab, setTab] = useState<'me' | 'stores'>('me');
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('tab') === 'stores') setTab('stores');
+  }, []);
 
   const initData = () => ((window as any).Telegram?.WebApp?.initData as string) ?? '';
 
