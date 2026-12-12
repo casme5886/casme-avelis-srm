@@ -13,7 +13,7 @@ import { createSupplierAction } from '@/lib/actions/suppliers';
 import { receiveStockBatchAction } from '@/lib/actions/warehouse';
 import { SelectedImagesGrid } from '@/components/products/image-picker-parts';
 import { uploadProductImageAction } from '@/lib/actions/product-images';
-import { processImageEnterprise } from '@/lib/utils/image-processing';
+import { processImageEnterprise, shrinkPhoto } from '@/lib/utils/image-processing';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { useToast } from '@/lib/hooks/use-toast';
 import { type Option } from './form-fields';
@@ -314,8 +314,10 @@ export function ProductCreateForm({
     if (sale !== null) setSalePrice(sale.toFixed(2));
   }
 
-  function addFiles(files: FileList | File[]) {
-    const incoming = Array.from(files);
+  async function addFiles(files: FileList | File[]) {
+    const raw = Array.from(files);
+    const incoming: File[] = [];
+    for (const f of raw) incoming.push(await shrinkPhoto(f).catch(() => f));
     setSelectedFiles((prev) => {
       const seen = new Set(prev.map(fileKey));
       const merged = [...prev];
@@ -334,7 +336,9 @@ export function ProductCreateForm({
     setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
   }
 
-  async function uploadImagesFor(productId: string) {
+  /** Rasmlarni yuklaydi; nechtasi yuklanmaganini qaytaradi */
+  async function uploadImagesFor(productId: string): Promise<number> {
+      let failed = 0;
       if (selectedFiles.length > 0) {
         for (let i = 0; i < selectedFiles.length; i++) {
           setUploadProgress(`${i + 1}/${selectedFiles.length}`);
@@ -371,15 +375,30 @@ export function ProductCreateForm({
                 blurDataUrl: processed.blurDataUrl,
               });
             }
-          } catch {
-            showToast(`${t('images_title')}: ${i + 1} — ${t('error_occurred')}`, 'error');
+          } catch (e) {
+            failed++;
+            const msg = e instanceof Error ? e.message : t('error_occurred');
+            showToast(`${t('images_title')}: ${i + 1} — ${msg}`, 'error');
             // Bitta rasm muvaffaqiyatsiz bo'lsa ham davom etamiz —
             // mahsulot allaqachon yaratilgan, tahrirlash sahifasida
             // qayta urinish mumkin.
           }
         }
       }
+      setUploadProgress(null);
+      return failed;
+  }
 
+  /** Rasm yuklanmay qolsa — katalogga emas, mahsulot tahrirlashga o'tamiz: rasm shu yerda qayta qo'shiladi */
+  function afterCreate(productId: string, failed: number) {
+    clearDraft();
+    if (failed > 0) {
+      showToast(`Mahsulot yaratildi, lekin ${failed} ta rasm yuklanmadi — shu yerda qayta qo'shing`, 'error');
+      router.replace(`/products/${productId}/edit`);
+      return;
+    }
+    showToast(t('saved'), 'success');
+    goToCatalog();
   }
 
   async function handleSubmit(formData: FormData) {
@@ -436,10 +455,7 @@ export function ProductCreateForm({
         });
         if (!res.id) throw new Error(res.error ?? t('error_occurred'));
         if (res.error) showToast(res.error, 'error');
-        await uploadImagesFor(res.id);
-        clearDraft();
-        showToast(t('saved'), 'success');
-        goToCatalog();
+        afterCreate(res.id, await uploadImagesFor(res.id));
         return;
       }
 
@@ -487,12 +503,8 @@ export function ProductCreateForm({
         }
       }
 
-      await uploadImagesFor(product.id);
-
-      clearDraft();
-      showToast(t('saved'), 'success');
-      // Yaratilgandan keyin katalogga qaytamiz (Billz'dagidek).
-      goToCatalog();
+      // Yaratilgandan keyin katalogga qaytamiz (Billz'dagidek); rasm yuklanmasa — tahrirlashga.
+      afterCreate(product.id, await uploadImagesFor(product.id));
     } catch (e) {
       setSubmitError(e instanceof Error ? e.message : t('error_occurred'));
       setIsSubmitting(false);

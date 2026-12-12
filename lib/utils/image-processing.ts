@@ -204,3 +204,27 @@ export async function cropImage(file: File, crop: CropRect): Promise<File> {
 
   return new File([blob], file.name.replace(/\.\w+$/, '.webp'), { type: 'image/webp' });
 }
+
+/**
+ * Telefon kamerasidan kelgan katta rasmni tanlangan zahoti kichraytiradi (eng uzun tomoni ≤ 2000px, JPEG).
+ * Shunda «Yaratish» bosilganda xotira to'lib, iPhone sahifani qayta yuklatib yubormaydi.
+ */
+export async function shrinkPhoto(file: File, maxSide = 2000): Promise<File> {
+  if (!file.type.startsWith('image/') || file.type === 'image/svg+xml' || file.type === 'image/gif') return file;
+  if (file.size < 900 * 1024) return file;
+  const img = await decodeOriented(file);
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  const k = Math.min(1, maxSide / Math.max(w, h));
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * k);
+  c.height = Math.round(h * k);
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  img.src = '';
+  const blob: Blob | null = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.9));
+  freeCanvas(c);
+  if (!blob) return file;
+  return new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg', lastModified: file.lastModified });
+}
