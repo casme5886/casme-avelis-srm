@@ -199,7 +199,7 @@ export function ReturnCreateForm({
           className="flex h-14 items-center overflow-hidden rounded-2xl bg-ink/[0.045] focus-within:ring-2 focus-within:ring-rose/30"
         >
           <Search size={20} className="ml-4 shrink-0 text-warm-gray" />
-          <input
+          <input type="search"
             value={orderNumber}
             onChange={(e) => setOrderNumber(e.target.value)}
             placeholder={t('rt_order_placeholder')}

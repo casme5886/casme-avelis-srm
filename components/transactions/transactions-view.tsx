@@ -179,7 +179,7 @@ export function TransactionsView({
         <div className="mt-4 flex h-[52px] items-stretch overflow-hidden rounded-2xl bg-ink/[0.05]">
           <div className="flex flex-1 items-center gap-2 px-4">
             <Search size={18} className="shrink-0 text-warm-gray" />
-            <input
+            <input type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('tx_search_ph')}
@@ -411,7 +411,7 @@ function FilterSheet({
           <div className="overflow-hidden rounded-3xl bg-surface">
             {(
               <div className="p-4">
-                <input
+                <input type="search"
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                   placeholder={t('search')}

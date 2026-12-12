@@ -158,7 +158,7 @@ export default async function StorePublicPage({
             <form className="relative mb-4">
               {key && <input type="hidden" name="k" value={key} />}
               <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
+              <input type="search"
                 name="q"
                 defaultValue={q}
                 placeholder="Mahsulot qidirish"

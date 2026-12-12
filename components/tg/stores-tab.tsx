@@ -184,7 +184,7 @@ export function StoresTab({ initData }: { initData: () => string }) {
         </button>
         <div className="relative min-w-0 flex-1">
           <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-warm-gray" />
-          <input
+          <input type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Do'kon yoki manzil"

@@ -85,7 +85,7 @@ export function ShoppersView({ initial, initialTenant = '' }: { initial: Data; i
       <div className="flex flex-col gap-2 lg:flex-row">
         <label className="flex h-12 flex-1 items-center gap-2 rounded-2xl bg-surface px-4">
           <Search size={18} className="text-warm-gray" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ism yoki telefon raqami" className="w-full bg-transparent text-[15px] outline-none" enterKeyHint="search" />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ism yoki telefon raqami" className="w-full bg-transparent text-[15px] outline-none" enterKeyHint="search" />
         </label>
         <select value={tenantId} onChange={(e) => setTenantId(e.target.value)} className="h-12 rounded-2xl bg-surface px-4 text-[15px] text-ink" aria-label="Do'kon">
           <option value="">Barcha do‘konlar</option>

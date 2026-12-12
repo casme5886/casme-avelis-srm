@@ -129,7 +129,7 @@ export function LeadsList({ leads, notes, plans }: { leads: Lead[]; notes: LeadN
         </div>
         <div className="relative ml-auto w-full sm:w-64">
           <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-warm-gray" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ism, do'kon, telefon" className={`${fieldCls} h-10 pl-10`} />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ism, do'kon, telefon" className={`${fieldCls} h-10 pl-10`} />
         </div>
       </div>
 

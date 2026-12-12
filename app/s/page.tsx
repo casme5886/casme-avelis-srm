@@ -21,7 +21,7 @@ export default async function StoresDirectoryPage({ searchParams }: { searchPara
         <p className="mt-1 text-[15px] text-slate-500">Do&apos;konni tanlang — manzili, ish vaqti va mahsulotlari</p>
         <form className="relative mt-5">
           <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input name="q" defaultValue={q} placeholder="Do'kon nomi yoki manzil" className="h-12 w-full rounded-2xl bg-white pl-11 pr-4 text-[16px] shadow-sm outline-none" />
+          <input type="search" name="q" defaultValue={q} placeholder="Do'kon nomi yoki manzil" className="h-12 w-full rounded-2xl bg-white pl-11 pr-4 text-[16px] shadow-sm outline-none" />
         </form>
         <div className="mt-4 overflow-hidden rounded-[22px] bg-white shadow-sm">
           {stores.length === 0 && <p className="p-6 text-center text-slate-400">Do&apos;kon topilmadi</p>}

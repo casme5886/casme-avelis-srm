@@ -121,7 +121,7 @@ export function CustomerPage({
         <div className="p-3">
           <div className="relative">
             <Search size={22} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-warm-gray" />
-            <input
+            <input type="search"
               autoFocus
               value={q}
               onChange={(e) => setQ(e.target.value)}
@@ -435,7 +435,7 @@ export function SellerPage({
         <div className="p-3">
           <div className="relative">
             <Search size={22} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-warm-gray" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('pm_seller_search')} className={`${field} pl-12`} />
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('pm_seller_search')} className={`${field} pl-12`} />
           </div>
         </div>
         {sellers === null && <p className="border-t border-ink/[0.06] px-5 py-6 text-center text-warm-gray">…</p>}

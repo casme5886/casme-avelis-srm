@@ -60,7 +60,7 @@ export function OnlineProductsManager() {
       <div className="space-y-3 p-4">
         <div className="relative">
           <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-warm-gray" />
-          <input
+          <input type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder={t('op_search')}

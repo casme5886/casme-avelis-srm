@@ -148,7 +148,7 @@ export function EmployeesPageBody({
         </div>
         <div className="relative mt-2">
           <Search size={20} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-warm-gray" />
-          <input
+          <input type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder={t('emp_search')}

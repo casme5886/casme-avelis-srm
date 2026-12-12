@@ -128,7 +128,7 @@ export function ProductFilterSheet({
             {current.items.length > 6 && (
             <div className="mx-0 flex items-center gap-2 rounded-2xl bg-surface px-4">
               <Search size={18} className="text-warm-gray" />
-              <input
+              <input type="search"
                 value={pickerSearch}
                 onChange={(e) => setPickerSearch(e.target.value)}
                 placeholder={t('search')}

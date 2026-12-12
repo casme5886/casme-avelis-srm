@@ -154,7 +154,7 @@ export function CustomerPicker({
           <div className="relative">
             <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-warm-gray" />
             <input
-              type="text"
+              type="search"
               value={searchTerm}
               onChange={(e) => handleSearch(e.target.value)}
               placeholder={t('search_by_phone_name')}

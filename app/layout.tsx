@@ -8,6 +8,7 @@ import { ConfirmHost } from '@/components/ui/confirm-dialog';
 import { PwaRegister } from '@/components/pwa/pwa-register';
 import { Splash } from '@/components/brand/splash';
 import { KeyboardDone } from '@/components/layout/keyboard-done';
+import { SearchClear } from '@/components/ui/search-clear';
 
 // iOS uslubi: asosiy shrift — qurilmaning tizim shrifti (iPhone/Mac'da SF Pro).
 // Inter faqat SF yo'q qurilmalar (Windows/Android) uchun zaxira.
@@ -89,6 +90,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <ConfirmHost />
         <ScrollLockWatcher />
         <PwaRegister />
+        <SearchClear />
         </LanguageProvider>
       </body>
     </html>

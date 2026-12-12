@@ -184,7 +184,7 @@ function CatalogModeration({ stores }: { stores: Stores }) {
         <div className="p-3">
           <label className="flex h-11 items-center gap-2 rounded-full bg-ink/[0.05] px-4">
             <Search size={17} className="text-warm-gray" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Mahsulot nomi yoki SKU" className="h-full flex-1 bg-transparent text-[15px] outline-none" />
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Mahsulot nomi yoki SKU" className="h-full flex-1 bg-transparent text-[15px] outline-none" />
           </label>
         </div>
         {items === null && <p className="px-5 pb-4 text-[14px] text-warm-gray">Yuklanmoqda…</p>}

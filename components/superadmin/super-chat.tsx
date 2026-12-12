@@ -68,7 +68,7 @@ export function SuperChat({ initial, initialChat = null }: { initial: ChatThread
         <div className="space-y-2 border-b border-ink/[0.06] p-3">
           <label className="flex h-10 items-center gap-2 rounded-full bg-ink/[0.05] px-3.5">
             <Search size={16} className="text-warm-gray" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Biznes yoki xabar" className="w-full bg-transparent text-[14.5px] outline-none" />
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Biznes yoki xabar" className="w-full bg-transparent text-[14.5px] outline-none" />
           </label>
           <div className="flex gap-1">
             {(
