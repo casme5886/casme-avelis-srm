@@ -1,6 +1,8 @@
 import { redirect } from 'next/navigation';
 import { unstable_cache } from 'next/cache';
 import { VersionWatcher } from '@/components/version-watcher';
+import { RouteMemory } from '@/components/route-memory';
+import { Suspense } from 'react';
 import { BotOrderWatcher } from '@/components/orders/bot-order-watcher';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { Sidebar } from '@/components/layout/sidebar';
@@ -97,6 +99,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <Topbar />
           <main className="min-w-0 flex-1 overflow-x-clip p-4 pb-36 sm:p-6 md:pb-6">
             <VersionWatcher />
+            <Suspense fallback={null}><RouteMemory /></Suspense>
             {modules.botOrders && ['admin', 'menejer', 'operator', 'kassir'].includes(user.role) && <BotOrderWatcher />}
             <NoticeBar subscription={null} announcements={announcements} supportPhone={process.env.SUPPORT_PHONE || '+998979494499'} />
             <LimitedGuard limited={gate.ok && !!gate.limited} blockDate={limitedUntil}>

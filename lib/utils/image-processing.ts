@@ -28,6 +28,12 @@ async function fileToBitmap(file: File): Promise<ImageBitmap> {
 
 type Drawable = ImageBitmap | HTMLCanvasElement;
 
+/** iPhone'da canvas xotirasi darhol bo'shatilmasa, kamera rasmidan keyin ilova xotira yetmay qayta ishga tushadi */
+function freeCanvas(c: HTMLCanvasElement) {
+  c.width = 0;
+  c.height = 0;
+}
+
 function canvasToWebPFile(
   bitmap: Drawable,
   maxDimension: number,
@@ -54,11 +60,15 @@ function canvasToWebPFile(
     canvas.toBlob(
       (blob) => {
         if (blob && blob.type === 'image/webp') {
+          freeCanvas(canvas);
           resolve(new File([blob], filename, { type: 'image/webp' }));
           return;
         }
         canvas.toBlob(
-          (jpg) => resolve(new File([jpg!], filename.replace(/\.webp$/, '.jpg'), { type: 'image/jpeg' })),
+          (jpg) => {
+            freeCanvas(canvas);
+            resolve(new File([jpg!], filename.replace(/\.webp$/, '.jpg'), { type: 'image/jpeg' }));
+          },
           'image/jpeg',
           quality
         );
@@ -136,17 +146,20 @@ export async function processImageEnterprise(
   // `imageOrientation: 'from-image'` — EXIF orientation'ni hurmat qilib
   // to'g'ri burchakda dekodlaydi, keyin canvas'ga chizilganda orientatsiya
   // MA'LUMOTI (va boshqa barcha EXIF) butunlay yo'qoladi.
-  const bitmap = squareCanvas(await decodeOriented(file));
+  const img = await decodeOriented(file);
+  const bitmap = squareCanvas(img);
+  img.src = '';
 
-  const [original, thumbLarge, thumbMedium, thumbSmall, blurDataUrl, contentHash] =
-    await Promise.all([
-      canvasToWebPFile(bitmap, 1600, 0.82, `${baseName}.webp`),
-      canvasToWebPFile(bitmap, 1200, 0.8, `${baseName}-lg.webp`),
-      canvasToWebPFile(bitmap, 500, 0.78, `${baseName}-md.webp`),
-      canvasToWebPFile(bitmap, 150, 0.75, `${baseName}-sm.webp`),
-      makeBlurDataUrl(bitmap),
-      computeContentHash(file),
-    ]);
+  // Ketma-ket: bir vaqtda 4 ta katta canvas iPhone xotirasini to'ldirib, ilovani qayta yuklatib yuborardi
+  const original = await canvasToWebPFile(bitmap, 1600, 0.82, `${baseName}.webp`);
+  const thumbLarge = await canvasToWebPFile(bitmap, 1200, 0.8, `${baseName}-lg.webp`);
+  const thumbMedium = await canvasToWebPFile(bitmap, 500, 0.78, `${baseName}-md.webp`);
+  const thumbSmall = await canvasToWebPFile(bitmap, 150, 0.75, `${baseName}-sm.webp`);
+  const blurDataUrl = await makeBlurDataUrl(bitmap);
+  const contentHash = await computeContentHash(file);
+  const width = bitmap.width;
+  const height = bitmap.height;
+  freeCanvas(bitmap);
 
   return {
     original,
@@ -155,8 +168,8 @@ export async function processImageEnterprise(
     thumbLarge,
     blurDataUrl,
     contentHash,
-    width: bitmap.width,
-    height: bitmap.height,
+    width,
+    height,
   };
 }
 
