@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Plus, Loader2 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n/language-context';
-import { PickerField } from '@/components/ui/picker-field';
+import { PickerField, type PickerManage } from '@/components/ui/picker-field';
 import { promptDialog } from '@/components/ui/confirm-dialog';
 import type { Option } from './form-fields';
 
@@ -18,12 +18,14 @@ export function QuickAddSelect({
   options: initialOptions,
   defaultValue,
   onCreate,
+  manage,
 }: {
   label: string;
   name: string;
   options: Option[];
   defaultValue?: string;
   onCreate: (name: string) => Promise<Option>;
+  manage?: PickerManage;
 }) {
   const { t } = useTranslation();
   const [options, setOptions] = useState(initialOptions);
@@ -56,7 +58,7 @@ export function QuickAddSelect({
     <div>
       <div className="flex items-end gap-1.5">
         <div className="min-w-0 flex-1">
-          <PickerField label={label} name={name} options={options} value={selected} onChange={setSelected} onCreate={createNamed} />
+          <PickerField label={label} name={name} options={options} value={selected} onChange={setSelected} onCreate={createNamed} manage={manage} />
         </div>
         <button
           type="button"

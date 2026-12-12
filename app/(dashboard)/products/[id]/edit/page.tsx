@@ -74,8 +74,8 @@ export default async function EditProductPage({
 
       <ProductEditForm
         product={product}
-        categories={categories}
-        brands={brands}
+        categories={withCurrent(categories, p.categories)}
+        brands={withCurrent(brands, p.brands)}
         suppliers={suppliers}
         currentUserRole={user.role}
         images={images}
@@ -87,4 +87,10 @@ export default async function EditProductPage({
       />
     </div>
   );
+}
+
+/** Arxivlangan brend/turkum shu mahsulotda tanlangan bo'lsa — ro'yxatda ko'rinib tursin (saqlaganda o'chib ketmasin) */
+function withCurrent(list: { id: string; name: string }[], cur: { id?: string; name?: string } | null | undefined) {
+  if (!cur?.id || list.some((x) => x.id === cur.id)) return list;
+  return [...list, { id: cur.id, name: `${cur.name ?? '—'} (arxiv)` }];
 }

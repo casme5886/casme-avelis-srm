@@ -25,6 +25,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Field, type Option } from './form-fields';
 import { QuickAddSelect } from './quick-add-select';
+import { taxonomyManage } from '@/lib/taxonomy-manage';
 import { BarcodeScannerModal } from './barcode-scanner-modal';
 import { ProductImageGallery } from './product-image-gallery';
 import { QuickReceiveSheet } from './quick-receive-sheet';
@@ -406,6 +407,7 @@ export function ProductEditForm({
                   name="categoryId"
                   options={categories}
                   defaultValue={product.categories?.id}
+                  manage={canManage ? taxonomyManage('category') : undefined}
                   onCreate={async (name) => {
                     const c = await createCategoryAction({ name });
                     return { id: c.id, name: c.name };
@@ -416,6 +418,7 @@ export function ProductEditForm({
                   name="brandId"
                   options={brands}
                   defaultValue={product.brands?.id}
+                  manage={canManage ? taxonomyManage('brand') : undefined}
                   onCreate={async (name) => {
                     const b = await createBrandAction(name);
                     return { id: b.id, name: b.name };

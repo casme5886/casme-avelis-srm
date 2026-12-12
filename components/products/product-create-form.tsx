@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { AlertTriangle, Barcode as BarcodeIcon, Check, ChevronDown, ChevronRight, Loader2, Plus, Scale, Tag } from 'lucide-react';
 import { PickerField } from '@/components/ui/picker-field';
+import { taxonomyManage } from '@/lib/taxonomy-manage';
 import { createProductWithVariantsAction, createProductSafeAction, createCategoryAction, createBrandAction, findProductByBarcodeAction, generateSkuFromNameAction, generateBarcodeAction } from '@/lib/actions/products';
 import { createSupplierAction } from '@/lib/actions/suppliers';
 import { receiveStockBatchAction } from '@/lib/actions/warehouse';
@@ -123,6 +124,7 @@ export function ProductCreateForm({
   warehouses,
   canAddInitialStock,
   initialVariants = false,
+  canManageTax = false,
 }: {
   categories: Option[];
   brands: Option[];
@@ -130,6 +132,8 @@ export function ProductCreateForm({
   warehouses: Option[];
   canAddInitialStock: boolean;
   initialVariants?: boolean;
+  /** Brend/turkumni arxivlash va o'chirish (admin, menejer) */
+  canManageTax?: boolean;
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
@@ -697,6 +701,7 @@ export function ProductCreateForm({
           value={brandId}
           onChange={setBrandId}
           options={brands}
+          manage={canManageTax ? taxonomyManage('brand') : undefined}
           onCreate={async (name) => {
             const b = await createBrandAction(name);
             return { id: b.id, name: b.name };
@@ -721,6 +726,7 @@ export function ProductCreateForm({
           value={categoryId}
           onChange={setCategoryId}
           options={categories}
+          manage={canManageTax ? taxonomyManage('category') : undefined}
           onCreate={async (name) => {
             const c = await createCategoryAction({ name });
             return { id: c.id, name: c.name };

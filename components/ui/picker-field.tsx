@@ -2,11 +2,20 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, ChevronRight, Plus, Search, X, Loader2 } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Plus, Search, X, Loader2, MoreHorizontal, Archive, Trash2, RotateCcw } from 'lucide-react';
+import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { matchesQuery } from '@/lib/search';
 
 export type PickerOption = { id: string; name: string };
+type Res = { ok: boolean; error?: string };
+/** Ro'yxat elementlarini boshqarish (brend/turkum): arxivlash, o'chirish, arxivdan tiklash */
+export type PickerManage = {
+  archive: (id: string) => Promise<Res>;
+  remove: (id: string) => Promise<Res>;
+  listArchived: () => Promise<PickerOption[]>;
+  restore: (id: string) => Promise<Res & { item?: PickerOption }>;
+};
 
 /**
  * Zamonaviy tanlash maydoni (Billz/iOS uslubi): bosilganda pastdan varaq
@@ -24,6 +33,7 @@ export function PickerField({
   onCreate,
   allowEmpty = true,
   row = false,
+  manage,
 }: {
   label: string;
   name?: string;
@@ -35,6 +45,7 @@ export function PickerField({
   allowEmpty?: boolean;
   /** Billz uslubidagi qator: chapda nom, o'ngda tanlangan qiymat va ">" */
   row?: boolean;
+  manage?: PickerManage;
 }) {
   const { t } = useTranslation();
   const [inner, setInner] = useState(defaultValue ?? '');
@@ -45,12 +56,19 @@ export function PickerField({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [rowBusy, setRowBusy] = useState<string | null>(null);
+  const [archived, setArchived] = useState<PickerOption[] | null>(null);
+  const [showArch, setShowArch] = useState(false);
 
   useEffect(() => setList(options), [options]);
   useEffect(() => {
     if (open) {
       setQ('');
       setErr(null);
+      setMenuId(null);
+      setShowArch(false);
+      setArchived(null);
       setTimeout(() => inputRef.current?.focus(), 250);
     }
   }, [open]);
@@ -64,6 +82,45 @@ export function PickerField({
     if (value === undefined) setInner(id);
     onChange?.(id);
     setOpen(false);
+  }
+
+  async function doArchive(o: PickerOption) {
+    if (!manage) return;
+    setRowBusy(o.id); setErr(null);
+    const r = await manage.archive(o.id).catch((e) => ({ ok: false, error: String(e?.message ?? e) }));
+    setRowBusy(null); setMenuId(null);
+    if (!r.ok) return setErr(r.error ?? t('error_occurred'));
+    setList((l) => l.filter((x) => x.id !== o.id));
+    setArchived((a) => (a ? [...a, o].sort((x, y) => x.name.localeCompare(y.name)) : a));
+    if (o.id === selected) pick('');
+  }
+
+  async function doRemove(o: PickerOption) {
+    if (!manage) return;
+    if (!(await confirmDialog(`«${o.name}» butunlay o'chirilsinmi?`, { title: "O'chirish", confirmText: "O'chirish", destructive: true }))) return;
+    setRowBusy(o.id); setErr(null);
+    const r = await manage.remove(o.id).catch((e) => ({ ok: false, error: String(e?.message ?? e) }));
+    setRowBusy(null); setMenuId(null);
+    if (!r.ok) return setErr(r.error ?? t('error_occurred'));
+    setList((l) => l.filter((x) => x.id !== o.id));
+    if (o.id === selected) pick('');
+  }
+
+  async function toggleArchived() {
+    if (!manage) return;
+    const next = !showArch;
+    setShowArch(next);
+    if (next && archived === null) setArchived(await manage.listArchived().catch(() => []));
+  }
+
+  async function doRestore(o: PickerOption) {
+    if (!manage) return;
+    setRowBusy(o.id); setErr(null);
+    const r = await manage.restore(o.id).catch((e) => ({ ok: false, error: String(e?.message ?? e) }));
+    setRowBusy(null);
+    if (!r.ok) return setErr(r.error ?? t('error_occurred'));
+    setArchived((a) => (a ?? []).filter((x) => x.id !== o.id));
+    setList((l) => [...l.filter((x) => x.id !== o.id), o].sort((x, y) => x.name.localeCompare(y.name)));
   }
 
   async function create() {
@@ -161,10 +218,56 @@ export function PickerField({
                 {allowEmpty && !term && (
                   <Row label={t('pk_none')} muted active={!selected} onClick={() => pick('')} />
                 )}
-                {filtered.map((o) => (
-                  <Row key={o.id} label={o.name} active={o.id === selected} onClick={() => pick(o.id)} />
-                ))}
+                {filtered.map((o) =>
+                  manage ? (
+                    <div key={o.id}>
+                      <div className="flex items-center">
+                        <div className="min-w-0 flex-1">
+                          <Row label={o.name} active={o.id === selected} onClick={() => pick(o.id)} />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setMenuId(menuId === o.id ? null : o.id)}
+                          aria-label="Amallar"
+                          className="ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-warm-gray active:bg-ink/[0.06]"
+                        >
+                          {rowBusy === o.id ? <Loader2 size={16} className="animate-spin" /> : <MoreHorizontal size={18} />}
+                        </button>
+                      </div>
+                      {menuId === o.id && (
+                        <div className="mx-2 mb-2 flex gap-2">
+                          <button type="button" disabled={!!rowBusy} onClick={() => doArchive(o)} className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-ink/[0.06] text-[14px] font-semibold text-ink disabled:opacity-50">
+                            <Archive size={16} /> Arxivlash
+                          </button>
+                          <button type="button" disabled={!!rowBusy} onClick={() => doRemove(o)} className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-danger/[0.08] text-[14px] font-semibold text-danger disabled:opacity-50">
+                            <Trash2 size={16} /> O&apos;chirish
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <Row key={o.id} label={o.name} active={o.id === selected} onClick={() => pick(o.id)} />
+                  )
+                )}
                 {filtered.length === 0 && !!term && !onCreate && <p className="px-3 py-6 text-center text-[15px] text-warm-gray">{t('pk_empty')}</p>}
+                {manage && !term && (
+                  <div className="mt-1 border-t border-ink/[0.06] pt-1">
+                    <button type="button" onClick={toggleArchived} className="flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-[15px] text-warm-gray active:bg-ink/[0.05]">
+                      <span className="flex items-center gap-2"><Archive size={16} /> Arxivlanganlar{archived ? ` (${archived.length})` : ''}</span>
+                      <ChevronDown size={16} className={showArch ? 'rotate-180 transition-transform' : 'transition-transform'} />
+                    </button>
+                    {showArch && archived === null && <p className="px-3 py-2 text-[14px] text-warm-gray"><Loader2 size={14} className="inline animate-spin" /></p>}
+                    {showArch && archived?.length === 0 && <p className="px-3 py-2 text-[14px] text-warm-gray">Arxiv bo&apos;sh</p>}
+                    {showArch && archived?.map((o) => (
+                      <div key={o.id} className="flex items-center justify-between gap-2 px-3 py-2">
+                        <span className="truncate text-[15px] text-warm-gray">{o.name}</span>
+                        <button type="button" disabled={!!rowBusy} onClick={() => doRestore(o)} className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-rose/[0.08] px-3 text-[13.5px] font-semibold text-rose disabled:opacity-50">
+                          {rowBusy === o.id ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />} Tiklash
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>,

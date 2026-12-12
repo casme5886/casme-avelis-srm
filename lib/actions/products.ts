@@ -478,10 +478,66 @@ export async function createBrandAction(name: string) {
 
   const { data, error } = await supabase.from('brands').insert({ name }).select().single();
 
-  if (error) throw new Error(error.message);
+  if (error) {
+    // Shu nomli brend arxivda bo'lsa — qayta tiklanadi
+    const { data: old } = await supabase.from('brands').select('id, name').eq('name', name).not('deleted_at', 'is', null).maybeSingle();
+    if (old) {
+      await supabase.from('brands').update({ deleted_at: null }).eq('id', old.id);
+      return old;
+    }
+    throw new Error(error.message);
+  }
 
   revalidatePath('/products/brands');
   return data;
+}
+
+// ---- Brend / kategoriyani arxivlash, tiklash, o'chirish ----
+type TaxKind = 'brand' | 'category';
+const TAX_TABLE = { brand: 'brands', category: 'categories' } as const;
+const TAX_FK = { brand: 'brand_id', category: 'category_id' } as const;
+
+/** Arxivlash: tanlash ro'yxatidan yashiriladi, mahsulotlardagi bog'lanish saqlanadi. */
+export async function archiveTaxonomyAction(kind: TaxKind, id: string) {
+  await requireRole(['admin', 'menejer']);
+  const supabase = await createClient();
+  const { error } = await supabase.from(TAX_TABLE[kind]).update({ deleted_at: new Date().toISOString() }).eq('id', id);
+  if (error) return { ok: false as const, error: error.message };
+  revalidatePath('/products');
+  return { ok: true as const };
+}
+
+export async function restoreTaxonomyAction(kind: TaxKind, id: string) {
+  await requireRole(['admin', 'menejer']);
+  const supabase = await createClient();
+  const { data, error } = await supabase.from(TAX_TABLE[kind]).update({ deleted_at: null }).eq('id', id).select('id, name').single();
+  if (error) return { ok: false as const, error: error.message };
+  revalidatePath('/products');
+  return { ok: true as const, item: data as { id: string; name: string } };
+}
+
+export async function listArchivedTaxonomyAction(kind: TaxKind) {
+  await requireRole(['admin', 'menejer']);
+  const supabase = await createClient();
+  const { data } = await supabase.from(TAX_TABLE[kind]).select('id, name').not('deleted_at', 'is', null).order('name');
+  return (data ?? []) as { id: string; name: string }[];
+}
+
+/** Butunlay o'chirish — faqat hech bir mahsulotda ishlatilmagan bo'lsa (aks holda arxivlash taklif qilinadi). */
+export async function deleteTaxonomyAction(kind: TaxKind, id: string) {
+  const user = await requireRole(['admin', 'menejer']);
+  if (user.role !== 'admin') return { ok: false as const, error: "O'chirish faqat admin uchun. Arxivlashingiz mumkin." };
+  const supabase = await createClient();
+  const { count } = await supabase.from('products').select('id', { count: 'exact', head: true }).eq(TAX_FK[kind], id);
+  if (count && count > 0) return { ok: false as const, inUse: count, error: `${count} ta mahsulotda ishlatilgan — o'chirib bo'lmaydi. Arxivlang: ro'yxatdan yo'qoladi, mahsulotlarda qoladi.` };
+  if (kind === 'category') {
+    const { count: kids } = await supabase.from('categories').select('id', { count: 'exact', head: true }).eq('parent_id', id);
+    if (kids && kids > 0) return { ok: false as const, error: "Ichida pastki turkumlar bor — avval ularni o'chiring yoki arxivlang." };
+  }
+  const { error } = await supabase.from(TAX_TABLE[kind]).delete().eq('id', id);
+  if (error) return { ok: false as const, error: /foreign key|violates/i.test(error.message) ? "Boshqa joyda ishlatilgan — o'chirib bo'lmaydi. Arxivlang." : error.message };
+  revalidatePath('/products');
+  return { ok: true as const };
 }
 
 /**

@@ -29,6 +29,7 @@ export default async function NewProductPage({ searchParams }: { searchParams: P
         suppliers={suppliers}
         warehouses={warehouses}
         canAddInitialStock={canAddInitialStock}
+        canManageTax={user?.role === 'admin' || user?.role === 'menejer'}
       />
   );
 }
