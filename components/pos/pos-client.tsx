@@ -81,6 +81,7 @@ export function PosClient({
   brands,
   categories,
   frequentProductIds,
+  stock: initialStock,
 }: {
   tillId: string;
   initialShift: Shift;
@@ -91,6 +92,8 @@ export function PosClient({
   brands: FilterOption[];
   categories: FilterOption[];
   frequentProductIds: string[];
+  /** Shu kassa omboridagi mavjud qoldiq (product_id → dona); berilmasa cheklanmaydi */
+  stock?: Record<string, number>;
 }) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -102,6 +105,17 @@ export function PosClient({
   const [openingCash, setOpeningCash] = useState('');
 
   const [cart, setCart] = useState<CartLine[]>([]);
+  // Ombordagi qoldiq: savatga qoldiqdan ko'p qo'shib bo'lmaydi
+  const [stock, setStock] = useState<Record<string, number> | undefined>(initialStock);
+  useEffect(() => setStock(initialStock), [initialStock]);
+  const bundleIds = useMemo(() => new Set(products.filter((p: any) => p.is_bundle).map((p) => p.id)), [products]);
+  function maxQty(productId: string): number {
+    if (!stock || bundleIds.has(productId)) return Infinity;
+    return Math.max(0, Number(stock[productId] ?? 0));
+  }
+  function stockToast(max: number) {
+    showToast(max <= 0 ? "Omborda qoldiq yo'q — sotib bo'lmaydi" : `Omborda faqat ${formatNumber(max)} ta bor`, 'error');
+  }
   // Qidiruv matni ekran qulflanib sahifa qayta yuklansa ham saqlanib qoladi
   const [search, setSearchState] = useState('');
   useEffect(() => {
@@ -325,6 +339,12 @@ export function PosClient({
     const wholesalePrice = Number(p.wholesale_price ?? 0);
     const useWholesale = isWholesaleMode && wholesalePrice > 0;
     const price = manualPrice ?? (useWholesale ? wholesalePrice : salePrice);
+    const max = maxQty(p.id);
+    const inCart = cart.find((l) => l.productId === p.id)?.quantity ?? 0;
+    if (inCart + 1 > max) {
+      stockToast(max);
+      return;
+    }
     setCart((prev) => {
       const existing = prev.find((l) => l.productId === p.id);
       if (existing) {
@@ -368,6 +388,15 @@ export function PosClient({
     if (quantity <= 0) {
       setCart((prev) => prev.filter((l) => l.productId !== productId));
       return;
+    }
+    const max = maxQty(productId);
+    if (quantity > max) {
+      stockToast(max);
+      quantity = max;
+      if (quantity <= 0) {
+        setCart((prev) => prev.filter((l) => l.productId !== productId));
+        return;
+      }
     }
     setCart((prev) => prev.map((l) => (l.productId === productId ? { ...l, quantity } : l)));
   }

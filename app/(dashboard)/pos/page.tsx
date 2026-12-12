@@ -51,6 +51,7 @@ export default async function PosPage() {
     ]);
 
   const activeProducts = products.filter((p: any) => p.is_active && !p.is_variant_parent);
+  const stock = await tillStock(activeTillId).catch(() => undefined);
   const parentIds = Array.from(new Set(activeProducts.map((p: any) => p.parent_id).filter(Boolean)));
   const coverImages = await getCoverImagesForProductsAction([...activeProducts.map((p: any) => p.id), ...parentIds]);
 
@@ -70,6 +71,7 @@ export default async function PosPage() {
       brands={brands}
       categories={categories}
       frequentProductIds={frequentProductIds}
+      stock={stock}
       company={{
         name: companySettings?.company_name ?? null,
         address: companySettings?.company_address ?? null,
@@ -81,4 +83,29 @@ export default async function PosPage() {
       }}
     />
   );
+}
+
+/** Kassa omboridagi mavjud qoldiq (sotuv RPC bilan bir xil ombor: kassa filialining ombori). */
+async function tillStock(tillId: string): Promise<Record<string, number> | undefined> {
+  const supabase = await createClient();
+  const { data: till } = await supabase.from('tills').select('branch_id').eq('id', tillId).maybeSingle();
+  const branchId = (till as { branch_id?: string } | null)?.branch_id;
+  if (!branchId) return undefined;
+  const { data: wh } = await supabase.from('warehouses').select('id').eq('branch_id', branchId).limit(1).maybeSingle();
+  const whId = (wh as { id?: string } | null)?.id;
+  if (!whId) return undefined;
+  const out: Record<string, number> = {};
+  const PAGE = 1000;
+  for (let from = 0; from < 100_000; from += PAGE) {
+    const { data, error } = await supabase
+      .from('warehouse_stock')
+      .select('product_id, available_quantity')
+      .eq('warehouse_id', whId)
+      .order('product_id')
+      .range(from, from + PAGE - 1);
+    if (error) return undefined;
+    for (const r of (data ?? []) as { product_id: string; available_quantity: number | string }[]) out[r.product_id] = Number(r.available_quantity ?? 0);
+    if (!data || data.length < PAGE) break;
+  }
+  return out;
 }
