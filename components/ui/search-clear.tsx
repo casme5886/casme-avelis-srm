@@ -8,7 +8,8 @@ import { createPortal } from 'react-dom';
  * oxirida «×» chiqadi — bosilsa qidiruv tozalanadi. Har bir sahifani alohida o'zgartirmaslik uchun
  * qidiruv maydonlari avtomatik topiladi. O'z «×» tugmasi bor maydonlar va [data-no-clear] — tegilmaydi.
  */
-const HINT = /qidir|izla|search|поиск|найти|искать|shtrix|штрих|artikul|артикул|barcode|搜索/i;
+// Faqat qidiruv maydonlari (Artikul, Shtrix-kod kabi oddiy forma maydonlari emas)
+const HINT = /qidir|izla|search|поиск|найти|искать|搜索/i;
 
 function isSearchInput(el: Element | null): el is HTMLInputElement {
   if (!(el instanceof HTMLInputElement)) return false;
@@ -43,6 +44,8 @@ export function SearchClear() {
 
   useEffect(() => {
     let raf = 0;
+    let scrolling = false;
+    let scrollTimer = 0;
     const padded = new WeakSet<HTMLInputElement>();
 
     const measure = () => {
@@ -71,7 +74,23 @@ export function SearchClear() {
       );
     };
     const schedule = () => {
+      if (scrolling) return;
       if (!raf) raf = requestAnimationFrame(measure);
+    };
+    // Sahifa aylantirilayotganda «×» yashiriladi (aks holda maydondan orqada qolib «qimirlaydi»),
+    // aylantirish tugagach o'z joyida qayta chiqadi.
+    const onScroll = () => {
+      if (!scrolling) {
+        scrolling = true;
+        cancelAnimationFrame(raf);
+        raf = 0;
+        setSpots((p) => (p.length ? [] : p));
+      }
+      window.clearTimeout(scrollTimer);
+      scrollTimer = window.setTimeout(() => {
+        scrolling = false;
+        schedule();
+      }, 160);
     };
 
     const mo = new MutationObserver(schedule);
@@ -79,7 +98,7 @@ export function SearchClear() {
     document.addEventListener('input', schedule, true);
     document.addEventListener('change', schedule, true);
     document.addEventListener('focusin', schedule, true);
-    window.addEventListener('scroll', schedule, true);
+    window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', schedule);
     window.visualViewport?.addEventListener('resize', schedule);
     const timer = window.setInterval(schedule, 700); // skaner kabi dasturiy o'zgarishlar uchun
@@ -90,7 +109,8 @@ export function SearchClear() {
       document.removeEventListener('input', schedule, true);
       document.removeEventListener('change', schedule, true);
       document.removeEventListener('focusin', schedule, true);
-      window.removeEventListener('scroll', schedule, true);
+      window.removeEventListener('scroll', onScroll, true);
+      window.clearTimeout(scrollTimer);
       window.removeEventListener('resize', schedule);
       window.visualViewport?.removeEventListener('resize', schedule);
       window.clearInterval(timer);
