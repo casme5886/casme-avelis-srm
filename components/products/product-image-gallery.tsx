@@ -15,10 +15,9 @@ import {
   replaceProductImageAction,
   updateImageAltTextAction,
 } from '@/lib/actions/product-images';
-import { processImageEnterprise } from '@/lib/utils/image-processing';
+import { processImageEnterprise, shrinkPhoto } from '@/lib/utils/image-processing';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { Badge } from '@/components/ui/badge';
-import { ImageCropModal } from './image-crop-modal';
 import { ImageZoomModal } from './image-zoom-modal';
 
 type ProductImage = {
@@ -77,7 +76,6 @@ export function ProductImageGallery({
     setError(e instanceof Error ? e.message : fallback);
   }
   const [draggedId, setDraggedId] = useState<string | null>(null);
-  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
   const [zoomImage, setZoomImage] = useState<{ src: string; alt: string } | null>(null);
   const [editingAltId, setEditingAltId] = useState<string | null>(null);
 
@@ -140,13 +138,14 @@ export function ProductImageGallery({
       setError(t('image_limit_reached'));
       return;
     }
-    const [first, ...rest] = fileArray;
-    if (first.type !== 'image/svg+xml') {
-      setPendingCropFile(first);
-    } else {
-      processAndUpload(first);
-    }
-    rest.forEach((f) => processAndUpload(f));
+    // Kesish oynasisiz — mahsulot yaratishdagidek: rasm markazdan kvadrat qilib avtomatik tayyorlanadi.
+    // Birma-bir yuklanadi (bir vaqtda bir nechta katta rasm telefon xotirasini to'ldirardi).
+    void (async () => {
+      for (const f of fileArray) {
+        const small = await shrinkPhoto(f).catch(() => f);
+        await processAndUpload(small);
+      }
+    })();
   }
 
   async function handleDelete(imageId: string) {
@@ -359,19 +358,6 @@ export function ProductImageGallery({
         );
       })()}
 
-      {pendingCropFile && (
-        <ImageCropModal
-          file={pendingCropFile}
-          onCancel={() => {
-            processAndUpload(pendingCropFile);
-            setPendingCropFile(null);
-          }}
-          onConfirm={(cropped) => {
-            processAndUpload(cropped);
-            setPendingCropFile(null);
-          }}
-        />
-      )}
 
       {zoomImage && (
         <ImageZoomModal src={zoomImage.src} alt={zoomImage.alt} onClose={() => setZoomImage(null)} />
