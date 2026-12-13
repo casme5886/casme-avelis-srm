@@ -813,7 +813,7 @@ const CARD = 'rounded-[24px] bg-surface';
 const DRAFT_KEY = 'merko:product:new-draft';
 const PILL_INPUT = 'h-full min-w-0 flex-1 bg-transparent px-5 text-[16px] text-ink outline-none placeholder:text-warm-gray/80';
 const PILL_ACTION = 'flex h-full shrink-0 items-center px-5 text-[16px] font-medium text-rose disabled:opacity-60';
-const PILL_SUFFIX = 'pointer-events-none shrink-0 pr-5 text-[16px] text-warm-gray';
+const PILL_SUFFIX = 'pointer-events-none flex shrink-0 items-center pr-5 text-[16px] text-warm-gray';
 
 /** Bo'lim: sarlavha + yig'ish/ochish (Billz'dagi "Asosiy parametrlar ^") */
 function Collapsible({ title, children }: { title: string; children: React.ReactNode }) {
