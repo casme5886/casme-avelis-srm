@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ChevronRight, Phone, Send, PlayCircle, MessageSquare } from 'lucide-react';
+import { ChevronRight, Phone, Send, PlayCircle, MessageSquare, Sparkles } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { SubpageHeader } from '@/components/settings/ios-list';
 
@@ -9,10 +9,12 @@ export function HelpView({
   supportPhone,
   supportTelegram,
   videos: LEARN_VIDEOS = [],
+  aiEnabled = false,
 }: {
   supportPhone: string;
   supportTelegram: string;
   videos?: { title: string; youtubeId: string; duration?: string }[];
+  aiEnabled?: boolean;
 }) {
   const { t } = useTranslation();
   const tgHref = supportTelegram
@@ -61,6 +63,18 @@ export function HelpView({
 
       <section className="overflow-hidden rounded-3xl bg-surface">
         <p className="border-b border-ink/[0.06] px-5 py-5 text-[19px] font-bold text-ink">{t('acc_need_help')}</p>
+        {aiEnabled && (
+          <Link href="/help/ai" className="mx-4 mt-4 flex items-center gap-3 rounded-[22px] bg-rose p-4 text-white">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/20">
+              <Sparkles size={20} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[16px] font-semibold">AI yordamchi</span>
+              <span className="block text-[13px] text-white/80">Merko bo‘yicha savolga darhol javob — kechasi ham</span>
+            </span>
+            <ChevronRight size={20} />
+          </Link>
+        )}
         <Link href="/help/support" className="mx-4 mt-4 flex items-center gap-3 rounded-[22px] bg-rose/[0.08] p-4">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-rose text-white">
             <MessageSquare size={20} />
