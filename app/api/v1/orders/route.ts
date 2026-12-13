@@ -60,6 +60,8 @@ const bodySchema = z.object({
     .optional(),
   items: z.array(itemSchema).min(1).max(200),
   payments: z.array(z.object({ type: z.string().min(1).max(40), amount: z.number().positive() })).max(10).default([]),
+  /** To'lovlar berilmasa — butun summa shu to'lov turi bilan to'langan deb yoziladi (masalan marketplace sotuvi: «Marketplace»). */
+  paid_by: z.string().trim().min(1).max(40).optional(),
   discount_amount: z.number().min(0).default(0),
   delivery_address: z.string().max(500).optional(),
   comment: z.string().max(1000).optional(),
@@ -107,7 +109,7 @@ export const POST = withApi({ scope: 'write', resource: 'orders' }, async (req, 
   // Mahsulotlarni aniqlash.
   const { data: prods, error: pErr } = await db
     .from('products')
-    .select('id, sku, barcode, is_variant_parent')
+    .select('id, sku, barcode, is_variant_parent, sale_price')
     .eq('tenant_id', tid)
     .is('deleted_at', null)
     .or(
@@ -118,7 +120,7 @@ export const POST = withApi({ scope: 'write', resource: 'orders' }, async (req, 
       ].join(',')
     );
   if (pErr) return dbError(pErr.message);
-  const rows = (prods ?? []) as { id: string; sku: string; barcode: string | null; is_variant_parent: boolean | null }[];
+  const rows = (prods ?? []) as { id: string; sku: string; barcode: string | null; is_variant_parent: boolean | null; sale_price: number | null }[];
   const items: { product_id: string; quantity: number }[] = [];
   const missing: string[] = [];
   for (const i of b.items) {
@@ -148,6 +150,13 @@ export const POST = withApi({ scope: 'write', resource: 'orders' }, async (req, 
     }
   }
 
+  // paid_by: to'lov berilmagan bo'lsa — butun summa to'langan (aks holda qarz deb hisoblanib, mijoz talab qilinardi)
+  let payments = b.payments.map((p) => ({ payment_type: p.type, amount: p.amount }));
+  if (!payments.length && b.paid_by) {
+    const total = items.reduce((s, i) => s + Number(rows.find((r) => r.id === i.product_id)?.sale_price ?? 0) * i.quantity, 0) - b.discount_amount;
+    if (total > 0) payments = [{ payment_type: b.paid_by, amount: Math.round(total * 100) / 100 }];
+  }
+
   // Ombordan chiqim (fulfill) faol xodim nomidan yoziladi — API kaliti uchun biznesning bosh admini
   const { tenantActorId } = await import('@/lib/shop-orders/server');
   const cashier = await tenantActorId(tid);
@@ -155,7 +164,7 @@ export const POST = withApi({ scope: 'write', resource: 'orders' }, async (req, 
     p_channel: 'api',
     p_cashier_id: cashier,
     p_items: items,
-    p_payments: b.payments.map((p) => ({ payment_type: p.type, amount: p.amount })),
+    p_payments: payments,
     p_customer_id: customerId,
     p_discount_amount: b.discount_amount,
     p_external_order_id: b.external_id,
