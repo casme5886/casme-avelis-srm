@@ -54,8 +54,11 @@ export function SearchClear() {
         if (r.width < 80 || r.height < 20 || r.bottom < 0 || r.top > window.innerHeight) return;
         // Ustida boshqa oyna (varaq, modal) bo'lsa — ko'rsatilmaydi
         const top = document.elementFromPoint(r.left + Math.min(20, r.width / 2), r.top + r.height / 2);
-        if (top && top !== node && !node.contains(top) && !(top instanceof HTMLElement && top.contains(node))) return;
+        if (top && top !== node && !node.contains(top) && !(top instanceof HTMLElement && top.contains(node)) && !(top as HTMLElement).closest?.('[data-search-clear]')) return;
         const size = Math.max(28, Math.min(36, r.height - 8));
+        // «×» joyida boshqa tugma (masalan filtr) tursa — ustiga chiqmaymiz
+        const atX = document.elementFromPoint(r.right - size / 2 - 4, r.top + r.height / 2);
+        if (atX && atX !== node && !node.contains(atX) && !(atX as HTMLElement).closest?.('[data-search-clear]')) return;
         if (!padded.has(node)) {
           padded.add(node);
           const pr = parseFloat(getComputedStyle(node).paddingRight) || 0;
@@ -102,6 +105,7 @@ export function SearchClear() {
           key={i}
           type="button"
           aria-label="Qidiruvni tozalash"
+          data-search-clear
           // Bosilganda maydon fokusini yo'qotmasin (klaviatura yopilib-ochilmasin)
           onPointerDown={(e) => e.preventDefault()}
           onClick={() => clearInput(s.el)}

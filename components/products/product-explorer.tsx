@@ -507,20 +507,38 @@ export function ProductExplorer({
             <input
               ref={searchInputRef}
               type="search"
+              data-no-clear
               value={searchTerm}
               onChange={(e) => {
                 setSearchTerm(e.target.value);
                 setPage(1);
               }}
               placeholder={t('search')}
-              className="w-full rounded-2xl border border-ink/10 bg-surface py-2.5 pl-11 pr-4 text-[15px] outline-none transition-colors focus:border-rose focus:ring-4 focus:ring-rose-soft/50 max-md:h-12 max-md:border-transparent max-md:bg-ink/[0.05] max-md:pr-16"
+              className="w-full rounded-2xl border border-ink/10 bg-surface py-2.5 pl-11 pr-4 text-[15px] outline-none transition-colors focus:border-rose focus:ring-4 focus:ring-rose-soft/50 max-md:h-12 max-md:border-transparent max-md:bg-ink/[0.05] max-md:pr-16 md:pr-11"
             />
+            {/* Yozilganda: filtr o'rnida «×» — qidiruvni tozalaydi (telefon); kompyuterda — maydon ichida «×» */}
+            {searchTerm && (
+              <button
+                type="button"
+                onPointerDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  setSearchTerm('');
+                  setPage(1);
+                }}
+                aria-label="Qidiruvni tozalash"
+                className="absolute inset-y-0 right-0 flex w-14 items-center justify-center text-warm-gray max-md:border-l max-md:border-ink/10 md:w-11"
+              >
+                <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-ink/[0.18] text-white">
+                  <X size={13} strokeWidth={3.2} />
+                </span>
+              </button>
+            )}
             {/* Telefon: filtr qidiruv maydonining ichida, o'ng tomonda (Billz'dagidek) */}
             <button
               type="button"
               onClick={() => setShowFilters((v) => !v)}
               aria-label={t('filters')}
-              className="absolute inset-y-0 right-0 flex w-14 items-center justify-center border-l border-ink/10 text-rose sm:hidden"
+              className={searchTerm ? 'hidden' : 'absolute inset-y-0 right-0 flex w-14 items-center justify-center border-l border-ink/10 text-rose sm:hidden'}
             >
               <Filter size={20} className="fill-current" />
               {activeFilterCount > 0 && (
