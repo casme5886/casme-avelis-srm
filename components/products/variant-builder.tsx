@@ -104,10 +104,13 @@ export function VariantBuilder({
   baseSale,
   baseCost,
   onChange,
+  showQty = true,
 }: {
   baseSku: string;
   baseSale: string;
   baseCost: string;
+  /** Boshlang'ich qoldiq kiritish huquqi bo'lmasa (admin emas) — «Qoldiq» maydonlari ko'rsatilmaydi */
+  showQty?: boolean;
   onChange: (data: { options: VariantOption[]; rows: VariantRow[] }) => void;
 }) {
   const { t, language } = useTranslation();
@@ -314,7 +317,7 @@ export function VariantBuilder({
               <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink/70">
                 <Layers size={15} className="text-rose" /> {t('vb_bulk')}
               </p>
-              <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
+              <div className={`grid gap-2 ${showQty ? 'grid-cols-[1fr_1fr_auto]' : 'grid-cols-[1fr_auto]'}`}>
                 <input
                   value={bulkPrice}
                   onChange={(e) => setBulkPrice(e.target.value.replace(/\D/g, ''))}
@@ -322,13 +325,13 @@ export function VariantBuilder({
                   inputMode="numeric"
                   className="h-10 min-w-0 rounded-xl bg-surface px-3 text-[15px] outline-none ring-1 ring-ink/10 focus:ring-rose/50"
                 />
-                <input
+                {showQty && <input
                   value={bulkQty}
                   onChange={(e) => setBulkQty(e.target.value.replace(/[^\d.]/g, ''))}
                   placeholder={t('vb_qty')}
                   inputMode="decimal"
                   className="h-10 min-w-0 rounded-xl bg-surface px-3 text-[15px] outline-none ring-1 ring-ink/10 focus:ring-rose/50"
-                />
+                />}
                 <button
                   type="button"
                   disabled={!bulkPrice && !bulkQty}
@@ -367,10 +370,12 @@ export function VariantBuilder({
                         <span className="mb-0.5 block px-1 text-[11px] text-warm-gray">{t('vb_price')}</span>
                         <input value={r.salePrice} onChange={(e) => patch(r.key, { salePrice: e.target.value.replace(/\D/g, '') })} inputMode="numeric" className={field} />
                       </label>
-                      <label className="block">
-                        <span className="mb-0.5 block px-1 text-[11px] text-warm-gray">{t('vb_qty')}</span>
-                        <input value={r.quantity} onChange={(e) => patch(r.key, { quantity: e.target.value.replace(/[^\d.]/g, '') })} inputMode="decimal" placeholder="0" className={field} />
-                      </label>
+                      {showQty && (
+                        <label className="block">
+                          <span className="mb-0.5 block px-1 text-[11px] text-warm-gray">{t('vb_qty')}</span>
+                          <input value={r.quantity} onChange={(e) => patch(r.key, { quantity: e.target.value.replace(/[^\d.]/g, '') })} inputMode="decimal" placeholder="0" className={field} />
+                        </label>
+                      )}
                       <label className="block">
                         <span className="mb-0.5 block px-1 text-[11px] text-warm-gray">{t('vb_barcode')}</span>
                         <span className="relative block">

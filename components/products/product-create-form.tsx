@@ -676,7 +676,7 @@ export function ProductCreateForm({
       {variantsOn && (
         <Collapsible title={t('vb_title')}>
           <p className="px-1 text-[13px] text-warm-gray">{t('vb_hint')}</p>
-          <VariantBuilder baseSku={skuInput.trim()} baseSale={salePrice} baseCost={costPrice} onChange={onVariantsChange} />
+          <VariantBuilder baseSku={skuInput.trim()} baseSale={salePrice} baseCost={costPrice} onChange={onVariantsChange} showQty={canAddInitialStock} />
         </Collapsible>
       )}
 
