@@ -79,13 +79,13 @@ const PRESETS: Preset[] = [
 
 const MAX_OPTIONS = 5; // xususiyatlar soni (rang, model, material…); variantlar jami 300 tagacha
 
+/** SKU qo'shimchasi: «iPhone 13 Pro Max» → «IP13PRMA», «Qora» → «QORA» (oldin 6 harfga kesilib, hamma model «IPHONE» bo'lib qolardi) */
 function translit(s: string) {
-  return s
-    .toUpperCase()
-    .replace(/[ʻʼ'`‘]/g, '')
-    .replace(/\s+/g, '')
-    .replace(/[^A-Z0-9А-ЯЁ]/g, '')
-    .slice(0, 6);
+  const clean = (w: string) => w.toUpperCase().replace(/[ʻʼ'`‘]/g, '').replace(/[^A-Z0-9А-ЯЁ]/g, '');
+  const words = s.split(/\s+/).map(clean).filter(Boolean);
+  const whole = words.join('');
+  if (whole.length <= 8) return whole;
+  return words.map((w) => (/\d/.test(w) ? w : w.slice(0, 2))).join('').slice(0, 14);
 }
 
 function combos(options: VariantOption[]): Record<string, string>[] {
@@ -130,7 +130,7 @@ export function VariantBuilder({
   useEffect(() => {
     setRows((prev) => {
       const old = new Map(prev.map((r) => [r.key, r]));
-      return combinations.map((attrs) => {
+      const built = combinations.map((attrs) => {
         const key = Object.entries(attrs)
           .map(([k, v]) => `${k}=${v}`)
           .join('|');
@@ -147,6 +147,14 @@ export function VariantBuilder({
           quantity: '',
           enabled: true,
         };
+      });
+      // Bir xil SKU chiqib qolsa (bazada takrorlanmas bo'lishi shart) — oxiriga raqam qo'shamiz
+      const seen = new Map<string, number>();
+      return built.map((r) => {
+        if (!r.sku) return r;
+        const n = (seen.get(r.sku) ?? 0) + 1;
+        seen.set(r.sku, n);
+        return n === 1 ? r : { ...r, sku: `${r.sku}-${n}` };
       });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

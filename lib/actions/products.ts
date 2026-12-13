@@ -807,10 +807,11 @@ export async function createProductWithVariantsAction(input: {
   const problems: string[] = [];
   for (const v of input.variants) {
     const label = Object.values(v.attributes).join(' / ');
-    const { data: child, error: cErr } = await supabase
+    const insertChild = (sku: string) =>
+      supabase
       .from('products')
       .insert({
-        sku: v.sku?.trim() || generateSku(),
+        sku,
         barcode: v.barcode?.trim() || null,
         name_i18n: { uz: `${baseName} / ${label}` },
         description_i18n: {},
@@ -826,8 +827,14 @@ export async function createProductWithVariantsAction(input: {
       })
       .select('id')
       .single();
+    let { data: child, error: cErr } = await insertChild(v.sku?.trim() || generateSku());
+    // SKU band bo'lsa — yangi SKU bilan qayta urinamiz (variant baribir yaratilsin)
+    if (cErr && cErr.code === '23505' && /sku/i.test(cErr.message + (cErr.details ?? ''))) {
+      ({ data: child, error: cErr } = await insertChild(generateSku()));
+    }
     if (cErr || !child) {
-      problems.push(`${label}: ${cErr?.message ?? 'xato'}`);
+      const dupBarcode = cErr?.code === '23505' && /barcode/i.test(cErr.message + (cErr.details ?? ''));
+      problems.push(`${label}: ${dupBarcode ? 'bu shtrix-kod boshqa mahsulotda bor' : cErr?.message ?? 'xato'}`);
       continue;
     }
     created++;
