@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, X, Layers, Check, RotateCcw } from 'lucide-react';
+import { Plus, X, Layers, Check, RotateCcw, ScanBarcode } from 'lucide-react';
+import { BarcodeScannerModal } from './barcode-scanner-modal';
 import { useTranslation } from '@/lib/i18n/language-context';
 import type { Language } from '@/lib/i18n/translations';
 
@@ -76,7 +77,7 @@ const PRESETS: Preset[] = [
   },
 ];
 
-const MAX_OPTIONS = 3;
+const MAX_OPTIONS = 5; // xususiyatlar soni (rang, model, material…); variantlar jami 300 tagacha
 
 function translit(s: string) {
   return s
@@ -113,6 +114,7 @@ export function VariantBuilder({
   const [options, setOptions] = useState<VariantOption[]>(() => [{ name: PRESETS[0].name[language] ?? 'Rang', values: [] }]);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [rows, setRows] = useState<VariantRow[]>([]);
+  const [scanFor, setScanFor] = useState<string | null>(null);
   const [bulkPrice, setBulkPrice] = useState('');
   const [bulkQty, setBulkQty] = useState('');
 
@@ -363,7 +365,17 @@ export function VariantBuilder({
                       </label>
                       <label className="block">
                         <span className="mb-0.5 block px-1 text-[11px] text-warm-gray">{t('vb_barcode')}</span>
-                        <input value={r.barcode} onChange={(e) => patch(r.key, { barcode: e.target.value })} className={field} />
+                        <span className="relative block">
+                          <input value={r.barcode} onChange={(e) => patch(r.key, { barcode: e.target.value })} inputMode="numeric" className={field + ' pr-10'} />
+                          <button
+                            type="button"
+                            onClick={() => setScanFor(r.key)}
+                            aria-label="Shtrix-kodni skanerlash"
+                            className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-warm-gray"
+                          >
+                            <ScanBarcode size={18} />
+                          </button>
+                        </span>
                       </label>
                       <label className="block">
                         <span className="mb-0.5 block px-1 text-[11px] text-warm-gray">
@@ -379,6 +391,14 @@ export function VariantBuilder({
           </div>
         )}
       </section>
+      <BarcodeScannerModal
+        open={!!scanFor}
+        onClose={() => setScanFor(null)}
+        onDetected={(code) => {
+          if (scanFor) patch(scanFor, { barcode: code });
+          setScanFor(null);
+        }}
+      />
     </div>
   );
 }
