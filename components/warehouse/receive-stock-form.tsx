@@ -1,6 +1,6 @@
 'use client';
 
-import { matchesBarcode } from '@/lib/utils/barcodes';
+import { matchesBarcode, isValidRetailBarcode } from '@/lib/utils/barcodes';
 import { usePerms } from '@/lib/auth/perms-context';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Search, ImageOff, Trash2, PackagePlus } from 'lucide-react';
@@ -173,7 +173,8 @@ export function ReceiveStockForm({
     const found = products.find((p) => matchesBarcode(p as any, code));
     if (found) {
       openPending(found);
-    } else {
+    } else if (isValidRetailBarcode(code.trim())) {
+      // noto'g'ri o'qilgan kod (nazorat raqami mos emas) — jim o'tkazamiz
       showToast(t('barcode_scanned_not_found'), 'error');
     }
   }

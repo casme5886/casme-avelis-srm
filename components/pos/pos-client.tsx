@@ -1,6 +1,6 @@
 'use client';
 
-import { matchesBarcode } from '@/lib/utils/barcodes';
+import { matchesBarcode, isValidRetailBarcode } from '@/lib/utils/barcodes';
 import { usePerms } from '@/lib/auth/perms-context';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 
@@ -438,6 +438,7 @@ export function PosClient({
   const applyCustomerQrRef = useRef(applyCustomerQr);
   applyCustomerQrRef.current = applyCustomerQr;
 
+  const lastScanOk = useRef(0);
   function handleCameraScan(code: string) {
     const trimmed = code.trim();
     if (trimmed.startsWith('MERKO-C:')) {
@@ -446,12 +447,16 @@ export function PosClient({
     }
     const found = products.find((p) => matchesBarcode(p, trimmed) || p.sku === trimmed);
     if (found) {
+      lastScanOk.current = Date.now();
       addToCart(found);
       playScanBeep();
       // Kamera ochiq bo'lsa — tepada Billz'dagidek karta (+1 / o'chirish), aks holda oddiy xabar.
       if (isCameraScannerOpen) setScanCard({ product: found, key: Date.now() });
       else showToast(found.name_i18n.uz, 'success');
     } else {
+      // Kamera ba'zan kodni noto'g'ri o'qiydi (nazorat raqami mos kelmaydi) yoki tovar topilgandan keyin
+      // qutidagi boshqa chiziqni ilib oladi — bunday holda «topilmadi» deb chalg'itmaymiz.
+      if (!isValidRetailBarcode(trimmed) || Date.now() - lastScanOk.current < 2500) return;
       showToast(t('barcode_scanned_not_found'), 'error');
     }
   }
