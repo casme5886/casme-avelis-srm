@@ -123,7 +123,7 @@ export function PromotionCreateForm() {
 
       {error && <p className="text-sm text-red-700">{error}</p>}
 
-      <div className="flex justify-end gap-2 pt-2">
+      <div className="flex justify-end gap-2 pt-2 max-sm:[&>*]:flex-1">
         <Button type="button" variant="secondary" onClick={() => router.back()}>
           {t('cancel')}
         </Button>

@@ -14,8 +14,22 @@ const KEY = 'merko-update-reloads';
  * cheksiz aylanib qolmasligi uchun; undan keyin «Обновить» tugmasi).
  * Root layout ishlamay qolgan holatda ham ko'rinishi uchun faqat inline stillar.
  */
+const TXT = {
+  uz: { title: 'Merko yangilanmoqda…', wait: 'Bir necha soniya kuting', stuck: 'Yangilanish cho‘zildi. «Yangilash» tugmasini bosing.', btn: 'Yangilash' },
+  ru: { title: 'Merko обновляется…', wait: 'Это займёт несколько секунд', stuck: 'Обновление заняло больше времени. Нажмите «Обновить».', btn: 'Обновить' },
+  en: { title: 'Merko is updating…', wait: 'This takes a few seconds', stuck: 'The update is taking longer. Tap «Reload».', btn: 'Reload' },
+};
+
 export function UpdatingScreen() {
   const [stuck, setStuck] = useState(false);
+  const [lang, setLang] = useState<keyof typeof TXT>('uz');
+  useEffect(() => {
+    try {
+      const l = localStorage.getItem('app-language');
+      if (l === 'ru' || l === 'en' || l === 'uz') setLang(l);
+    } catch {}
+  }, []);
+  const tx = TXT[lang];
 
   useEffect(() => {
     let list: number[] = [];
@@ -64,9 +78,9 @@ export function UpdatingScreen() {
         />
       )}
       <div>
-        <p style={{ margin: 0, fontSize: 21, fontWeight: 700, color: '#111118' }}>Merko обновляется…</p>
+        <p style={{ margin: 0, fontSize: 21, fontWeight: 700, color: '#111118' }}>{tx.title}</p>
         <p style={{ margin: '8px 0 0', fontSize: 15, color: '#6B6B76' }}>
-          {stuck ? 'Обновление заняло больше времени. Нажмите «Обновить».' : 'Это займёт несколько секунд'}
+          {stuck ? tx.stuck : tx.wait}
         </p>
       </div>
       {stuck && (
@@ -80,7 +94,7 @@ export function UpdatingScreen() {
           }}
           style={{ height: 52, padding: '0 28px', border: 0, borderRadius: 16, background: '#4745DB', color: '#fff', fontSize: 16, fontWeight: 600 }}
         >
-          Обновить
+          {tx.btn}
         </button>
       )}
     </div>

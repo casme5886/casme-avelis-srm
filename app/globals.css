@@ -228,3 +228,14 @@ input[type='search']::-webkit-search-decoration {
 @media (max-width: 639px) {
   body:has([data-stats-strip]) [data-topbar] { border-bottom-color: transparent; background: rgb(var(--surface)); }
 }
+
+/* Raqam maydonlarida brauzerning yuqori/past strelkalari ko'rsatilmaydi (telefonda joy egallab, matnni siqardi) */
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}

@@ -685,9 +685,9 @@ export function ProductCreateForm({
         <Collapsible title={t('np_stock')}>
           {warehouses.map((w) => (
             <div key={w.id} className="flex h-14 items-stretch overflow-hidden rounded-2xl bg-ink/[0.045] focus-within:ring-2 focus-within:ring-rose/30">
-              <span className="flex min-w-0 flex-1 items-center truncate px-5 text-[16px] text-ink">{w.name}</span>
+              <span className="flex min-w-0 max-w-[60%] shrink-0 items-center px-5"><span className="truncate text-[16px] text-ink">{w.name}</span></span>
               <span className="w-px bg-ink/[0.08]" />
-              <span className="flex flex-1 items-center">
+              <span className="flex min-w-0 flex-1 items-center">
                 <input
                   type="number"
                   inputMode="decimal"

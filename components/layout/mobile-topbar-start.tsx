@@ -85,7 +85,15 @@ export function MobileTopbarStart() {
         <ChevronLeft size={34} strokeWidth={2.4} />
       </button>
       )}
-      {title && <span className="truncate text-[26px] font-bold leading-tight tracking-tight text-ink">{title}</span>}
+      {title && (
+        <span
+          className={`truncate font-bold leading-tight tracking-tight text-ink ${
+            title.length > 20 ? 'text-[19px]' : title.length > 13 ? 'text-[22px]' : 'text-[26px]'
+          }`}
+        >
+          {title}
+        </span>
+      )}
     </div>
   );
 }

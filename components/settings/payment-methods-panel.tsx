@@ -160,7 +160,7 @@ export function PaymentMethodsPanel({ methods: initial }: { methods: PaymentMeth
         {methods.map((m, i) => {
           const Icon = iconFor(m.code);
           return (
-            <li key={m.id} className="flex items-center gap-3 border-b border-ink/[0.06] px-3.5 py-3 last:border-b-0">
+            <li key={m.id} className="flex items-center gap-2 border-b border-ink/[0.06] px-2.5 py-3 last:border-b-0 sm:gap-3 sm:px-3.5">
               <div className="flex flex-col">
                 <button
                   type="button"
@@ -181,7 +181,7 @@ export function PaymentMethodsPanel({ methods: initial }: { methods: PaymentMeth
                   <ChevronDown size={18} />
                 </button>
               </div>
-              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${m.is_enabled ? 'bg-rose-soft text-rose' : 'bg-ink/[0.06] text-warm-gray'}`}>
+              <span className={`hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl min-[420px]:flex ${m.is_enabled ? 'bg-rose-soft text-rose' : 'bg-ink/[0.06] text-warm-gray'}`}>
                 <Icon size={20} />
               </span>
               <div className="min-w-0 flex-1">
