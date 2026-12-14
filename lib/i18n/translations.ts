@@ -1748,7 +1748,7 @@ export const translations = {
     change_due_label: 'Qaytim',
     all_brands_filter: 'Barcha brendlar',
     all_categories_filter: 'Barcha kategoriyalar',
-    barcode_scanned_not_found: 'Bunday shtrix-kodli mahsulot topilmadi',
+    barcode_scanned_not_found: 'Mahsulot topilmadi!',
     held_sales_title: 'Kutish ro\'yxati',
 
     low_stock_badge: 'Kam qoldiq',
@@ -3571,7 +3571,7 @@ export const translations = {
     change_due_label: 'Сдача',
     all_brands_filter: 'Все бренды',
     all_categories_filter: 'Все категории',
-    barcode_scanned_not_found: 'Товар с таким штрих-кодом не найден',
+    barcode_scanned_not_found: 'Товар не найден!',
     held_sales_title: 'Список ожидания',
 
     low_stock_badge: 'Мало на складе',
@@ -5382,7 +5382,7 @@ export const translations = {
     change_due_label: 'Change Due',
     all_brands_filter: 'All Brands',
     all_categories_filter: 'All Categories',
-    barcode_scanned_not_found: 'No product found with this barcode',
+    barcode_scanned_not_found: 'Product not found!',
     held_sales_title: 'Held Sales',
 
     low_stock_badge: 'Low Stock',

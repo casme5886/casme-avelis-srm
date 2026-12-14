@@ -114,7 +114,7 @@ export function PosClient({
     return Math.max(0, Number(stock[productId] ?? 0));
   }
   function stockToast(max: number) {
-    showToast(max <= 0 ? "Omborda qoldiq yo'q — sotib bo'lmaydi" : `Omborda faqat ${formatNumber(max)} ta bor`, 'error');
+    showToast(max <= 0 ? "Omborda qolmagan!" : `Omborda faqat ${formatNumber(max)} ta bor!`, 'alert');
   }
   // Qidiruv matni ekran qulflanib sahifa qayta yuklansa ham saqlanib qoladi
   const [search, setSearchState] = useState('');
@@ -463,7 +463,7 @@ export function PosClient({
       // qutidagi boshqa chiziqni ilib oladi — bunday holda «topilmadi» deb chalg'itmaymiz.
       if (!isValidRetailBarcode(trimmed) || Date.now() - lastScanOk.current < 2500) return;
       playScanError();
-      showToast(t('barcode_scanned_not_found'), 'error');
+      showToast(t('barcode_scanned_not_found'), 'alert');
     }
   }
 
@@ -494,7 +494,7 @@ export function PosClient({
           } else playScanError(); // omborda qolmagan — stockToast o'zi xabar beradi
         } else if (!isTypingField) {
           playScanError();
-          showToast(t('barcode_scanned_not_found'), 'error');
+          showToast(t('barcode_scanned_not_found'), 'alert');
         }
         return;
       }

@@ -2,7 +2,8 @@
 
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 
-type ToastTone = 'success' | 'error' | 'info';
+/** alert — ekran tepasida chiqadigan qizil ogohlantirish (skaner xatolari) */
+type ToastTone = 'success' | 'error' | 'info' | 'alert';
 type Toast = { id: string; message: string; tone: ToastTone };
 
 type ToastContextValue = {
@@ -35,8 +36,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         ? "Amal bajarilmadi. Qaytadan urinib ko'ring yoki administratorga murojaat qiling."
         : rawMessage;
       const id = crypto.randomUUID();
-      setToasts((prev) => [...prev, { id, message, tone }]);
-      setTimeout(() => dismissToast(id), 4000);
+      // bir xil ogohlantirish ketma-ket skanerlarda ustma-ust yig'ilmasin
+      setToasts((prev) => [...(tone === 'alert' ? prev.filter((x) => x.tone !== 'alert') : prev), { id, message, tone }]);
+      setTimeout(() => dismissToast(id), tone === 'alert' ? 2600 : 4000);
     },
     [dismissToast]
   );

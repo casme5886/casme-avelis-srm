@@ -135,6 +135,14 @@
     from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: translateY(0); }
   }
+  /* Tepadan tushadigan qizil ogohlantirish (skaner: «Mahsulot topilmadi!») */
+  .animate-toast-drop {
+    animation: toast-drop 0.32s cubic-bezier(0.2, 1.2, 0.3, 1);
+  }
+  @keyframes toast-drop {
+    from { opacity: 0; transform: translateY(-24px) scale(0.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
   @keyframes sheet-up {
     from { transform: translateY(100%); }
     to { transform: translateY(0); }
