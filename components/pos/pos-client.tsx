@@ -20,7 +20,7 @@ import { CustomerPicker } from '@/components/pos/customer-picker';
 import { PosReceipt } from '@/components/pos/pos-receipt';
 import { formatNumber } from '@/lib/utils/format';
 import { MobilePos, type MobilePayment, type MobileSaleExtras } from '@/components/pos/mobile-pos';
-import { playScanBeep } from '@/lib/utils/beep';
+import { playScanBeep, playScanError } from '@/lib/utils/beep';
 import { matchesTokens, searchTokens } from '@/lib/search';
 
 type Product = {
@@ -333,7 +333,8 @@ export function PosClient({
     );
   }
 
-  function addToCart(p: Product, manualPrice?: number) {
+  /** Savatga qo'shadi; omborda yetmasa — qo'shmaydi va false qaytaradi */
+  function addToCart(p: Product, manualPrice?: number): boolean {
     // Narx so'ralmaydi: narxi 0 bo'lsa — 0 so'mda uriladi; kerak bo'lsa savatda bosib narx/chegirma qo'yiladi.
     const salePrice = Number(p.sale_price);
     const wholesalePrice = Number(p.wholesale_price ?? 0);
@@ -343,7 +344,7 @@ export function PosClient({
     const inCart = cart.find((l) => l.productId === p.id)?.quantity ?? 0;
     if (inCart + 1 > max) {
       stockToast(max);
-      return;
+      return false;
     }
     setCart((prev) => {
       const existing = prev.find((l) => l.productId === p.id);
@@ -365,6 +366,7 @@ export function PosClient({
         },
       ];
     });
+    return true;
   }
 
   /** Savatdagi qatorga qo'lda narx (chegirma): asl narx saqlanib qoladi */
@@ -448,7 +450,10 @@ export function PosClient({
     const found = products.find((p) => matchesBarcode(p, trimmed) || p.sku === trimmed);
     if (found) {
       lastScanOk.current = Date.now();
-      addToCart(found);
+      if (!addToCart(found)) {
+        playScanError(); // omborda qolmagan — stockToast xabar beradi
+        return;
+      }
       playScanBeep();
       // Kamera ochiq bo'lsa — tepada Billz'dagidek karta (+1 / o'chirish), aks holda oddiy xabar.
       if (isCameraScannerOpen) setScanCard({ product: found, key: Date.now() });
@@ -457,6 +462,7 @@ export function PosClient({
       // Kamera ba'zan kodni noto'g'ri o'qiydi (nazorat raqami mos kelmaydi) yoki tovar topilgandan keyin
       // qutidagi boshqa chiziqni ilib oladi — bunday holda «topilmadi» deb chalg'itmaymiz.
       if (!isValidRetailBarcode(trimmed) || Date.now() - lastScanOk.current < 2500) return;
+      playScanError();
       showToast(t('barcode_scanned_not_found'), 'error');
     }
   }
@@ -482,10 +488,12 @@ export function PosClient({
         }
         const found = products.find((p) => matchesBarcode(p, code));
         if (found) {
-          addToCart(found);
-          playScanBeep();
-          showToast(found.name_i18n.uz, 'success');
+          if (addToCart(found)) {
+            playScanBeep();
+            showToast(found.name_i18n.uz, 'success');
+          } else playScanError(); // omborda qolmagan — stockToast o'zi xabar beradi
         } else if (!isTypingField) {
+          playScanError();
           showToast(t('barcode_scanned_not_found'), 'error');
         }
         return;
@@ -1577,8 +1585,8 @@ export function PosClient({
               <button
                 type="button"
                 onClick={() => {
-                  addToCart(scanCard.product);
-                  playScanBeep();
+                  if (addToCart(scanCard.product)) playScanBeep();
+                  else playScanError();
                 }}
                 className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-rose text-[20px] font-bold text-white active:scale-95"
                 aria-label="+1"
