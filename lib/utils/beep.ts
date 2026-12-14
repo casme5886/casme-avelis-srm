@@ -72,26 +72,31 @@ export function playScanBeep() {
   }
 }
 
-/** Bitta ohang: chastota f1 dan f2 ga sirpanadi */
-function tone(c: AudioContext, at: number, dur: number, f1: number, f2: number, vol: number, type: OscillatorType) {
-  const osc = c.createOscillator();
+/** Bitta ohang (asosiy + 2-garmonika — namunadagi kassa ovoziga o'xshash yumshoq «tulung») */
+function tone(c: AudioContext, at: number, dur: number, f: number, vol: number) {
   const gain = c.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(f1, at);
-  if (f2 !== f1) osc.frequency.exponentialRampToValueAtTime(f2, at + dur);
   gain.gain.setValueAtTime(0.0001, at);
-  gain.gain.exponentialRampToValueAtTime(vol, at + 0.015);
-  gain.gain.setValueAtTime(vol, at + dur * 0.6);
+  gain.gain.exponentialRampToValueAtTime(vol, at + 0.01);
+  gain.gain.setValueAtTime(vol, at + dur - 0.03);
   gain.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-  osc.connect(gain);
   gain.connect(c.destination);
-  osc.start(at);
-  osc.stop(at + dur + 0.02);
+  for (const [mul, amp] of [[1, 1], [2, 0.44], [3, 0.08]] as const) {
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(f * mul, at);
+    g.gain.value = amp;
+    osc.connect(g);
+    g.connect(gain);
+    osc.start(at);
+    osc.stop(at + dur + 0.02);
+  }
 }
 
 /**
  * «Tit… tulung» — skanerlangan tovar topilmadi yoki omborda qolmagan.
- * Avval odatiy qisqa «tit», keyin past, pasayib boruvchi ikki ohang («tu-lung»), uzunroq titrash.
+ * Namuna (Billz kassasi) o'lchovi: «tit» ~2670 Hz 80 ms, ~0.5 s pauza,
+ * keyin «tu» 392 Hz (G4) ~95 ms va «lung» 262 Hz (C4) ~340 ms — pasayuvchi kvinta.
  */
 export function playScanError() {
   try {
@@ -99,14 +104,27 @@ export function playScanError() {
     if (!c) return;
     if (c.state === 'suspended') void c.resume();
     const t = c.currentTime;
-    tone(c, t, 0.12, 2600, 2600, 0.32, 'square'); // tit
-    tone(c, t + 0.2, 0.16, 660, 620, 0.38, 'triangle'); // tu-
-    tone(c, t + 0.36, 0.34, 440, 300, 0.4, 'triangle'); // -lung
+    // tit
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(2670, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.32, t + 0.008);
+    g.gain.setValueAtTime(0.32, t + 0.06);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.085);
+    osc.connect(g);
+    g.connect(c.destination);
+    osc.start(t);
+    osc.stop(t + 0.1);
+    // tu-lung
+    tone(c, t + 0.55, 0.095, 392, 0.3);
+    tone(c, t + 0.645, 0.34, 261.6, 0.3);
   } catch {
     /* ovoz bo'lmasa ham ish davom etadi */
   }
   try {
-    navigator.vibrate?.([40, 120, 220]);
+    navigator.vibrate?.([40, 480, 300]);
   } catch {
     /* e'tibor bermaymiz */
   }
