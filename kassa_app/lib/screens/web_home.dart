@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -9,12 +12,10 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../services/api.dart';
-import '../services/app_state.dart';
 import 'common.dart';
-import 'kassa_flow.dart';
 
-/// Ilovaning asosiy ekrani — Merko saytining o'zi (saytdagi hamma bo'limlar).
-/// Saytda "Kassa" (/pos) bosilsa — internetsiz ishlaydigan ilova kassasi ochiladi.
+/// Ilovaning asosiy ekrani — Merko saytining o'zi (kirish, kassa va hamma bo'limlar),
+/// telefondagi saytdagidek. Internet yo'q bo'lsa — ekran yopiladi (sotuv qilinmaydi), internet qaytsa o'zi davom etadi.
 class WebHome extends StatefulWidget {
   const WebHome({super.key});
 
@@ -28,41 +29,23 @@ class _WebHomeState extends State<WebHome> {
   final _cookies = WebViewCookieManager();
   int _progress = 0;
   bool _failed = false;
-  bool _kassaOpen = false;
-
-  static const _hook = r'''
-(function(){
-  if (window.__merkoHook) return; window.__merkoHook = 1;
-  function isPos(u){ try { var p = new URL(u, location.href).pathname; return p === '/pos' || p.indexOf('/pos/') === 0; } catch(e) { return false; } }
-  document.addEventListener('click', function(e){
-    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
-    if (a && isPos(a.getAttribute('href'))) { e.preventDefault(); e.stopPropagation(); MerkoApp.postMessage('pos'); }
-  }, true);
-  var ps = history.pushState;
-  history.pushState = function(s, t, u){ if (u && isPos(String(u))) { MerkoApp.postMessage('pos'); return; } return ps.apply(this, arguments); };
-})();
-''';
+  bool _noNet = false;
+  StreamSubscription<List<ConnectivityResult>>? _net;
 
   @override
   void initState() {
     super.initState();
     _c = WebViewController(onPermissionRequest: _onPermission)
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(Colors.white)
-      ..addJavaScriptChannel('MerkoApp', onMessageReceived: (m) {
-        if (m.message == 'pos') _openKassa();
-      })
+      ..setBackgroundColor(const Color(0xFFF2F2F7))
       ..setNavigationDelegate(NavigationDelegate(
         onProgress: (p) => mounted ? setState(() => _progress = p) : null,
         onPageStarted: (_) {
           if (_failed && mounted) setState(() => _failed = false);
         },
         onPageFinished: (url) async {
-          await _c.runJavaScript(_hook).catchError((_) {});
           await _pullCookies();
-          _checkUrl(url);
         },
-        onUrlChange: (ch) => _checkUrl(ch.url),
         onWebResourceError: (e) {
           if (e.isForMainFrame == true && mounted) setState(() => _failed = true);
         },
@@ -70,13 +53,7 @@ class _WebHomeState extends State<WebHome> {
           final uri = Uri.tryParse(req.url);
           if (uri == null) return NavigationDecision.prevent;
           if (!req.isMainFrame) return NavigationDecision.navigate;
-          if ((uri.scheme == 'https' || uri.scheme == 'http') && uri.host == _host) {
-            if (uri.path == '/pos' || uri.path.startsWith('/pos/')) {
-              _openKassa();
-              return NavigationDecision.prevent;
-            }
-            return NavigationDecision.navigate;
-          }
+          if ((uri.scheme == 'https' || uri.scheme == 'http') && uri.host == _host) return NavigationDecision.navigate;
           // Telefon, Telegram, xarita, to'lov sahifalari va h.k. — tashqi ilovada.
           launchUrl(uri, mode: LaunchMode.externalApplication).catchError((_) => false);
           return NavigationDecision.prevent;
@@ -84,6 +61,23 @@ class _WebHomeState extends State<WebHome> {
       ));
     _setupAndroid();
     _start();
+    // Internet uzilsa — ekranni yopamiz (sotuv internetsiz qilinmasin); qaytsa — davom etamiz.
+    _net = Connectivity().onConnectivityChanged.listen((r) {
+      final off = r.isEmpty || r.every((x) => x == ConnectivityResult.none);
+      if (!mounted || off == _noNet) return;
+      setState(() => _noNet = off);
+      if (!off && _failed) _c.reload();
+    });
+    Connectivity().checkConnectivity().then((r) {
+      final off = r.isEmpty || r.every((x) => x == ConnectivityResult.none);
+      if (mounted && off) setState(() => _noNet = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _net?.cancel();
+    super.dispose();
   }
 
   void _setupAndroid() {
@@ -137,29 +131,9 @@ class _WebHomeState extends State<WebHome> {
     } catch (_) {}
   }
 
-  void _checkUrl(String? url) {
-    final u = Uri.tryParse(url ?? '');
-    if (u == null || u.host != _host) return;
-    if (u.path == '/login' || u.path.startsWith('/login/') || u.path == '/kirish') {
-      // Saytdan chiqildi yoki sessiya tugadi — ilovadan ham chiqamiz.
-      _cookies.clearCookies();
-      AppState.I.logout();
-    }
-  }
-
   Future<void> _start() async {
     await _pushCookies();
     await _c.loadRequest(Uri.parse('${Api.base}/dashboard'));
-  }
-
-  Future<void> _openKassa() async {
-    if (_kassaOpen || !mounted) return;
-    _kassaOpen = true;
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KassaFlow()));
-    _kassaOpen = false;
-    if (!mounted || !AppState.I.loggedIn) return;
-    await _pushCookies();
-    if (_failed) _c.reload();
   }
 
   @override
@@ -176,14 +150,13 @@ class _WebHomeState extends State<WebHome> {
         }
       },
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: const Color(0xFFF2F2F7),
         body: SafeArea(
-          bottom: false,
           child: Stack(children: [
             WebViewWidget(controller: _c),
-            if (_progress < 100 && !_failed)
-              Positioned(top: 0, left: 0, right: 0, child: LinearProgressIndicator(value: _progress / 100, minHeight: 2.5)),
-            if (_failed) _offline(),
+            if (_progress < 100 && !_failed && !_noNet)
+              Positioned(top: 0, left: 0, right: 0, child: LinearProgressIndicator(value: _progress / 100, minHeight: 2, backgroundColor: Colors.transparent)),
+            if (_failed || _noNet) _offline(),
           ]),
         ),
       ),
@@ -198,19 +171,28 @@ class _WebHomeState extends State<WebHome> {
           child: Padding(
             padding: const EdgeInsets.all(28),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.wifi_off_rounded, size: 56, color: kGray),
-              const SizedBox(height: 16),
-              const Text('Internet yo\'q', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+              Container(
+                width: 88,
+                height: 88,
+                decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                child: const Icon(Icons.wifi_off_rounded, size: 42, color: kAccent),
+              ),
+              const SizedBox(height: 20),
+              const Text('Internet yo\'q', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF14142B))),
               const SizedBox(height: 8),
               const Text(
-                'Boshqa bo\'limlar internet qaytganda ochiladi. Kassa esa internetsiz ham ishlaydi — sotuvlar keyin o\'zi yuboriladi.',
+                'Sotuv va boshqa bo\'limlar internet kerak. Internet qaytishi bilan ilova o\'zi davom etadi.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: kGray, fontSize: 15),
+                style: TextStyle(color: kGray, fontSize: 15, height: 1.4),
               ),
               const SizedBox(height: 24),
-              FilledButton.icon(onPressed: _openKassa, icon: const Icon(Icons.point_of_sale), label: const Text('Kassani ochish')),
-              const SizedBox(height: 10),
-              TextButton(onPressed: () => _c.reload(), child: const Text('Qayta urinish')),
+              FilledButton(
+                onPressed: () {
+                  setState(() => _failed = false);
+                  _c.reload();
+                },
+                child: const Text('Qayta urinish'),
+              ),
             ]),
           ),
         ),

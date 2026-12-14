@@ -136,6 +136,18 @@ export function PosClient({
     }
   }, []);
   const [error, setError] = useState<string | null>(null);
+  // Internet yo'q — sotuv qilinmaydi (keyinchalik internetsiz rejim qo'shiladi)
+  const [offline, setOffline] = useState(false);
+  useEffect(() => {
+    const upd = () => setOffline(!navigator.onLine);
+    upd();
+    window.addEventListener('online', upd);
+    window.addEventListener('offline', upd);
+    return () => {
+      window.removeEventListener('online', upd);
+      window.removeEventListener('offline', upd);
+    };
+  }, []);
   const [receipt, setReceipt] = useState<{
     orderNumber: string;
     createdAt: string;
@@ -554,6 +566,11 @@ export function PosClient({
 
   function handleCheckout() {
     if (!shift || cart.length === 0 || isPending || saleInFlight.current) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      playScanError();
+      showToast("Internet yo'q — sotuvni saqlab bo'lmaydi", 'alert');
+      return;
+    }
     // ✅ Qarzga qoldirish yoqilgan bo'lsa, qoldiq summaga (split
     // rejimida) checkout bloklanmaydi — lekin mijoz TANLANGAN
     // bo'lishi SHART (backend ham buni qayta tekshiradi).
@@ -802,6 +819,14 @@ export function PosClient({
 
   return (
     <>
+    {offline && (
+      <div className="fixed inset-x-0 top-0 z-[150] flex justify-center px-3 pt-[calc(env(safe-area-inset-top)+10px)] print:hidden">
+        <div className="flex w-full max-w-md items-center gap-3 rounded-[22px] bg-danger px-4 py-3 text-white shadow-[0_10px_30px_rgba(220,38,38,0.35)]">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-[16px] font-extrabold text-danger">!</span>
+          <span className="text-[14px] font-semibold leading-snug">Internet yo&apos;q — sotuv vaqtincha mumkin emas</span>
+        </div>
+      </div>
+    )}
     <MobilePos
       cart={cart.map((l) => {
         const p = products.find((x) => x.id === l.productId);

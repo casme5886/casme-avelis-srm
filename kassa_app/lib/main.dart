@@ -15,7 +15,7 @@ const kBg = Color(0xFFF2F2F7);
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
+    statusBarColor: kBg,
     statusBarIconBrightness: Brightness.dark,
     systemNavigationBarColor: Colors.white,
     systemNavigationBarIconBrightness: Brightness.dark,
@@ -70,8 +70,8 @@ class MerkoKassa extends StatelessWidget {
   }
 }
 
-/// Holatga qarab ekran: kirish → telefonda sayt (hamma bo'limlar) + internetsiz kassa.
-/// Windows'da hozircha faqat kassa (sayt brauzerda ochiladi).
+/// Telefonda: Merko saytining o'zi (kirish, kassa va hamma bo'limlar — telefondagi saytdagidek).
+/// Windows'da hozircha ilova kassasi (sayt brauzerda ochiladi).
 class Root extends StatelessWidget {
   const Root({super.key});
 
@@ -82,8 +82,9 @@ class Root extends StatelessWidget {
       builder: (context, _) {
         final s = AppState.I;
         if (!s.ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-        if (!s.loggedIn) return const LoginScreen();
+        // Telefonda — saytning o'zi (kirish ham, kassa ham — telefondagi saytdagidek)
         if (Platform.isAndroid || Platform.isIOS) return const WebHome();
+        if (!s.loggedIn) return const LoginScreen();
         return const KassaFlow();
       },
     );
