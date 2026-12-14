@@ -178,10 +178,10 @@ class _WebHomeState extends State<WebHome> {
                 child: const Icon(Icons.wifi_off_rounded, size: 42, color: kAccent),
               ),
               const SizedBox(height: 20),
-              const Text('Internet yo\'q', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF14142B))),
+              const Text('Internetga ulaning', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF14142B))),
               const SizedBox(height: 8),
               const Text(
-                'Sotuv va boshqa bo\'limlar internet kerak. Internet qaytishi bilan ilova o\'zi davom etadi.',
+                'Internet ishlamayapti. Wi‑Fi yoki mobil internetni yoqing — ulanishi bilan ilova o\'zi davom etadi.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: kGray, fontSize: 15, height: 1.4),
               ),

@@ -568,7 +568,7 @@ export function PosClient({
     if (!shift || cart.length === 0 || isPending || saleInFlight.current) return;
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       playScanError();
-      showToast("Internet yo'q — sotuvni saqlab bo'lmaydi", 'alert');
+      showToast('Internetga ulaning!', 'alert');
       return;
     }
     // ✅ Qarzga qoldirish yoqilgan bo'lsa, qoldiq summaga (split
@@ -823,7 +823,7 @@ export function PosClient({
       <div className="fixed inset-x-0 top-0 z-[150] flex justify-center px-3 pt-[calc(env(safe-area-inset-top)+10px)] print:hidden">
         <div className="flex w-full max-w-md items-center gap-3 rounded-[22px] bg-danger px-4 py-3 text-white shadow-[0_10px_30px_rgba(220,38,38,0.35)]">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-[16px] font-extrabold text-danger">!</span>
-          <span className="text-[14px] font-semibold leading-snug">Internet yo&apos;q — sotuv vaqtincha mumkin emas</span>
+          <span className="text-[14px] font-semibold leading-snug">Internetga ulaning — internetsiz sotuv qilib bo&apos;lmaydi</span>
         </div>
       </div>
     )}
