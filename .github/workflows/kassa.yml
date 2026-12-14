@@ -104,6 +104,8 @@ jobs:
           fi
 
   windows:
+    # Windows dasturi hozircha to'xtatilgan (yig'ilmaydi va tarqatilmaydi)
+    if: false
     runs-on: windows-2022
     defaults:
       run:

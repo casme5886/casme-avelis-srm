@@ -680,23 +680,23 @@ export function Landing({ supportPhone, supportTelegram }: { supportPhone: strin
       <section id="ilovalar" className="mx-auto max-w-6xl scroll-mt-20 px-5 pb-24">
         <h2 className="text-[34px] font-extrabold leading-[1.1] tracking-[-0.02em] sm:text-[44px]">Kassa ilovasini yuklab oling</h2>
         <p className="mt-4 max-w-[36rem] text-[17px] leading-[1.6] text-[#55557A]">
-          Merko Kassa internet bo&apos;lmasa ham sotadi: sotuvlar qurilmada saqlanadi va internet qaytganda o&apos;zi yuboriladi. Chek printeriga to&apos;g&apos;ridan-to&apos;g&apos;ri chiqaradi.
+          Merko ilovasi — telefoningizda butun do&apos;kon: kassa, katalog, ombor va hisobotlar. Kamera bilan shtrix-kod skanerlash.
         </p>
         <div className="mt-12 grid gap-5 md:grid-cols-3">
           {[
             {
               icon: <Smartphone size={26} />,
               title: 'Android',
-              text: "Telefon va planshet uchun. Saytdagi hamma bo'limlar, internetsiz kassa, kamera bilan shtrix-kod va Bluetooth chek printeri (58 va 80 mm).",
+              text: "Telefon va planshet uchun. Saytdagi hamma bo'limlar va kassa, kamera bilan shtrix-kod skanerlash.",
               href: '/download/kassa',
               cta: 'Ilovani yuklab olish',
             },
             {
               icon: <Monitor size={26} />,
               title: 'Windows',
-              text: "Kompyuter uchun dastur. USB shtrix-kod skaneri va kompyuterga o'rnatilgan istalgan chek printeri bilan ishlaydi.",
-              href: '/download/windows',
-              cta: 'Dasturni yuklab olish',
+              text: "Windows dasturi tayyorlanmoqda. Hozircha kompyuterda Merko'dan brauzer orqali foydalaning.",
+              href: null,
+              cta: 'Tez orada',
             },
             {
               icon: <Apple size={26} />,

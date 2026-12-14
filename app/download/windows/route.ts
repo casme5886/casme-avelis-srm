@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-/** "Merko Kassa" Windows o'rnatuvchisi — doim eng oxirgi versiya. */
-export function GET() {
-  return NextResponse.redirect('https://github.com/casme5886/casme-avelis-srm/releases/download/kassa-win-latest/MerkoKassa-Setup.exe', 302);
+/** Windows dasturi hozircha to'xtatilgan — sayt bosh sahifasidagi ilovalar bo'limiga qaytaramiz. */
+export function GET(req: Request) {
+  return NextResponse.redirect(new URL('/#ilovalar', req.url), 302);
 }
