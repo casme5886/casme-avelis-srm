@@ -50,7 +50,11 @@ export default async function PosPage() {
       getFrequentlySoldProductIdsAction().catch(() => []),
     ]);
 
-  const activeProducts = products.filter((p: any) => p.is_active && !p.is_variant_parent);
+  // Ota mahsuloti arxivlangan yoki o'chirilgan variantlar ham kassada chiqmaydi
+  const aliveParents = new Set(products.filter((p: any) => p.is_variant_parent && p.is_active).map((p: any) => p.id));
+  const activeProducts = products.filter(
+    (p: any) => p.is_active && !p.is_variant_parent && (!p.parent_id || aliveParents.has(p.parent_id))
+  );
   const stock = await tillStock(activeTillId).catch(() => undefined);
   const parentIds = Array.from(new Set(activeProducts.map((p: any) => p.parent_id).filter(Boolean)));
   const coverImages = await getCoverImagesForProductsAction([...activeProducts.map((p: any) => p.id), ...parentIds]);
