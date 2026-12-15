@@ -983,7 +983,10 @@ export function MobilePos({
           onPick={(p) => {
             onAdd(p);
             setVariantGroup(null);
+            // Variant tanlandi — darhol savatga qaytamiz (bo'sh «Mahsulot qidiring» ekrani qolmasin)
             onSearch('');
+            setSearchOpen(false);
+            searchRef.current?.blur();
           }}
         />
       )}
