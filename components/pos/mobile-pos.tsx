@@ -980,8 +980,8 @@ export function MobilePos({
           items={variantGroup.items}
           wholesale={wholesale}
           onClose={() => setVariantGroup(null)}
-          onPick={(p) => {
-            onAdd(p);
+          onPick={(list) => {
+            for (const p of list) onAdd(p);
             setVariantGroup(null);
             // Variant tanlandi — darhol savatga qaytamiz (bo'sh «Mahsulot qidiring» ekrani qolmasin)
             onSearch('');
@@ -1202,20 +1202,50 @@ function VariantPickerSheet({
   items: Product[];
   wholesale: boolean;
   onClose: () => void;
-  onPick: (p: Product) => void;
+  /** Tanlangan variantlar (bir nechtasi bo'lishi mumkin) — har biri savatga 1 donadan */
+  onPick: (list: Product[]) => void;
 }) {
   const { t } = useTranslation();
   const optionNames = Array.from(new Set(items.flatMap((p) => Object.keys(p.variant_attributes ?? {}))));
+  // Bitta xususiyat (masalan, faqat Model) — bir nechtasini birdan belgilab savatga solish mumkin
+  const multi = optionNames.length <= 1;
   const [sel, setSel] = useState<Record<string, string>>({});
+  const [picked, setPicked] = useState<string[]>([]);
   const matches = (p: Product, s: Record<string, string>) => Object.entries(s).every(([k, v]) => p.variant_attributes?.[k] === v);
   const chosen = items.find((p) => optionNames.every((n) => sel[n]) && matches(p, sel));
   const price = (p: Product) => (wholesale && Number(p.wholesale_price) > 0 ? Number(p.wholesale_price) : Number(p.sale_price));
+  const label = (p: Product) => (optionNames[0] ? p.variant_attributes?.[optionNames[0]] : null) || p.name_i18n.uz;
+  const pickedList = items.filter((p) => picked.includes(p.id));
+  const pickedSum = pickedList.reduce((t2, p) => t2 + price(p), 0);
 
   return (
     <div className="fixed inset-0 z-[55] flex flex-col justify-end">
       <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={onClose} aria-hidden="true" />
       <div className="relative max-h-[85vh] overflow-y-auto rounded-t-[32px] bg-surface px-5 pt-7 animate-slide-up" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1.25rem)' }}>
         <h3 className="text-center text-[21px] font-bold text-ink">{name}</h3>
+        {multi ? (
+          <>
+            <p className="mt-1 text-center text-[14px] text-warm-gray">Bir nechtasini belgilashingiz mumkin</p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              {items.map((p) => {
+                const on = picked.includes(p.id);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setPicked(on ? picked.filter((x) => x !== p.id) : [...picked, p.id])}
+                    className={`flex h-11 min-w-[52px] items-center gap-1.5 rounded-xl px-4 text-[16px] font-semibold transition ${
+                      on ? 'bg-rose text-white' : 'bg-ink/[0.06] text-ink/80'
+                    }`}
+                  >
+                    {on && <Check size={16} strokeWidth={3} />}
+                    {label(p)}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        ) : (
         <div className="mt-5 space-y-4">
           {optionNames.map((n) => {
             const values = Array.from(new Set(items.map((p) => p.variant_attributes?.[n]).filter(Boolean))) as string[];
@@ -1246,18 +1276,30 @@ function VariantPickerSheet({
             );
           })}
         </div>
-        <div className="mt-6 grid grid-cols-2 gap-3">
+        )}
+        <div className="sticky bottom-0 -mx-5 mt-6 grid grid-cols-2 gap-3 bg-surface px-5 pt-2">
           <button type="button" onClick={onClose} className="h-[58px] rounded-full bg-ink/[0.06] text-[17px] font-semibold text-ink/75">
             {t('cancel_btn')}
           </button>
-          <button
-            type="button"
-            disabled={!chosen}
-            onClick={() => chosen && onPick(chosen)}
-            className="h-[58px] rounded-full bg-rose text-[17px] font-semibold text-white disabled:opacity-40"
-          >
-            {chosen ? `${formatNumber(price(chosen))} UZS` : 'Tanlang'}
-          </button>
+          {multi ? (
+            <button
+              type="button"
+              disabled={!pickedList.length}
+              onClick={() => pickedList.length && onPick(pickedList)}
+              className="h-[58px] rounded-full bg-rose px-3 text-[16px] font-semibold leading-tight text-white disabled:opacity-40"
+            >
+              {pickedList.length ? `${pickedList.length} ta · ${formatNumber(pickedSum)} UZS` : 'Tanlang'}
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={!chosen}
+              onClick={() => chosen && onPick([chosen])}
+              className="h-[58px] rounded-full bg-rose text-[17px] font-semibold text-white disabled:opacity-40"
+            >
+              {chosen ? `${formatNumber(price(chosen))} UZS` : 'Tanlang'}
+            </button>
+          )}
         </div>
       </div>
     </div>
