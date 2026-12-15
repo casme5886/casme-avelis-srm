@@ -2168,4 +2168,17 @@ update public.company_settings c set feature_original = true
    and t.slug is distinct from 'casme';
 `,
   },
+  {
+    id: '2026-12-15-01-archive-orphan-variants',
+    sql: String.raw`
+-- BUG: variantli mahsulot arxivlanganda uning variantlari arxivlanmay qolardi va kassada
+-- «Chexol — 1 ta variant» kabi chiqib turardi. Arxivdagi ota mahsulotning variantlarini ham arxivlaymiz.
+update public.products c
+   set deleted_at = p.deleted_at, is_active = false
+  from public.products p
+ where c.parent_id = p.id
+   and p.deleted_at is not null
+   and c.deleted_at is null;
+`,
+  },
 ];

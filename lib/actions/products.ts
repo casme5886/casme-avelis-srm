@@ -301,20 +301,32 @@ export async function archiveProductAction(productId: string) {
   await requireOwner();
   const supabase = await createClient();
 
+  const now = new Date().toISOString();
   const { error } = await supabase
     .from('products')
-    .update({ deleted_at: new Date().toISOString(), is_active: false })
+    .update({ deleted_at: now, is_active: false })
     .eq('id', productId);
 
   if (error) throw new Error(error.message);
 
+  // Variantli mahsulot arxivlansa — uning variantlari ham arxivga tushadi
+  // (aks holda kassa qidiruvida «N ta variant» bo'lib chiqib turardi)
+  const { error: childErr } = await supabase
+    .from('products')
+    .update({ deleted_at: now, is_active: false })
+    .eq('parent_id', productId)
+    .is('deleted_at', null);
+  if (childErr) throw new Error(childErr.message);
+
   revalidatePath('/products');
+  revalidatePath('/pos');
 }
 
 export async function restoreProductAction(productId: string) {
   await requireOwner();
   const supabase = await createClient();
 
+  const { data: arch } = await supabase.from('products').select('deleted_at').eq('id', productId).maybeSingle();
   const { error } = await supabase
     .from('products')
     .update({ deleted_at: null, is_active: true })
@@ -322,7 +334,17 @@ export async function restoreProductAction(productId: string) {
 
   if (error) throw new Error(error.message);
 
+  // Variantlar ham tiklanadi — faqat ota mahsulot bilan birga arxivlanganlari
+  if (arch?.deleted_at) {
+    await supabase
+      .from('products')
+      .update({ deleted_at: null, is_active: true })
+      .eq('parent_id', productId)
+      .eq('deleted_at', arch.deleted_at);
+  }
+
   revalidatePath('/products');
+  revalidatePath('/pos');
 }
 
 /**
