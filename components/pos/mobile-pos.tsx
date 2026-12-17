@@ -173,6 +173,7 @@ export function MobilePos({
   wholesale,
   search,
   onSearch,
+  available,
   onAdd,
   onQty,
   onLinePrice,
@@ -209,6 +210,8 @@ export function MobilePos({
   wholesale: boolean;
   search: string;
   onSearch: (v: string) => void;
+  /** Ombordagi qoldiq (savatga qo'shish mumkin bo'lgan miqdor) — qidiruvda qolmaganlar yashiriladi */
+  available?: (productId: string) => number;
   onAdd: (p: Product) => void;
   onQty: (productId: string, qty: number) => void;
   onLinePrice: (productId: string, price: number) => void;
@@ -274,9 +277,12 @@ export function MobilePos({
     const q = search.trim().toLowerCase();
     if (!q) return [];
     const tk = searchTokens(q);
-    const matched = products.filter((p) => matchesTokens(tk, p.name_i18n.uz, p.sku, p.barcode, ...(p.extra_barcodes ?? [])));
-    // Shtrix-kod/SKU aniq mos kelsa — to'g'ridan-to'g'ri variant.
-    const exact = matched.filter((p) => allBarcodes(p).some((b) => b.toLowerCase() === q) || p.sku.toLowerCase() === q);
+    const has = (p: Product) => !available || available(p.id) > 0;
+    const all = products.filter((p) => matchesTokens(tk, p.name_i18n.uz, p.sku, p.barcode, ...(p.extra_barcodes ?? [])));
+    // Shtrix-kod/SKU aniq mos kelsa — to'g'ridan-to'g'ri variant (qolmagan bo'lsa ham — bosilsa «Omborda qolmagan!»).
+    const exact = all.filter((p) => allBarcodes(p).some((b) => b.toLowerCase() === q) || p.sku.toLowerCase() === q);
+    // Nom/brend bo'yicha qidiruvda omborda qolmaganlar chiqmaydi
+    const matched = all.filter(has);
     const hits: Hit[] = [];
     const groups = new Map<string, Hit & { kind: 'group' }>();
     for (const p of exact.length ? exact : matched) {
@@ -285,7 +291,7 @@ export function MobilePos({
         if (!g) {
           const suffix = ' / ' + Object.values(p.variant_attributes ?? {}).join(' / ');
           const name = p.name_i18n.uz.endsWith(suffix) ? p.name_i18n.uz.slice(0, -suffix.length) : p.name_i18n.uz;
-          const siblings = products.filter((x) => x.parent_id === p.parent_id);
+          const siblings = products.filter((x) => x.parent_id === p.parent_id && has(x));
           g = { kind: 'group', parentId: p.parent_id, name, items: siblings, cover: p.coverImageUrl };
           groups.set(p.parent_id, g);
           hits.push(g);
@@ -294,7 +300,8 @@ export function MobilePos({
       if (hits.length >= 200) break;
     }
     return hits;
-  }, [products, search]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [products, search, available]);
   const [variantGroup, setVariantGroup] = useState<{ name: string; items: Product[] } | null>(null);
 
   const paid = Object.values(amounts).reduce((sum, v) => sum + v, 0);
@@ -1207,99 +1214,71 @@ function VariantPickerSheet({
 }) {
   const { t } = useTranslation();
   const optionNames = Array.from(new Set(items.flatMap((p) => Object.keys(p.variant_attributes ?? {}))));
-  // Bitta xususiyat (masalan, faqat Model) — bir nechtasini birdan belgilab savatga solish mumkin
-  const multi = optionNames.length <= 1;
-  const [sel, setSel] = useState<Record<string, string>>({});
+  // Har doim bir nechtasini birdan belgilab savatga solish mumkin.
+  // Bir nechta xususiyat bo'lsa (masalan, Model + Rang) — birinchi xususiyat bo'yicha guruhlanadi.
   const [picked, setPicked] = useState<string[]>([]);
-  const matches = (p: Product, s: Record<string, string>) => Object.entries(s).every(([k, v]) => p.variant_attributes?.[k] === v);
-  const chosen = items.find((p) => optionNames.every((n) => sel[n]) && matches(p, sel));
   const price = (p: Product) => (wholesale && Number(p.wholesale_price) > 0 ? Number(p.wholesale_price) : Number(p.sale_price));
-  const label = (p: Product) => (optionNames[0] ? p.variant_attributes?.[optionNames[0]] : null) || p.name_i18n.uz;
+  const first = optionNames[0];
+  const rest = optionNames.slice(1);
+  const chipLabel = (p: Product) =>
+    (rest.length ? rest.map((n) => p.variant_attributes?.[n]).filter(Boolean).join(' · ') : first ? p.variant_attributes?.[first] : null) || p.name_i18n.uz;
+  const groups: { title: string | null; list: Product[] }[] = [];
+  if (rest.length && first) {
+    for (const p of items) {
+      const k = p.variant_attributes?.[first] ?? '—';
+      let g = groups.find((x) => x.title === k);
+      if (!g) groups.push((g = { title: k, list: [] }));
+      g.list.push(p);
+    }
+  } else groups.push({ title: null, list: items });
   const pickedList = items.filter((p) => picked.includes(p.id));
   const pickedSum = pickedList.reduce((t2, p) => t2 + price(p), 0);
+  const toggle = (id: string) => setPicked((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
 
   return (
     <div className="fixed inset-0 z-[55] flex flex-col justify-end">
       <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={onClose} aria-hidden="true" />
       <div className="relative max-h-[85vh] overflow-y-auto rounded-t-[32px] bg-surface px-5 pt-7 animate-slide-up" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1.25rem)' }}>
         <h3 className="text-center text-[21px] font-bold text-ink">{name}</h3>
-        {multi ? (
-          <>
-            <p className="mt-1 text-center text-[14px] text-warm-gray">Bir nechtasini belgilashingiz mumkin</p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              {items.map((p) => {
-                const on = picked.includes(p.id);
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => setPicked(on ? picked.filter((x) => x !== p.id) : [...picked, p.id])}
-                    className={`flex h-11 min-w-[52px] items-center gap-1.5 rounded-xl px-4 text-[16px] font-semibold transition ${
-                      on ? 'bg-rose text-white' : 'bg-ink/[0.06] text-ink/80'
-                    }`}
-                  >
-                    {on && <Check size={16} strokeWidth={3} />}
-                    {label(p)}
-                  </button>
-                );
-              })}
-            </div>
-          </>
-        ) : (
+        <p className="mt-1 text-center text-[14px] text-warm-gray">Bir nechtasini belgilashingiz mumkin</p>
+        {!items.length && <p className="mt-6 text-center text-[15px] text-warm-gray">Omborda qolmagan</p>}
         <div className="mt-5 space-y-4">
-          {optionNames.map((n) => {
-            const values = Array.from(new Set(items.map((p) => p.variant_attributes?.[n]).filter(Boolean))) as string[];
-            return (
-              <div key={n}>
-                <p className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-warm-gray">{n}</p>
-                <div className="flex flex-wrap gap-2">
-                  {values.map((v) => {
-                    const next = { ...sel, [n]: v };
-                    const available = items.some((p) => matches(p, next));
-                    const active = sel[n] === v;
-                    return (
-                      <button
-                        key={v}
-                        type="button"
-                        disabled={!available}
-                        onClick={() => setSel(active ? Object.fromEntries(Object.entries(sel).filter(([k]) => k !== n)) : next)}
-                        className={`h-11 min-w-[52px] rounded-xl px-4 text-[16px] font-semibold transition ${
-                          active ? 'bg-rose text-white' : 'bg-ink/[0.06] text-ink/80'
-                        } disabled:opacity-30`}
-                      >
-                        {v}
-                      </button>
-                    );
-                  })}
-                </div>
+          {groups.map((g) => (
+            <div key={g.title ?? '_'}>
+              {g.title && <p className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-warm-gray">{g.title}</p>}
+              <div className="flex flex-wrap gap-2">
+                {g.list.map((p) => {
+                  const on = picked.includes(p.id);
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => toggle(p.id)}
+                      className={`flex h-11 min-w-[52px] items-center gap-1.5 rounded-xl px-4 text-[16px] font-semibold transition ${
+                        on ? 'bg-rose text-white' : 'bg-ink/[0.06] text-ink/80'
+                      }`}
+                    >
+                      {on && <Check size={16} strokeWidth={3} />}
+                      {chipLabel(p)}
+                    </button>
+                  );
+                })}
               </div>
-            );
-          })}
+            </div>
+          ))}
         </div>
-        )}
         <div className="sticky bottom-0 -mx-5 mt-6 grid grid-cols-2 gap-3 bg-surface px-5 pt-2">
           <button type="button" onClick={onClose} className="h-[58px] rounded-full bg-ink/[0.06] text-[17px] font-semibold text-ink/75">
             {t('cancel_btn')}
           </button>
-          {multi ? (
-            <button
-              type="button"
-              disabled={!pickedList.length}
-              onClick={() => pickedList.length && onPick(pickedList)}
-              className="h-[58px] rounded-full bg-rose px-3 text-[16px] font-semibold leading-tight text-white disabled:opacity-40"
-            >
-              {pickedList.length ? `${pickedList.length} ta · ${formatNumber(pickedSum)} UZS` : 'Tanlang'}
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={!chosen}
-              onClick={() => chosen && onPick([chosen])}
-              className="h-[58px] rounded-full bg-rose text-[17px] font-semibold text-white disabled:opacity-40"
-            >
-              {chosen ? `${formatNumber(price(chosen))} UZS` : 'Tanlang'}
-            </button>
-          )}
+          <button
+            type="button"
+            disabled={!pickedList.length}
+            onClick={() => pickedList.length && onPick(pickedList)}
+            className="h-[58px] rounded-full bg-rose px-3 text-[16px] font-semibold leading-tight text-white disabled:opacity-40"
+          >
+            {pickedList.length ? `${pickedList.length} ta · ${formatNumber(pickedSum)} UZS` : 'Tanlang'}
+          </button>
         </div>
       </div>
     </div>

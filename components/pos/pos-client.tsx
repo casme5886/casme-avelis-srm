@@ -256,10 +256,16 @@ export function PosClient({
     if (categoryFilter) result = result.filter((p) => p.category_id === categoryFilter);
     if (search) {
       const tk = searchTokens(search);
+      const q = search.trim().toLowerCase();
       result = result.filter((p) => matchesTokens(tk, p.name_i18n.uz, p.sku, p.barcode, ...(p.extra_barcodes ?? [])));
+      // Omborda qolmagan mahsulotlar qidiruvda chiqmaydi (shtrix-kod/SKU aniq yozilsa — chiqadi, bosilsa «Omborda qolmagan!» deydi)
+      result = result.filter((p) => maxQty(p.id) > 0 || p.sku.toLowerCase() === q || p.barcode?.toLowerCase() === q || (p.extra_barcodes ?? []).some((b) => b.toLowerCase() === q));
+    } else if (brandFilter || categoryFilter) {
+      result = result.filter((p) => maxQty(p.id) > 0);
     }
     return result.slice(0, 24);
-  }, [products, search, brandFilter, categoryFilter]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [products, search, brandFilter, categoryFilter, stock]);
 
   // ✅ "Tez-tez sotiladi" — faqat qidiruv/filtr FAOL BO'LMAGANDA
   // ko'rsatiladi (aks holda foydalanuvchi natijasini chalkashtirib
@@ -359,12 +365,12 @@ export function PosClient({
       return false;
     }
     setCart((prev) => {
+      // Oxirgi qo'shilgan mahsulot savatning tepasida turadi (qayta qo'shilsa ham tepaga ko'tariladi)
       const existing = prev.find((l) => l.productId === p.id);
       if (existing) {
-        return prev.map((l) => (l.productId === p.id ? { ...l, quantity: l.quantity + 1 } : l));
+        return [{ ...existing, quantity: existing.quantity + 1 }, ...prev.filter((l) => l.productId !== p.id)];
       }
       return [
-        ...prev,
         {
           productId: p.id,
           name: p.name_i18n.uz,
@@ -376,6 +382,7 @@ export function PosClient({
           salePrice,
           wholesalePrice,
         },
+        ...prev,
       ];
     });
     return true;
@@ -838,6 +845,7 @@ export function PosClient({
       search={search}
       onSearch={setSearch}
       onAdd={(p) => addToCart(p as Product)}
+      available={maxQty}
       onQty={updateQuantity}
       onClearCart={() => setCart([])}
       onOpenScanner={() => setIsCameraScannerOpen(true)}
