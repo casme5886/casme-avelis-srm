@@ -33,5 +33,24 @@ export const GET = withApi({ resource: 'products' }, async (req, ctx) => {
 
   const { data, error, count } = await q;
   if (error) return dbError(error.message);
-  return list((data ?? []).map(shapeProduct), limit, offset, count);
+  let rows = data ?? [];
+  // Ota mahsuloti arxivlangan/o'chirilgan variantlar ham chiqmaydi (kassadagi qoida bilan bir xil).
+  // Masalan, eski «Chexol» arxivlanganda uning «Chexol / iPhone 11» variantlari tashqi ilovalarda qolib ketmasin.
+  if (!since && !sp.get('include_inactive')) {
+    const parentIds = Array.from(new Set(rows.map((r: any) => r.parent_id).filter(Boolean)));
+    if (parentIds.length) {
+      const { data: parents, error: pe } = await tdb(ctx)
+        .from('products')
+        .select('id')
+        .eq('tenant_id', ctx.tenant.id)
+        .in('id', parentIds)
+        .is('deleted_at', null)
+        .eq('is_active', true)
+        .eq('is_variant_parent', true);
+      if (pe) return dbError(pe.message);
+      const alive = new Set((parents ?? []).map((x: any) => x.id));
+      rows = rows.filter((r: any) => !r.parent_id || alive.has(r.parent_id));
+    }
+  }
+  return list(rows.map(shapeProduct), limit, offset, count);
 });
