@@ -168,23 +168,18 @@ export function MenuModules({
       </header>
 
       <div className="space-y-3 px-3 sm:px-0">
-        {/* Birinchi qator: Merko bilan chat va AI yordamchi */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <Link
-            href="/help/support"
-            className="flex min-h-[64px] items-center gap-3 rounded-[22px] bg-rose px-4 py-3 text-white shadow-[0_6px_18px_rgba(0,0,0,0.12)] transition active:scale-[0.97]"
-          >
-            <MessageCircle size={24} className="shrink-0" />
-            <span className="text-[15px] font-semibold leading-snug">{t('help_chat_merko')}</span>
-          </Link>
-          <Link
-            href="/help/ai"
-            className="flex min-h-[64px] items-center gap-3 rounded-[22px] bg-surface px-4 py-3 text-ink transition active:scale-[0.97]"
-          >
-            <Sparkles size={24} className="shrink-0 text-rose" />
-            <span className="text-[15px] font-semibold leading-snug">{t('help_ai_assistant')}</span>
-          </Link>
-        </div>
+        {/* Birinchi qator: Merko bilan chat (AI yordamchi darhol javob beradi, kerak bo'lsa operator qo'shiladi) */}
+        <Link
+          href="/help/support"
+          className="flex min-h-[64px] items-center gap-3 rounded-[22px] bg-rose px-5 py-3 text-white shadow-[0_6px_18px_rgba(0,0,0,0.12)] transition active:scale-[0.98]"
+        >
+          <MessageCircle size={24} className="shrink-0" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[16px] font-semibold leading-snug">{t('help_chat_merko')}</span>
+            <span className="block text-[12.5px] text-white/80">{t('help_chat_merko_sub')}</span>
+          </span>
+          <Sparkles size={20} className="shrink-0 text-white/80" />
+        </Link>
         {sections.map((sec) => {
           const tiles = sec.tiles.filter(allowed);
           if (tiles.length === 0) return null;

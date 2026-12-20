@@ -26,14 +26,16 @@ export async function GET(req: Request) {
   const { data: tn } = tenantIds.length ? await db.from('tenants').select('id, name').in('id', tenantIds) : { data: [] as any[] };
   const threads: any[] = [];
   for (const tid of tenantIds.slice(0, 60)) {
-    const msgs = await ai.tenantMessages(tid, 10);
-    const waiting = ai.waitingOf(msgs);
-    if (!waiting.length) continue;
+    const msgs = await ai.tenantMessages(tid, 12);
+    const draft = await ai.getDraft(tid);
+    const waiting = ai.waitingForHuman(msgs);
+    // Operator kerak: AI loyiha qoldirgan yoki biznes xabariga hali hech kim (AI ham) javob bermagan
+    if (!waiting.length || (!draft && msgs[msgs.length - 1]?.from_merko)) continue;
     threads.push({
       tenant_id: tid, tenant_name: ((tn ?? []) as any[]).find((x) => x.id === tid)?.name ?? '—',
       waiting_text: waiting.map((m) => m.body).join('\n').slice(0, 3000), last_at: waiting[waiting.length - 1].created_at, last_msg_id: waiting[waiting.length - 1].id,
       messages: msgs.map((m) => ({ from_merko: m.from_merko, author: m.author_name, body: m.body.slice(0, 1500), at: m.created_at })),
-      draft: await ai.getDraft(tid),
+      draft,
     });
   }
 
@@ -62,7 +64,7 @@ export async function POST(req: Request) {
     switch (b?.action) {
       case 'reply': {
         const tid = String(b.tenant_id ?? '');
-        const waiting = ai.waitingOf(await ai.tenantMessages(tid, 10));
+        const waiting = ai.waitingForHuman(await ai.tenantMessages(tid, 12));
         if (!waiting.length) return NextResponse.json({ error: 'Bu suhbatga allaqachon javob berilgan' }, { status: 409 });
         if (b.last_msg_id && waiting[waiting.length - 1].id !== b.last_msg_id) return NextResponse.json({ error: 'Biznes yangi xabar yozdi — loyihani qayta ko‘ring' }, { status: 409 });
         await ai.recordExample(tid, waiting, String(b.text ?? ''));

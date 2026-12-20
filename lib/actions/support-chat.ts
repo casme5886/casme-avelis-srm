@@ -125,7 +125,7 @@ export async function sendMerkoChatAction(tenantId: string, body: string): Promi
   // Operator javobi — AI uchun namuna (AI Agent Markazi undan umumiy bilim taklif qiladi)
   try {
     const ai = await import('@/lib/support/ai-support');
-    const waiting = ai.waitingOf(await ai.tenantMessages(tenantId));
+    const waiting = ai.waitingForHuman(await ai.tenantMessages(tenantId));
     if (waiting.length) await ai.recordExample(tenantId, waiting, text);
     await createAdminClient().from('platform_settings').delete().eq('key', `support_draft:${tenantId}`);
   } catch {
@@ -162,14 +162,15 @@ export async function sendMyChatAction(body: string): Promise<{ error?: string }
   const ticketId = await openTicket(u.tenantId!, u.id, u.fullName, text.slice(0, 80));
   await db.from('support_messages').insert({ ticket_id: ticketId, from_merko: false, author_name: u.fullName, body: text } as any);
   await db.from('support_tickets').update({ status: 'open', last_from: 'tenant', updated_at: new Date().toISOString() } as any).eq('id', ticketId);
-  const { data: tn } = await db.from('tenants').select('name').eq('id', u.tenantId!).maybeSingle();
-  const { notifySuperadmins } = await import('@/lib/telegram/notify-super');
-  await notifySuperadmins(`💬 <b>${esc((tn as any)?.name ?? '')}</b> · ${esc(u.fullName)}\n${esc(text.slice(0, 800))}`);
-  // AI support agenti: "qanday qilinadi" savoliga darhol javob, qolganiga operator uchun loyiha (fonda)
+  // AI support agenti darhol javob beradi (eng ko'pi 30 soniya kutamiz; kechiksa fonda davom etadi)
   const tenantId = u.tenantId!;
-  void import('@/lib/support/ai-support')
+  const job = import('@/lib/support/ai-support')
     .then((m) => m.onTenantMessage(tenantId, { escalated: text.startsWith('🤖 AI yordamchi hal qila olmadi') }))
     .catch((e) => console.error('[support-ai]', e instanceof Error ? e.message : e));
+  const { data: tn } = await db.from('tenants').select('name').eq('id', tenantId).maybeSingle();
+  const { notifySuperadmins } = await import('@/lib/telegram/notify-super');
+  void notifySuperadmins(`💬 <b>${esc((tn as any)?.name ?? '')}</b> · ${esc(u.fullName)}\n${esc(text.slice(0, 800))}`);
+  await Promise.race([job, new Promise((r) => setTimeout(r, 30_000))]);
   revalidatePath('/help/support');
   return {};
 }

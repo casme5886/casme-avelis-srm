@@ -61,7 +61,7 @@ export function waitingOf(msgs: Msg[]): Msg[] {
 const esc = (t: string) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** Merko nomidan chatga xabar yozadi (operator, AI yoki AI Agent Markazi orqali tasdiqlangan). */
-export async function sendAsMerko(tenantId: string, text: string, author = 'Merko', authorId: string | null = null) {
+export async function sendAsMerko(tenantId: string, text: string, author = 'Merko', authorId: string | null = null, opts: { keepDraft?: boolean; notify?: boolean } = {}) {
   const body = String(text ?? '').trim().slice(0, 4000);
   if (!body) throw new Error("Xabar bo'sh");
   const { data: t } = await db().from('support_tickets').select('id').eq('tenant_id', tenantId).neq('status', 'resolved').order('updated_at', { ascending: false }).limit(1).maybeSingle();
@@ -73,7 +73,8 @@ export async function sendAsMerko(tenantId: string, text: string, author = 'Merk
   }
   await db().from('support_messages').insert({ ticket_id: ticketId, from_merko: true, author_name: author, body } as any);
   await db().from('support_tickets').update({ status: 'open', last_from: 'merko', updated_at: new Date().toISOString() } as any).eq('id', ticketId!);
-  await delSetting(`support_draft:${tenantId}`);
+  if (!opts.keepDraft) await delSetting(`support_draft:${tenantId}`);
+  if (opts.notify === false) return;
   const { notifyAdmins } = await import('@/lib/telegram/notify');
   await notifyAdmins(`💬 <b>${esc(author)}</b>: ${esc(body.slice(0, 800))}\n\nJavob berish: Yordam → Merko bilan chat`, { tenantId, relatedType: 'support' } as any).catch(() => null);
 }
@@ -92,7 +93,21 @@ function parseJson(raw: string): any {
   try { return m ? JSON.parse(m[0]) : null; } catch { return null; }
 }
 
-/** Biznesning javobsiz xabarlariga AI javob: "qanday qilinadi" savoli bo'lsa darhol, aks holda loyiha. */
+export const AI_AUTHOR = 'Merko AI';
+const isHuman = (m: Msg) => m.from_merko && m.author_name !== AI_AUTHOR;
+/** Oxirgi operator (odam) javobidan keyingi biznes xabarlari — AI javoblari hisobga olinmaydi. */
+export function waitingForHuman(msgs: Msg[]): Msg[] {
+  let i = msgs.length - 1;
+  while (i >= 0 && !isHuman(msgs[i])) i--;
+  return msgs.slice(i + 1).filter((m) => !m.from_merko);
+}
+
+/**
+ * Biznes chatga yozganda: AI DARHOL javob beradi (salom, "savolim bor", qanday qilinadi va h.k.).
+ * Operator kerak bo'lgan masalada (xato, to'lov, obuna, shikoyat, qo'llanmada yo'q) — AI qisqa javob berib,
+ * operator qo'shilishini aytadi; operator uchun to'liq javob loyihasi tayyorlanadi.
+ * Operator so'nggi 20 daqiqada yozishgan bo'lsa — AI aralashmaydi, faqat loyiha tayyorlaydi.
+ */
 export async function onTenantMessage(tenantId: string, opts: { escalated?: boolean } = {}) {
   if (!aiConfigured()) return;
   const msgs = await tenantMessages(tenantId);
@@ -101,41 +116,48 @@ export async function onTenantMessage(tenantId: string, opts: { escalated?: bool
   const last = waiting[waiting.length - 1];
   const { data: tn } = await db().from('tenants').select('name').eq('id', tenantId).maybeSingle();
   const tenantName = (tn as any)?.name ?? '';
-  const history = msgs.slice(-10).map((m) => `${m.from_merko ? 'Merko' : 'Biznes'}: ${m.body.slice(0, 1200)}`).join('\n');
+  const history = msgs.slice(-12).map((m) => `${m.from_merko ? (m.author_name === AI_AUTHOR ? 'Merko AI' : 'Merko operator') : 'Biznes'}: ${m.body.slice(0, 1200)}`).join('\n');
   const raw = await aiChat(
     [
       {
         role: 'system',
         content:
-          "Sen Merko qo'llab-quvvatlash xizmatining AI yordamchisisan. Biznes (Merko mijozi) support chatga yozgan.\n" +
-          "Vazifa: javob tayyorlash va savol turini aniqlash. Faqat QO'LLANMA va qo'shimcha bilimlarga tayan, to'qib chiqarma.\n" +
-          'kind="howto" — faqat Merko’dan qanday foydalanish (bo‘lim qayerda, qanday qilinadi) savoli VA javob qo‘llanmada aniq bor bo‘lsa.\n' +
-          'kind="other" — xato/nosozlik, to‘lov, obuna, tarif, ma’lumot yo‘qolishi, shikoyat, taklif, shaxsiy so‘rov yoki qo‘llanmada javob yo‘q.\n' +
-          'Javob biznes yozgan tilda, qisqa, qadamlarni raqamlab. Bo‘limga havola: [Mahsulotlar](/products). Parol, kalit so‘rama. Va’da berma (qaytarish, chegirma, muddat).\n' +
-          'FAQAT JSON qaytar: {"kind":"howto"|"other","confident":true|false,"reply":"...","note":"operator uchun 1 gap, o‘zbekcha"}\n\n' +
+          "Sen Merko qo'llab-quvvatlash chatidagi AI yordamchisan. Biznes (Merko mijozi) chatga yozdi — unga DARHOL, samimiy javob ber.\n" +
+          "Faqat QO'LLANMA va qo'shimcha bilimlarga tayan, to'qib chiqarma. Javob biznes yozgan tilda, qisqa, kerak bo'lsa qadamlarni raqamlab, bo'limga havola qo'y: [Mahsulotlar](/products).\n" +
+          '- Salomlashsa yoki «savolim bor» desa — samimiy javob ber va savolini yozishini so‘ra.\n' +
+          '- Merko’dan foydalanish (bo‘lim qayerda, qanday qilinadi) — qo‘llanmadan to‘liq javob ber, needs_operator=false.\n' +
+          '- Xato/nosozlik, to‘lov, obuna, tarif o‘zgartirish, ma’lumot yo‘qolishi, shikoyat, taklif yoki qo‘llanmada javob yo‘q bo‘lsa: needs_operator=true; ' +
+          'reply_now da qisqa javob ber (bilganingni ayt, kerak bo‘lsa aniqlashtiruvchi savol: qaysi bo‘lim, nima chiqdi, skrinshot) va «operatorimiz ham ko‘rib chiqadi» de. ' +
+          'operator_draft — operator uchun to‘liq javob loyihasi.\n' +
+          '- Hech narsa va’da qilma (qaytarish, chegirma, muddat, bepul). Parol, kalit so‘rama. Sen AI ekaningni yashirma.\n' +
+          'FAQAT JSON qaytar: {"reply_now":"...","needs_operator":true|false,"operator_draft":"...","note":"operator uchun 1 gap, o‘zbekcha"}\n\n' +
           "QO'LLANMA:\n" + MERKO_GUIDE + (await learnedText()),
       },
       { role: 'user', content: `Biznes: ${tenantName}\n<yozishuv>\n${history}\n</yozishuv>\nJavob kutayotgan xabar(lar):\n${waiting.map((m) => m.body).join('\n').slice(0, 3000)}` },
     ],
-    { maxTokens: 900, temperature: 0.2 },
+    { maxTokens: 1000, temperature: 0.2 },
   );
   const j = parseJson(raw);
-  if (!j || typeof j.reply !== 'string' || !j.reply.trim()) return;
-  const auto = await getSetting<boolean>('support_ai_auto', true);
-  // Biznes boshqa xabar yozib ulgurgan bo'lsa — eskisiga javob yozmaymiz
+  if (!j || typeof j.reply_now !== 'string' || !j.reply_now.trim()) return;
+  // Biznes boshqa xabar yozib ulgurgan bo'lsa — eskisiga javob yozmaymiz (yangisi uchun alohida ishlaydi)
   const now = waitingOf(await tenantMessages(tenantId, 6));
   if (!now.length || now[now.length - 1].id !== last.id) return;
-  if (auto && !opts.escalated && j.kind === 'howto' && j.confident === true) {
-    await sendAsMerko(tenantId, j.reply.trim() + '\n\n🤖 Merko AI yordamchi. Hal bo‘lmasa yozing — operator javob beradi.', 'Merko AI');
+  const auto = await getSetting<boolean>('support_ai_auto', true);
+  const lastHuman = [...msgs].reverse().find(isHuman);
+  const operatorActive = !!lastHuman && Date.now() - new Date(lastHuman.created_at).getTime() < 20 * 60_000;
+  const needsOperator = j.needs_operator === true || !!opts.escalated;
+  if (auto && !operatorActive) {
+    await sendAsMerko(tenantId, j.reply_now.trim(), AI_AUTHOR, null, { keepDraft: true, notify: false });
     await setSetting('support_ai_auto_count', { day: new Date().toISOString().slice(0, 10), n: (await autoToday()) + 1 });
-    return;
   }
-  const draft: SupportDraft = { for_msg_id: last.id, text: j.reply.trim().slice(0, 3000), note: String(j.note ?? '').slice(0, 300), created_at: new Date().toISOString() };
+  if (!needsOperator && auto && !operatorActive) { await delSetting(`support_draft:${tenantId}`); return; }
+  const draftText = String(j.operator_draft || j.reply_now).trim();
+  const draft: SupportDraft = { for_msg_id: last.id, text: draftText.slice(0, 3000), note: String(j.note ?? '').slice(0, 300), created_at: new Date().toISOString() };
   await setSetting(`support_draft:${tenantId}`, draft);
   // AI Agent Markazi ulangan bo'lsa — loyiha u yerdan tugmalar bilan keladi (takror xabar yubormaymiz)
   if (await getSetting<string>('agent_api_token_hash', '')) return;
   const { notifySuperadmins } = await import('@/lib/telegram/notify-super');
-  await notifySuperadmins(`🤖 <b>AI javob loyihasi</b> · ${esc(tenantName)}\n💡 ${esc(draft.note)}\n\n${esc(draft.text.slice(0, 1500))}\n\nTasdiqlash: Yordam → Chatlar yoki AI Agent Markazi → Tasdiqlar`);
+  await notifySuperadmins(`🤖 <b>Operator kerak</b> · ${esc(tenantName)}\n💡 ${esc(draft.note)}\n\nJavob loyihasi:\n${esc(draft.text.slice(0, 1500))}\n\nYordam → Chatlar`);
 }
 
 export async function autoToday(): Promise<number> {
@@ -146,8 +168,9 @@ export async function autoToday(): Promise<number> {
 export async function getDraft(tenantId: string): Promise<SupportDraft | null> {
   const d = await getSetting<SupportDraft | null>(`support_draft:${tenantId}`, null);
   if (!d || d.skipped) return null;
-  const w = waitingOf(await tenantMessages(tenantId, 6));
-  return w.length ? d : null; // javob yozilgan bo'lsa — loyiha eskirgan
+  const msgs = await tenantMessages(tenantId, 10);
+  const answered = msgs.some((m) => isHuman(m) && m.created_at > d.created_at);
+  return answered ? null : d; // operator javob yozgan bo'lsa — loyiha eskirgan
 }
 export async function skipDraft(tenantId: string) {
   const d = await getSetting<SupportDraft | null>(`support_draft:${tenantId}`, null);

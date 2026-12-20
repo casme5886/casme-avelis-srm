@@ -1,10 +1,6 @@
-export const dynamic = 'force-dynamic';
-
 import { redirect } from 'next/navigation';
-import { AiChat } from '@/components/support/ai-chat';
-import { aiConfigured } from '@/lib/ai/client';
 
+// AI yordamchi endi «Merko bilan chat»ning o'zida: savolga AI darhol javob beradi, kerak bo'lsa operator qo'shiladi.
 export default function AiHelpPage() {
-  if (!aiConfigured()) redirect('/help/support');
-  return <AiChat />;
+  redirect('/help/support');
 }

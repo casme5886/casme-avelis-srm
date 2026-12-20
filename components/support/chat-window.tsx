@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import { ArrowDown, Check, CheckCheck, Send } from 'lucide-react';
 import type { ChatMsg } from '@/lib/actions/support-chat';
 
@@ -18,6 +19,21 @@ function dayLabel(d: string) {
  * Messenjer ko'rinishidagi chat oynasi (biznes ↔ Merko).
  * `mine(m)` — xabar shu tomonnikimi; `load` har 5 soniyada qayta chaqiriladi.
  */
+/** [Matn](/yo'l) va **qalin** ni bosiladigan havola/qalin matnga aylantiradi (faqat ilova ichidagi yo'llar). */
+function linkify(text: string): ReactNode[] {
+  const out: ReactNode[] = [];
+  const re = /\[([^\]]{1,80})\]\((\/[^\s)]{0,200})\)|\*\*([^*]{1,200})\*\*/g;
+  let last = 0, m: RegExpExecArray | null, k = 0;
+  while ((m = re.exec(text))) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    if (m[1]) out.push(<Link key={k++} href={m[2]} className="font-semibold text-rose underline underline-offset-2">{m[1]}</Link>);
+    else out.push(<b key={k++}>{m[3]}</b>);
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
 export function ChatWindow({
   load,
   send,
@@ -25,6 +41,7 @@ export function ChatWindow({
   otherName,
   emptyTitle,
   quick,
+  typing,
   className = '',
 }: {
   load: () => Promise<ChatMsg[]>;
@@ -33,6 +50,7 @@ export function ChatWindow({
   otherName: (m: ChatMsg) => string;
   emptyTitle: string;
   quick?: string[];
+  typing?: string;
   className?: string;
 }) {
   const [msgs, setMsgs] = useState<ChatMsg[] | null>(null);
@@ -141,7 +159,7 @@ export function ChatWindow({
                     } ${m.failed ? 'opacity-60' : ''}`}
                   >
                     {!own && !sameAuthor && <p className="mb-0.5 text-[12.5px] font-semibold text-rose">{otherName(m)}</p>}
-                    <p className="whitespace-pre-wrap break-words text-[15px] leading-[1.38]">{m.body}</p>
+                    <p className="whitespace-pre-wrap break-words text-[15px] leading-[1.38]">{own ? m.body : linkify(m.body)}</p>
                     <p className={`mt-0.5 flex items-center justify-end gap-1 text-[11px] ${own ? 'text-white/75' : 'text-warm-gray'}`}>
                       {m.failed ? 'Yuborilmadi' : hm(m.created_at)}
                       {own && !m.failed ? m.tmp ? <Check size={13} /> : <CheckCheck size={13} /> : null}
@@ -165,6 +183,18 @@ export function ChatWindow({
               </div>
             );
           })
+        )}
+        {typing && pending.some((p) => !p.failed) && (
+          <div className="mt-2 flex justify-start">
+            <div className="flex items-center gap-2 rounded-[18px] rounded-bl-[6px] bg-surface px-3.5 py-2.5 text-[13.5px] text-warm-gray shadow-[0_1px_1px_rgb(0_0_0/0.06)]">
+              <span className="flex gap-1">
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-rose [animation-delay:-0.3s]" />
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-rose [animation-delay:-0.15s]" />
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-rose" />
+              </span>
+              {typing}
+            </div>
+          </div>
         )}
       </div>
 
