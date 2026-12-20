@@ -13,7 +13,9 @@ export async function aiAssistantEnabled(): Promise<boolean> {
   return aiConfigured();
 }
 
-export async function askMerkoAiAction(history: { role: 'user' | 'assistant'; content: string }[]): Promise<{ ok: true; answer: string } | { ok: false; error: string }> {
+const OPERATOR_TAG = '[[OPERATOR]]';
+
+export async function askMerkoAiAction(history: { role: 'user' | 'assistant'; content: string }[]): Promise<{ ok: true; answer: string; escalate: boolean } | { ok: false; error: string }> {
   const me = await getCurrentUser();
   if (!me) return { ok: false, error: 'Avval tizimga kiring' };
   if (!aiConfigured()) return { ok: false, error: 'AI yordamchi hali ulanmagan' };
@@ -41,16 +43,34 @@ export async function askMerkoAiAction(history: { role: 'user' | 'assistant'; co
       '- Foydalanuvchi qaysi tilda yozsa, o‘sha tilda javob ber (odatda o‘zbek lotin).\n' +
       '- Qisqa va aniq: qadamlarni raqamlab yoz. Bo‘limga havola qo‘y: [Bo‘lim nomi](/yo‘l), masalan [Mahsulotlar](/products).\n' +
       '- Agar bo‘lim foydalanuvchi rolida yo‘q bo‘lsa, buni ayt (masalan «bu admin uchun»).\n' +
-      '- Parol, kalit, bank ma’lumotlari so‘ralmaydi va berilmaydi. Merko’dan tashqari mavzularga qisqa rad javobi ber.\n\n' +
+      '- Parol, kalit, bank ma’lumotlari so‘ralmaydi va berilmaydi. Merko’dan tashqari mavzularga qisqa rad javobi ber.\n' +
+      `- Javobni qo‘llanmadan topa olmasang, foydalanuvchi xato/nosozlik, to‘lov, obuna, ma’lumot yo‘qolishi haqida yozsa yoki odam bilan gaplashmoqchi bo‘lsa — qisqa javob ber va oxirida alohida qatorda faqat ${OPERATOR_TAG} yoz. Boshqa holatda bu belgini yozma.\n\n` +
       'QO‘LLANMA:\n' +
       MERKO_GUIDE,
   };
 
   try {
-    const answer = await aiChat([system, ...msgs]);
-    if (!answer) return { ok: false, error: 'AI javob bermadi, qayta urinib ko‘ring' };
-    return { ok: true, answer };
+    const raw = await aiChat([system, ...msgs]);
+    if (!raw) return { ok: false, error: 'AI javob bermadi, qayta urinib ko‘ring' };
+    const escalate = raw.includes(OPERATOR_TAG);
+    const answer = raw.split(OPERATOR_TAG).join('').trim() || 'Bu savol bo‘yicha operatorimiz yordam beradi.';
+    return { ok: true, answer, escalate };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'AI xato' };
   }
+}
+
+/** AI hal qila olmagan savolni suhbati bilan birga operator chatiga yuboradi (superadminlarga Telegram xabari ham ketadi). */
+export async function escalateAiChatAction(history: { role: 'user' | 'assistant'; content: string }[]): Promise<{ error?: string }> {
+  const me = await getCurrentUser();
+  if (!me) return { error: 'Avval tizimga kiring' };
+  const msgs = (Array.isArray(history) ? history : [])
+    .filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
+    .slice(-8);
+  if (!msgs.some((m) => m.role === 'user')) return { error: 'Suhbat bo‘sh' };
+  const lines = msgs.map((m) => `${m.role === 'user' ? '👤' : '🤖'} ${m.content.trim().slice(0, 600)}`);
+  let body = '🤖 AI yordamchi hal qila olmadi — operator yordami kerak.\n\n' + lines.join('\n\n');
+  if (body.length > 3900) body = body.slice(0, 3900) + '…';
+  const { sendMyChatAction } = await import('@/lib/actions/support-chat');
+  return sendMyChatAction(body);
 }

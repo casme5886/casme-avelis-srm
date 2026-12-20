@@ -2,10 +2,11 @@
 
 import { Fragment, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ChevronLeft, Loader2, Send, Sparkles, Headset, RotateCcw } from 'lucide-react';
-import { askMerkoAiAction } from '@/lib/actions/ai-assistant';
+import { askMerkoAiAction, escalateAiChatAction } from '@/lib/actions/ai-assistant';
 
-type Msg = { role: 'user' | 'assistant'; content: string; error?: boolean };
+type Msg = { role: 'user' | 'assistant'; content: string; error?: boolean; escalate?: boolean };
 const KEY = 'merko:ai-chat';
 const QUICK = ['Mahsulotni qanday qo‘shaman?', 'Tovarni qanday qaytaraman?', 'Xodimga tannarxni qanday ko‘rsataman?', 'Kirim qanday qilinadi?'];
 
@@ -40,6 +41,9 @@ export function AiChat() {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendErr, setSendErr] = useState('');
+  const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -68,8 +72,21 @@ export function AiChat() {
     setBusy(true);
     const r = await askMerkoAiAction(next.map(({ role, content }) => ({ role, content }))).catch(() => ({ ok: false as const, error: 'Aloqa xatosi' }));
     setBusy(false);
-    setMsgs((m) => [...m, r.ok ? { role: 'assistant', content: r.answer } : { role: 'assistant', content: r.error, error: true }]);
+    setMsgs((m) => [...m, r.ok ? { role: 'assistant', content: r.answer, escalate: r.escalate } : { role: 'assistant', content: r.error, error: true }]);
   }
+
+  async function toOperator() {
+    if (sending) return;
+    setSending(true);
+    setSendErr('');
+    const r = await escalateAiChatAction(msgs.filter((m) => !m.error).map(({ role, content }) => ({ role, content }))).catch(() => ({ error: 'Aloqa xatosi' }));
+    setSending(false);
+    if (r.error) return setSendErr(r.error);
+    router.push('/help/support');
+  }
+
+  const last = msgs[msgs.length - 1];
+  const needOperator = !!last && last.role === 'assistant' && (last.escalate || last.error);
 
   return (
     <div className="mx-auto flex h-[calc(100dvh-170px)] min-h-[480px] max-w-3xl flex-col overflow-hidden rounded-[24px] bg-surface md:h-[calc(100dvh-130px)]">
@@ -125,10 +142,21 @@ export function AiChat() {
           </div>
         )}
         {msgs.some((m) => m.role === 'assistant') && !busy && (
-          <div className="flex justify-center pt-1">
-            <Link href="/help/support" className="flex items-center gap-1.5 rounded-full bg-ink/[0.05] px-3.5 py-2 text-[13.5px] font-medium text-ink">
-              <Headset size={15} /> Javob yordam bermadimi? Operatorga yozing
-            </Link>
+          <div className="flex flex-col items-center gap-1.5 pt-1">
+            <button
+              type="button"
+              onClick={() => void toOperator()}
+              disabled={sending}
+              className={
+                'flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13.5px] font-medium disabled:opacity-60 ' +
+                (needOperator ? 'bg-rose text-white' : 'bg-ink/[0.05] text-ink')
+              }
+            >
+              {sending ? <Loader2 size={15} className="animate-spin" /> : <Headset size={15} />}
+              {needOperator ? 'Suhbatni operatorga yuborish' : 'Javob yordam bermadimi? Operatorga yuborish'}
+            </button>
+            <span className="text-[12px] text-warm-gray">Operator shu suhbatni ko‘rib, <Link href="/help/support" className="underline">Qo‘llab-quvvatlash</Link> chatida javob beradi</span>
+            {sendErr && <span className="text-[12.5px] text-danger">{sendErr}</span>}
           </div>
         )}
       </div>
