@@ -132,6 +132,8 @@ export async function onTenantMessage(tenantId: string, opts: { escalated?: bool
   }
   const draft: SupportDraft = { for_msg_id: last.id, text: j.reply.trim().slice(0, 3000), note: String(j.note ?? '').slice(0, 300), created_at: new Date().toISOString() };
   await setSetting(`support_draft:${tenantId}`, draft);
+  // AI Agent Markazi ulangan bo'lsa — loyiha u yerdan tugmalar bilan keladi (takror xabar yubormaymiz)
+  if (await getSetting<string>('agent_api_token_hash', '')) return;
   const { notifySuperadmins } = await import('@/lib/telegram/notify-super');
   await notifySuperadmins(`🤖 <b>AI javob loyihasi</b> · ${esc(tenantName)}\n💡 ${esc(draft.note)}\n\n${esc(draft.text.slice(0, 1500))}\n\nTasdiqlash: Yordam → Chatlar yoki AI Agent Markazi → Tasdiqlar`);
 }
