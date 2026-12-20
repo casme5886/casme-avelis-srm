@@ -1,5 +1,6 @@
 import { listAllTicketsAction, listAppErrorsAction, listSuperAuditAction } from '@/lib/actions/support';
 import { SuperSupport } from '@/components/superadmin/super-support';
+import { AgentLinkCard } from '@/components/superadmin/agent-link-card';
 import { listChatThreadsAction } from '@/lib/actions/support-chat';
 
 export const dynamic = 'force-dynamic';
@@ -12,5 +13,10 @@ export default async function SupportPage(props: { searchParams: Promise<{ tab?:
     listAppErrorsAction().catch(() => []),
     listSuperAuditAction().catch(() => []),
   ]);
-  return <SuperSupport tickets={tickets} chats={chats} errors={errors} audit={audit} initialTab={(searchParams.tab as any) ?? 'tickets'} initialChat={searchParams.chat ?? null} />;
+  return (
+    <>
+      <AgentLinkCard />
+      <SuperSupport tickets={tickets} chats={chats} errors={errors} audit={audit} initialTab={(searchParams.tab as any) ?? 'tickets'} initialChat={searchParams.chat ?? null} />
+    </>
+  );
 }

@@ -2206,4 +2206,24 @@ begin
 end $$;
 `,
   },
+  {
+    id: '2026-12-20-02-support-ai-log',
+    sql: String.raw`
+-- 🛟 AI yordamchi savollari jurnali: ko'p so'raladigan savollar va Merko support agenti statistikasi uchun.
+create table if not exists public.support_ai_log (
+  id bigserial primary key,
+  tenant_id uuid,
+  user_id uuid,
+  role text,
+  question text not null,
+  answer text,
+  escalated boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_support_ai_log_created on public.support_ai_log (created_at desc);
+alter table public.support_ai_log enable row level security;
+grant select, insert, update, delete on public.support_ai_log to service_role;
+grant usage, select on sequence public.support_ai_log_id_seq to service_role;
+`,
+  },
 ];

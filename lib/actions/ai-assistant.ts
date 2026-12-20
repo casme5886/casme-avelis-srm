@@ -3,6 +3,7 @@
 import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { aiChat, aiConfigured, type AiMsg } from '@/lib/ai/client';
 import { MERKO_GUIDE } from '@/lib/ai/merko-guide';
+import { learnedText, logAiQuestion } from '@/lib/support/ai-support';
 
 const DAILY_LIMIT = Number(process.env.AI_DAILY_LIMIT || 60); // bitta biznes uchun kuniga savollar
 const usage = new Map<string, { day: string; n: number }>();
@@ -46,7 +47,8 @@ export async function askMerkoAiAction(history: { role: 'user' | 'assistant'; co
       '- Parol, kalit, bank ma’lumotlari so‘ralmaydi va berilmaydi. Merko’dan tashqari mavzularga qisqa rad javobi ber.\n' +
       `- Javobni qo‘llanmadan topa olmasang, foydalanuvchi xato/nosozlik, to‘lov, obuna, ma’lumot yo‘qolishi haqida yozsa yoki odam bilan gaplashmoqchi bo‘lsa — qisqa javob ber va oxirida alohida qatorda faqat ${OPERATOR_TAG} yoz. Boshqa holatda bu belgini yozma.\n\n` +
       'QO‘LLANMA:\n' +
-      MERKO_GUIDE,
+      MERKO_GUIDE +
+      (await learnedText()),
   };
 
   try {
@@ -54,6 +56,7 @@ export async function askMerkoAiAction(history: { role: 'user' | 'assistant'; co
     if (!raw) return { ok: false, error: 'AI javob bermadi, qayta urinib ko‘ring' };
     const escalate = raw.includes(OPERATOR_TAG);
     const answer = raw.split(OPERATOR_TAG).join('').trim() || 'Bu savol bo‘yicha operatorimiz yordam beradi.';
+    void logAiQuestion({ tenant_id: me.tenantId ?? null, user_id: me.id ?? null, role: String(me.role ?? ''), question: msgs[msgs.length - 1].content, answer, escalated: escalate });
     return { ok: true, answer, escalate };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'AI xato' };

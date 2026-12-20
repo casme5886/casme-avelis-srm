@@ -122,6 +122,15 @@ export async function sendMerkoChatAction(tenantId: string, body: string): Promi
   const text = String(body ?? '').trim().slice(0, 4000);
   if (!text) return { error: "Xabar bo'sh" };
   const db = createAdminClient();
+  // Operator javobi — AI uchun namuna (AI Agent Markazi undan umumiy bilim taklif qiladi)
+  try {
+    const ai = await import('@/lib/support/ai-support');
+    const waiting = ai.waitingOf(await ai.tenantMessages(tenantId));
+    if (waiting.length) await ai.recordExample(tenantId, waiting, text);
+    await createAdminClient().from('platform_settings').delete().eq('key', `support_draft:${tenantId}`);
+  } catch {
+    /* namuna saqlanmasa ham xabar ketadi */
+  }
   const ticketId = await openTicket(tenantId, u.id, 'Merko', 'Merko jamoasi bilan suhbat');
   await db.from('support_messages').insert({ ticket_id: ticketId, from_merko: true, author_name: 'Merko', body: text } as any);
   await db.from('support_tickets').update({ status: 'open', last_from: 'merko', updated_at: new Date().toISOString() } as any).eq('id', ticketId);
@@ -156,6 +165,41 @@ export async function sendMyChatAction(body: string): Promise<{ error?: string }
   const { data: tn } = await db.from('tenants').select('name').eq('id', u.tenantId!).maybeSingle();
   const { notifySuperadmins } = await import('@/lib/telegram/notify-super');
   await notifySuperadmins(`💬 <b>${esc((tn as any)?.name ?? '')}</b> · ${esc(u.fullName)}\n${esc(text.slice(0, 800))}`);
+  // AI support agenti: "qanday qilinadi" savoliga darhol javob, qolganiga operator uchun loyiha (fonda)
+  const tenantId = u.tenantId!;
+  void import('@/lib/support/ai-support')
+    .then((m) => m.onTenantMessage(tenantId, { escalated: text.startsWith('🤖 AI yordamchi hal qila olmadi') }))
+    .catch((e) => console.error('[support-ai]', e instanceof Error ? e.message : e));
   revalidatePath('/help/support');
   return {};
+}
+
+// ---------- AI support agenti (bosh admin) ----------
+export async function getSupportDraftAction(tenantId: string): Promise<{ text: string; note: string } | null> {
+  await superUser();
+  const { getDraft } = await import('@/lib/support/ai-support');
+  const d = await getDraft(tenantId);
+  return d ? { text: d.text, note: d.note } : null;
+}
+export async function skipSupportDraftAction(tenantId: string): Promise<void> {
+  await superUser();
+  const { skipDraft } = await import('@/lib/support/ai-support');
+  await skipDraft(tenantId);
+}
+export async function getAgentLinkAction(): Promise<{ linked: boolean; auto: boolean }> {
+  await superUser();
+  const { getSetting } = await import('@/lib/support/ai-support');
+  return { linked: !!(await getSetting<string>('agent_api_token_hash', '')), auto: await getSetting<boolean>('support_ai_auto', true) };
+}
+/** Faqat asosiy bosh admin: AI Agent Markazi uchun yangi kalit (eskisi bekor bo'ladi). Kalit faqat bir marta ko'rsatiladi. */
+export async function createAgentTokenAction(): Promise<{ token?: string; error?: string }> {
+  const u = await superUser();
+  if ((u as any).superPerms != null) return { error: 'Faqat asosiy bosh admin' };
+  const { createAgentToken } = await import('@/lib/support/ai-support');
+  return { token: await createAgentToken() };
+}
+export async function setSupportAiAutoAction(on: boolean): Promise<void> {
+  await superUser();
+  const { setSetting } = await import('@/lib/support/ai-support');
+  await setSetting('support_ai_auto', !!on);
 }

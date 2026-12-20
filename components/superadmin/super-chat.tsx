@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, useTransition } from 'react'
 import Link from 'next/link';
 import { ChevronLeft, CheckCircle2, Search, Phone, ExternalLink } from 'lucide-react';
 import { ChatWindow } from '@/components/support/chat-window';
+import { AiDraftCard } from '@/components/superadmin/ai-draft-card';
 import { getChatAction, listChatThreadsAction, resolveChatAction, sendMerkoChatAction, type ChatThread } from '@/lib/actions/support-chat';
 
 const TZ = 'Asia/Tashkent';
@@ -164,6 +165,7 @@ export function SuperChat({ initial, initialChat = null }: { initial: ChatThread
                 </button>
               )}
             </div>
+            <AiDraftCard key={`d-${cur}`} tenantId={cur} send={send} />
             <ChatWindow
               key={cur}
               className="flex-1"
