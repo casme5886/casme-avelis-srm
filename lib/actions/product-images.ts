@@ -25,6 +25,32 @@ const CDN_CACHE_CONTROL = '31536000'; // 1 yil, immutable content
  * Faqat kichik (thumb_small) variant qaytariladi — ro'yxatda katta rasm
  * shart emas.
  */
+/**
+ * ⚡ Do'kondagi BARCHA mahsulotlarning muqova rasmlari — ID ro'yxatini kutmasdan.
+ * Sahifa mahsulotlar ro'yxati bilan PARALLEL so'raydi (avval mahsulotlar kelgach, keyin rasmlar so'ralardi).
+ */
+export async function getAllCoverImagesAction() {
+  await requireAuth();
+  const supabase = await createClient();
+  const map: Record<string, { url: string; altText: string | null }> = {};
+  const PAGE = 1000;
+  for (let from = 0; from < 50_000; from += PAGE) {
+    const { data, error } = await supabase
+      .from('product_images')
+      .select('product_id, path_thumb_small, storage_path, alt_text')
+      .eq('is_cover', true)
+      .is('deleted_at', null)
+      .order('product_id')
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(error.message);
+    for (const row of data ?? []) {
+      map[row.product_id] = { url: getR2PublicUrl(row.path_thumb_small || row.storage_path), altText: row.alt_text };
+    }
+    if (!data || data.length < PAGE) break;
+  }
+  return map;
+}
+
 export async function getCoverImagesForProductsAction(productIds: string[]) {
   await requireAuth();
 

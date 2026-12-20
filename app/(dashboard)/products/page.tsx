@@ -4,7 +4,7 @@ import {
   listBrandsAction,
   getArchivedProductsCountAction,
 } from '@/lib/actions/products';
-import { getCoverImagesForProductsAction } from '@/lib/actions/product-images';
+import { getAllCoverImagesAction } from '@/lib/actions/product-images';
 import { getLowStockAction, getExpiringBatchesAction, getWarehouseStockAction, listWarehousesAction } from '@/lib/actions/warehouse';
 import { listSuppliersAction } from '@/lib/actions/suppliers';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
@@ -35,7 +35,7 @@ export default async function ProductsPage() {
 }
 
 async function renderProductsPage() {
-  const [products, categories, brands, archivedCount, lowStock, expiring, user, warehouseStock, warehouses, suppliers, originalEnabled] =
+  const [products, categories, brands, archivedCount, lowStock, expiring, user, warehouseStock, warehouses, suppliers, originalEnabled, coverImages] =
     await Promise.all([
       listProductsAction(),
       listCategoriesAction(),
@@ -50,9 +50,10 @@ async function renderProductsPage() {
         .then((r) => r.data as { id: string; name: string }[])
         .catch(() => []),
       originalFeatureEnabled(),
+      // ⚡ Rasmlar mahsulotlar bilan bir vaqtda (avval mahsulotlardan keyin alohida so'ralardi)
+      getAllCoverImagesAction().catch(() => ({}) as Record<string, { url: string; altText: string | null }>),
     ]);
 
-  const coverImages = await getCoverImagesForProductsAction(products.map((p: any) => p.id));
   const canManage = user?.role === 'admin' || user?.role === 'menejer';
 
   // ✅ YANGI: har bir mahsulot uchun jami ombor qoldig'i (barcha

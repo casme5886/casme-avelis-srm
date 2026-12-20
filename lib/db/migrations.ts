@@ -2181,4 +2181,29 @@ update public.products c
    and c.deleted_at is null;
 `,
   },
+  {
+    id: '2026-12-20-01-speed-indexes',
+    sql: String.raw`
+-- ⚡ Tezlik: eng ko'p ishlatiladigan so'rovlar uchun indekslar (ma'lumot o'zgarmaydi).
+-- Bosh sahifa / hisobotlar: do'kon bo'yicha sana oralig'idagi buyurtmalar
+create index if not exists idx_orders_tenant_created on public.orders (tenant_id, created_at desc);
+-- Ombor tarixi: do'kon bo'yicha oxirgi harakatlar
+create index if not exists idx_movements_tenant_created on public.stock_movements (tenant_id, created_at desc);
+-- Mahsulotlar ro'yxati: do'kon bo'yicha faol mahsulotlar
+create index if not exists idx_products_tenant_active on public.products (tenant_id, updated_at desc) where deleted_at is null;
+
+-- ⚡ Eng katta yutuq: do'konlarni ajratish siyosati har bir QATOR uchun current_tenant_id() ni
+-- (har safar profiles jadvaliga borib) qayta hisoblardi. «(select ...)» ichiga olinsa, Postgres uni
+-- so'rov boshida BIR MARTA hisoblaydi (Supabase'ning rasmiy tavsiyasi). Xavfsizlik qoidasi aynan o'sha.
+do $$
+declare t text;
+begin
+  for t in select tablename from pg_policies where schemaname = 'public' and policyname = 'tenant_isolation'
+  loop
+    execute format('drop policy if exists tenant_isolation on public.%I', t);
+    execute format('create policy tenant_isolation on public.%I as restrictive for all to authenticated, anon using (tenant_id = (select public.current_tenant_id())) with check (tenant_id = (select public.current_tenant_id()))', t);
+  end loop;
+end $$;
+`,
+  },
 ];

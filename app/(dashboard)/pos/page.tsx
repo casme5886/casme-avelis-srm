@@ -1,7 +1,7 @@
 import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { getOpenShiftForTillAction, getFrequentlySoldProductIdsAction } from '@/lib/actions/pos';
 import { listProductsAction, listCategoriesAction, listBrandsAction } from '@/lib/actions/products';
-import { getCoverImagesForProductsAction } from '@/lib/actions/product-images';
+import { getAllCoverImagesAction } from '@/lib/actions/product-images';
 import { listEnabledPaymentMethodsAction } from '@/lib/actions/payment-methods';
 import { getCompanySettingsAction, getStorePageUrlAction } from '@/lib/actions/admin';
 import { PosClient } from '@/components/pos/pos-client';
@@ -39,7 +39,8 @@ export default async function PosPage() {
   if (!tillId) return <NoTillCard />;
   const activeTillId: string = tillId;
 
-  const [openShift, products, paymentMethods, companySettings, categories, brands, frequentProductIds] =
+  // ⚡ Hamma ma'lumot BIR VAQTDA so'raladi (avval qoldiq, rasmlar va QR ketma-ket so'ralardi)
+  const [openShift, products, paymentMethods, companySettings, categories, brands, frequentProductIds, stock, coverImages, storePageUrl] =
     await Promise.all([
       getOpenShiftForTillAction(activeTillId),
       listProductsAction(),
@@ -48,6 +49,10 @@ export default async function PosPage() {
       listCategoriesAction().catch(() => []),
       listBrandsAction().catch(() => []),
       getFrequentlySoldProductIdsAction().catch(() => []),
+      tillStock(activeTillId).catch(() => undefined),
+      getAllCoverImagesAction().catch(() => ({}) as Record<string, { url: string; altText: string | null }>),
+      // Chekdagi QR: alohida matn kiritilmagan bo'lsa — do'kon sahifasi (Linktree'ga o'xshash).
+      getStorePageUrlAction().catch(() => null),
     ]);
 
   // Ota mahsuloti arxivlangan yoki o'chirilgan variantlar ham kassada chiqmaydi
@@ -55,12 +60,6 @@ export default async function PosPage() {
   const activeProducts = products.filter(
     (p: any) => p.is_active && !p.is_variant_parent && (!p.parent_id || aliveParents.has(p.parent_id))
   );
-  const stock = await tillStock(activeTillId).catch(() => undefined);
-  const parentIds = Array.from(new Set(activeProducts.map((p: any) => p.parent_id).filter(Boolean)));
-  const coverImages = await getCoverImagesForProductsAction([...activeProducts.map((p: any) => p.id), ...parentIds]);
-
-  // Chekdagi QR: alohida matn kiritilmagan bo'lsa — do'kon sahifasi (Linktree'ga o'xshash).
-  const storePageUrl = await getStorePageUrlAction().catch(() => null);
 
   return (
     <PosClient
@@ -92,11 +91,15 @@ export default async function PosPage() {
 /** Kassa omboridagi mavjud qoldiq (sotuv RPC bilan bir xil ombor: kassa filialining ombori). */
 async function tillStock(tillId: string): Promise<Record<string, number> | undefined> {
   const supabase = await createClient();
-  const { data: till } = await supabase.from('tills').select('branch_id').eq('id', tillId).maybeSingle();
-  const branchId = (till as { branch_id?: string } | null)?.branch_id;
-  if (!branchId) return undefined;
-  const { data: wh } = await supabase.from('warehouses').select('id').eq('branch_id', branchId).limit(1).maybeSingle();
-  const whId = (wh as { id?: string } | null)?.id;
+  // Kassa → filial → ombor bitta so'rovda (avval ikki marta ketma-ket borardi)
+  const { data: till } = await supabase.from('tills').select('branch_id, branches(warehouses(id))').eq('id', tillId).maybeSingle();
+  const t = till as { branch_id?: string; branches?: { warehouses?: { id: string }[] | null } | null } | null;
+  if (!t?.branch_id) return undefined;
+  let whId: string | undefined = t.branches?.warehouses?.[0]?.id;
+  if (!whId) {
+    const { data: wh } = await supabase.from('warehouses').select('id').eq('branch_id', t.branch_id).limit(1).maybeSingle();
+    whId = (wh as { id?: string } | null)?.id;
+  }
   if (!whId) return undefined;
   const out: Record<string, number> = {};
   const PAGE = 1000;
@@ -113,3 +116,4 @@ async function tillStock(tillId: string): Promise<Record<string, number> | undef
   }
   return out;
 }
+
