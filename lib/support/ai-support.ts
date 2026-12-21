@@ -161,6 +161,9 @@ async function aiReply(tenantId: string, msgs: Msg[], waiting: Msg[], opts: AiOp
     `- Biznes biror ishni QILMOQCHI bo‘lsa (xodim qo‘shish, mahsulot qo‘shish, kassa ochish, parol almashtirish va h.k.) — javob oxirida tugma qo‘y: [[ACTION:Tugma matni|/yo'l?param=qiymat]]. Ruxsat etilgan yo'llar: ${ACTION_PATHS.join(', ')}. ` +
     "Xodim uchun: /employees/new?first=Ism&last=Familiya&role=kassir (rollar: admin, menejer, kassir, omborchi, operator). Mahsulot uchun: /products/new?name=Nomi&price=narx. Tugma faqat formani to‘ldirib ochadi — foydalanuvchi o‘zi tekshirib saqlaydi.\n" +
     '- Xato (sababini topa olmasang), to‘lov, tarif o‘zgartirish, ma’lumot yo‘qolishi, shikoyat, taklif yoki javob yo‘q bo‘lsa: needs_operator=true; reply_now da bilganingni ayt, kerak bo‘lsa aniqlashtiruvchi savol (qaysi bo‘lim, nima chiqdi, skrinshot yuboring) va «operatorimiz ham ko‘rib chiqadi» de. operator_draft — operator uchun to‘liq javob loyihasi.\n' +
+    '- Do‘kon ishiga oid umumiy savollar (sotuvni oshirish, qaysi mahsulot yaxshi sotilyapti, narx belgilash, chegirma/aksiya, inventarizatsiya qanchada bir, kassir va xodimlarni nazorat, qoldiqni boshqarish, mijozlarni qaytarish) — tajribali chakana savdo maslahatchisidek amaliy javob ber (3-6 punkt) va iloji bo‘lsa BIZNES HISOBI dagi o‘z raqamlariga bog‘la (masalan: «X yaxshi sotilyapti — qoldig‘ini kuzating», «Y 30 kundan beri sotilmayapti — aksiya qiling»). Mos Merko bo‘limiga havola va kerak bo‘lsa amal tugmasi qo‘sh. needs_operator=false.\n' +
+    '- Soliq, buxgalteriya hisobi, huquqiy masalalar (litsenziya, shartnoma, mehnat qonuni, fiskal talablar): faqat umumiy ma’lumot ber, aniq raqam/qaror aytma va oxirida «Aniq qaror uchun buxgalter yoki yuristga murojaat qiling» de. needs_operator=false.\n' +
+    '- Merko va do‘kon ishiga aloqasi yo‘q mavzular (ob-havo, retsept, uy vazifasi, siyosat, umumiy suhbat): bitta muloyim jumla bilan «Men Merko va do‘koningiz ishi bo‘yicha yordam beraman» de va savol berishga taklif qil. needs_operator=false.\n' +
     '- Hech narsa va’da qilma (qaytarish, chegirma, muddat uzaytirish, bepul). Parol, kalit so‘rama. Boshqa biznes haqida gapirma. Sen AI ekaningni yashirma.\n' +
     'FAQAT JSON qaytar: {"reply_now":"...","needs_operator":true|false,"operator_draft":"...","note":"operator uchun 1 gap, o‘zbekcha"}\n\n' +
     (ctx ? `BIZNES HISOBI (faqat o'qish, faqat shu biznes):\n${ctx}\n\n` : '') +
@@ -175,7 +178,7 @@ async function aiReply(tenantId: string, msgs: Msg[], waiting: Msg[], opts: AiOp
         ? { role: 'user', content: [{ type: 'text' as const, text: userText }, ...imgs.map((url) => ({ type: 'image_url' as const, image_url: { url } }))] }
         : { role: 'user', content: userText },
     ],
-    { maxTokens: 1600, temperature: 0.2 },
+    { maxTokens: 2200, temperature: 0.2 },
   );
   // Rasmni o'qiy olmasa — matn bilan qayta so'raymiz
   const raw = await ask(true).catch((e) => (imgs.length ? ask(false) : Promise.reject(e)));
