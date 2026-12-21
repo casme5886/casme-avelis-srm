@@ -5,13 +5,13 @@ import 'server-only';
  * Sozlash (Coolify → Environment): AI_API_KEY, AI_BASE_URL, AI_MODEL.
  */
 export function aiConfigured(): boolean {
-  return !!process.env.AI_API_KEY;
+  return !!(process.env.AI_API_KEY || process.env.EXPLABS_API_KEY);
 }
 
 export type AiMsg = { role: 'system' | 'user' | 'assistant'; content: string };
 
 export async function aiChat(messages: AiMsg[], opts: { maxTokens?: number; temperature?: number } = {}): Promise<string> {
-  const key = process.env.AI_API_KEY;
+  const key = process.env.AI_API_KEY || process.env.EXPLABS_API_KEY;
   if (!key) throw new Error('AI ulanmagan');
   const base = (process.env.AI_BASE_URL || 'https://api.experientiallabs.ai/v1').replace(/\/+$/, '');
   const res = await fetch(`${base}/chat/completions`, {

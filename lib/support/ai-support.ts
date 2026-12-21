@@ -109,10 +109,25 @@ export function waitingForHuman(msgs: Msg[]): Msg[] {
  * Operator so'nggi 20 daqiqada yozishgan bo'lsa — AI aralashmaydi, faqat loyiha tayyorlaydi.
  */
 export async function onTenantMessage(tenantId: string, opts: { escalated?: boolean } = {}) {
-  if (!aiConfigured()) return;
   const msgs = await tenantMessages(tenantId);
   const waiting = waitingOf(msgs);
   if (!waiting.length) return;
+  try {
+    if (!aiConfigured()) throw new Error('AI_API_KEY sozlanmagan');
+    await aiReply(tenantId, msgs, waiting, opts);
+  } catch (e) {
+    // AI ishlamasa ham biznes javobsiz qolmasin: qabul qilindi xabari (30 daqiqada bir marta) + operatorga loyiha
+    console.error('[support-ai]', e instanceof Error ? e.message : e);
+    const lastHuman = [...msgs].reverse().find(isHuman);
+    const operatorActive = !!lastHuman && Date.now() - new Date(lastHuman.created_at).getTime() < 20 * 60_000;
+    const recentFallback = msgs.some((m) => m.author_name === AI_AUTHOR && m.body.startsWith('Xabaringiz qabul qilindi') && Date.now() - new Date(m.created_at).getTime() < 30 * 60_000);
+    if ((await getSetting<boolean>('support_ai_auto', true)) && !operatorActive && !recentFallback) {
+      await sendAsMerko(tenantId, 'Xabaringiz qabul qilindi ✅ Operatorimiz tez orada javob beradi.', AI_AUTHOR, null, { keepDraft: true, notify: false });
+    }
+  }
+}
+
+async function aiReply(tenantId: string, msgs: Msg[], waiting: Msg[], opts: { escalated?: boolean }) {
   const last = waiting[waiting.length - 1];
   const { data: tn } = await db().from('tenants').select('name').eq('id', tenantId).maybeSingle();
   const tenantName = (tn as any)?.name ?? '';
@@ -138,7 +153,7 @@ export async function onTenantMessage(tenantId: string, opts: { escalated?: bool
     { maxTokens: 1000, temperature: 0.2 },
   );
   const j = parseJson(raw);
-  if (!j || typeof j.reply_now !== 'string' || !j.reply_now.trim()) return;
+  if (!j || typeof j.reply_now !== 'string' || !j.reply_now.trim()) throw new Error('AI javobi tushunarsiz: ' + raw.slice(0, 120));
   // Biznes boshqa xabar yozib ulgurgan bo'lsa — eskisiga javob yozmaymiz (yangisi uchun alohida ishlaydi)
   const now = waitingOf(await tenantMessages(tenantId, 6));
   if (!now.length || now[now.length - 1].id !== last.id) return;
