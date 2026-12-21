@@ -6,12 +6,10 @@ import { ChevronLeft } from 'lucide-react';
 import { ChatWindow } from '@/components/support/chat-window';
 import { getMyChatAction, rateAiMessageAction, sendMyChatAction, uploadSupportImageAction } from '@/lib/actions/support-chat';
 
-/** Biznes tomoni: Merko qo'llab-quvvatlash bilan chat */
-export function TenantChat() {
-  const router = useRouter();
+/** Chat uchun amallar (sahifa, varaq yoki bottom-sheet — hammasi bir xil). */
+export function useSupportChat(page: string | null) {
   const load = useCallback(() => getMyChatAction(), []);
-  const from = useSearchParams().get('from');
-  const send = useCallback((t: string) => sendMyChatAction(t, { page: from }), [from]);
+  const send = useCallback((t: string) => sendMyChatAction(t, { page }), [page]);
   const upload = useCallback(async (f: File) => {
     const small = await shrink(f).catch(() => f);
     const fd = new FormData();
@@ -19,6 +17,14 @@ export function TenantChat() {
     return uploadSupportImageAction(fd);
   }, []);
   const rate = useCallback((id: string, v: 1 | -1) => rateAiMessageAction(id, v), []);
+  return { load, send, upload, rate };
+}
+
+/** Biznes tomoni: Merko qo'llab-quvvatlash bilan chat */
+export function TenantChat() {
+  const router = useRouter();
+  const from = useSearchParams().get('from');
+  const { load, send, upload, rate } = useSupportChat(from);
   return (
     <div className="mx-auto flex h-[calc(100dvh-170px)] min-h-[480px] max-w-3xl flex-col overflow-hidden rounded-[24px] bg-surface md:h-[calc(100dvh-130px)]">
       <div data-own-header className="flex items-center gap-3 border-b border-ink/[0.06] px-3 py-3 sm:px-4">
@@ -26,8 +32,8 @@ export function TenantChat() {
           type="button"
           onClick={() => {
             // Qayerdan kirgan bo'lsa — o'sha yerga qaytadi (to'g'ridan-to'g'ri ochilgan bo'lsa — Menyu)
-            const fromApp = typeof document !== 'undefined' && document.referrer.startsWith(location.origin);
-            if (window.history.length > 1 && fromApp) router.back();
+            if (from && from.startsWith('/')) router.push(from);
+            else if (window.history.length > 1) router.back();
             else router.push('/menu');
           }}
           className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-ink/[0.05]"
@@ -61,7 +67,7 @@ export function TenantChat() {
 }
 
 /** Telefondagi katta skrinshotni 1600px gacha kichraytiradi (JPEG). */
-async function shrink(f: File): Promise<File> {
+export async function shrink(f: File): Promise<File> {
   if (!f.type.startsWith('image/') || f.size < 700_000) return f;
   const bmp = await createImageBitmap(f);
   const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
