@@ -15,6 +15,13 @@ export function ProposalCard({ id, onDone }: { id: string; onDone?: () => void }
   const [err, setErr] = useState('');
   const load = useCallback(() => getAiProposalAction(id).then((x) => setP(x ?? 'none')).catch(() => setP('none')), [id]);
   useEffect(() => { void load(); }, [load]);
+  // Tasdiq kutayotgan karta holatini yangilab turamiz (chatda tuzatish yozilsa — eskisi «Yangilandi» bo'ladi)
+  const isPending = p !== null && p !== 'none' && p.status === 'pending';
+  useEffect(() => {
+    if (!isPending) return;
+    const t = setInterval(() => { if (!document.hidden) void load(); }, 5000);
+    return () => clearInterval(t);
+  }, [isPending, load]);
 
   if (p === null) return <div className="h-16 animate-pulse rounded-2xl bg-ink/[0.05]" />;
   if (p === 'none') return <p className="text-[13px] text-warm-gray">📋 AI ro‘yxati</p>;
