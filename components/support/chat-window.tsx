@@ -37,6 +37,7 @@ function linkify(text: string): ReactNode[] {
 
 /** Xabar matni: [[img:URL]] — rasm, [[ACTION:Matn|/yo'l]] — amal tugmasi, qolgani havolali matn. */
 function MessageBody({ body, own }: { body: string; own: boolean }) {
+  body = body.replace(/\[\[(?!ACTION:|img:|PROPOSAL:)([^|\]\[]{1,40})\|(\/[^\]\s]{0,300})\]\]/g, '[[ACTION:$1|$2]]');
   const parts = body.split(/(\[\[img:https:\/\/[^\]\s]+\]\]|\[\[ACTION:[^|\]]{1,40}\|\/[^\]\s]{0,300}\]\]|\[\[PROPOSAL:[0-9a-f-]{36}\]\])/g);
   return (
     <div className="flex flex-col gap-1.5">

@@ -29,7 +29,12 @@ export function TenantChat() {
   const [scope, setScope] = useState<'mine' | 'all'>('mine');
   const { load, send, upload, rate } = useSupportChat(from, scope);
   return (
-    <div className="mx-auto flex h-[calc(100dvh-170px)] min-h-[480px] max-w-3xl flex-col overflow-hidden rounded-[24px] bg-surface md:h-[calc(100dvh-130px)]">
+    <div
+      className="mx-auto flex max-w-3xl flex-col overflow-hidden rounded-[24px] bg-surface max-md:fixed max-md:inset-x-2 max-md:z-30 md:h-[calc(100dvh-130px)] md:min-h-[480px]"
+      style={{ top: 'calc(env(safe-area-inset-top) + 8px)', bottom: 'calc(max(env(safe-area-inset-bottom), 30px) + 76px)' }}
+    >
+      {/* Telefonda chat ekranga mahkamlangan: sahifa qimirlamaydi, faqat xabarlar aylanadi */}
+      <style>{'@media (max-width: 767px) { [data-topbar] { display: none; } html, body { overscroll-behavior: none; } }'}</style>
       <div data-own-header className="flex items-center gap-3 border-b border-ink/[0.06] px-3 py-3 sm:px-4">
         <button
           type="button"
@@ -48,8 +53,8 @@ export function TenantChat() {
           M<span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-surface bg-sage" />
         </span>
         <span className="min-w-0 flex-1">
-          <h1 className="truncate text-[16.5px] font-semibold text-ink">Merko qo‘llab-quvvatlash</h1>
-          <span className="block text-[12.5px] text-warm-gray">AI yordamchi darhol javob beradi · kerak bo‘lsa operator qo‘shiladi</span>
+          <h1 className="truncate text-[16.5px] font-semibold text-ink">Merko yordam</h1>
+          <span className="block truncate text-[12.5px] text-warm-gray">AI darhol javob beradi · kerak bo‘lsa operator</span>
         </span>
         {perms.role === 'admin' && (
           <button

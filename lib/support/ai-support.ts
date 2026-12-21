@@ -116,6 +116,8 @@ const stripImgs = (t: string) => t.replace(IMG_RE, '[rasm]').trim();
 /** Faqat shu sahifalarga amal tugmasi beriladi (AI boshqa joyga yo'naltirmaydi). */
 const ACTION_PATHS = ['/employees/new', '/products/new', '/settings/subscription', '/settings/tills', '/settings/branches', '/settings/billz', '/import', '/warehouse/receive', '/warehouse/inventory', '/customers', '/reports', '/settings/telegram', '/profile/password', '/pos'];
 function cleanActions(text: string): string {
+  // AI ba'zan «ACTION:» ni tushirib qoldiradi: [[Matn|/yo'l]] → [[ACTION:Matn|/yo'l]]
+  text = text.replace(/\[\[(?!ACTION:|img:|PROPOSAL:)([^|\]\[]{1,40})\|(\/[^\]\s]{0,300})\]\]/g, '[[ACTION:$1|$2]]');
   return text.replace(/\[\[ACTION:([^|\]]{1,40})\|([^\]\s]{1,300})\]\]/g, (all, label, url) => {
     const path = String(url).split('?')[0];
     return url.startsWith('/') && ACTION_PATHS.includes(path) ? `[[ACTION:${label}|${url}]]` : '';
