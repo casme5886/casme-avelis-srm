@@ -1,14 +1,15 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
+import { usePerms } from '@/lib/auth/perms-context';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { ChatWindow } from '@/components/support/chat-window';
 import { getMyChatAction, rateAiMessageAction, sendMyChatAction, uploadSupportImageAction } from '@/lib/actions/support-chat';
 
 /** Chat uchun amallar (sahifa, varaq yoki bottom-sheet — hammasi bir xil). */
-export function useSupportChat(page: string | null) {
-  const load = useCallback(() => getMyChatAction(), []);
+export function useSupportChat(page: string | null, scope: 'mine' | 'all' = 'mine') {
+  const load = useCallback(() => getMyChatAction(scope), [scope]);
   const send = useCallback((t: string) => sendMyChatAction(t, { page }), [page]);
   const upload = useCallback(async (f: File) => {
     const small = await shrink(f).catch(() => f);
@@ -24,7 +25,9 @@ export function useSupportChat(page: string | null) {
 export function TenantChat() {
   const router = useRouter();
   const from = useSearchParams().get('from');
-  const { load, send, upload, rate } = useSupportChat(from);
+  const perms = usePerms();
+  const [scope, setScope] = useState<'mine' | 'all'>('mine');
+  const { load, send, upload, rate } = useSupportChat(from, scope);
   return (
     <div className="mx-auto flex h-[calc(100dvh-170px)] min-h-[480px] max-w-3xl flex-col overflow-hidden rounded-[24px] bg-surface md:h-[calc(100dvh-130px)]">
       <div data-own-header className="flex items-center gap-3 border-b border-ink/[0.06] px-3 py-3 sm:px-4">
@@ -48,8 +51,19 @@ export function TenantChat() {
           <h1 className="truncate text-[16.5px] font-semibold text-ink">Merko qo‘llab-quvvatlash</h1>
           <span className="block text-[12.5px] text-warm-gray">AI yordamchi darhol javob beradi · kerak bo‘lsa operator qo‘shiladi</span>
         </span>
+        {perms.role === 'admin' && (
+          <button
+            type="button"
+            onClick={() => setScope((x) => (x === 'mine' ? 'all' : 'mine'))}
+            className={`h-8 shrink-0 rounded-full px-3 text-[12.5px] font-semibold ${scope === 'all' ? 'bg-rose text-white' : 'bg-ink/[0.06] text-ink/70'}`}
+            title="Barcha xodimlarning Merko bilan yozishmalari"
+          >
+            {scope === 'all' ? 'Barcha xodimlar' : 'Mening chatim'}
+          </button>
+        )}
       </div>
       <ChatWindow
+        key={scope}
         className="flex-1"
         load={load}
         send={send}

@@ -33,9 +33,12 @@ async function tenantUser() {
   return u;
 }
 
-async function messagesOf(tenantId: string, limit = 300): Promise<ChatMsg[]> {
+async function messagesOf(tenantId: string, limit = 300, ownerId: string | null = null): Promise<ChatMsg[]> {
   const db = createAdminClient();
-  const { data: ts } = await db.from('support_tickets').select('id, subject').eq('tenant_id', tenantId);
+  let tq = db.from('support_tickets').select('id, subject').eq('tenant_id', tenantId);
+  // Har bir xodimning suhbati alohida: faqat o'zi ochgan murojaatlar
+  if (ownerId) tq = tq.eq('created_by', ownerId);
+  const { data: ts } = await tq;
   const tickets = (ts ?? []) as { id: string; subject: string }[];
   if (!tickets.length) return [];
   const { data: ms } = await db
@@ -49,13 +52,15 @@ async function messagesOf(tenantId: string, limit = 300): Promise<ChatMsg[]> {
 }
 
 /** Ochiq murojaat (yo'q bo'lsa — yangisi) */
-async function openTicket(tenantId: string, authorId: string | null, authorName: string, subject: string): Promise<string> {
+async function openTicket(tenantId: string, authorId: string | null, authorName: string, subject: string, ownerId: string | null = null): Promise<string> {
   const db = createAdminClient();
-  const { data: t } = await db
+  let q = db
     .from('support_tickets')
     .select('id')
     .eq('tenant_id', tenantId)
-    .neq('status', 'resolved')
+    .neq('status', 'resolved');
+  if (ownerId) q = q.eq('created_by', ownerId);
+  const { data: t } = await q
     .order('updated_at', { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -149,9 +154,11 @@ export async function resolveChatAction(tenantId: string): Promise<{ error?: str
 }
 
 // ---------- Biznes tomoni ----------
-export async function getMyChatAction(): Promise<ChatMsg[]> {
+export async function getMyChatAction(scope: 'mine' | 'all' = 'mine'): Promise<ChatMsg[]> {
   const u = await tenantUser();
-  return messagesOf(u.tenantId!);
+  // Admin xohlasa barcha xodimlarning Merko bilan yozishmalarini ko'radi
+  if (scope === 'all' && u.role === 'admin') return messagesOf(u.tenantId!);
+  return messagesOf(u.tenantId!, 300, u.id);
 }
 
 export async function sendMyChatAction(body: string, opts: { page?: string | null } = {}): Promise<{ error?: string }> {
@@ -159,13 +166,13 @@ export async function sendMyChatAction(body: string, opts: { page?: string | nul
   const text = String(body ?? '').trim().slice(0, 4000);
   if (!text) return { error: "Xabar bo'sh" };
   const db = createAdminClient();
-  const ticketId = await openTicket(u.tenantId!, u.id, u.fullName, text.slice(0, 80));
+  const ticketId = await openTicket(u.tenantId!, u.id, u.fullName, text.slice(0, 80), u.id);
   await db.from('support_messages').insert({ ticket_id: ticketId, from_merko: false, author_name: u.fullName, body: text } as any);
   await db.from('support_tickets').update({ status: 'open', last_from: 'tenant', updated_at: new Date().toISOString() } as any).eq('id', ticketId);
   // AI support agenti darhol javob beradi (eng ko'pi 30 soniya kutamiz; kechiksa fonda davom etadi)
   const tenantId = u.tenantId!;
   const job = import('@/lib/support/ai-support')
-    .then((m) => m.onTenantMessage(tenantId, { escalated: text.startsWith('🤖 AI yordamchi hal qila olmadi'), userId: u.id, page: typeof opts.page === 'string' && opts.page.startsWith('/') ? opts.page.slice(0, 120) : null }))
+    .then((m) => m.onTenantMessage(tenantId, { escalated: text.startsWith('🤖 AI yordamchi hal qila olmadi'), userId: u.id, webSession: true, page: typeof opts.page === 'string' && opts.page.startsWith('/') ? opts.page.slice(0, 120) : null }))
     .catch((e) => console.error('[support-ai]', e instanceof Error ? e.message : e));
   const { data: tn } = await db.from('tenants').select('name').eq('id', tenantId).maybeSingle();
   const { notifySuperadmins } = await import('@/lib/telegram/notify-super');
@@ -233,4 +240,36 @@ export async function rateAiMessageAction(messageId: string, value: 1 | -1): Pro
   } catch (e) {
     return { error: e instanceof Error ? e.message : 'Xato' };
   }
+}
+
+// ---------- AI amallari: kirim / narx ro'yxati (tasdiq bilan) ----------
+export async function getAiProposalAction(id: string) {
+  const u = await tenantUser();
+  const { getProposal } = await import('@/lib/support/ai-actions');
+  const p = await getProposal(String(id), u.tenantId!);
+  if (!p || p.user_id !== u.id) return null;
+  return { id: p.id, kind: p.kind, items: p.items, status: p.status, result: p.result };
+}
+export async function confirmAiProposalAction(id: string): Promise<{ result?: string; error?: string }> {
+  const u = await tenantUser();
+  try {
+    const { executeProposal } = await import('@/lib/support/ai-actions');
+    const result = await executeProposal(String(id), u.id);
+    const { sendAsMerko, AI_AUTHOR } = await import('@/lib/support/ai-support');
+    await sendAsMerko(u.tenantId!, result, AI_AUTHOR, null, { keepDraft: true, notify: false, ownerId: u.id });
+    return { result };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : 'Xato' };
+  }
+}
+export async function cancelAiProposalAction(id: string): Promise<void> {
+  const u = await tenantUser();
+  const { cancelProposal } = await import('@/lib/support/ai-actions');
+  await cancelProposal(String(id), u.id);
+}
+export async function patchAiProposalItemAction(id: string, index: number, patch: { qty?: number | null; cost?: number | null; new_price?: number | null }) {
+  const u = await tenantUser();
+  const { patchProposalItem } = await import('@/lib/support/ai-actions');
+  const p = await patchProposalItem(String(id), u.id, Number(index), patch);
+  return { id: p.id, kind: p.kind, items: p.items, status: p.status, result: p.result };
 }

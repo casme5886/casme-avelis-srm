@@ -93,6 +93,9 @@ export const MERKO_GUIDE = `
 - Chatga skrinshot yuborish mumkin (rasm tugmasi) — AI va operator ekrandagi xatoni ko'radi. Mikrofon tugmasi — ovoz bilan yozish (brauzer qo'llasa).
 - AI javobi ostidagi 👍/👎 — javob yordam berdimi. 👎 bosilsa, operator ko'rib chiqadi.
 - Xodimlar Telegram botiga (Merko boti) oddiy savol yozsa ham AI javob beradi.
+- AI bilan kirim (admin, omborchi): chatga «Medicube maska 50 ta, 25 000 dan; Centella tonik 30 ta» deb yozing yoki nakladnoy rasmini yuboring — AI ro'yxat tayyorlaydi, tekshirib «Kirimni tasdiqlash» ni bosasiz. Xato bo'lsa raqamni kartada o'zgartiring yoki «2-si 45 ta» deb yozing.
+- AI bilan narx o'zgartirish (admin, menejer): «Centella tonik narxi 95 000 bo'lsin» — AI karta chiqaradi, tasdiqlaganingizdan keyin o'zgaradi. Menejer o'zgartirsa — egasiga tasdiqlash uchun so'rov ketadi.
+- Har bir xodimning Merko bilan chati alohida; admin «Barcha xodimlar» tugmasi bilan hammasini ko'ra oladi.
 - Murakkab muammo yoki xato bo'lsa — chatga yozing, Merko jamoasi javob beradi.
 
 ## Merko boti (mijozlar uchun)

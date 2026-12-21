@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import Link from 'next/link';
 import { ArrowDown, Check, CheckCheck, ImagePlus, Mic, Send, ThumbsDown, ThumbsUp } from 'lucide-react';
 import type { ChatMsg } from '@/lib/actions/support-chat';
+import { ProposalCard } from '@/components/support/proposal-card';
 
 const TZ = 'Asia/Tashkent';
 const hm = (d: string) => new Date(d).toLocaleTimeString('ru-RU', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
@@ -36,7 +37,7 @@ function linkify(text: string): ReactNode[] {
 
 /** Xabar matni: [[img:URL]] — rasm, [[ACTION:Matn|/yo'l]] — amal tugmasi, qolgani havolali matn. */
 function MessageBody({ body, own }: { body: string; own: boolean }) {
-  const parts = body.split(/(\[\[img:https:\/\/[^\]\s]+\]\]|\[\[ACTION:[^|\]]{1,40}\|\/[^\]\s]{0,300}\]\])/g);
+  const parts = body.split(/(\[\[img:https:\/\/[^\]\s]+\]\]|\[\[ACTION:[^|\]]{1,40}\|\/[^\]\s]{0,300}\]\]|\[\[PROPOSAL:[0-9a-f-]{36}\]\])/g);
   return (
     <div className="flex flex-col gap-1.5">
       {parts.map((p, i) => {
@@ -48,6 +49,8 @@ function MessageBody({ body, own }: { body: string; own: boolean }) {
               <img src={img[1]} alt="Skrinshot" className="max-h-64 max-w-full rounded-xl object-cover" loading="lazy" />
             </a>
           );
+        const prop = p.match(/^\[\[PROPOSAL:([0-9a-f-]{36})\]\]$/);
+        if (prop) return own ? null : <ProposalCard key={i} id={prop[1]} />;
         const act = p.match(/^\[\[ACTION:([^|\]]{1,40})\|(\/[^\]\s]{0,300})\]\]$/);
         if (act)
           return own ? null : (

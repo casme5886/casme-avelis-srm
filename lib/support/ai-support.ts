@@ -44,8 +44,10 @@ export async function logAiQuestion(row: { tenant_id: string | null; user_id: st
 
 type Msg = { id: string; from_merko: boolean; author_name: string | null; body: string; created_at: string };
 
-export async function tenantMessages(tenantId: string, limit = 14): Promise<Msg[]> {
-  const { data: ts } = await db().from('support_tickets').select('id').eq('tenant_id', tenantId);
+export async function tenantMessages(tenantId: string, limit = 14, ownerId: string | null = null): Promise<Msg[]> {
+  let tq = db().from('support_tickets').select('id').eq('tenant_id', tenantId);
+  if (ownerId) tq = tq.eq('created_by', ownerId); // xodimning o'z suhbati
+  const { data: ts } = await tq;
   const ids = ((ts ?? []) as any[]).map((t) => t.id);
   if (!ids.length) return [];
   const { data } = await db().from('support_messages').select('id, from_merko, author_name, body, created_at').in('ticket_id', ids).order('created_at', { ascending: false }).limit(limit);
@@ -61,13 +63,15 @@ export function waitingOf(msgs: Msg[]): Msg[] {
 const esc = (t: string) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** Merko nomidan chatga xabar yozadi (operator, AI yoki AI Agent Markazi orqali tasdiqlangan). */
-export async function sendAsMerko(tenantId: string, text: string, author = 'Merko', authorId: string | null = null, opts: { keepDraft?: boolean; notify?: boolean } = {}) {
+export async function sendAsMerko(tenantId: string, text: string, author = 'Merko', authorId: string | null = null, opts: { keepDraft?: boolean; notify?: boolean; ownerId?: string | null } = {}) {
   const body = String(text ?? '').trim().slice(0, 4000);
   if (!body) throw new Error("Xabar bo'sh");
-  const { data: t } = await db().from('support_tickets').select('id').eq('tenant_id', tenantId).neq('status', 'resolved').order('updated_at', { ascending: false }).limit(1).maybeSingle();
+  let tq = db().from('support_tickets').select('id').eq('tenant_id', tenantId).neq('status', 'resolved');
+  if (opts.ownerId) tq = tq.eq('created_by', opts.ownerId);
+  const { data: t } = await tq.order('updated_at', { ascending: false }).limit(1).maybeSingle();
   let ticketId = (t as any)?.id as string | undefined;
   if (!ticketId) {
-    const { data: n, error } = await db().from('support_tickets').insert({ tenant_id: tenantId, created_by: authorId, author_name: author, subject: 'Merko jamoasi bilan suhbat', status: 'new', last_from: 'merko' } as any).select('id').single();
+    const { data: n, error } = await db().from('support_tickets').insert({ tenant_id: tenantId, created_by: opts.ownerId ?? authorId, author_name: author, subject: 'Merko jamoasi bilan suhbat', status: 'new', last_from: 'merko' } as any).select('id').single();
     if (error || !n) throw new Error(error?.message ?? 'Suhbat ochilmadi');
     ticketId = (n as any).id;
   }
@@ -102,7 +106,7 @@ export function waitingForHuman(msgs: Msg[]): Msg[] {
   return msgs.slice(i + 1).filter((m) => !m.from_merko);
 }
 
-export type AiOpts = { escalated?: boolean; userId?: string | null; page?: string | null; draftOnly?: string };
+export type AiOpts = { escalated?: boolean; userId?: string | null; page?: string | null; draftOnly?: string; webSession?: boolean };
 
 /** [[img:URL]] belgilari — chatdagi rasmlar (skrinshot). */
 export const IMG_RE = /\[\[img:(https:\/\/[^\]\s]+)\]\]/g;
@@ -125,7 +129,7 @@ function cleanActions(text: string): string {
  * Operator so'nggi 20 daqiqada yozishgan bo'lsa — AI aralashmaydi, faqat loyiha tayyorlaydi.
  */
 export async function onTenantMessage(tenantId: string, opts: AiOpts = {}) {
-  const msgs = await tenantMessages(tenantId);
+  const msgs = await tenantMessages(tenantId, 14, opts.userId ?? null);
   const waiting = opts.draftOnly ? waitingForHuman(msgs) : waitingOf(msgs);
   if (!waiting.length) return;
   try {
@@ -139,7 +143,7 @@ export async function onTenantMessage(tenantId: string, opts: AiOpts = {}) {
     const operatorActive = !!lastHuman && Date.now() - new Date(lastHuman.created_at).getTime() < 20 * 60_000;
     const recentFallback = msgs.some((m) => m.author_name === AI_AUTHOR && m.body.startsWith('Xabaringiz qabul qilindi') && Date.now() - new Date(m.created_at).getTime() < 30 * 60_000);
     if ((await getSetting<boolean>('support_ai_auto', true)) && !operatorActive && !recentFallback) {
-      await sendAsMerko(tenantId, 'Xabaringiz qabul qilindi ✅ Operatorimiz tez orada javob beradi.', AI_AUTHOR, null, { keepDraft: true, notify: false });
+      await sendAsMerko(tenantId, 'Xabaringiz qabul qilindi ✅ Operatorimiz tez orada javob beradi.', AI_AUTHOR, null, { keepDraft: true, notify: false, ownerId: opts.userId ?? null });
     }
   }
 }
@@ -148,6 +152,7 @@ async function aiReply(tenantId: string, msgs: Msg[], waiting: Msg[], opts: AiOp
   const last = waiting[waiting.length - 1];
   const { tenantContext } = await import('./tenant-context');
   const ctx = await tenantContext(tenantId, opts.userId ?? null).catch(() => '');
+  const pendingText = await (await import('./ai-actions')).pendingProposalText(tenantId, opts.userId ?? null).catch(() => '');
   const history = msgs.slice(-12).map((m) => `${m.from_merko ? (m.author_name === AI_AUTHOR ? 'Merko AI' : 'Merko operator') : 'Biznes'}: ${stripImgs(m.body).slice(0, 1200)}`).join('\n');
   const waitingText = waiting.map((m) => stripImgs(m.body)).join('\n').slice(0, 3000);
   const imgs = waiting.flatMap((m) => imagesOf(m.body)).slice(-3);
@@ -165,8 +170,13 @@ async function aiReply(tenantId: string, msgs: Msg[], waiting: Msg[], opts: AiOp
     '- Soliq, buxgalteriya hisobi, huquqiy masalalar (litsenziya, shartnoma, mehnat qonuni, fiskal talablar): faqat umumiy ma’lumot ber, aniq raqam/qaror aytma va oxirida «Aniq qaror uchun buxgalter yoki yuristga murojaat qiling» de. needs_operator=false.\n' +
     '- Merko va do‘kon ishiga aloqasi yo‘q mavzular (ob-havo, retsept, uy vazifasi, siyosat, umumiy suhbat): bitta muloyim jumla bilan «Men Merko va do‘koningiz ishi bo‘yicha yordam beraman» de va savol berishga taklif qil. needs_operator=false.\n' +
     '- Hech narsa va’da qilma (qaytarish, chegirma, muddat uzaytirish, bepul). Parol, kalit so‘rama. Boshqa biznes haqida gapirma. Sen AI ekaningni yashirma.\n' +
-    'FAQAT JSON qaytar: {"reply_now":"...","needs_operator":true|false,"operator_draft":"...","note":"operator uchun 1 gap, o‘zbekcha"}\n\n' +
+    '- KIRIM: foydalanuvchi kirim qilmoqchi bo‘lsa (matnda «X dan 50 ta keldi», «shu mahsulotga 20 ta kirim qil» yoki nakladnoy rasmi) — action={"kind":"receive","items":[{"name":"mahsulot nomi yoki shtrix-kod","qty":50,"cost":25000|null}]}. Rasmda nakladnoy bo‘lsa — undagi BARCHA qatorlarni o‘qi. reply_now: «Quyidagilarga kirim qilinadi, tekshirib tasdiqlang» (ro‘yxatni matnda takrorlama — karta chiqadi).\n' +
+    '- NARX: narx o‘zgartirmoqchi bo‘lsa — action={"kind":"price","items":[{"name":"...","new_price":50000}]}. «Hamma kremlarni 10% oshir» kabi foizli so‘rovda BIZNES HISOBI dagi mahsulotlarni bilmasang — qaysi mahsulotlar ekanini so‘ra.\n' +
+    '- Tasdiq kutayotgan ro‘yxat bo‘lsa va foydalanuvchi tuzatish yozsa («3-si 45 ta», «tonik emas krem», «kelish narxi 30 000») — action da TO‘LIQ yangilangan ro‘yxatni qaytar (o‘sha kind bilan). «ha», «tasdiqlayman», «to‘g‘ri» desa — action={"kind":"confirm"}. «bekor», «kerak emas» desa — action={"kind":"cancel"}.\n' +
+    '- Hech qachon kirim/narxni o‘zing bajarilgan deb aytma — faqat ro‘yxat tayyorlaysan, foydalanuvchi tasdiqlaydi.\n' +
+    'FAQAT JSON qaytar: {"reply_now":"...","needs_operator":true|false,"operator_draft":"...","note":"operator uchun 1 gap, o‘zbekcha","action":null|{...}}\n\n' +
     (ctx ? `BIZNES HISOBI (faqat o'qish, faqat shu biznes):\n${ctx}\n\n` : '') +
+    (pendingText ? `${pendingText}\n\n` : '') +
     (opts.page ? `Foydalanuvchi chatni shu sahifadan ochdi: ${opts.page}\n\n` : '') +
     "QO'LLANMA:\n" + MERKO_GUIDE + (await learnedText());
   const userText = (opts.draftOnly ? `DIQQAT: ${opts.draftOnly}. Faqat operator uchun loyiha kerak.\n` : '') +
@@ -188,14 +198,20 @@ async function aiReply(tenantId: string, msgs: Msg[], waiting: Msg[], opts: AiOp
   void logAiQuestion({ tenant_id: tenantId, user_id: opts.userId ?? null, role: 'chat', question: waitingText, answer: String(j.reply_now).slice(0, 2000), escalated: needsOperator });
   if (!opts.draftOnly) {
     // Biznes boshqa xabar yozib ulgurgan bo'lsa — eskisiga javob yozmaymiz (yangisi uchun alohida ishlaydi)
-    const now = waitingOf(await tenantMessages(tenantId, 6));
+    const now = waitingOf(await tenantMessages(tenantId, 6, opts.userId ?? null));
     if (!now.length || now[now.length - 1].id !== last.id) return;
   }
   const auto = await getSetting<boolean>('support_ai_auto', true);
   const lastHuman = [...msgs].reverse().find(isHuman);
   const operatorActive = !!lastHuman && Date.now() - new Date(lastHuman.created_at).getTime() < 20 * 60_000;
   if (auto && !operatorActive && !opts.draftOnly) {
-    await sendAsMerko(tenantId, cleanActions(j.reply_now.trim()), AI_AUTHOR, null, { keepDraft: true, notify: false });
+    let reply = cleanActions(j.reply_now.trim());
+    // Amal (kirim / narx): AI ro'yxatni tayyorlaydi, foydalanuvchi tasdiqlaydi yoki tahrir yozadi
+    if (j.action && opts.userId) {
+      const { handleAiAction } = await import('./ai-actions');
+      reply = await handleAiAction(tenantId, opts.userId, j.action, reply, { webSession: !!opts.webSession }).catch((e) => `${reply}\n\n⚠️ ${e instanceof Error ? e.message : 'Amalni tayyorlab bo‘lmadi'}`);
+    }
+    await sendAsMerko(tenantId, reply, AI_AUTHOR, null, { keepDraft: true, notify: false, ownerId: opts.userId ?? null });
     await setSetting('support_ai_auto_count', { day: new Date().toISOString().slice(0, 10), n: (await autoToday()) + 1 });
   }
   if (!needsOperator && auto && !operatorActive) { await delSetting(`support_draft:${tenantId}`); return; }

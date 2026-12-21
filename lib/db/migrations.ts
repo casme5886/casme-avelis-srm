@@ -2234,4 +2234,24 @@ alter table public.support_messages add column if not exists ai_rating smallint 
 create index if not exists idx_support_messages_created on public.support_messages (created_at desc);
 `,
   },
+  {
+    id: '2026-12-21-02-support-ai-proposals',
+    sql: String.raw`
+-- 🤖 AI yordamchi tayyorlagan kirim / narx ro'yxatlari — foydalanuvchi tasdiqlaguncha bajarilmaydi.
+create table if not exists public.support_ai_proposals (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null references public.tenants(id) on delete cascade,
+  user_id uuid not null,
+  kind text not null check (kind in ('receive', 'price')),
+  items jsonb not null default '[]'::jsonb,
+  status text not null default 'pending' check (status in ('pending', 'done', 'failed', 'cancelled', 'replaced')),
+  result text,
+  created_at timestamptz not null default now(),
+  decided_at timestamptz
+);
+create index if not exists idx_support_ai_proposals_user on public.support_ai_proposals (tenant_id, user_id, created_at desc);
+alter table public.support_ai_proposals enable row level security;
+grant select, insert, update, delete on public.support_ai_proposals to service_role;
+`,
+  },
 ];
