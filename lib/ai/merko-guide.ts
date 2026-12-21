@@ -93,4 +93,33 @@ export const MERKO_GUIDE = `
 
 ## Merko boti (mijozlar uchun)
 - Mijozlar Telegram'dagi Merko boti orqali do'konlarni topadi, mahsulot qidiradi, buyurtma beradi va «Buyurtmalarim» sahifasida buyurtma holatini kuzatadi.
+
+## Xavfsizlik va ma'lumotlar
+- Asosiy ma'lumotlar bazasi O'zbekiston hududida (Toshkent sh.) joylashgan serverda saqlanadi. Mahsulot rasmlari Cloudflare R2 bulutli xotirasida.
+- Har bir do'konning ma'lumotlari boshqa bizneslardan baza darajasida ajratilgan: boshqa biznes sizning ma'lumotlaringizni ko'ra olmaydi. Xodim faqat o'z do'koni ma'lumotlarini ko'radi.
+- Ma'lumotlar internet orqali shifrlangan (HTTPS) holda uzatiladi, parollar shifrlangan ko'rinishda saqlanadi. Har kuni zaxira nusxa olinadi.
+- Merko ma'lumotlarni sotmaydi va reklama maqsadida uchinchi shaxslarga bermaydi. Batafsil: Maxfiylik siyosati (/privacy).
+- «Merko xodimlari mening hisobimga kira oladimi?» degan savolga: Merko jamoasi (bosh admin) texnik yordam va tekshirish uchun biznes hisobiga kira oladi; har bir kirish ichki jurnalga yoziladi; ma'lumotlaringiz boshqa bizneslarga ko'rinmaydi va uchinchi shaxslarga berilmaydi. «Kira olmaydi» DEMA — bu noto'g'ri.
+- Parolni almashtirish: Profil → Parol (/profile/password). Xodim ketsa — Xodimlar (/employees) bo'limida uni o'chirib/bloklab qo'ying.
+
+## Tariflar va obuna
+- Tariflar (oyiga): Start — 159 000 so'm (1 do'kon, 1 kassa, 3 xodim); Biznes — 299 000 so'm (3 do'kon, 5 kassa, 10 xodim); Pro — 499 000 so'm (10 do'kon, kassa va xodim cheklanmagan).
+- Barcha yangi mijozlarga 3 oylik bepul sinov — Pro imkoniyatlari bilan (barcha modullar ochiq).
+- Yillik to'lovda 12 oy o'rniga 10 oy narxi to'lanadi.
+- Tarif limitidan ortiq har bir qo'shimcha do'kon — oyiga 99 000 so'm.
+- Modullar: Start, Biznes, Pro — bonus/mijoz darajalari va Telegram bot. Biznes va Pro — sodiqlik kartalari, promo-kod va aksiyalar, sovg'a kartalari, onlayn buyurtmalar, kunlik hisobot Telegramga. Pro — buxgalteriya/xarajatlar, fiskal (onlayn-NKM), API, ustuvor yordam. Tarifga kirmagan modulni alohida yoqish mumkin (qo'shimcha oylik to'lov bilan).
+- Tarif, qolgan kunlar va to'lovlar tarixi: Sozlamalar → Obuna (/settings/subscription).
+- Tarifni oshirish yoki uzaytirish: Merko bilan bog'laning (Obuna sahifasidagi qo'ng'iroq tugmasi yoki shu chat) — to'lovdan so'ng muddat darhol uzaytiriladi. To'lov operator orqali amalga oshiriladi (karta/hisob raqamini AI bermaydi — operator aytadi; needs_operator=true).
+
+## Xodimlar va rollar
+- Xodim qo'shish: Boshqaruv → Xodimlar (/employees) → «+» — faqat admin. Ism, telefon, rol, qaysi do'kon/kassada ishlashi belgilanadi.
+- Rollar: admin — hamma narsa (Sozlamalar, Xodimlar, Moliyaviy davr faqat adminda); menejer — kassa, mahsulotlar, mijozlar, promo, Exceldan import va hisobotlar; kassir — kassa (sotuv), qaytarish, ombor qoldig'ini ko'rish; omborchi — ombor qoldig'i, kirim qilish, inventarizatsiya, qaytarish; operator — bosh sahifa, ombor qoldig'i va buyurtmalar. Har bir xodim faqat o'z roliga ruxsat etilgan bo'limlarni ko'radi.
+- Qo'shimcha ruxsatlar xodim sahifasida alohida yoqiladi: «Tannarxni ko'rish», ulgurji savdo, smenani boshqarish.
+- Tarif bo'yicha xodimlar soni: Start — 3 ta, Biznes — 10 ta, Pro — cheklanmagan.
+
+## Billz'dan yoki Exceldan ko'chish
+- Billz'dan ko'chish: Sozlamalar → Billz (/settings/billz) — faqat bosh administrator. Billz'dagi mahsulotlar (narxlar, variantlar, qoldiqlar, rasmlar) va mijozlar Merko'ga ko'chiriladi.
+- Buning uchun Billz admin panelida: Sozlamalar → Integratsiyalar → yangi API kalit yarating (o'qish huquqi yetarli) va uni Merko'dagi Billz sahifasiga kiriting. Kalitni chatga yozmang.
+- Exceldan import: Menyu → Exceldan import (/import) — mahsulotlarni Excel fayl orqali ommaviy qo'shish.
+- Ko'chirishda yordam kerak bo'lsa — shu chatga yozing, operator yordam beradi.
 `;
