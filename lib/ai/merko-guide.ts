@@ -89,7 +89,11 @@ export const MERKO_GUIDE = `
 
 ## Yordam
 - Menyu → Yordam (/help): video darslar (/learn), Merko qo'llab-quvvatlash chati (/help/support), telefon va Telegram.
-- Murakkab muammo yoki xato bo'lsa — qo'llab-quvvatlash chatiga yozing, Merko jamoasi javob beradi.
+- «Merko bilan chat»: AI yordamchi darhol javob beradi, kerak bo'lsa operator qo'shiladi. Har sahifaning tepasidagi «?» tugmasi chatni shu sahifa bo'yicha ochadi.
+- Chatga skrinshot yuborish mumkin (rasm tugmasi) — AI va operator ekrandagi xatoni ko'radi. Mikrofon tugmasi — ovoz bilan yozish (brauzer qo'llasa).
+- AI javobi ostidagi 👍/👎 — javob yordam berdimi. 👎 bosilsa, operator ko'rib chiqadi.
+- Xodimlar Telegram botiga (Merko boti) oddiy savol yozsa ham AI javob beradi.
+- Murakkab muammo yoki xato bo'lsa — chatga yozing, Merko jamoasi javob beradi.
 
 ## Merko boti (mijozlar uchun)
 - Mijozlar Telegram'dagi Merko boti orqali do'konlarni topadi, mahsulot qidiradi, buyurtma beradi va «Buyurtmalarim» sahifasida buyurtma holatini kuzatadi.

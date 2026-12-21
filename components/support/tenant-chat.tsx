@@ -1,16 +1,24 @@
 'use client';
 
 import { useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { ChatWindow } from '@/components/support/chat-window';
-import { getMyChatAction, sendMyChatAction } from '@/lib/actions/support-chat';
+import { getMyChatAction, rateAiMessageAction, sendMyChatAction, uploadSupportImageAction } from '@/lib/actions/support-chat';
 
 /** Biznes tomoni: Merko qo'llab-quvvatlash bilan chat */
 export function TenantChat() {
   const router = useRouter();
   const load = useCallback(() => getMyChatAction(), []);
-  const send = useCallback((t: string) => sendMyChatAction(t), []);
+  const from = useSearchParams().get('from');
+  const send = useCallback((t: string) => sendMyChatAction(t, { page: from }), [from]);
+  const upload = useCallback(async (f: File) => {
+    const small = await shrink(f).catch(() => f);
+    const fd = new FormData();
+    fd.append('file', small);
+    return uploadSupportImageAction(fd);
+  }, []);
+  const rate = useCallback((id: string, v: 1 | -1) => rateAiMessageAction(id, v), []);
   return (
     <div className="mx-auto flex h-[calc(100dvh-170px)] min-h-[480px] max-w-3xl flex-col overflow-hidden rounded-[24px] bg-surface md:h-[calc(100dvh-130px)]">
       <div data-own-header className="flex items-center gap-3 border-b border-ink/[0.06] px-3 py-3 sm:px-4">
@@ -43,8 +51,24 @@ export function TenantChat() {
         otherName={() => 'Merko'}
         emptyTitle="Savolingizni yozing — AI yordamchi darhol javob beradi"
         typing="Merko AI yozmoqda…"
+        upload={upload}
+        rate={rate}
+        voice
         quick={['Savolim bor', 'Xatolik topdim', 'Tarifni o‘zgartirmoqchiman', 'Yangi imkoniyat taklif qilaman']}
       />
     </div>
   );
+}
+
+/** Telefondagi katta skrinshotni 1600px gacha kichraytiradi (JPEG). */
+async function shrink(f: File): Promise<File> {
+  if (!f.type.startsWith('image/') || f.size < 700_000) return f;
+  const bmp = await createImageBitmap(f);
+  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k);
+  c.height = Math.round(bmp.height * k);
+  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+  const blob: Blob = await new Promise((r, j) => c.toBlob((b) => (b ? r(b) : j(new Error('rasm'))), 'image/jpeg', 0.85));
+  return new File([blob], 'screenshot.jpg', { type: 'image/jpeg' });
 }

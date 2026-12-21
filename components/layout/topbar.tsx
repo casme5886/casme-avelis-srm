@@ -1,6 +1,7 @@
 import { MobileTopbarStart } from '@/components/layout/mobile-topbar-start';
 import { Bell } from 'lucide-react';
 import { TopbarSettingsLink } from '@/components/layout/topbar-settings-link';
+import { TopbarHelpButton } from '@/components/layout/topbar-help-button';
 import { listNotificationsAction } from '@/lib/actions/operations';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { Badge } from '@/components/ui/badge';
@@ -55,6 +56,7 @@ export async function Topbar() {
         </div>
 
 
+        {user && <TopbarHelpButton />}
         {user && <TopbarSettingsLink />}
         {user && <CatalogMoreButton />}
         {user && <CatalogStatsButton />}

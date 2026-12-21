@@ -347,6 +347,13 @@ export async function dispatchTelegramCommand(input: {
     return handleStart(input.chatId, args || undefined, input.username, input.firstName, input.lastName);
   }
 
+  // Buyruq emas, oddiy savol: Merko AI yordamchi javob beradi (savol support chatga ham tushadi)
+  if (!trimmed.startsWith('/')) {
+    const { askFromTelegram } = await import('@/lib/support/ai-telegram');
+    const r = await askFromTelegram(input.chatId, trimmed).catch(() => null);
+    if (r) return r;
+  }
+
   // Qolgan BARCHA buyruqlar uchun: avval bog'lanish, keyin rol
   const auth = await resolveTelegramUser(input.chatId);
 

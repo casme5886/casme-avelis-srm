@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Check, Eye, EyeOff, RefreshCw } from 'lucide-react';
 import { PhoneInput } from '@/components/ui/phone-input';
 import { StaffPermissionFields } from '@/components/employees/staff-permission-toggles';
@@ -41,12 +41,14 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export function EmployeeCreateForm({ branches }: { branches: Option[] }) {
   const router = useRouter();
   const { t } = useTranslation();
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
+  // AI yordamchi tugmasi formani to'ldirib ochishi mumkin: ?first=&last=&role=
+  const sp = useSearchParams();
+  const [firstName, setFirstName] = useState(() => (sp.get('first') ?? '').slice(0, 60));
+  const [lastName, setLastName] = useState(() => (sp.get('last') ?? '').slice(0, 60));
   const [phone, setPhone] = useState({ full: '', valid: false });
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
-  const [role, setRole] = useState('kassir');
+  const [role, setRole] = useState(() => (['admin', 'menejer', 'kassir', 'omborchi', 'operator'].includes(sp.get('role') ?? '') ? sp.get('role')! : 'kassir'));
   const [branchId, setBranchId] = useState(branches.length === 1 ? branches[0].id : '');
   const [tillId, setTillId] = useState('');
   const [tills, setTills] = useState<Option[]>([]);

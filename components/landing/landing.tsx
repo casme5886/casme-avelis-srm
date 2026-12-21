@@ -38,6 +38,7 @@ import {
   Gift,
 } from 'lucide-react';
 import { submitLeadAction } from '@/lib/actions/leads';
+import { LeadChat } from '@/components/landing/lead-chat';
 import { PLANS, EXTRA_STORE_PRICE, TRIAL_LABEL, YEARLY_PAID_MONTHS } from '@/lib/tenant/plans';
 import { formatPhoneOnInput } from '@/lib/phone';
 
@@ -831,6 +832,7 @@ export function Landing({ supportPhone, supportTelegram }: { supportPhone: strin
           </div>
         </div>
       </footer>
+      <LeadChat />
     </div>
   );
 }

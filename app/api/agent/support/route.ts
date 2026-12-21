@@ -33,7 +33,7 @@ export async function GET(req: Request) {
     if (!waiting.length || (!draft && msgs[msgs.length - 1]?.from_merko)) continue;
     threads.push({
       tenant_id: tid, tenant_name: ((tn ?? []) as any[]).find((x) => x.id === tid)?.name ?? '—',
-      waiting_text: waiting.map((m) => m.body).join('\n').slice(0, 3000), last_at: waiting[waiting.length - 1].created_at, last_msg_id: waiting[waiting.length - 1].id,
+      waiting_text: waiting.map((m) => m.body.replace(ai.IMG_RE, (_x, u) => `[rasm: ${u}]`)).join('\n').slice(0, 3000), last_at: waiting[waiting.length - 1].created_at, last_msg_id: waiting[waiting.length - 1].id,
       messages: msgs.map((m) => ({ from_merko: m.from_merko, author: m.author_name, body: m.body.slice(0, 1500), at: m.created_at })),
       draft,
     });
@@ -45,10 +45,18 @@ export async function GET(req: Request) {
     db.from('support_ai_log').select('question, escalated, role, created_at').gte('created_at', since7).order('created_at', { ascending: false }).limit(400),
   ]);
   const { count: merkoToday } = await db.from('support_messages').select('id', { count: 'exact', head: true }).eq('from_merko', true).gte('created_at', today);
+  // AI sifati (7 kun): support chatdagi AI javoblari, operatorga o'tganlari va 👍/👎
+  const [{ count: chat7 }, { count: chatEsc7 }, { count: up7 }, { count: down7 }] = await Promise.all([
+    db.from('support_ai_log').select('id', { count: 'exact', head: true }).gte('created_at', since7).eq('role', 'chat'),
+    db.from('support_ai_log').select('id', { count: 'exact', head: true }).gte('created_at', since7).eq('role', 'chat').eq('escalated', true),
+    db.from('support_messages').select('id', { count: 'exact', head: true }).gte('created_at', since7).eq('ai_rating', 1),
+    db.from('support_messages').select('id', { count: 'exact', head: true }).gte('created_at', since7).eq('ai_rating', -1),
+  ]);
+  const resolved7 = chat7 ? Math.round((100 * ((chat7 ?? 0) - (chatEsc7 ?? 0) - (down7 ?? 0))) / chat7) : null;
 
   return NextResponse.json({
     at: new Date().toISOString(),
-    stats: { ai_today: aiToday ?? 0, escalated_today: escToday ?? 0, ai_7d: (q7 ?? []).length, waiting: threads.length, auto_today: await ai.autoToday(), merko_replies_today: merkoToday ?? 0 },
+    stats: { ai_today: aiToday ?? 0, escalated_today: escToday ?? 0, ai_7d: (q7 ?? []).length, waiting: threads.length, auto_today: await ai.autoToday(), merko_replies_today: merkoToday ?? 0, resolved_pct_7d: resolved7 !== null ? Math.max(0, resolved7) : null, thumbs_up_7d: up7 ?? 0, thumbs_down_7d: down7 ?? 0 },
     auto: await ai.getSetting<boolean>('support_ai_auto', true),
     threads: threads.sort((a, b) => a.last_at.localeCompare(b.last_at)),
     examples: await ai.getSetting<ai.SupportExample[]>('ai_support_examples', []),

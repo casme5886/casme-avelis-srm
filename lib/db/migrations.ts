@@ -2226,4 +2226,12 @@ grant select, insert, update, delete on public.support_ai_log to service_role;
 grant usage, select on sequence public.support_ai_log_id_seq to service_role;
 `,
   },
+  {
+    id: '2026-12-21-01-support-ai-rating',
+    sql: String.raw`
+-- 👍/👎: biznes AI javobini baholaydi (AI hal qilish sifati statistikasi uchun).
+alter table public.support_messages add column if not exists ai_rating smallint check (ai_rating in (-1, 1));
+create index if not exists idx_support_messages_created on public.support_messages (created_at desc);
+`,
+  },
 ];

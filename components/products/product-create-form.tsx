@@ -3,7 +3,7 @@
 import { usePerms } from '@/lib/auth/perms-context';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { VariantBuilder, type VariantOption, type VariantRow } from '@/components/products/variant-builder';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { AlertTriangle, Barcode as BarcodeIcon, Check, ChevronDown, ChevronRight, Loader2, Plus, Scale, Tag } from 'lucide-react';
 import { PickerField } from '@/components/ui/picker-field';
@@ -137,7 +137,9 @@ export function ProductCreateForm({
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
-  const [nameUz, setNameUz] = useState('');
+  // AI yordamchi tugmasi: ?name=&price=
+  const sp = useSearchParams();
+  const [nameUz, setNameUz] = useState(() => (sp.get('name') ?? '').slice(0, 200));
   const [unit, setUnit] = useState('dona');
   const [variantPicker, setVariantPicker] = useState(false);
   const [qtyByWh, setQtyByWh] = useState<Record<string, string>>({});
@@ -156,7 +158,7 @@ export function ProductCreateForm({
   const { showToast } = useToast();
 
   const [costPrice, setCostPrice] = useState('');
-  const [salePrice, setSalePrice] = useState('');
+  const [salePrice, setSalePrice] = useState(() => (sp.get('price') ?? '').replace(/[^0-9]/g, '').slice(0, 12));
   const [extraBarcodes, setExtraBarcodes] = useState<string[]>([]);
   const [wholesalePrice, setWholesalePrice] = useState('');
   // ✅ TUZATILDI: standart ombor endi ro'yxatdagi BIRINCHISI emas, aynan
@@ -213,7 +215,8 @@ export function ProductCreateForm({
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(DRAFT_KEY);
+      // AI tugmasi bilan ochilgan bo'lsa — eski qoralama emas, AI to'ldirgan qiymatlar qoladi
+      const raw = sp.get('name') ? null : localStorage.getItem(DRAFT_KEY);
       if (raw) {
         const d = JSON.parse(raw);
         if (d && typeof d === 'object' && (d.nameUz || d.salePrice || d.costPrice || d.barcode)) {

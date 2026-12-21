@@ -10,7 +10,7 @@ import { getCurrentUser } from '@/lib/auth/get-current-user';
 // Yangi xabar ochiq murojaatga yoziladi, yo'q bo'lsa yangisi ochiladi.
 // =====================================================================
 
-export type ChatMsg = { id: string; ticket_id: string; from_merko: boolean; author_name: string | null; body: string; created_at: string; subject?: string };
+export type ChatMsg = { id: string; ticket_id: string; from_merko: boolean; author_name: string | null; body: string; created_at: string; subject?: string; ai_rating?: number | null };
 export type ChatThread = {
   tenant_id: string;
   tenant_name: string;
@@ -40,7 +40,7 @@ async function messagesOf(tenantId: string, limit = 300): Promise<ChatMsg[]> {
   if (!tickets.length) return [];
   const { data: ms } = await db
     .from('support_messages')
-    .select('id, ticket_id, from_merko, author_name, body, created_at')
+    .select('id, ticket_id, from_merko, author_name, body, created_at, ai_rating')
     .in('ticket_id', tickets.map((t) => t.id))
     .order('created_at', { ascending: false })
     .limit(limit);
@@ -154,7 +154,7 @@ export async function getMyChatAction(): Promise<ChatMsg[]> {
   return messagesOf(u.tenantId!);
 }
 
-export async function sendMyChatAction(body: string): Promise<{ error?: string }> {
+export async function sendMyChatAction(body: string, opts: { page?: string | null } = {}): Promise<{ error?: string }> {
   const u = await tenantUser();
   const text = String(body ?? '').trim().slice(0, 4000);
   if (!text) return { error: "Xabar bo'sh" };
@@ -165,7 +165,7 @@ export async function sendMyChatAction(body: string): Promise<{ error?: string }
   // AI support agenti darhol javob beradi (eng ko'pi 30 soniya kutamiz; kechiksa fonda davom etadi)
   const tenantId = u.tenantId!;
   const job = import('@/lib/support/ai-support')
-    .then((m) => m.onTenantMessage(tenantId, { escalated: text.startsWith('🤖 AI yordamchi hal qila olmadi') }))
+    .then((m) => m.onTenantMessage(tenantId, { escalated: text.startsWith('🤖 AI yordamchi hal qila olmadi'), userId: u.id, page: typeof opts.page === 'string' && opts.page.startsWith('/') ? opts.page.slice(0, 120) : null }))
     .catch((e) => console.error('[support-ai]', e instanceof Error ? e.message : e));
   const { data: tn } = await db.from('tenants').select('name').eq('id', tenantId).maybeSingle();
   const { notifySuperadmins } = await import('@/lib/telegram/notify-super');
@@ -203,4 +203,34 @@ export async function setSupportAiAutoAction(on: boolean): Promise<void> {
   await superUser();
   const { setSetting } = await import('@/lib/support/ai-support');
   await setSetting('support_ai_auto', !!on);
+}
+
+// ---------- Biznes: skrinshot va AI javobiga baho ----------
+const IMG_TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif' };
+/** Support chat uchun skrinshot: R2'ga taxmin qilib bo'lmaydigan nom bilan yuklanadi. */
+export async function uploadSupportImageAction(form: FormData): Promise<{ url?: string; error?: string }> {
+  const u = await tenantUser();
+  const f = form.get('file') as File | null;
+  if (!f || typeof f === 'string') return { error: 'Fayl topilmadi' };
+  const ext = IMG_TYPES[f.type];
+  if (!ext) return { error: 'Faqat rasm (JPG, PNG, WEBP)' };
+  if (f.size > 6 * 1024 * 1024) return { error: 'Rasm 6 MB dan kichik bo‘lsin' };
+  const { randomBytes } = await import('crypto');
+  const path = `support/${u.tenantId}/${Date.now()}-${randomBytes(16).toString('hex')}.${ext}`;
+  const { uploadToR2, getR2PublicUrl } = await import('@/lib/utils/r2-client');
+  const r = await uploadToR2(path, f, { contentType: f.type, cacheControl: '31536000' });
+  if (r.error) return { error: r.error };
+  return { url: getR2PublicUrl(path) };
+}
+
+export async function rateAiMessageAction(messageId: string, value: 1 | -1): Promise<{ error?: string }> {
+  const u = await tenantUser();
+  if (value !== 1 && value !== -1) return { error: 'Noto‘g‘ri baho' };
+  try {
+    const { rateAiMessage } = await import('@/lib/support/ai-support');
+    await rateAiMessage(u.tenantId!, String(messageId), value, u.id);
+    return {};
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : 'Xato' };
+  }
 }

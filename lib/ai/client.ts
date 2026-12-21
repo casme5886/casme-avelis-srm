@@ -8,7 +8,8 @@ export function aiConfigured(): boolean {
   return !!(process.env.AI_API_KEY || process.env.EXPLABS_API_KEY);
 }
 
-export type AiMsg = { role: 'system' | 'user' | 'assistant'; content: string };
+export type AiPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
+export type AiMsg = { role: 'system' | 'user' | 'assistant'; content: string | AiPart[] };
 
 export async function aiChat(messages: AiMsg[], opts: { maxTokens?: number; temperature?: number } = {}): Promise<string> {
   const key = process.env.AI_API_KEY || process.env.EXPLABS_API_KEY;
