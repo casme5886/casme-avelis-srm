@@ -348,7 +348,7 @@ export function SaleDetailMobile({
             <SheetItem
               icon={<ArrowLeftRight size={20} />}
               label="Almashtirish"
-              onClick={() => { setMenuOpen(false); router.push(`/returns/new?order=${encodeURIComponent(order.order_number)}&mode=exchange`); }}
+              onClick={() => { setMenuOpen(false); router.push(`/pos/exchange/${order.id}`); }}
             />
           )}
           {canReturn && (

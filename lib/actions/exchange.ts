@@ -82,7 +82,7 @@ export async function exchangeSaleAction(input: {
   orderId: string;
   orderNumber: string;
   returns: { orderItemId: string; quantity: number; value: number }[];
-  newItems: { product_id: string; quantity: number }[];
+  newItems: { product_id: string; quantity: number; price?: number }[];
   diffPaymentType: string;
   reason: string;
   isResellable: boolean;
@@ -93,17 +93,40 @@ export async function exchangeSaleAction(input: {
     const returns = input.returns.filter((r) => r.quantity > 0);
     const items = input.newItems.filter((i) => i.quantity > 0);
     if (!returns.length) return { error: 'Qaytariladigan mahsulotni tanlang' };
-    if (!items.length) return { error: "O'rniga beriladigan mahsulotni tanlang" };
 
     const credit = Math.round(returns.reduce((a, r) => a + Math.max(0, r.value), 0));
+
+    // Faqat qaytarish (o'rniga hech narsa olinmasa) — pul tanlangan usulda qaytariladi
+    if (!items.length) {
+      const reason0 = input.reason || 'Qaytarish';
+      let left0 = credit;
+      for (let n = 0; n < returns.length; n++) {
+        const r = returns[n];
+        const share = n === returns.length - 1 ? left0 : Math.min(left0, Math.round(Math.max(0, r.value)));
+        left0 -= share;
+        await processReturnAction({
+          orderItemId: r.orderItemId,
+          quantity: r.quantity,
+          reason: reason0,
+          isResellable: input.isResellable,
+          refundAmount: Math.max(0, share),
+          refundPaymentType: input.diffPaymentType || 'naqd',
+        });
+      }
+      revalidatePath('/transactions');
+      revalidatePath('/returns');
+      return { ok: true, newOrderNumber: null, diff: -credit };
+    }
 
     const till = await resolveTill(supabase, user);
     if (!till) return { error: "Sizda ochiq smena yo'q — avval Kassa (POS)da smenani oching, keyin almashtiring" };
 
-    // Yangi mahsulotlar narxi (serverdagi sotuv narxi)
+    // Yangi mahsulotlar narxi: kassadagi narx (berilgan bo'lsa), aks holda sotuv narxi
     const { data: prods } = await supabase.from('products').select('id, sale_price').in('id', items.map((i) => i.product_id));
-    const priceOf = new Map(((prods ?? []) as any[]).map((p) => [p.id, Number(p.sale_price ?? 0)]));
-    const newTotal = Math.round(items.reduce((a, i) => a + (priceOf.get(i.product_id) ?? 0) * i.quantity, 0));
+    const salePrice = new Map(((prods ?? []) as any[]).map((p) => [p.id, Number(p.sale_price ?? 0)]));
+    const priceOf = (i: { product_id: string; price?: number }) =>
+      i.price != null && Number.isFinite(i.price) && i.price >= 0 ? i.price : (salePrice.get(i.product_id) ?? 0);
+    const newTotal = Math.round(items.reduce((a, i) => a + priceOf(i) * i.quantity, 0));
     const fromCredit = Math.min(credit, newTotal);
     const toPay = Math.max(0, newTotal - credit);
     const toRefund = Math.max(0, credit - newTotal);
@@ -118,7 +141,7 @@ export async function exchangeSaleAction(input: {
     const sale: any = await createPosSaleAction({
       tillId: till.tillId,
       shiftId: till.shiftId,
-      items: items.map((i) => ({ product_id: i.product_id, quantity: i.quantity })),
+      items: items.map((i) => ({ product_id: i.product_id, quantity: i.quantity, price: priceOf(i) })),
       payments,
       customerId: (orig as any)?.customer_id ?? undefined,
       comment: `Almashtirish: #${input.orderNumber}`,
@@ -165,4 +188,108 @@ export async function exchangeSaleAction(input: {
     console.error('[exchange] failed', input.orderId, msg);
     return { error: msg || 'Almashtirishda xatolik' };
   }
+}
+
+/** Almashtirish uchun sotuvlar ro'yxati (oxirgi 30 kun; raqam, mijoz yoki kassir bo'yicha qidiruv). */
+export async function listSalesForExchangeAction(query = '') {
+  const user = await requireRole(['admin', 'menejer', 'kassir']);
+  const supabase = await createClient();
+  const since = new Date(Date.now() - 30 * 86400_000).toISOString();
+  let q = supabase
+    .from('orders')
+    .select(
+      `id, order_number, total_amount, created_at, warehouse_id,
+       warehouses(name),
+       cashier:profiles!orders_cashier_id_fkey(full_name),
+       customers(full_name, phone),
+       order_items(quantity)`
+    )
+    .eq('status', 'completed')
+    .gte('created_at', since)
+    .order('created_at', { ascending: false })
+    .limit(150);
+  const qq = query.trim().replace(/[%,()]/g, ' ');
+  if (qq) q = q.ilike('order_number', `%${qq}%`);
+  if (user.branchId) {
+    const { data: whs } = await supabase.from('warehouses').select('id').eq('branch_id', user.branchId);
+    const ids = ((whs ?? []) as any[]).map((w) => w.id);
+    q = q.in('warehouse_id', ids.length ? ids : ['00000000-0000-0000-0000-000000000000']);
+  }
+  const { data } = await q;
+  let rows = ((data ?? []) as any[]).map((o) => ({
+    id: o.id as string,
+    orderNumber: o.order_number as string,
+    total: Number(o.total_amount),
+    createdAt: o.created_at as string,
+    items: (o.order_items ?? []).reduce((a: number, i: any) => a + Number(i.quantity), 0),
+    store: (o.warehouses?.name as string | undefined) ?? null,
+    person: (o.customers?.full_name as string | undefined) || (o.cashier?.full_name as string | undefined) || null,
+  }));
+  // Raqam bo'yicha topilmasa — mijoz/kassir ismi bo'yicha (oxirgi sotuvlar ichidan)
+  if (qq && rows.length === 0) {
+    const { data: d2 } = await supabase
+      .from('orders')
+      .select(`id, order_number, total_amount, created_at, warehouses(name), cashier:profiles!orders_cashier_id_fkey(full_name), customers(full_name, phone), order_items(quantity)`)
+      .eq('status', 'completed')
+      .gte('created_at', since)
+      .order('created_at', { ascending: false })
+      .limit(400);
+    const low = qq.toLowerCase();
+    rows = ((d2 ?? []) as any[])
+      .filter((o) =>
+        [o.customers?.full_name, o.customers?.phone, o.cashier?.full_name].some((v) => String(v ?? '').toLowerCase().includes(low))
+      )
+      .slice(0, 150)
+      .map((o) => ({
+        id: o.id,
+        orderNumber: o.order_number,
+        total: Number(o.total_amount),
+        createdAt: o.created_at,
+        items: (o.order_items ?? []).reduce((a: number, i: any) => a + Number(i.quantity), 0),
+        store: o.warehouses?.name ?? null,
+        person: o.customers?.full_name || o.cashier?.full_name || null,
+      }));
+  }
+  return rows;
+}
+
+/** Bitta sotuv: qaytarish mumkin bo'lgan mahsulotlar (chekdagi umumiy chegirma taqsimlangan narx bilan). */
+export async function getSaleForExchangeAction(orderId: string) {
+  await requireRole(['admin', 'menejer', 'kassir']);
+  const supabase = await createClient();
+  const { data: o } = await supabase
+    .from('orders')
+    .select('id, order_number, status, total_amount, created_at, order_items(id, product_id, quantity, price, subtotal, products(sku, barcode, name_i18n, parent_id))')
+    .eq('id', orderId)
+    .maybeSingle();
+  if (!o) return null;
+  const items = ((o as any).order_items ?? []) as any[];
+  const ids = items.map((i) => i.id);
+  const { data: rets } = await supabase
+    .from('returns')
+    .select('order_item_id, quantity')
+    .in('order_item_id', ids.length ? ids : ['00000000-0000-0000-0000-000000000000']);
+  const back = new Map<string, number>();
+  for (const r of (rets ?? []) as any[]) back.set(r.order_item_id, (back.get(r.order_item_id) ?? 0) + Number(r.quantity));
+  const lineSum = (x: any) => Number(x.subtotal ?? Number(x.price) * Number(x.quantity));
+  const sumAll = items.reduce((a, x) => a + lineSum(x), 0);
+  const k = sumAll > 0 ? Number((o as any).total_amount) / sumAll : 1;
+  return {
+    id: (o as any).id as string,
+    orderNumber: (o as any).order_number as string,
+    status: (o as any).status as string,
+    total: Number((o as any).total_amount),
+    createdAt: (o as any).created_at as string,
+    items: items.map((i) => ({
+      orderItemId: i.id as string,
+      productId: i.product_id as string,
+      parentId: (i.products?.parent_id as string | null) ?? null,
+      name: (i.products?.name_i18n?.uz as string) ?? '—',
+      sku: (i.products?.sku as string | null) ?? null,
+      barcode: (i.products?.barcode as string | null) ?? null,
+      price: Math.round((lineSum(i) / Math.max(1, Number(i.quantity))) * k),
+      sold: Number(i.quantity),
+      available: Math.max(0, Number(i.quantity) - (back.get(i.id) ?? 0)),
+    })),
+  };
 }

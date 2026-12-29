@@ -30,6 +30,8 @@ import { BotOrdersBell } from '@/components/orders/bot-orders-bell';
 import { CustomerPage, SellerPage, DiscountPage, NotePage, PromoSheet, PayAmountSheet } from '@/components/pos/mobile-pos-pages';
 import { listPosSellersAction } from '@/lib/actions/pos';
 import { Modal } from '@/components/ui/modal';
+import { readExchange, writeExchange, EXCHANGE_EVT, type ExchangeSelection } from '@/lib/pos/exchange-store';
+import { exchangeSaleAction } from '@/lib/actions/exchange';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { formatNumber } from '@/lib/utils/format';
@@ -264,6 +266,80 @@ export function MobilePos({
   const [debt, setDebt] = useState(false);
 
   const count = cart.reduce((s, l) => s + l.quantity, 0);
+
+  // ---- Qaytarish / almashtirish (Billz uslubi): sotuvdan tanlangan mahsulotlar kassada
+  const [exch, setExch] = useState<ExchangeSelection | null>(null);
+  const [exchOpen, setExchOpen] = useState(false);
+  const [exchBusy, setExchBusy] = useState(false);
+  const [exchErr, setExchErr] = useState<string | null>(null);
+  const [exchDone, setExchDone] = useState<string | null>(null);
+  const [exchMethod, setExchMethod] = useState('naqd');
+  const [exchReason, setExchReason] = useState<'Yoqmadi' | 'Brak' | 'Boshqa'>('Yoqmadi');
+  const [exchResellable, setExchResellable] = useState(true);
+  useEffect(() => {
+    const sync = () => setExch(readExchange());
+    sync();
+    window.addEventListener(EXCHANGE_EVT, sync);
+    return () => window.removeEventListener(EXCHANGE_EVT, sync);
+  }, []);
+  const exchCount = (exch?.items ?? []).reduce((a, x) => a + x.quantity, 0);
+  const exchCredit = Math.round((exch?.items ?? []).reduce((a, x) => a + x.price * x.quantity, 0));
+  const exchNet = Math.round(total - exchCredit);
+  const coverOf = (productId: string, parentId?: string | null) =>
+    products.find((p) => p.id === productId)?.coverImageUrl ??
+    (parentId ? products.find((p) => p.parent_id === parentId)?.coverImageUrl : null) ??
+    null;
+
+  async function cancelExchange() {
+    if (
+      await confirmDialog("Qaytarish/almashtirish bekor qilinsinmi? Tanlangan mahsulotlar ro'yxatdan olinadi.", {
+        title: 'Bekor qilish',
+        confirmText: 'Ha, bekor qilish',
+        cancelText: "Yo'q",
+        destructive: true,
+        sheet: true,
+      })
+    )
+      writeExchange(null);
+  }
+
+  function setExchQty(orderItemId: string, q: number) {
+    if (!exch) return;
+    const items = exch.items
+      .map((x) => (x.orderItemId === orderItemId ? { ...x, quantity: Math.max(0, Math.min(x.max, q)) } : x))
+      .filter((x) => x.quantity > 0);
+    writeExchange(items.length ? { ...exch, items } : null);
+  }
+
+  async function submitExchange() {
+    if (!exch) return;
+    setExchBusy(true);
+    setExchErr(null);
+    const kc = subtotal > 0 ? Math.max(0, (subtotal - discountAmount) / subtotal) : 1;
+    const r = await exchangeSaleAction({
+      orderId: exch.orderId,
+      orderNumber: exch.orderNumber,
+      returns: exch.items.map((x) => ({ orderItemId: x.orderItemId, quantity: x.quantity, value: x.price * x.quantity })),
+      newItems: cart.map((l) => ({ product_id: l.productId, quantity: l.quantity, price: Math.round(l.price * kc * 100) / 100 })),
+      diffPaymentType: exchMethod,
+      reason: cart.length ? `Almashtirish: ${exchReason}` : exchReason,
+      isResellable: exchResellable,
+    }).catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'Xatolik' }));
+    setExchBusy(false);
+    if ('error' in r) {
+      setExchErr(r.error);
+      return;
+    }
+    writeExchange(null);
+    onClearCart();
+    setExchOpen(false);
+    setExchDone(
+      r.newOrderNumber
+        ? `Almashtirildi · yangi sotuv #${r.newOrderNumber}${r.diff > 0 ? ` · olindi ${formatNumber(r.diff)} UZS` : r.diff < 0 ? ` · qaytarildi ${formatNumber(-r.diff)} UZS` : ''}`
+        : `Qaytarildi · ${formatNumber(-r.diff)} UZS`
+    );
+    setTimeout(() => setExchDone(null), 5000);
+  }
   // Qidiruv bosilganda — sarlavha yashirinib, qidiruv tepaga chiqadi (Billz'dagidek)
   const [searchOpen, setSearchOpen] = useState(() => !!search.trim());
   const searchRef = useRef<HTMLInputElement>(null);
@@ -376,7 +452,18 @@ export function MobilePos({
           <>
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <h1 className="text-[30px] font-bold tracking-tight text-ink">{t('pm_cart')}</h1>
+            <h1 className="text-[30px] font-bold tracking-tight text-ink">{exch ? 'Qaytarish' : t('pm_cart')}</h1>
+            {exch ? (
+              <button
+                type="button"
+                onClick={cancelExchange}
+                className="flex h-12 min-w-[48px] items-center justify-center gap-1.5 rounded-full bg-ink/[0.06] px-3.5 text-[20px] font-semibold"
+                aria-label="Qaytarishni bekor qilish"
+              >
+                <span className="text-rose">{exchCount}</span>
+                <Trash2 size={20} className="text-danger" fill="currentColor" strokeWidth={1.5} stroke="white" />
+              </button>
+            ) : (
             <button
               type="button"
               onClick={count > 0 ? clearCart : undefined}
@@ -386,6 +473,7 @@ export function MobilePos({
               <span className={count > 0 ? 'text-rose' : 'text-warm-gray'}>{count}</span>
               {count > 0 && <Trash2 size={20} className="text-danger" fill="currentColor" strokeWidth={1.5} stroke="white" />}
             </button>
+            )}
           </div>
           <div className="flex shrink-0 items-center gap-2.5">
             <BotOrdersBell />
@@ -514,7 +602,9 @@ export function MobilePos({
           <div className="flex min-h-[52vh] flex-col items-center justify-center rounded-[24px] bg-surface px-8 text-center">
             <BarcodeArt />
             <p className="mt-8 text-[22px] font-bold text-ink">{t('pos_cart_empty_title')}</p>
-            <p className="mt-2 text-[16px] leading-snug text-warm-gray">{t('pos_cart_empty_hint')}</p>
+            <p className="mt-2 text-[16px] leading-snug text-warm-gray">
+              {exch ? "Almashtirish uchun mahsulot qo'shish uchun skanerdan foydalaning yoki qidiring" : t('pos_cart_empty_hint')}
+            </p>
           </div>
         ) : (
           cart.map((l) => (
@@ -572,6 +662,51 @@ export function MobilePos({
             </SwipeRow>
           ))
         )}
+        {exch && !searchOpen && (
+          <section className="overflow-hidden rounded-[24px] bg-surface">
+            <p className="border-b border-ink/[0.06] px-5 py-4 text-[20px] font-bold text-ink">
+              Qaytish / almashtirish uchun <span className="font-data text-[15px] font-medium text-warm-gray">#{exch.orderNumber}</span>
+            </p>
+            <ul className="divide-y divide-ink/[0.06]">
+              {exch.items.map((x) => (
+                <li key={x.orderItemId}>
+                  <SwipeRow onDelete={() => setExchQty(x.orderItemId, 0)} deleteLabel={t('pm_delete')}>
+                    <div className="flex items-center gap-3 px-4 py-4">
+                      <Thumb url={coverOf(x.productId, x.parentId)} alt={x.name} size={64} />
+                      <div className="min-w-0 flex-1">
+                        <p className="line-clamp-2 text-[16px] font-semibold leading-snug text-ink">{x.name}</p>
+                        <Money value={x.price} className="text-[15px] font-medium text-rose" />
+                        <p className="truncate text-[13px] text-warm-gray">{[x.sku, x.barcode].filter(Boolean).join(' / ')}</p>
+                      </div>
+                      {x.max > 1 ? (
+                        <div className="flex h-12 shrink-0 items-center rounded-2xl bg-ink/[0.06]">
+                          <button type="button" onClick={() => setExchQty(x.orderItemId, x.quantity - 1)} className="flex h-12 w-10 items-center justify-center text-[24px] text-rose" aria-label="-">
+                            −
+                          </button>
+                          <span className="min-w-[20px] text-center text-[17px] font-medium">{x.quantity}</span>
+                          <button
+                            type="button"
+                            onClick={() => setExchQty(x.orderItemId, x.quantity + 1)}
+                            disabled={x.quantity >= x.max}
+                            className="flex h-12 w-10 items-center justify-center text-[24px] text-rose disabled:opacity-30"
+                            aria-label="+"
+                          >
+                            +
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="flex h-12 min-w-[60px] shrink-0 items-center justify-center rounded-2xl border-2 border-dashed border-ink/15 px-2 text-[15px] text-ink/70">
+                          {x.quantity} ta
+                        </span>
+                      )}
+                    </div>
+                  </SwipeRow>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {exchDone && <p className="rounded-2xl bg-sage/10 px-4 py-3 text-center text-[15px] font-medium text-sage">{exchDone}</p>}
       </div>
 
       {/* Pastki amallar: Skaner + jami summa */}
@@ -588,14 +723,27 @@ export function MobilePos({
             <ScannerIcon />
             {t('pm_scanner')}
           </button>
-          {cart.length > 0 && (
+          {exch ? (
             <button
               type="button"
-              onClick={openCheckout}
+              onClick={() => {
+                setExchErr(null);
+                setExchOpen(true);
+              }}
               className="flex h-[60px] flex-1 items-center justify-center rounded-full bg-rose text-[18px] font-semibold text-white active:scale-[0.98]"
             >
-              <Money value={total} />
+              <Money value={exchNet} />
             </button>
+          ) : (
+            cart.length > 0 && (
+              <button
+                type="button"
+                onClick={openCheckout}
+                className="flex h-[60px] flex-1 items-center justify-center rounded-full bg-rose text-[18px] font-semibold text-white active:scale-[0.98]"
+              >
+                <Money value={total} />
+              </button>
+            )
           )}
         </div>
       </div>
@@ -853,11 +1001,81 @@ export function MobilePos({
   // ------------------------------------------------------------ OYNALAR
   const sheets = (
     <>
+      <Modal isOpen={exchOpen} onClose={() => !exchBusy && setExchOpen(false)} title={cart.length ? 'Almashtirish' : 'Qaytarish'} size="sm">
+        <div className="space-y-4">
+          <div className="space-y-1.5 rounded-2xl bg-ink/[0.04] p-4 text-[16px]">
+            <div className="flex justify-between">
+              <span className="text-warm-gray">Qaytayotgan ({exchCount} ta)</span>
+              <Money value={exchCredit} className="font-data text-ink" />
+            </div>
+            {cart.length > 0 && (
+              <div className="flex justify-between">
+                <span className="text-warm-gray">Yangi mahsulot ({count} ta)</span>
+                <Money value={total} className="font-data text-ink" />
+              </div>
+            )}
+            <div className="flex justify-between border-t border-ink/[0.08] pt-2 text-[17px] font-semibold">
+              <span className={exchNet > 0 ? 'text-rose' : exchNet < 0 ? 'text-amber' : 'text-sage'}>
+                {exchNet > 0 ? "Mijoz to'laydi" : exchNet < 0 ? 'Mijozga qaytariladi' : "Farq yo'q"}
+              </span>
+              <Money value={Math.abs(exchNet)} className="font-data" />
+            </div>
+          </div>
+          {exchNet !== 0 && (
+            <div>
+              <p className="mb-2 text-[14px] font-medium text-ink">{exchNet > 0 ? "To'lov turi" : 'Qaytarish usuli'}</p>
+              <div className="flex flex-wrap gap-2">
+                {Array.from(new Set(['naqd', ...paymentMethods.map((m) => m.code)])).map((code) => (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => setExchMethod(code)}
+                    className={`h-11 rounded-full px-4 text-[15px] font-medium ${exchMethod === code ? 'bg-rose text-white' : 'bg-ink/[0.06] text-ink/80'}`}
+                  >
+                    {paymentMethods.find((m) => m.code === code)?.display_name ?? (code === 'naqd' ? 'Naqd' : code)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div>
+            <p className="mb-2 text-[14px] font-medium text-ink">Sabab</p>
+            <div className="flex flex-wrap gap-2">
+              {(['Yoqmadi', 'Brak', 'Boshqa'] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => {
+                    setExchReason(k);
+                    setExchResellable(k !== 'Brak');
+                  }}
+                  className={`h-11 rounded-full px-4 text-[15px] font-medium ${exchReason === k ? 'bg-rose text-white' : 'bg-ink/[0.06] text-ink/80'}`}
+                >
+                  {k === 'Yoqmadi' ? "Yoqmadi / o'lchami to'g'ri kelmadi" : k}
+                </button>
+              ))}
+            </div>
+          </div>
+          <label className="flex items-center justify-between gap-3 rounded-2xl bg-ink/[0.04] px-4 py-3">
+            <span className="text-[15px] text-ink">Qaytgan mahsulot qayta sotiladi</span>
+            <input type="checkbox" className="h-5 w-5 accent-rose" checked={exchResellable} onChange={(e) => setExchResellable(e.target.checked)} />
+          </label>
+          {exchErr && <p className="rounded-xl bg-red-50 px-3 py-2 text-[14px] text-red-700">{exchErr}</p>}
+          <button
+            type="button"
+            onClick={submitExchange}
+            disabled={exchBusy}
+            className="flex h-14 w-full items-center justify-center rounded-2xl bg-rose text-[17px] font-semibold text-white disabled:opacity-60"
+          >
+            {exchBusy ? '...' : cart.length ? 'Almashtirishni tasdiqlash' : 'Qaytarishni tasdiqlash'}
+          </button>
+        </div>
+      </Modal>
       {sheet === 'more' && (
         <ActionSheet title={t('pm_more_actions')} onClose={() => setSheet(null)} backLabel={t('pm_return')}>
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a
-            href="/returns"
+            href="/pos/exchange"
             className="flex h-[60px] w-full items-center gap-3.5 rounded-2xl bg-ink/[0.05] px-5 text-[17px] font-medium text-ink/80"
           >
             <ArrowLeftRight size={22} className="text-rose" />
