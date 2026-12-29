@@ -3,14 +3,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, ChevronDown, Loader2, Search, User } from 'lucide-react';
+import { ChevronLeft, ChevronDown, History, Loader2, Search, User } from 'lucide-react';
 import { listSalesForExchangeAction } from '@/lib/actions/exchange';
 import { formatNumber } from '@/lib/utils/format';
 
 type Row = Awaited<ReturnType<typeof listSalesForExchangeAction>>[number];
 
 /** Kassa → «Qaytarib olishlar / Almashtirishlar»: sotuvni tanlash (kunlar bo'yicha). */
-export function ExchangeSalesList() {
+export function ExchangeSalesList({ historyHref }: { historyHref?: string } = {}) {
   const router = useRouter();
   const [q, setQ] = useState('');
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -53,13 +53,18 @@ export function ExchangeSalesList() {
         <div className="relative flex h-12 items-center justify-center">
           <button
             type="button"
-            onClick={() => (window.history.length > 1 ? router.back() : router.push('/pos'))}
+            onClick={() => (window.history.length > 1 ? router.back() : router.push(historyHref ? '/dashboard' : '/pos'))}
             className="absolute left-0 flex h-11 w-11 items-center justify-center text-rose"
             aria-label="back"
           >
             <ChevronLeft size={30} />
           </button>
           <h1 className="px-12 text-center text-[18px] font-bold text-ink">Qaytarib olishlar / Almashtirishlar</h1>
+          {historyHref && (
+            <Link href={historyHref} className="absolute right-0 flex h-11 w-11 items-center justify-center text-rose" aria-label="Qaytarilganlar tarixi" title="Qaytarilganlar tarixi">
+              <History size={24} />
+            </Link>
+          )}
         </div>
         <div className="relative mt-3">
           <Search size={20} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-warm-gray" />

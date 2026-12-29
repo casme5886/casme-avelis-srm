@@ -59,6 +59,7 @@ export function ReturnsPageBody({
         toDate={toDate}
         extraFields={
           <div>
+            <input type="hidden" name="view" value="history" />
             <label className="mb-1 block text-xs text-warm-gray">{t('reason')}</label>
             <input
               type="search"

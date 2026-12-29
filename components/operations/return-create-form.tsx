@@ -249,7 +249,7 @@ export function ReturnCreateForm({
         router.back();
         setTimeout(() => router.refresh(), 150);
       } else {
-        router.replace(lastId ? `/returns/${lastId}` : '/returns');
+        router.replace(lastId ? `/returns/${lastId}` : '/returns?view=history');
       }
     } catch (e) {
       if (isStaleVersionError(e)) {
