@@ -9,7 +9,7 @@ import { Search, Filter, ChevronDown, Archive, RotateCcw, X, ImageOff, Plus, Arc
 import { usePerms } from '@/lib/auth/perms-context';
 import { CATALOG_MORE_EVT } from '@/components/products/catalog-stats';
 import { QuickReceiveSheet } from '@/components/products/quick-receive-sheet';
-import { archiveProductAction, restoreProductAction, listArchivedProductsAction } from '@/lib/actions/products';
+import { archiveProductAction, restoreProductAction, listArchivedProductsAction, setProductsOriginalAction } from '@/lib/actions/products';
 import { exportToCSV, exportToExcel } from '@/lib/utils/export';
 import { Dropdown } from '@/components/ui/dropdown';
 import { ProductLabelPrint } from '@/components/products/product-label-print';
@@ -426,6 +426,25 @@ export function ProductExplorer({
     });
   }
 
+  function selectAllFiltered() {
+    setSelectedIds(new Set(filtered.map((p) => p.id)));
+  }
+
+  async function handleBulkOriginal(value: boolean) {
+    const n = selectedIds.size;
+    if (!await confirmDialog(value ? `${n} ta mahsulotga «Original» belgisi qo'yilsinmi?` : `${n} ta mahsulotdan «Original» belgisi olib tashlansinmi?`)) return;
+    startTransition(async () => {
+      try {
+        const r = await setProductsOriginalAction(Array.from(selectedIds), value);
+        showToast(value ? `✓ ${r.updated} ta mahsulot — Original` : `${r.updated} ta mahsulotdan Original olib tashlandi`, 'success');
+        setSelectedIds(new Set());
+        router.refresh();
+      } catch (e) {
+        showToast((e as Error).message, 'error');
+      }
+    });
+  }
+
   async function handleBulkArchive() {
     if (!await confirmDialog(`${selectedIds.size} ${t('selected_count')}`)) return;
     startTransition(async () => {
@@ -685,10 +704,25 @@ export function ProductExplorer({
           <span className="text-sm font-medium text-rose">
             {selectedIds.size} {t('selected_count')}
           </span>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
+            {selectedIds.size < filtered.length && (
+              <Button size="sm" variant="secondary" onClick={selectAllFiltered}>
+                Hammasini tanlash ({filtered.length})
+              </Button>
+            )}
             <Button size="sm" variant="secondary" onClick={() => setSelectedIds(new Set())}>
               {t('cancel')}
             </Button>
+            {originalEnabled && perms.canSeeCost && (
+              <>
+                <Button size="sm" onClick={() => handleBulkOriginal(true)} disabled={isPending}>
+                  ✓ Original
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => handleBulkOriginal(false)} disabled={isPending}>
+                  Original emas
+                </Button>
+              </>
+            )}
             {perms.isOwner && (
               <Button size="sm" variant="danger" onClick={handleBulkArchive} disabled={isPending}>
                 <Archive size={14} className="mr-1.5" />

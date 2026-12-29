@@ -1053,3 +1053,26 @@ export async function getProductHistoryAction(productId: string): Promise<Produc
   }
   return events.sort((a, b) => (a.at < b.at ? 1 : -1));
 }
+
+/**
+ * ✅ Bir nechta mahsulotga birdaniga «Original» belgisini qo'yish yoki olib tashlash.
+ * Faqat tan narxni ko'ra oladigan xodim (yakka mahsulot tahririda ham shunday).
+ */
+export async function setProductsOriginalAction(productIds: string[], value: boolean) {
+  const actor = await requireRole(['admin', 'menejer']);
+  if (!actor.canSeeCost) throw new Error("Original belgisini qo'yish uchun ruxsat yo'q");
+  const ids = Array.from(new Set(productIds.filter(Boolean))).slice(0, 2000);
+  if (!ids.length) return { updated: 0 };
+  const supabase = await createClient();
+  let updated = 0;
+  for (let i = 0; i < ids.length; i += 200) {
+    const chunk = ids.slice(i, i + 200);
+    const { data, error } = await supabase.from('products').update({ is_original: value }).in('id', chunk).select('id');
+    if (error) throw new Error(error.message);
+    updated += data?.length ?? 0;
+  }
+  revalidatePath('/products');
+  revalidatePath('/pos');
+  return { updated };
+}
+
