@@ -83,6 +83,7 @@ async function renderProductsPage() {
     top[3] += s;
   });
   if (!user?.canSeeCost) catalogStats.cost = null;
+  catalogStats.names = (products as any[]).filter((p) => !p.parent_id).length;
 
   const stockByProduct: Record<string, number> = {};
   const productsByWarehouse: Record<string, string[]> = {};

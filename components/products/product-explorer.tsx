@@ -320,11 +320,11 @@ export function ProductExplorer({
     if (!statsByTop) return;
     let detail: CatalogStats | null = null;
     if (!showArchived) {
-      const st = { names: 0, units: 0, cost: canSeeCost ? 0 : null, sale: 0 } as CatalogStats;
+      // Tovar nomlari — filtrdagi barcha mahsulotlar soni (tab'dagi son bilan bir xil)
+      const st = { names: filtered.length, units: 0, cost: canSeeCost ? 0 : null, sale: 0 } as CatalogStats;
       for (const p of filtered) {
         const v = statsByTop[p.id];
         if (!v) continue;
-        st.names += v[0];
         st.units += v[1];
         if (st.cost != null) st.cost += v[2];
         st.sale += v[3];

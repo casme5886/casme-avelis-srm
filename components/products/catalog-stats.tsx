@@ -100,7 +100,7 @@ export function CatalogStatsStrip({ stats: allStats }: { stats: CatalogStats }) 
   if (!open) return null;
 
   const cards: { icon: React.ReactNode; label: string; value: string; unit: string; hint?: string }[] = [
-    { icon: <Boxes size={22} />, label: 'Tovar nomlari', value: stats.names.toLocaleString('ru-RU'), unit: 'ta', hint: 'Qoldig‘i bor' },
+    { icon: <Boxes size={22} />, label: 'Tovar nomlari', value: stats.names.toLocaleString('ru-RU'), unit: 'ta' },
     { icon: <Package size={22} />, label: 'Tovar birligi', value: stats.units.toLocaleString('ru-RU'), unit: 'ta', hint: 'Jami dona' },
   ];
   if (stats.cost != null) {
