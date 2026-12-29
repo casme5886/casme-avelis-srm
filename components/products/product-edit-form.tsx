@@ -335,22 +335,22 @@ export function ProductEditForm({
                         : t('qr_current')}
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-col gap-2">
+                  {canReceive && (
+                    <Button type="button" variant="secondary" onClick={() => setReceiveOpen(true)} className="w-full justify-center">
+                      <PackagePlus size={16} className="mr-1.5" />
+                      {t('qr_title')}
+                    </Button>
+                  )}
                   {canWriteOff && totalStock > 0 && (
                     <Button
                       type="button"
                       variant="ghost"
                       onClick={() => setWriteOffOpen(true)}
-                      className="bg-danger/[0.08] text-danger hover:bg-danger/[0.14]"
+                      className="w-full justify-center bg-danger/[0.08] text-danger hover:bg-danger/[0.14]"
                     >
                       <PackageMinus size={16} className="mr-1.5" />
                       {t('wo_title')}
-                    </Button>
-                  )}
-                  {canReceive && (
-                    <Button type="button" variant="secondary" onClick={() => setReceiveOpen(true)}>
-                      <PackagePlus size={16} className="mr-1.5" />
-                      {t('qr_title')}
                     </Button>
                   )}
                 </div>
