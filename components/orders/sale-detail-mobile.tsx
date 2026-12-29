@@ -1,11 +1,11 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { ChevronDown, ChevronLeft, Download, ImageOff, MoreHorizontal, Pencil, Plus, Printer, Share2, Tag, Trash2, Undo2, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, Download, Eye, EyeOff, ImageOff, MoreHorizontal, Pencil, Plus, Printer, Share2, Tag, Trash2, Undo2, X } from 'lucide-react';
 import { usePerms } from '@/lib/auth/perms-context';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { voidSaleAction } from '@/lib/actions/orders';
@@ -16,6 +16,7 @@ import { useToast } from '@/lib/hooks/use-toast';
 
 const card = 'overflow-hidden rounded-[28px] bg-surface';
 const money = (n: number) => formatNumber(Math.round(n));
+const PROFIT_KEY = 'merko:sale:show-profit';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(true);
@@ -106,7 +107,22 @@ export function SaleDetailMobile({
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
-  const { isOwner, canSeeCost } = usePerms();
+  const { isOwner, canSeeCost: canSeeCostPerm } = usePerms();
+  // Tannarx/foydani bitta tugma bilan yashirish (mijoz yonida) — tanlov eslab qolinadi
+  const [showProfit, setShowProfit] = useState(true);
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(PROFIT_KEY) === '0') setShowProfit(false);
+    } catch {}
+  }, []);
+  const toggleProfit = () =>
+    setShowProfit((v) => {
+      try {
+        localStorage.setItem(PROFIT_KEY, v ? '0' : '1');
+      } catch {}
+      return !v;
+    });
+  const canSeeCost = canSeeCostPerm && showProfit;
   const [voidErr, setVoidErr] = useState<string | null>(null);
 
   async function voidSale() {
@@ -178,6 +194,18 @@ export function SaleDetailMobile({
             </p>
             <p className="font-data text-[15px] font-semibold text-rose">{money(total)} UZS</p>
           </div>
+          {canSeeCostPerm && (
+            <button
+              type="button"
+              onClick={toggleProfit}
+              aria-pressed={showProfit}
+              aria-label={showProfit ? 'Foydani yashirish' : "Foydani ko'rsatish"}
+              title={showProfit ? 'Foydani yashirish' : "Foydani ko'rsatish"}
+              className="absolute right-12 flex h-12 w-12 items-center justify-center text-rose"
+            >
+              {showProfit ? <Eye size={24} /> : <EyeOff size={24} />}
+            </button>
+          )}
           <button type="button" onClick={() => setMenuOpen(true)} aria-label="..." className="absolute right-1 flex h-12 w-12 items-center justify-center text-rose">
             <MoreHorizontal size={28} />
           </button>
