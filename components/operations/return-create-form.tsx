@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, Minus, Plus, Search, Loader2, PackageX } from 'lucide-react';
+import { ArrowLeftRight, Check, Minus, Plus, Search, Loader2, PackageX, X } from 'lucide-react';
+import { exchangeSaleAction, searchExchangeProductsAction } from '@/lib/actions/exchange';
 import { findOrderForReturnAction } from '@/lib/actions/operations';
 import { submitReturnAction } from '@/lib/actions/warehouse';
 import { useTranslation } from '@/lib/i18n/language-context';
@@ -39,10 +40,14 @@ const REASONS = ['rt_reason_disliked', 'rt_reason_defect', 'rt_reason_wrong', 'r
 export function ReturnCreateForm({
   initialOrderNumber,
   paymentMethods = [],
+  mode = 'return',
 }: {
   initialOrderNumber?: string;
   paymentMethods?: { code: string; display_name: string }[];
+  /** 'exchange' — qaytarilgan mahsulot o'rniga boshqasini berish */
+  mode?: 'return' | 'exchange';
 } = {}) {
+  const isExchange = mode === 'exchange';
   const router = useRouter();
   const { t } = useTranslation();
   const { showToast } = useToast();
@@ -59,8 +64,15 @@ export function ReturnCreateForm({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Almashtirish: o'rniga beriladigan mahsulotlar
+  type NewItem = { id: string; name: string; price: number; stock: number | null; qty: number };
+  const [newItems, setNewItems] = useState<NewItem[]>([]);
+  const [pq, setPq] = useState('');
+  const [presults, setPresults] = useState<{ id: string; name: string; sku: string | null; price: number; stock: number | null }[]>([]);
+  const [psearching, setPsearching] = useState(false);
+  const [diffMethod, setDiffMethod] = useState('naqd');
 
-  const pmName = (code: string) => paymentMethods.find((p) => p.code === code)?.display_name ?? code;
+  const pmName = (code: string) => paymentMethods.find((p) => p.code === code)?.display_name ?? (code === 'almashtirish' ? 'Almashtirish' : code);
 
   async function handleSearch(num?: string) {
     const q = (num ?? orderNumber).trim();
@@ -94,6 +106,44 @@ export function ReturnCreateForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (!isExchange) return;
+    const q = pq.trim();
+    if (q.length < 2) {
+      setPresults([]);
+      return;
+    }
+    let alive = true;
+    setPsearching(true);
+    const h = setTimeout(async () => {
+      try {
+        const r = await searchExchangeProductsAction(q, order?.id);
+        if (alive) setPresults(r);
+      } catch {
+        if (alive) setPresults([]);
+      } finally {
+        if (alive) setPsearching(false);
+      }
+    }, 300);
+    return () => {
+      alive = false;
+      clearTimeout(h);
+    };
+  }, [pq, isExchange, order?.id]);
+
+  function addNewItem(p: { id: string; name: string; price: number; stock: number | null }) {
+    setNewItems((list) => {
+      const ex = list.find((x) => x.id === p.id);
+      if (ex) return list.map((x) => (x.id === p.id ? { ...x, qty: x.qty + 1 } : x));
+      return [...list, { ...p, qty: 1 }];
+    });
+    setPq('');
+    setPresults([]);
+  }
+  function setNewQty(id: string, v: number) {
+    setNewItems((list) => (v <= 0 ? list.filter((x) => x.id !== id) : list.map((x) => (x.id === id ? { ...x, qty: v } : x))));
+  }
+
   // Chekdagi umumiy chegirma har bir mahsulotga mutanosib taqsimlanadi
   const k = useMemo(() => {
     if (!order) return 1;
@@ -120,7 +170,46 @@ export function ReturnCreateForm({
     setQty((m) => ({ ...m, [i.id]: Math.max(0, Math.min(max, v)) }));
   }
 
+  const newTotal = newItems.reduce((a, x) => a + x.price * x.qty, 0);
+  const diff = Math.round(newTotal - autoRefund);
+
+  async function submitExchange() {
+    setSubmitError(null);
+    if (!order || selected.length === 0) return setSubmitError(t('rt_pick_items'));
+    if (newItems.length === 0) return setSubmitError("O'rniga beriladigan mahsulotni tanlang");
+    setIsSubmitting(true);
+    try {
+      const r = await exchangeSaleAction({
+        orderId: order.id,
+        orderNumber: order.order_number,
+        returns: selected.map((i) => ({ orderItemId: i.id, quantity: qty[i.id] ?? 0, value: unitPaid(i) * (qty[i.id] ?? 0) })),
+        newItems: newItems.map((x) => ({ product_id: x.id, quantity: x.qty })),
+        diffPaymentType: diffMethod,
+        reason: ['Almashtirish', t(reasonKey), reasonText.trim()].filter(Boolean).join(': '),
+        isResellable,
+      });
+      if ('error' in r) {
+        setSubmitError(r.error);
+        setIsSubmitting(false);
+        router.refresh();
+        return;
+      }
+      showToast(r.newOrderNumber ? `Almashtirildi — yangi sotuv #${r.newOrderNumber}` : 'Almashtirildi', 'success');
+      router.replace('/transactions');
+      setTimeout(() => router.refresh(), 150);
+    } catch (e) {
+      if (isStaleVersionError(e)) {
+        setSubmitError(t('app_updated_reload'));
+        setTimeout(() => window.location.reload(), 1200);
+        return;
+      }
+      setSubmitError(e instanceof Error ? e.message : 'Almashtirishda xatolik');
+      setIsSubmitting(false);
+    }
+  }
+
   async function submit() {
+    if (isExchange) return submitExchange();
     setSubmitError(null);
     if (!order || selected.length === 0) {
       setSubmitError(t('rt_pick_items'));
@@ -185,7 +274,7 @@ export function ReturnCreateForm({
         <button type="button" onClick={() => router.back()} className="text-[17px] text-ink/70">
           {t('close')}
         </button>
-        <p className="text-[18px] font-semibold text-ink">{t('new_return_title')}</p>
+        <p className="text-[18px] font-semibold text-ink">{isExchange ? 'Almashtirish' : t('new_return_title')}</p>
         <span className="w-12" />
       </div>
 
@@ -233,7 +322,7 @@ export function ReturnCreateForm({
 
           {/* Mahsulotlar */}
           <section className={CARD}>
-            <p className="border-b border-ink/[0.06] px-5 py-4 text-[22px] font-bold text-ink">{t('rt_what_returns')}</p>
+            <p className="border-b border-ink/[0.06] px-5 py-4 text-[22px] font-bold text-ink">{isExchange ? 'Qaysi mahsulot qaytadi' : t('rt_what_returns')}</p>
             <ul className="divide-y divide-ink/[0.06]">
               {order.order_items.map((i) => {
                 const max = Number(i.quantity) - Number(i.already_returned);
@@ -291,7 +380,114 @@ export function ReturnCreateForm({
             )}
           </section>
 
+          {isExchange && (
+            <>
+              <section className={CARD}>
+                <p className="border-b border-ink/[0.06] px-5 py-4 text-[22px] font-bold text-ink">O&apos;rniga nima beriladi</p>
+                <div className="p-4">
+                  <div className="flex h-14 items-center overflow-hidden rounded-2xl bg-ink/[0.045] focus-within:ring-2 focus-within:ring-rose/30">
+                    <Search size={20} className="ml-4 shrink-0 text-warm-gray" />
+                    <input
+                      type="search"
+                      value={pq}
+                      onChange={(e) => setPq(e.target.value)}
+                      placeholder="Mahsulot nomi, SKU yoki shtrix-kod"
+                      className="h-full min-w-0 flex-1 bg-transparent px-3 text-[16px] text-ink outline-none placeholder:text-warm-gray/80"
+                    />
+                    {psearching && <Loader2 size={18} className="mr-4 animate-spin text-warm-gray" />}
+                  </div>
+                  {presults.length > 0 && (
+                    <ul className="mt-2 max-h-72 divide-y divide-ink/[0.06] overflow-y-auto rounded-2xl border border-ink/[0.08]">
+                      {presults.map((p) => {
+                        const out = p.stock != null && p.stock <= 0;
+                        return (
+                          <li key={p.id}>
+                            <button
+                              type="button"
+                              disabled={out}
+                              onClick={() => addNewItem(p)}
+                              className="flex w-full items-center gap-3 px-4 py-3 text-left disabled:opacity-45"
+                            >
+                              <span className="min-w-0 flex-1">
+                                <span className="line-clamp-2 block text-[15px] font-semibold text-ink">{p.name}</span>
+                                <span className="block text-[12px] text-warm-gray">
+                                  {[p.sku, p.stock != null ? `qoldiq: ${formatNumber(p.stock)}` : null].filter(Boolean).join(' · ')}
+                                </span>
+                              </span>
+                              <span className="shrink-0 font-data text-[15px] font-semibold text-rose">{formatNumber(p.price)}</span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+                {newItems.length > 0 && (
+                  <ul className="divide-y divide-ink/[0.06] border-t border-ink/[0.06]">
+                    {newItems.map((x) => (
+                      <li key={x.id} className="flex items-center gap-3 px-4 py-3">
+                        <button type="button" onClick={() => setNewQty(x.id, 0)} aria-label="remove" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink/[0.06] text-ink/60">
+                          <X size={16} />
+                        </button>
+                        <div className="min-w-0 flex-1">
+                          <p className="line-clamp-2 text-[15px] font-semibold text-ink">{x.name}</p>
+                          <p className="font-data text-[14px] text-rose">{formatNumber(x.price)} UZS</p>
+                        </div>
+                        <div className="flex shrink-0 items-center rounded-2xl bg-rose/[0.08]">
+                          <button type="button" onClick={() => setNewQty(x.id, x.qty - 1)} className="flex h-11 w-10 items-center justify-center text-ink/70">
+                            <Minus size={18} />
+                          </button>
+                          <span className="min-w-[2ch] text-center font-data text-[17px] font-semibold text-ink">{x.qty}</span>
+                          <button
+                            type="button"
+                            onClick={() => setNewQty(x.id, x.qty + 1)}
+                            disabled={x.stock != null && x.qty >= x.stock}
+                            className="flex h-11 w-10 items-center justify-center text-rose disabled:opacity-30"
+                          >
+                            <Plus size={18} />
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section className={CARD + ' space-y-1 p-4'}>
+                <div className="flex justify-between px-1 py-1 text-[16px]">
+                  <span className="text-warm-gray">Qaytgan mahsulot</span>
+                  <span className="font-data text-ink">{formatNumber(autoRefund)} UZS</span>
+                </div>
+                <div className="flex justify-between px-1 py-1 text-[16px]">
+                  <span className="text-warm-gray">Yangi mahsulot</span>
+                  <span className="font-data text-ink">{formatNumber(Math.round(newTotal))} UZS</span>
+                </div>
+                <div className="flex justify-between border-t border-ink/[0.06] px-1 pt-2 text-[17px] font-semibold">
+                  <span className={diff > 0 ? 'text-rose' : diff < 0 ? 'text-amber' : 'text-sage'}>
+                    {diff > 0 ? "Mijoz qo'shimcha to'laydi" : diff < 0 ? 'Mijozga qaytariladi' : "Farq yo'q"}
+                  </span>
+                  <span className="font-data">{formatNumber(Math.abs(diff))} UZS</span>
+                </div>
+                {diff !== 0 && (
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    {Array.from(new Set(['naqd', ...paymentMethods.map((p) => p.code)])).map((code) => (
+                      <button
+                        key={code}
+                        type="button"
+                        onClick={() => setDiffMethod(code)}
+                        className={`h-11 rounded-full px-4 text-[15px] font-medium ${diffMethod === code ? 'bg-rose text-white' : 'bg-ink/[0.045] text-ink/80'}`}
+                      >
+                        {pmName(code)}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </>
+          )}
+
           {/* Pul qaytarish */}
+          {!isExchange && (
           <section className={CARD + ' space-y-3 p-4'}>
             <p className="px-1 text-[22px] font-bold text-ink">{t('rt_refund')}</p>
             <div className="flex h-14 items-center overflow-hidden rounded-2xl bg-ink/[0.045] focus-within:ring-2 focus-within:ring-rose/30">
@@ -338,6 +534,7 @@ export function ReturnCreateForm({
               ))}
             </div>
           </section>
+          )}
 
           {/* Sabab */}
           <section className={CARD + ' space-y-3 p-4'}>
@@ -391,13 +588,18 @@ export function ReturnCreateForm({
           <button
             type="button"
             onClick={submit}
-            disabled={isSubmitting || selected.length === 0 || order.status !== 'completed'}
+            disabled={isSubmitting || selected.length === 0 || order.status !== 'completed' || (isExchange && newItems.length === 0)}
             className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-rose text-[17px] font-semibold text-white shadow-lg transition-opacity active:opacity-80 disabled:opacity-50"
           >
             {isSubmitting && <Loader2 size={18} className="animate-spin" />}
+            {isExchange && selected.length > 0 && <ArrowLeftRight size={18} />}
             {selected.length === 0
               ? t('rt_pick_items')
-              : `${t('rt_submit')} · ${formatNumber(totalQty)} ${t('unit_pieces')} · ${formatNumber(Number(refund) || 0)} UZS`}
+              : isExchange
+                ? newItems.length === 0
+                  ? "O'rniga mahsulot tanlang"
+                  : `Almashtirish${diff > 0 ? ` · +${formatNumber(diff)} UZS` : diff < 0 ? ` · −${formatNumber(-diff)} UZS` : ''}`
+                : `${t('rt_submit')} · ${formatNumber(totalQty)} ${t('unit_pieces')} · ${formatNumber(Number(refund) || 0)} UZS`}
           </button>
         </div>
       )}

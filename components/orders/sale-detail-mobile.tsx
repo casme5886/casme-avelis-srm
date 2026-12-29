@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { ChevronDown, ChevronLeft, Download, Eye, EyeOff, ImageOff, MoreHorizontal, Pencil, Plus, Printer, Share2, Tag, Trash2, Undo2, X } from 'lucide-react';
+import { ArrowLeftRight, ChevronDown, ChevronLeft, Download, Eye, EyeOff, ImageOff, MoreHorizontal, Pencil, Plus, Printer, Share2, Tag, Trash2, Undo2, X } from 'lucide-react';
 import { usePerms } from '@/lib/auth/perms-context';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { voidSaleAction } from '@/lib/actions/orders';
@@ -140,7 +140,7 @@ export function SaleDetailMobile({
       router.replace('/transactions');
     }
   }
-  const pmName = (code: string) => paymentMethods.find((p) => p.code === code)?.display_name ?? code;
+  const pmName = (code: string) => paymentMethods.find((p) => p.code === code)?.display_name ?? (code === 'almashtirish' ? 'Almashtirish' : code);
   const total = Number(order.total_amount);
   const payments = (order.payments ?? []) as { id: string; payment_type: string; amount: number }[];
   const paid = payments.reduce((s, p) => s + Number(p.amount), 0);
@@ -344,6 +344,13 @@ export function SaleDetailMobile({
           <SheetItem icon={<Printer size={20} />} label={t('sd_print_receipt')} onClick={() => { setMenuOpen(false); onPrint(); }} />
           <SheetItem icon={<Download size={20} />} label={t('sd_download_receipt')} onClick={() => { setMenuOpen(false); onPrint(); }} />
           <SheetItem icon={<Share2 size={20} />} label={t('sd_share_receipt')} onClick={() => { setMenuOpen(false); void share(); }} />
+          {canReturn && order.status === 'completed' && (
+            <SheetItem
+              icon={<ArrowLeftRight size={20} />}
+              label="Almashtirish"
+              onClick={() => { setMenuOpen(false); router.push(`/returns/new?order=${encodeURIComponent(order.order_number)}&mode=exchange`); }}
+            />
+          )}
           {canReturn && (
             <SheetItem
               icon={<Undo2 size={20} />}
