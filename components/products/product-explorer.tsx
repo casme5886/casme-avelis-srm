@@ -3,6 +3,7 @@
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 
 import { useMemo, useState, useTransition, useEffect, useRef } from 'react';
+import { CATALOG_STATS_DATA_EVT, type CatalogStats } from '@/components/products/catalog-stats';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Search, Filter, ChevronDown, Archive, RotateCcw, X, ImageOff, Plus, ArchiveRestore, Printer, MoreHorizontal, Download, ScanBarcode, Box, Layers, Pencil, Copy, Trash2 } from 'lucide-react';
@@ -72,6 +73,8 @@ export function ProductExplorer({
   productsByWarehouse = {},
   archivedCount = 0,
   originalEnabled = false,
+  statsByTop,
+  canSeeCost = false,
 }: {
   products: Product[];
   categories: { id: string; name: string }[];
@@ -88,6 +91,9 @@ export function ProductExplorer({
   archivedCount?: number;
   /** «Original» filtri — faqat yoqilgan do'konda (Avelis) */
   originalEnabled?: boolean;
+  /** asosiy mahsulot ID -> [nomlar, dona, tannarx summasi, sotish summasi] — statistika filtrga qarab */
+  statsByTop?: Record<string, [number, number, number, number]>;
+  canSeeCost?: boolean;
 }) {
   const lowStockSet = useMemo(() => new Set(lowStockProductIds), [lowStockProductIds]);
   const { showToast } = useToast();
@@ -309,6 +315,25 @@ export function ProductExplorer({
   }, [products, searchTerm, pf, productsByWarehouse, sortKey, stockByProduct]);
 
   // Billz'dagidek: sahifalar yo'q — pastga tushgan sari mahsulotlar ketma-ket qo'shilib boradi
+  // 📊 Tepadagi statistika — tanlangan filtr/qidiruvga mos (Original, Tugagan, brend va h.k.)
+  useEffect(() => {
+    if (!statsByTop) return;
+    let detail: CatalogStats | null = null;
+    if (!showArchived) {
+      const st = { names: 0, units: 0, cost: canSeeCost ? 0 : null, sale: 0 } as CatalogStats;
+      for (const p of filtered) {
+        const v = statsByTop[p.id];
+        if (!v) continue;
+        st.names += v[0];
+        st.units += v[1];
+        if (st.cost != null) st.cost += v[2];
+        st.sale += v[3];
+      }
+      detail = st;
+    }
+    window.dispatchEvent(new CustomEvent(CATALOG_STATS_DATA_EVT, { detail }));
+  }, [filtered, showArchived, statsByTop, canSeeCost]);
+
   const pageItems = filtered.slice(0, page * PAGE_SIZE);
   const hasMore = pageItems.length < filtered.length;
   const sentinelRef = useRef<HTMLDivElement>(null);

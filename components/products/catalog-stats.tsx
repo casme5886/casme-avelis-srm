@@ -79,8 +79,18 @@ const fmt = (n: number) => {
 };
 
 /** Katalog sahifasi: statistika tugmasi bosilganda ochiladigan gorizontal kartalar. */
-export function CatalogStatsStrip({ stats }: { stats: CatalogStats }) {
+export const CATALOG_STATS_DATA_EVT = 'merko:catalog-stats-data';
+
+export function CatalogStatsStrip({ stats: allStats }: { stats: CatalogStats }) {
   const [open, setOpen] = useState(false);
+  // Katalogdagi filtr/qidiruv natijasi bo'yicha statistika (null — butun katalog)
+  const [filteredStats, setFilteredStats] = useState<CatalogStats | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => setFilteredStats((e as CustomEvent<CatalogStats | null>).detail ?? null);
+    window.addEventListener(CATALOG_STATS_DATA_EVT, on);
+    return () => window.removeEventListener(CATALOG_STATS_DATA_EVT, on);
+  }, []);
+  const stats = filteredStats ?? allStats;
   useEffect(() => {
     setOpen(readOpen());
     const on = () => setOpen(readOpen());

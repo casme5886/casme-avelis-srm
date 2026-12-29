@@ -64,14 +64,23 @@ async function renderProductsPage() {
     rawStock[row.product_id] = (rawStock[row.product_id] ?? 0) + Number(row.total_quantity);
   });
   const catalogStats = { names: 0, units: 0, cost: 0 as number | null, sale: 0 };
+  // Ro'yxatdagi (asosiy) mahsulot bo'yicha ulush — filtr tanlanganda statistika shunga qarab qayta hisoblanadi
+  const statsByTop: Record<string, [number, number, number, number]> = {};
   (products as any[]).forEach((p) => {
     if (p.is_variant_parent) return;
     const q = Math.max(0, rawStock[p.id] ?? 0);
     if (!q) return;
+    const c = q * Number(p.cost_price ?? 0);
+    const s = q * Number(p.sale_price ?? 0);
     catalogStats.names += 1;
     catalogStats.units += q;
-    catalogStats.cost = (catalogStats.cost ?? 0) + q * Number(p.cost_price ?? 0);
-    catalogStats.sale += q * Number(p.sale_price ?? 0);
+    catalogStats.cost = (catalogStats.cost ?? 0) + c;
+    catalogStats.sale += s;
+    const top = (statsByTop[p.parent_id ?? p.id] ??= [0, 0, 0, 0]);
+    top[0] += 1;
+    top[1] += q;
+    top[2] += user?.canSeeCost ? c : 0;
+    top[3] += s;
   });
   if (!user?.canSeeCost) catalogStats.cost = null;
 
@@ -129,6 +138,8 @@ async function renderProductsPage() {
         productsByWarehouse={productsByWarehouse}
         archivedCount={archivedCount}
         originalEnabled={originalEnabled}
+        statsByTop={statsByTop}
+        canSeeCost={!!user?.canSeeCost}
       />
     </div>
   );
