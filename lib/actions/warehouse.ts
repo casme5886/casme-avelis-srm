@@ -145,6 +145,56 @@ export async function quickReceiveAction(input: { productId: string; warehouseId
   return { ok: true, costChanged };
 }
 
+/** Mahsulot sahifasidan chiqarib yuborish: brak yoki noto'g'ri yozilgan son. Bosh admin va ruxsat berilgan xodimlar. */
+export async function writeOffStockAction(input: {
+  productId: string;
+  warehouseId?: string;
+  quantity: number;
+  kind: 'brak' | 'wrong' | 'other';
+  note?: string;
+}) {
+  await (await import('@/lib/tenant/limits')).assertTenantWritable();
+  const user = await requireAuth();
+  if (!user.canWriteOff) throw new Error("Chiqarib yuborish huquqingiz yo'q — bosh administratorga murojaat qiling");
+  const supabase = await createClient();
+  const qty = Number(input.quantity);
+  if (!Number.isFinite(qty) || qty <= 0) throw new Error("Son 0 dan katta bo'lsin");
+  const kind = ['brak', 'wrong', 'other'].includes(input.kind) ? input.kind : 'other';
+
+  let warehouseId = input.warehouseId;
+  if (!warehouseId) {
+    // Qoldig'i eng ko'p bo'lgan ombordan
+    const { data: rows } = await supabase
+      .from('warehouse_stock')
+      .select('warehouse_id, total_quantity')
+      .eq('product_id', input.productId)
+      .gt('total_quantity', 0)
+      .order('total_quantity', { ascending: false })
+      .limit(1);
+    warehouseId = (rows as any[] | null)?.[0]?.warehouse_id;
+  }
+  if (!warehouseId) throw new Error("Bu mahsulotning qoldig'i yo'q");
+  await assertOwnWarehouse(supabase, user, warehouseId);
+
+  const { error } = await supabase.rpc('write_off_stock', {
+    p_product_id: input.productId,
+    p_warehouse_id: warehouseId,
+    p_quantity: qty,
+    p_kind: kind,
+    p_note: input.note?.trim().slice(0, 300) || null,
+  });
+  if (error) {
+    if (/yetarli qoldiq/i.test(error.message)) throw new Error("Omborda buncha qoldiq yo'q");
+    throw new Error(error.message);
+  }
+
+  revalidatePath('/warehouse/stock');
+  revalidatePath('/products');
+  revalidatePath(`/products/${input.productId}`);
+  if (kind === 'brak') revalidatePath('/defects');
+  return { ok: true };
+}
+
 type CreatePurchaseOrderInput = {
   supplierId: string;
   warehouseId: string;

@@ -54,7 +54,7 @@ export function EmployeeCreateForm({ branches }: { branches: Option[] }) {
   const [tills, setTills] = useState<Option[]>([]);
   const [commission, setCommission] = useState('');
   const [salary, setSalary] = useState('');
-  const [perms, setPerms] = useState({ canWholesale: false, canSeeCost: false, canManageShift: false });
+  const [perms, setPerms] = useState({ canWholesale: false, canSeeCost: false, canManageShift: false, canWriteOff: false });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -95,7 +95,7 @@ export function EmployeeCreateForm({ branches }: { branches: Option[] }) {
         tillId: needsBranchTill ? tillId || undefined : undefined,
         commissionPercent: commission ? Number(commission) : undefined,
         monthlySalary: salary ? Number(salary) : undefined,
-        ...(role === 'admin' ? { canManageShift: perms.canManageShift } : perms),
+        ...(role === 'admin' ? { canManageShift: perms.canManageShift, canWriteOff: perms.canWriteOff } : perms),
       });
       router.replace(`/employees/${employee.id}`);
     } catch (e) {

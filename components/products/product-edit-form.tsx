@@ -6,7 +6,7 @@ import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { AlertTriangle, BadgeCheck, Barcode as BarcodeIcon, PackagePlus, Scale, Tag, Wand2 } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, Barcode as BarcodeIcon, PackageMinus, PackagePlus, Scale, Tag, Wand2 } from 'lucide-react';
 import {
   updateProductBasicInfoAction,
   archiveProductAction,
@@ -29,6 +29,7 @@ import { taxonomyManage } from '@/lib/taxonomy-manage';
 import { BarcodeScannerModal } from './barcode-scanner-modal';
 import { ProductImageGallery } from './product-image-gallery';
 import { QuickReceiveSheet } from './quick-receive-sheet';
+import { WriteOffSheet } from './write-off-sheet';
 import { ExtraBarcodesInput } from './extra-barcodes-input';
 import { INPUT_CLASS, PriceField, UNIT_KEYS, UNIT_LABEL_KEY, marginFromPrices, saleFromMargin } from './product-create-form';
 import type { UserRole } from '@/lib/auth/get-current-user';
@@ -91,7 +92,7 @@ export function ProductEditForm({
   const router = useRouter();
   const { t } = useTranslation();
   const { showToast } = useToast();
-  const { canSeeCost, isOwner } = usePerms();
+  const { canSeeCost, isOwner, canWriteOff } = usePerms();
   const canManage = currentUserRole === 'admin' || currentUserRole === 'menejer';
   // Narxni bevosita o'zgartirish va arxivlash — faqat bosh administrator; qolganlar narxni so'rov orqali o'zgartiradi
   const isAdmin = currentUserRole === 'admin' && !!isOwner;
@@ -112,6 +113,7 @@ export function ProductEditForm({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [receiveOpen, setReceiveOpen] = useState(false);
+  const [writeOffOpen, setWriteOffOpen] = useState(false);
 
   // Kirim/tannarx o'zgarganda (router.refresh) — maydonlar yangi qiymatni ko'rsatsin
   useEffect(() => {
@@ -333,12 +335,25 @@ export function ProductEditForm({
                         : t('qr_current')}
                   </p>
                 </div>
-                {canReceive && (
-                  <Button type="button" variant="secondary" onClick={() => setReceiveOpen(true)}>
-                    <PackagePlus size={16} className="mr-1.5" />
-                    {t('qr_title')}
-                  </Button>
-                )}
+                <div className="flex flex-wrap gap-2">
+                  {canWriteOff && totalStock > 0 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => setWriteOffOpen(true)}
+                      className="bg-danger/[0.08] text-danger hover:bg-danger/[0.14]"
+                    >
+                      <PackageMinus size={16} className="mr-1.5" />
+                      {t('wo_title')}
+                    </Button>
+                  )}
+                  {canReceive && (
+                    <Button type="button" variant="secondary" onClick={() => setReceiveOpen(true)}>
+                      <PackagePlus size={16} className="mr-1.5" />
+                      {t('qr_title')}
+                    </Button>
+                  )}
+                </div>
               </div>
             </section>
 
@@ -527,6 +542,16 @@ export function ProductEditForm({
           setIsScannerOpen(false);
         }}
       />
+      {canWriteOff && (
+        <WriteOffSheet
+          open={writeOffOpen}
+          onClose={() => setWriteOffOpen(false)}
+          productId={product.id}
+          productName={product.name_i18n.uz}
+          currentStock={totalStock}
+          warehouses={warehouses}
+        />
+      )}
       {canReceive && (
         <QuickReceiveSheet
           open={receiveOpen}

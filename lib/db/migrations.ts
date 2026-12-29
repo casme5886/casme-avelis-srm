@@ -2254,4 +2254,80 @@ alter table public.support_ai_proposals enable row level security;
 grant select, insert, update, delete on public.support_ai_proposals to service_role;
 `,
   },
+  {
+    // Mahsulot sahifasidan chiqarib yuborish (brak / noto'g'ri son) — bosh admin va ruxsat berilgan xodimlar
+    id: '2026-12-29-01-write-off-stock',
+    sql: String.raw`
+alter table public.profiles add column if not exists can_write_off boolean not null default false;
+
+create or replace function public.write_off_stock(
+  p_product_id uuid,
+  p_warehouse_id uuid,
+  p_quantity numeric,
+  p_kind text,
+  p_note text default null
+)
+returns numeric
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  p record;
+  v_count int;
+  v_cost numeric(12,2);
+  v_reason movement_reason;
+  v_note text;
+begin
+  select * into p from profiles where id = v_uid and is_active;
+  if p is null then
+    raise exception 'Foydalanuvchi topilmadi';
+  end if;
+  if not (coalesce(p.is_superadmin, false) or p.can_write_off or (p.role = 'admin' and p.branch_id is null)) then
+    if p.role = 'admin' and p.branch_id is not null then
+      select count(*) into v_count from branches where is_active and tenant_id = current_tenant_id();
+      if v_count > 1 then
+        raise exception 'Chiqarib yuborish huquqingiz yo''q — bosh administratorga murojaat qiling';
+      end if;
+    else
+      raise exception 'Chiqarib yuborish huquqingiz yo''q — bosh administratorga murojaat qiling';
+    end if;
+  end if;
+  if p_quantity is null or p_quantity <= 0 then
+    raise exception 'Son 0 dan katta bo''lsin';
+  end if;
+  if not exists (select 1 from products where id = p_product_id and tenant_id = current_tenant_id()) then
+    raise exception 'Mahsulot topilmadi';
+  end if;
+  if not exists (select 1 from warehouses where id = p_warehouse_id and tenant_id = current_tenant_id()) then
+    raise exception 'Ombor topilmadi';
+  end if;
+
+  v_reason := case when p_kind = 'brak' then 'brak'::movement_reason else 'boshqa'::movement_reason end;
+  v_note := case p_kind when 'brak' then 'Brak' when 'wrong' then 'Noto''g''ri son tuzatildi' else 'Chiqarib yuborildi' end
+    || coalesce(nullif(' — ' || btrim(coalesce(p_note, '')), ' — '), '');
+
+  v_cost := consume_stock_fifo_fefo(p_product_id, p_warehouse_id, p_quantity, v_reason, null, v_uid);
+
+  update stock_movements set note = v_note
+   where product_id = p_product_id and warehouse_id = p_warehouse_id and created_by = v_uid
+     and type = 'chiqim' and note is null and created_at = now();
+
+  if p_kind = 'brak' then
+    insert into defects (product_id, warehouse_id, quantity, reason, cost_loss, found_by)
+    values (p_product_id, p_warehouse_id, p_quantity, coalesce(nullif(btrim(coalesce(p_note, '')), ''), 'Brak'), v_cost, v_uid);
+  end if;
+
+  insert into audit_logs (table_name, record_id, action, new_data, user_id)
+  values ('stock_movements', p_product_id, 'insert',
+    jsonb_build_object('write_off', true, 'kind', p_kind, 'quantity', p_quantity, 'warehouse_id', p_warehouse_id, 'cost', v_cost, 'note', p_note),
+    v_uid);
+
+  return v_cost;
+end;
+$$;
+grant execute on function public.write_off_stock(uuid, uuid, numeric, text, text) to authenticated;
+`,
+  },
 ];

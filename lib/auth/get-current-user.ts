@@ -22,6 +22,8 @@ export type CurrentUser = {
   canSeeCost: boolean;
   /** Kassada smenani ochish/yopish: bosh admin har doim, boshqalar — ruxsat berilgan bo'lsa */
   canManageShift: boolean;
+  /** Mahsulot qoldig'ini chiqarib yuborish (brak / noto'g'ri son) */
+  canWriteOff: boolean;
 };
 
 /**
@@ -80,5 +82,7 @@ export const getCurrentUser = cache(async function getCurrentUser(): Promise<Cur
     canSeeCost: profile.role === 'admin' || (profile as any).is_superadmin === true || (profile as any).can_see_cost === true,
     canManageShift:
       (profile.role === 'admin' && branchId === null) || (profile as any).is_superadmin === true || (profile as any).can_manage_shift === true,
+    canWriteOff:
+      (profile.role === 'admin' && branchId === null) || (profile as any).is_superadmin === true || (profile as any).can_write_off === true,
   };
 });

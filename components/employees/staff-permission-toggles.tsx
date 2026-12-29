@@ -22,12 +22,13 @@ function Switch({ checked, onChange, disabled }: { checked: boolean; onChange: (
 }
 
 /** Ikki ruxsat: kassada ulgurji savdo va tan narxni ko'rish. Controlled (yaratish formasi uchun). */
-type PermV = { canWholesale: boolean; canSeeCost: boolean; canManageShift: boolean };
+type PermV = { canWholesale: boolean; canSeeCost: boolean; canManageShift: boolean; canWriteOff: boolean };
 
 export function StaffPermissionFields({
   canWholesale,
   canSeeCost,
   canManageShift,
+  canWriteOff,
   onChange,
   disabled,
   onlyShift,
@@ -37,7 +38,7 @@ export function StaffPermissionFields({
   /** Admin uchun — qolgan ruxsatlar avtomatik bor, faqat smena ko'rsatiladi */
   onlyShift?: boolean;
 }) {
-  const cur = { canWholesale, canSeeCost, canManageShift };
+  const cur = { canWholesale, canSeeCost, canManageShift, canWriteOff };
   const { t } = useTranslation();
   return (
     <div className="divide-y divide-ink/[0.06] rounded-xl border border-ink/10">
@@ -65,6 +66,13 @@ export function StaffPermissionFields({
           <span className="block text-xs text-warm-gray">{t('perm_shift_hint')}</span>
         </span>
         <Switch checked={canManageShift} disabled={disabled} onChange={(v) => onChange({ ...cur, canManageShift: v })} />
+      </label>
+      <label className="flex items-center justify-between gap-4 px-4 py-3">
+        <span>
+          <span className="block text-sm font-medium text-ink">{t('perm_write_off')}</span>
+          <span className="block text-xs text-warm-gray">{t('perm_write_off_hint')}</span>
+        </span>
+        <Switch checked={canWriteOff} disabled={disabled} onChange={(v) => onChange({ ...cur, canWriteOff: v })} />
       </label>
     </div>
   );

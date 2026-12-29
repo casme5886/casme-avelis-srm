@@ -96,7 +96,7 @@ export function EmployeeDetailBody({
           <StaffPermissionsSection
             employeeId={employee.id}
             role={employee.role}
-            initial={{ canWholesale: !!employee.can_wholesale, canSeeCost: !!employee.can_see_cost, canManageShift: !!employee.can_manage_shift }}
+            initial={{ canWholesale: !!employee.can_wholesale, canSeeCost: !!employee.can_see_cost, canManageShift: !!employee.can_manage_shift, canWriteOff: !!employee.can_write_off }}
           />
         </div>
         <EmployeeManagementPanel

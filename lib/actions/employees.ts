@@ -139,6 +139,7 @@ const createEmployeeSchema = z.object({
   monthlySalary: z.number().min(0).optional(),
   canWholesale: z.boolean().optional(),
   canManageShift: z.boolean().optional(),
+  canWriteOff: z.boolean().optional(),
   canSeeCost: z.boolean().optional(),
 });
 
@@ -196,6 +197,7 @@ export async function createEmployeeAction(input: z.input<typeof createEmployeeS
       can_wholesale: d.canWholesale ?? false,
       can_see_cost: d.canSeeCost ?? false,
       can_manage_shift: d.canManageShift ?? false,
+      can_write_off: d.canWriteOff ?? false,
     })
     .select()
     .single();
@@ -231,6 +233,7 @@ const updateEmployeeSchema = z.object({
   monthlySalary: z.number().min(0).optional(),
   canWholesale: z.boolean().optional(),
   canManageShift: z.boolean().optional(),
+  canWriteOff: z.boolean().optional(),
   canSeeCost: z.boolean().optional(),
 });
 
@@ -249,6 +252,7 @@ export async function updateEmployeeAction(input: z.input<typeof updateEmployeeS
   if (rest.canWholesale !== undefined) updatePayload.can_wholesale = rest.canWholesale;
   if (rest.canSeeCost !== undefined) updatePayload.can_see_cost = rest.canSeeCost;
   if (rest.canManageShift !== undefined) updatePayload.can_manage_shift = rest.canManageShift;
+  if (rest.canWriteOff !== undefined) updatePayload.can_write_off = rest.canWriteOff;
 
   const supabase = await createClient();
 
