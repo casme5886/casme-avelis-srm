@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  checks: read
 
 concurrency:
   group: nightly-release
@@ -39,12 +40,27 @@ jobs:
           node-version: '20'
           cache: npm
 
-      - name: Tekshiruv (typecheck) — buzilgan kod production'ga chiqmasin
+      - name: Reliz qo'riqchisi — dev'dagi oxirgi commit CI'dan o'tganmi
+        if: steps.check.outputs.ahead != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SHA=$(git rev-parse origin/dev)
+          CONC=$(gh api "repos/${{ github.repository }}/commits/$SHA/check-runs?per_page=100" \
+            --jq '[.check_runs[] | select(.name != "release") | .conclusion] | map(select(. != null and . != "success" and . != "skipped" and . != "neutral")) | length')
+          PENDING=$(gh api "repos/${{ github.repository }}/commits/$SHA/check-runs?per_page=100" \
+            --jq '[.check_runs[] | select(.status != "completed")] | length')
+          echo "dev $SHA: xato=$CONC, tugamagan=$PENDING"
+          if [ "$CONC" != "0" ]; then echo "::error::dev'dagi CI qizil — bu kecha reliz qilinmaydi"; exit 1; fi
+          if [ "$PENDING" != "0" ]; then echo "::error::dev'dagi CI hali tugamagan — reliz to'xtatildi"; exit 1; fi
+
+      - name: Tekshiruv (typecheck + unit testlar) — buzilgan kod production'ga chiqmasin
         if: steps.check.outputs.ahead != '0'
         run: |
           git checkout --detach origin/dev
           npm ci --no-audit --no-fund
           npx tsc --noEmit
+          npx vitest run
 
       - name: dev → main (fast-forward)
         if: steps.check.outputs.ahead != '0'

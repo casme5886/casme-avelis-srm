@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import * as ai from '@/lib/support/ai-support';
+import { symbolicateStack } from '@/lib/support/symbolicate';
 
 // 🛠 Merko IT agenti (AI Agent Markazi) uchun: so'nggi xatolar (guruhlangan) va support chatdagi
 // bizneslarning xabarlari — agent ulardan xato/shikoyatlarni ajratib, kodni tuzatishni taklif qiladi.
@@ -38,10 +39,11 @@ export async function GET(req: Request) {
     if (!g.stack && e.stack) g.stack = String(e.stack).slice(0, 3000);
     groups.set(key, g);
   }
-  const errors = [...groups.values()]
-    .map((g) => ({ ...g, tenants: g.tenants.size }))
+  const errors = await Promise.all([...groups.values()]
+    .map((g) => ({ ...g, tenants: g.tenants.size, tenant_ids: [...g.tenants].slice(0, 10) }))
     .sort((a, b) => b.count - a.count)
-    .slice(0, 60);
+    .slice(0, 60)
+    .map(async (g) => ({ ...g, stack: g.server ? g.stack : await symbolicateStack(g.stack).catch(() => g.stack) })));
 
   // 2) Bizneslarning support chatdagi xabarlari (shikoyatlar shular ichidan ajratiladi)
   const { data: msgs } = await db.from('support_messages').select('id, ticket_id, body, author_name, created_at').eq('from_merko', false).gte('created_at', since).order('created_at', { ascending: false }).limit(300);
@@ -56,5 +58,7 @@ export async function GET(req: Request) {
     return { id: m.id, tenant_id: t?.tenant_id ?? null, tenant_name: ((tn ?? []) as any[]).find((x) => x.id === t?.tenant_id)?.name ?? '—', body, images: images.slice(0, 3), at: m.created_at };
   });
 
-  return NextResponse.json({ at: new Date().toISOString(), days, errors, messages });
+  // Sekin SQL so'rovlar (pg_stat_statements) — agent indeks/so'rov tuzatishni taklif qiladi
+  const { data: slow } = await db.rpc('agent_slow_queries' as any).then((r: any) => r, () => ({ data: null }));
+  return NextResponse.json({ at: new Date().toISOString(), days, errors, messages, slow_queries: Array.isArray(slow) ? slow.slice(0, 15) : [], build: process.env.NEXT_PUBLIC_BUILD_ID ?? null });
 }

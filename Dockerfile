@@ -20,6 +20,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf 
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 NEXT_TELEMETRY_DISABLED=1 TZ=Asia/Tashkent
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
+# Yashirin source map'lar (ochiq emas) — Merko IT agenti brauzer xatolarini aniq fayl/qatorga bog'laydi
+COPY --from=build /app/.next/sourcemaps ./.next/sourcemaps
 COPY --from=build /app/public ./public
 EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=5s --start-period=40s --retries=5 CMD curl -fsS http://127.0.0.1:3000/api/health || exit 1

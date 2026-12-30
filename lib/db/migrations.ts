@@ -2330,4 +2330,27 @@ $$;
 grant execute on function public.write_off_stock(uuid, uuid, numeric, text, text) to authenticated;
 `,
   },
+  {
+    id: '2026-12-30-01-agent-slow-queries',
+    sql: String.raw`
+-- 🛠 Merko IT agenti uchun: eng sekin SQL so'rovlar (pg_stat_statements). Faqat service_role chaqira oladi.
+-- Kengaytma yoqilmagan bo'lsa bo'sh ro'yxat qaytaradi.
+create or replace function public.agent_slow_queries()
+returns table (query text, calls bigint, mean_ms numeric, total_ms numeric, rows bigint)
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  return query execute $q$
+    select left(regexp_replace(s.query, '\s+', ' ', 'g'), 400)::text, s.calls::bigint,
+           round(s.mean_exec_time::numeric, 1), round(s.total_exec_time::numeric, 0), s.rows::bigint
+      from extensions.pg_stat_statements s
+     where s.calls >= 5 and s.query !~* '^(begin|commit|set |show |select pg_|with pgrst)'
+     order by s.mean_exec_time desc limit 20 $q$;
+exception when others then
+  return;
+end;
+$$;
+revoke all on function public.agent_slow_queries() from public, anon, authenticated;
+grant execute on function public.agent_slow_queries() to service_role;
+`,
+  },
 ];

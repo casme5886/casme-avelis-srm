@@ -6,6 +6,9 @@ const nextConfig = {
   env: { NEXT_PUBLIC_BUILD_ID: BUILD_ID },
   // Docker (uy serveri) uchun: kichik mustaqil build
   ...(process.env.BUILD_STANDALONE ? { output: 'standalone' } : {}),
+  // Brauzer xatolarini aniq fayl/qatorga bog'lash uchun source map yaratiladi, lekin build'dan keyin
+  // ochiq papkadan yashirin joyga ko'chiriladi (scripts/private-sourcemaps.mjs) — kod tashqariga chiqmaydi.
+  productionBrowserSourceMaps: !!process.env.BUILD_STANDALONE,
   images: {
     // next/image ishlatilmaydi — rasm optimallashtirgich (Next 14'da xavfsizlik zaifliklari bor) o'chirilgan.
     unoptimized: true,

@@ -80,6 +80,13 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: true });
       }
       case 'skip': await ai.skipDraft(String(b.tenant_id ?? '')); return NextResponse.json({ ok: true });
+      case 'notify': {
+        // Merko IT: tuzatilgan muammo haqida shikoyat qilgan biznesga xabar (Sardor tasdiqlagan matn)
+        const tid = String(b.tenant_id ?? ''), text = String(b.text ?? '').trim().slice(0, 1500);
+        if (!tid || !text) throw new Error("tenant_id va text kerak");
+        await ai.sendAsMerko(tid, text, 'Merko');
+        return NextResponse.json({ ok: true });
+      }
       case 'redraft': await ai.onTenantMessage(String(b.tenant_id ?? ''), { escalated: true }); return NextResponse.json({ ok: true });
       case 'learn': {
         const text = String(b.text ?? '').trim().slice(0, 600);

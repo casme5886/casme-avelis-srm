@@ -1,0 +1,23 @@
+# Paketlar xavfsizligi: har hafta eskirgan/zaif paketlar uchun PR ochiladi (dev branchiga).
+# Merko IT agenti bu PR'larni ko'rib, CI yashil bo'lsa Sardorga tasdiqqa beradi.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Asia/Tashkent
+    open-pull-requests-limit: 5
+    groups:
+      minor-patch:
+        update-types: [minor, patch]
+    labels: [dependencies]
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: monthly
+    labels: [dependencies]
