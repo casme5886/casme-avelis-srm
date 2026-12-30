@@ -22,7 +22,7 @@ export async function GET(req: Request) {
   const db = createAdminClient();
 
   if (!tenant) {
-    const { data, error } = await db.from('tenants').select('id, name, slug').eq('is_demo', false).order('created_at', { ascending: true }).limit(300);
+    const { data, error } = await db.from('tenants').select('id, name, slug').not('is_demo', 'is', true).order('created_at', { ascending: true }).limit(300);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     return NextResponse.json({ tenants: data ?? [] });
   }
