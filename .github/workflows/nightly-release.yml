@@ -34,7 +34,7 @@ jobs:
           echo "ahead=$AHEAD" >> "$GITHUB_OUTPUT"
           echo "dev main'dan $AHEAD ta commit oldinda"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.check.outputs.ahead != '0'
         with:
           node-version: '20'
