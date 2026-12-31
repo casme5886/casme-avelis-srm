@@ -695,6 +695,7 @@ export async function findProductBySkuAction(sku: string) {
     .select('id, sku, name_i18n, cost_price')
     .eq('sku', sku)
     .is('deleted_at', null)
+    .eq('is_variant_parent', false)
     .maybeSingle();
 
   if (error) throw new Error(error.message);
@@ -1064,6 +1065,11 @@ export async function setProductsOriginalAction(productIds: string[], value: boo
   const ids = Array.from(new Set(productIds.filter(Boolean))).slice(0, 2000);
   if (!ids.length) return { updated: 0 };
   const supabase = await createClient();
+  // Variantli mahsulot tanlansa — uning variantlariga ham (kassada variant sotiladi)
+  for (let i = 0; i < ids.length && ids.length < 5000; i += 200) {
+    const { data: kids } = await supabase.from('products').select('id').in('parent_id', ids.slice(i, i + 200)).is('deleted_at', null);
+    for (const k of (kids ?? []) as { id: string }[]) if (!ids.includes(k.id)) ids.push(k.id);
+  }
   let updated = 0;
   for (let i = 0; i < ids.length; i += 200) {
     const chunk = ids.slice(i, i + 200);

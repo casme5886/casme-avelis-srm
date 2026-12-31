@@ -106,8 +106,10 @@ export function ReceiveStockForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
 
+  // Variantli mahsulotning o'zi (asosiysi) omborga kirim qilinmaydi — kirim variantlarga
+  const receivable = useMemo(() => products.filter((p) => !(p as any).is_variant_parent), [products]);
   const filteredProducts = useMemo(() => {
-    let result = products;
+    let result = receivable;
     if (brandFilter) result = result.filter((p) => p.brands?.name === brandFilter);
     if (categoryFilter) result = result.filter((p) => p.category_id === categoryFilter);
     if (searchTerm.trim()) {
@@ -115,7 +117,7 @@ export function ReceiveStockForm({
       result = result.filter((p) => matchesTokens(tk, p.name_i18n?.uz, p.sku, (p as any).barcode));
     }
     return result.slice(0, 24);
-  }, [products, brandFilter, categoryFilter, searchTerm]);
+  }, [receivable, brandFilter, categoryFilter, searchTerm]);
 
   // Mahsulot sahifasidagi «Qoldiq qo'shish» — shu mahsulot savatga avtomatik qo'shiladi.
   const preselectDone = useRef(false);
@@ -123,7 +125,10 @@ export function ReceiveStockForm({
     if (preselectDone.current || !preselectProductId) return;
     preselectDone.current = true;
     const p = products.find((x) => x.id === preselectProductId);
-    if (p) openPending(p);
+    if (p && (p as any).is_variant_parent) {
+      // Asosiy mahsulot tanlangan bo'lsa — uning variantlarini ko'rsatamiz
+      setSearchTerm(p.name_i18n?.uz ?? '');
+    } else if (p) openPending(p);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preselectProductId]);
 
@@ -170,7 +175,7 @@ export function ReceiveStockForm({
   // kamera orqali skanerlash (BarcodeScannerModal) shu bitta funksiyadan
   // foydalanadi, mantiq ikki joyda takrorlanmasin uchun.
   function handleScannedCode(code: string) {
-    const found = products.find((p) => matchesBarcode(p as any, code));
+    const found = receivable.find((p) => matchesBarcode(p as any, code));
     if (found) {
       openPending(found);
     } else if (isValidRetailBarcode(code.trim())) {
@@ -194,7 +199,7 @@ export function ReceiveStockForm({
       if (e.key === 'Enter' && buffer.length >= 4) {
         const code = buffer;
         buffer = '';
-        if (!isTypingField || products.some((p) => matchesBarcode(p as any, code))) {
+        if (!isTypingField || receivable.some((p) => matchesBarcode(p as any, code))) {
           handleScannedCode(code);
         }
         return;
@@ -293,7 +298,7 @@ export function ReceiveStockForm({
               onKeyDown={(e) => {
                 if (e.key !== 'Enter') return;
                 const code = searchTerm.trim();
-                const hit = products.find((p) => matchesBarcode(p as any, code)) ?? (filteredProducts.length === 1 ? filteredProducts[0] : undefined);
+                const hit = receivable.find((p) => matchesBarcode(p as any, code)) ?? (filteredProducts.length === 1 ? filteredProducts[0] : undefined);
                 if (hit) {
                   e.preventDefault();
                   openPending(hit);

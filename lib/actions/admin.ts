@@ -770,7 +770,10 @@ export async function setProductsOnlineHiddenAction(ids: string[], hidden: boole
   const clean = (ids ?? []).filter((x) => /^[0-9a-f-]{36}$/.test(x)).slice(0, 200);
   if (!clean.length) return { ok: true };
   const supabase = await createClient();
-  const { error } = await supabase.from('products').update({ online_hidden: hidden } as any).in('id', clean);
+  // Variantli mahsulot yashirilsa — variantlari ham
+  const { data: kids } = await supabase.from('products').select('id').in('parent_id', clean);
+  const all = Array.from(new Set([...clean, ...((kids ?? []) as { id: string }[]).map((k) => k.id)]));
+  const { error } = await supabase.from('products').update({ online_hidden: hidden } as any).in('id', all);
   if (error) return { error: error.message };
   return { ok: true };
 }
