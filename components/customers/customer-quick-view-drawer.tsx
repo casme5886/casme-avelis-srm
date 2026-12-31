@@ -57,7 +57,7 @@ export function CustomerQuickViewDrawer({
         className="relative flex h-full w-full max-w-md flex-col overflow-y-auto bg-surface p-6 shadow-xl animate-slide-up"
       >
         <div className="mb-5 flex items-start justify-between gap-3">
-          <h2 className="font-display text-lg font-medium text-ink">{t('customer_details')}</h2>
+          <h2 className="font-display text-[18px] font-bold text-ink">{t('customer_details')}</h2>
           <button onClick={onClose} aria-label={t('close')} className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-ink/5">
             <X size={18} />
           </button>

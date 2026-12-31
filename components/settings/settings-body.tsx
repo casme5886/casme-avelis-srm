@@ -27,7 +27,7 @@ export function SettingsBody({
   return (
     <div className="max-w-2xl space-y-6 animate-fade-in">
       <div>
-        <h1 className="font-display text-2xl font-medium text-ink">{t('settings_title')}</h1>
+        <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">{t('settings_title')}</h1>
         <p className="text-sm text-warm-gray">{t('settings_subtitle')}</p>
       </div>
 

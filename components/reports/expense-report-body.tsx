@@ -38,7 +38,7 @@ export function ExpenseReportBody({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-2xl font-medium">{t('expenses_report_title')}</h1>
+        <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">{t('expenses_report_title')}</h1>
         <div className="flex gap-2">
           <ExportButtons filename="xarajatlar-hisoboti" data={exportData} />
           <Link href="/reports/expenses/new">
@@ -55,11 +55,11 @@ export function ExpenseReportBody({
         toDate={toDate}
         extraFields={
           <div>
-            <label className="mb-1 block text-xs text-warm-gray">{t('category_filter_label')}</label>
+            <label className="mb-1.5 block text-[13px] font-medium text-warm-gray">{t('category_filter_label')}</label>
             <select
               name="categoryId"
               defaultValue={categoryFilter ?? ''}
-              className="rounded border border-ink/10 bg-white px-3 py-2 text-sm outline-none focus:border-rose"
+              className="rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
             >
               <option value="">{t('all_categories_expense')}</option>
               {categories.map((c) => (

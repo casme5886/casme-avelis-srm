@@ -32,7 +32,7 @@ export function WarehouseMovementsReportBody({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-2xl font-medium">{t('warehouse_movements_title')}</h1>
+        <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">{t('warehouse_movements_title')}</h1>
         <ExportButtons filename="ombor-harakatlari" data={exportData} />
       </div>
 
@@ -41,11 +41,11 @@ export function WarehouseMovementsReportBody({
         toDate={toDate}
         extraFields={
           <div>
-            <label className="mb-1 block text-xs text-warm-gray">{t('movement_type')}</label>
+            <label className="mb-1.5 block text-[13px] font-medium text-warm-gray">{t('movement_type')}</label>
             <select
               name="type"
               defaultValue={movementType ?? ''}
-              className="rounded border border-ink/10 bg-white px-3 py-2 text-sm outline-none focus:border-rose"
+              className="rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
             >
               <option value="">{t('all')}</option>
               <option value="kirim">{t('incoming')}</option>

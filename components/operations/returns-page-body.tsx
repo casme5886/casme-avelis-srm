@@ -44,7 +44,7 @@ export function ReturnsPageBody({
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="font-display text-2xl font-medium">{t('returns_title')}</h1>
+          <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">{t('returns_title')}</h1>
           <p className="text-sm text-warm-gray">
             {pagination.total} {t('records_word')}
           </p>
@@ -60,13 +60,13 @@ export function ReturnsPageBody({
         extraFields={
           <div>
             <input type="hidden" name="view" value="history" />
-            <label className="mb-1 block text-xs text-warm-gray">{t('reason')}</label>
+            <label className="mb-1.5 block text-[13px] font-medium text-warm-gray">{t('reason')}</label>
             <input
               type="search"
               name="reason"
               defaultValue={reasonSearch}
               placeholder={t('search_by_reason')}
-              className="rounded border border-ink/10 bg-white px-3 py-2 text-sm outline-none focus:border-rose"
+              className="rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
             />
           </div>
         }

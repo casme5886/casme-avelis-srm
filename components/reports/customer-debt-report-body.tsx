@@ -77,7 +77,7 @@ export function CustomerDebtReportBody({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-medium">{t('customer_debt_title')}</h1>
+          <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">{t('customer_debt_title')}</h1>
           <p className="text-sm text-warm-gray">
             {t('total_debt_label')}:{' '}
             <span className="font-data font-medium text-amber">{formatNumber(totalDebt)} {t('som')}</span>
@@ -136,12 +136,12 @@ export function CustomerDebtReportBody({
                             value={amount}
                             onChange={(e) => setAmount(e.target.value)}
                             placeholder={t('pay_debt_amount_label')}
-                            className="w-32 rounded border border-ink/10 px-2 py-1.5 text-sm font-data outline-none focus:border-rose"
+                            className="w-32 rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1.5 text-[13px] font-data outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                           />
                           <select
                             value={paymentType}
                             onChange={(e) => setPaymentType(e.target.value)}
-                            className="rounded border border-ink/10 px-2 py-1.5 text-sm outline-none focus:border-rose"
+                            className="rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1.5 text-[13px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                           >
                             {paymentMethods.map((pm) => (
                               <option key={pm.code} value={pm.code}>
@@ -202,12 +202,12 @@ export function CustomerDebtReportBody({
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
                     placeholder={t('pay_debt_amount_label')}
-                    className="w-28 rounded border border-ink/10 px-2 py-1.5 text-sm font-data outline-none focus:border-rose"
+                    className="w-28 rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1.5 text-[13px] font-data outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                   />
                   <select
                     value={paymentType}
                     onChange={(e) => setPaymentType(e.target.value)}
-                    className="rounded border border-ink/10 px-2 py-1.5 text-sm outline-none focus:border-rose"
+                    className="rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1.5 text-[13px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                   >
                     {paymentMethods.map((pm) => (
                       <option key={pm.code} value={pm.code}>

@@ -159,7 +159,7 @@ export function CustomerPicker({
               onChange={(e) => handleSearch(e.target.value)}
               placeholder={t('search_by_phone_name')}
               autoFocus
-              className="w-full rounded border border-ink/10 py-1.5 pl-7 pr-2 text-sm outline-none focus:border-rose"
+              className="w-full rounded-lg border border-transparent bg-ink/[0.06] py-1.5 pl-7 pr-2 text-[13px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
             />
           </div>
           {isSearching && <p className="text-xs text-warm-gray">{t('searching')}</p>}
@@ -199,7 +199,7 @@ export function CustomerPicker({
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder={t('customer_name_label')}
-            className="w-full rounded border border-ink/10 px-2 py-1.5 text-sm outline-none focus:border-rose"
+            className="w-full rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1.5 text-[13px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
           />
           <input
             type="tel"
@@ -207,13 +207,13 @@ export function CustomerPicker({
             value={newPhone}
             onChange={(e) => setNewPhone(formatPhoneInput(e.target.value))}
             placeholder="+998 90 123 45 67"
-            className="w-full rounded border border-ink/10 px-2 py-1.5 text-sm font-data outline-none focus:border-rose"
+            className="w-full rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1.5 text-[13px] font-data outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
           />
           <div className="grid grid-cols-2 gap-2">
             <select
               value={newGender}
               onChange={(e) => setNewGender(e.target.value as any)}
-              className="rounded border border-ink/10 px-2 py-1.5 text-sm outline-none focus:border-rose"
+              className="rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1.5 text-[13px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
             >
               <option value="">{t('gender_label')}</option>
               <option value="erkak">{t('gender_male')}</option>
@@ -222,7 +222,7 @@ export function CustomerPicker({
             <select
               value={newSource}
               onChange={(e) => setNewSource(e.target.value as any)}
-              className="rounded border border-ink/10 px-2 py-1.5 text-sm outline-none focus:border-rose"
+              className="rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1.5 text-[13px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
             >
               <option value="">{t('referral_source')}</option>
               <option value="online">{t('source_internet')}</option>

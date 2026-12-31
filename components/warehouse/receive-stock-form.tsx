@@ -306,13 +306,13 @@ export function ReceiveStockForm({
                 }
               }}
               placeholder={t('qr_scan_hint')}
-              className="w-full rounded-lg border border-ink/10 bg-surface py-2 pl-9 pr-3 text-sm outline-none focus:border-rose"
+              className="w-full rounded-xl border border-transparent bg-ink/[0.06] py-2.5 pl-9 pr-3 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
             />
           </div>
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="rounded-lg border border-ink/10 bg-surface px-3 py-2 text-sm outline-none focus:border-rose"
+            className="rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
           >
             <option value="">{t('all_categories_filter')}</option>
             {categories.map((c) => (
@@ -324,7 +324,7 @@ export function ReceiveStockForm({
           <select
             value={brandFilter}
             onChange={(e) => setBrandFilter(e.target.value)}
-            className="rounded-lg border border-ink/10 bg-surface px-3 py-2 text-sm outline-none focus:border-rose"
+            className="rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
           >
             <option value="">{t('all_brands')}</option>
             {brands.map((b) => (
@@ -392,7 +392,7 @@ export function ReceiveStockForm({
               <select
                 value={warehouseId}
                 onChange={(e) => setWarehouseId(e.target.value)}
-                className="w-full rounded border border-ink/10 px-3 py-2 text-sm outline-none focus:border-rose"
+                className="w-full rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
               >
                 {warehouses.map((w) => (
                   <option key={w.id} value={w.id}>
@@ -403,7 +403,7 @@ export function ReceiveStockForm({
               <select
                 value={supplierId}
                 onChange={(e) => setSupplierId(e.target.value)}
-                className="w-full rounded border border-ink/10 px-3 py-2 text-sm outline-none focus:border-rose"
+                className="w-full rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
               >
                 <option value="">{t('supplier_optional')}</option>
                 {suppliers.map((s) => (
@@ -455,7 +455,7 @@ export function ReceiveStockForm({
                         value={line.quantity}
                         onChange={(e) => updateCartLine(line.productId, { quantity: e.target.value })}
                         placeholder={t('quantity')}
-                        className="w-full rounded border border-ink/10 px-2 py-1 text-xs font-data outline-none focus:border-rose"
+                        className="w-full rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1 text-[13px] font-data outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                       />
 {canSeeCost && (<input
                         type="number"
@@ -464,7 +464,7 @@ export function ReceiveStockForm({
                         value={line.costPrice}
                         onChange={(e) => updateCartLine(line.productId, { costPrice: e.target.value })}
                         placeholder={t('field_cost_price')}
-                        className="w-full rounded border border-ink/10 px-2 py-1 text-xs font-data outline-none focus:border-rose"
+                        className="w-full rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1 text-[13px] font-data outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                       />)}
                     </div>
 
@@ -484,26 +484,26 @@ export function ReceiveStockForm({
                           value={line.lotNumber}
                           onChange={(e) => updateCartLine(line.productId, { lotNumber: e.target.value })}
                           placeholder={t('lot_number')}
-                          className="w-full rounded border border-ink/10 px-2 py-1 text-xs outline-none focus:border-rose"
+                          className="w-full rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1 text-[13px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                         />
                         <input
                           type="text"
                           value={line.batchNumber}
                           onChange={(e) => updateCartLine(line.productId, { batchNumber: e.target.value })}
                           placeholder={t('batch_number')}
-                          className="w-full rounded border border-ink/10 px-2 py-1 text-xs outline-none focus:border-rose"
+                          className="w-full rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1 text-[13px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                         />
                         <input
                           type="date"
                           value={line.manufactureDate}
                           onChange={(e) => updateCartLine(line.productId, { manufactureDate: e.target.value })}
-                          className="w-full rounded border border-ink/10 px-2 py-1 text-xs font-data outline-none focus:border-rose"
+                          className="w-full rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1 text-[13px] font-data outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                         />
                         <input
                           type="date"
                           value={line.expirationDate}
                           onChange={(e) => updateCartLine(line.productId, { expirationDate: e.target.value })}
-                          className="w-full rounded border border-ink/10 px-2 py-1 text-xs font-data outline-none focus:border-rose"
+                          className="w-full rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1 text-[13px] font-data outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                         />
                       </div>
                     )}

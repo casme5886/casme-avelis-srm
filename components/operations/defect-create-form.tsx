@@ -97,7 +97,7 @@ export function DefectCreateForm({ warehouses }: { warehouses: Warehouse[] }) {
               value={sku}
               onChange={(e) => setSku(e.target.value)}
               placeholder={`${t('eg_prefix')} CR-001`}
-              className="flex-1 rounded border border-ink/10 px-3 py-2 text-sm font-data outline-none focus:border-rose"
+              className="flex-1 rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] font-data outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
             />
             <Button variant="secondary" onClick={handleSearch} disabled={isSearching}>
               {isSearching ? t('searching') : t('search')}
@@ -117,11 +117,11 @@ export function DefectCreateForm({ warehouses }: { warehouses: Warehouse[] }) {
 
             <form action={handleSubmit} className="space-y-3">
               <div>
-                <label className="mb-1 block text-sm font-medium text-ink">{t('warehouse')}</label>
+                <label className="mb-1.5 block text-[14px] font-medium text-ink">{t('warehouse')}</label>
                 <select
                   value={warehouseId}
                   onChange={(e) => setWarehouseId(e.target.value)}
-                  className="w-full rounded border border-ink/10 px-3 py-2 text-sm outline-none focus:border-rose"
+                  className="w-full rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                 >
                   {warehouses.map((w) => (
                     <option key={w.id} value={w.id}>
@@ -132,12 +132,12 @@ export function DefectCreateForm({ warehouses }: { warehouses: Warehouse[] }) {
               </div>
 
               <div>
-                <label className="mb-1 block text-sm font-medium text-ink">{t('quantity')}</label>
+                <label className="mb-1.5 block text-[14px] font-medium text-ink">{t('quantity')}</label>
                 <input
                   type="number"
                   name="quantity"
                   min={1}
-                  className="w-full rounded border border-ink/10 px-3 py-2 text-sm font-data outline-none focus:border-rose"
+                  className="w-full rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] font-data outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                 />
                 {formErrors.quantity && (
                   <p className="mt-1 text-xs text-red-700">{formErrors.quantity}</p>
@@ -145,12 +145,12 @@ export function DefectCreateForm({ warehouses }: { warehouses: Warehouse[] }) {
               </div>
 
               <div>
-                <label className="mb-1 block text-sm font-medium text-ink">{t('reason')}</label>
+                <label className="mb-1.5 block text-[14px] font-medium text-ink">{t('reason')}</label>
                 <input
                   type="text"
                   name="reason"
                   placeholder={t('defect_reason_ph')}
-                  className="w-full rounded border border-ink/10 px-3 py-2 text-sm outline-none focus:border-rose"
+                  className="w-full rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                 />
                 {formErrors.reason && <p className="mt-1 text-xs text-red-700">{formErrors.reason}</p>}
               </div>

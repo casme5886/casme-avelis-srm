@@ -90,7 +90,7 @@ function IntegrationRow({ config, label }: { config: IntegrationConfig; label: s
             value={chatId}
             onChange={(e) => setChatId(e.target.value)}
             placeholder="Telegram chat_id"
-            className="flex-1 rounded border border-ink/10 px-2 py-1.5 text-sm font-data outline-none focus:border-rose"
+            className="flex-1 rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1.5 text-[13px] font-data outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
           />
           <Button size="sm" variant="secondary" onClick={handleSaveConfig} disabled={isPending}>
             {t('save')}

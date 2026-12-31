@@ -113,7 +113,7 @@ export function WarehouseStockTable({
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder={t('search')}
-            className="w-full rounded-lg border border-ink/10 bg-surface py-2.5 pl-9 pr-3 text-sm outline-none transition-colors focus:border-rose"
+            className="w-full rounded-xl border border-transparent bg-ink/[0.06] py-2.5.5 pl-9 pr-3 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
           />
         </div>
 
@@ -121,7 +121,7 @@ export function WarehouseStockTable({
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="rounded-lg border border-ink/10 bg-surface px-3 py-2.5 text-sm outline-none focus:border-rose"
+            className="rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
           >
             <option value="">{t('all_categories_filter')}</option>
             {categories.map((c) => (
@@ -136,7 +136,7 @@ export function WarehouseStockTable({
           <select
             value={brandFilter}
             onChange={(e) => setBrandFilter(e.target.value)}
-            className="rounded-lg border border-ink/10 bg-surface px-3 py-2.5 text-sm outline-none focus:border-rose"
+            className="rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
           >
             <option value="">{t('all_brands_filter')}</option>
             {brands.map((b) => (

@@ -46,16 +46,16 @@ export function DateRangeFilter({
       : `${formatDate(parseDateKey(range.from))} — ${formatDate(parseDateKey(range.to))}`;
 
   return (
-    <form className="flex flex-wrap items-end gap-3 print:hidden">
+    <form className="flex flex-wrap items-end gap-3 rounded-[22px] bg-surface p-4 shadow-[0_1px_2px_rgb(0_0_0/0.04)] print:hidden">
       <input type="hidden" name="from" value={range.from} />
       <input type="hidden" name="to" value={range.to} />
 
       <div>
-        <label className="mb-1 block text-xs text-warm-gray">{t('date_range_label')}</label>
+        <label className="mb-1.5 block text-[13px] font-medium text-warm-gray">{t('date_range_label')}</label>
         <button
           type="button"
           onClick={() => setIsPickerOpen(true)}
-          className="flex items-center gap-2 rounded-full border border-ink/10 bg-surface px-4 py-2.5 text-sm font-medium font-data text-ink shadow-sm outline-none transition-colors hover:border-rose focus:border-rose focus:ring-4 focus:ring-rose-soft/40"
+          className="flex h-11 items-center gap-2 rounded-xl bg-ink/[0.06] px-4 text-[15px] font-medium font-data text-ink outline-none transition-colors hover:bg-ink/[0.09] focus:ring-2 focus:ring-rose/40"
         >
           <Calendar size={15} className="text-ink/70" />
           {rangeLabel}
@@ -64,7 +64,7 @@ export function DateRangeFilter({
 
       {extraFields}
 
-      <Button type="submit" size="sm" variant="secondary">
+      <Button type="submit" size="md" className="h-11">
         {t('filter_button')}
       </Button>
 

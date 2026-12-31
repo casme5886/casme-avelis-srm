@@ -44,7 +44,7 @@ export function ReportsHubBody({ summary, paymentMethods }: { summary: any; paym
   return (
     <div className="space-y-6 animate-fade-in">
       <div>
-        <h1 className="font-display text-2xl font-medium text-ink">{t('reports_title')}</h1>
+        <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">{t('reports_title')}</h1>
         <p className="text-sm text-warm-gray">{t('reports_subtitle')}</p>
       </div>
 

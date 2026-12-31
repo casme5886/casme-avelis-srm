@@ -103,21 +103,21 @@ export function WarehousesManager({
         <Card className="animate-slide-up p-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-sm font-medium text-ink">{t('warehouse_name_label')}</label>
+              <label className="mb-1.5 block text-[14px] font-medium text-ink">{t('warehouse_name_label')}</label>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-lg border border-ink/10 px-3 py-2 text-sm outline-none focus:border-rose"
+                className="w-full rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                 autoFocus
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-ink">{t('branch_optional')}</label>
+              <label className="mb-1.5 block text-[14px] font-medium text-ink">{t('branch_optional')}</label>
               <select
                 value={branchId}
                 onChange={(e) => setBranchId(e.target.value)}
-                className="w-full rounded-lg border border-ink/10 px-3 py-2 text-sm outline-none focus:border-rose"
+                className="w-full rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
               >
                 <option value="">{t('not_selected')}</option>
                 {branches.map((b) => (
@@ -156,12 +156,12 @@ export function WarehousesManager({
                 </Badge>
               </CardHeader>
               <CardContent>
-                <label className="mb-1 block text-xs text-warm-gray">{t('change_branch_label')}</label>
+                <label className="mb-1.5 block text-[13px] font-medium text-warm-gray">{t('change_branch_label')}</label>
                 <select
                   value={w.branch_id ?? ''}
                   onChange={(e) => handleChangeBranch(w, e.target.value)}
                   disabled={changingBranchId === w.id}
-                  className="mb-3 w-full rounded-lg border border-ink/10 bg-surface px-3 py-2 text-sm outline-none focus:border-rose"
+                  className="mb-3 w-full rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                 >
                   <option value="">{t('no_branch_assigned')}</option>
                   {branches.map((b) => (

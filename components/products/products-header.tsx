@@ -21,7 +21,7 @@ export function ProductsHeader({
   return (
     <>
       <div>
-        <h1 className="font-display text-2xl font-medium text-ink">{t('products_title')}</h1>
+        <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">{t('products_title')}</h1>
         <p className="hidden text-sm text-warm-gray sm:block">{t('products_subtitle')}</p>
       </div>
 

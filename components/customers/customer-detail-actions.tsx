@@ -80,12 +80,12 @@ export function CustomerDetailActions({
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder={`${t('max_short_amount')} ${formatNumber(totalDebt)}`}
-              className="rounded border border-ink/10 px-2 py-1.5 text-sm font-data outline-none focus:border-rose"
+              className="rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1.5 text-[13px] font-data outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
             />
             <select
               value={paymentType}
               onChange={(e) => setPaymentType(e.target.value)}
-              className="rounded border border-ink/10 px-2 py-1.5 text-sm outline-none focus:border-rose"
+              className="rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1.5 text-[13px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
             >
               {paymentMethods.map((pm) => (
                 <option key={pm.code} value={pm.code}>

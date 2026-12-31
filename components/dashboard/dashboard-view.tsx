@@ -150,7 +150,7 @@ export function DashboardView({
     <div className="space-y-6 animate-fade-in">
       <div className="hidden flex-wrap items-center justify-between gap-3 md:flex">
         <div>
-          <h1 className="font-display text-2xl font-medium text-ink">
+          <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">
             {t('welcome')}, {fullName}
           </h1>
           <p className="text-sm text-warm-gray">{todayLabel}</p>

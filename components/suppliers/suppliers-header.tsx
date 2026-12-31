@@ -23,7 +23,7 @@ export function SuppliersHeader({
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-medium text-ink">{t('suppliers_title')}</h1>
+          <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">{t('suppliers_title')}</h1>
           <p className="text-sm text-warm-gray">{t('suppliers_subtitle')}</p>
         </div>
         <Link href="/suppliers/new">
@@ -48,7 +48,7 @@ export function SuppliersHeader({
               name="q"
               defaultValue={searchTerm}
               placeholder={t('search')}
-              className="w-full rounded-lg border border-ink/10 bg-surface py-2.5 pl-9 pr-3 text-sm outline-none focus:border-rose"
+              className="w-full rounded-xl border border-transparent bg-ink/[0.06] py-2.5.5 pl-9 pr-3 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
             />
           </div>
         </form>

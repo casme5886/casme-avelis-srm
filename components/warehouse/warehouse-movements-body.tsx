@@ -77,7 +77,7 @@ export function WarehouseMovementsBody({
     <div className="space-y-6 animate-fade-in">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-medium text-ink">{t('movements_title')}</h1>
+          <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">{t('movements_title')}</h1>
           <p className="text-sm text-warm-gray">{t('movements_subtitle')}</p>
         </div>
         <ExportButtons filename="kirim-chiqim" data={exportData} />
@@ -89,7 +89,7 @@ export function WarehouseMovementsBody({
         extraFields={
           <>
             <div>
-              <label className="mb-1 block text-xs text-warm-gray">{t('search')}</label>
+              <label className="mb-1.5 block text-[13px] font-medium text-warm-gray">{t('search')}</label>
               <div className="relative">
                 <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-warm-gray" />
                 <input
@@ -97,16 +97,16 @@ export function WarehouseMovementsBody({
                   name="q"
                   defaultValue={searchTerm ?? ''}
                   placeholder={t('search')}
-                  className="rounded border border-ink/10 bg-white py-2 pl-8 pr-3 text-sm outline-none focus:border-rose"
+                  className="rounded-xl border border-transparent bg-ink/[0.06] py-2.5 pl-8 pr-3 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                 />
               </div>
             </div>
             <div>
-              <label className="mb-1 block text-xs text-warm-gray">{t('movement_type')}</label>
+              <label className="mb-1.5 block text-[13px] font-medium text-warm-gray">{t('movement_type')}</label>
               <select
                 name="type"
                 defaultValue={movementType ?? ''}
-                className="rounded border border-ink/10 bg-white px-3 py-2 text-sm outline-none focus:border-rose"
+                className="rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
               >
                 <option value="">{t('all')}</option>
                 <option value="kirim">{t('incoming')}</option>
@@ -115,11 +115,11 @@ export function WarehouseMovementsBody({
             </div>
             {warehouses.length > 1 && (
               <div>
-                <label className="mb-1 block text-xs text-warm-gray">{t('warehouse')}</label>
+                <label className="mb-1.5 block text-[13px] font-medium text-warm-gray">{t('warehouse')}</label>
                 <select
                   name="warehouseId"
                   defaultValue={warehouseId ?? ''}
-                  className="rounded border border-ink/10 bg-white px-3 py-2 text-sm outline-none focus:border-rose"
+                  className="rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                 >
                   <option value="">{t('all')}</option>
                   {warehouses.map((w) => (

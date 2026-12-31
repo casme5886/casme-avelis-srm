@@ -78,7 +78,7 @@ export function SalesReportBody({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <h1 className="font-display text-2xl font-medium">{t('sales_report_title')}</h1>
+          <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">{t('sales_report_title')}</h1>
           <span className="rounded-full bg-rose-soft px-2 py-0.5 text-xs font-data font-semibold text-rose">
             {formatNumber(pagination.total)}
           </span>
@@ -95,7 +95,7 @@ export function SalesReportBody({
             value={mobileSearch}
             onChange={(e) => setMobileSearch(e.target.value)}
             placeholder={t('transactions_search_placeholder')}
-            className="w-full rounded-lg border border-ink/10 bg-surface py-2.5 pl-9 pr-3 text-sm outline-none transition-colors focus:border-rose"
+            className="w-full rounded-xl border border-transparent bg-ink/[0.06] py-2.5.5 pl-9 pr-3 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
           />
         </div>
         <button
@@ -123,22 +123,22 @@ export function SalesReportBody({
           extraFields={
             <>
               <div>
-                <label className="mb-1 block text-xs text-warm-gray">{t('channel_col')}</label>
+                <label className="mb-1.5 block text-[13px] font-medium text-warm-gray">{t('channel_col')}</label>
                 <select
                   name="channel"
                   defaultValue={channel ?? ''}
-                  className="rounded border border-ink/10 bg-white px-3 py-2 text-sm outline-none focus:border-rose"
+                  className="rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                 >
                   <option value="">{t('all')}</option>
                   <option value="offline">{t('source_offline')}</option>
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs text-warm-gray">{t('payment_type_col')}</label>
+                <label className="mb-1.5 block text-[13px] font-medium text-warm-gray">{t('payment_type_col')}</label>
                 <select
                   name="paymentType"
                   defaultValue={paymentType ?? ''}
-                  className="rounded border border-ink/10 bg-white px-3 py-2 text-sm outline-none focus:border-rose"
+                  className="rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                 >
                   <option value="">{t('all')}</option>
                   {paymentMethods.map((pm) => (

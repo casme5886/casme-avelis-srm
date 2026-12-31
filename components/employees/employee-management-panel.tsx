@@ -104,7 +104,7 @@ function RoleSection({
           value={role}
           onChange={(e) => setRole(e.target.value)}
           disabled={isSelf}
-          className="w-full rounded border border-ink/10 bg-white px-3 py-2 text-sm outline-none focus:border-rose disabled:bg-ink/5"
+          className="w-full rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40 disabled:bg-ink/5"
         >
           {(Object.keys(ROLE_KEY) as (keyof typeof ROLE_KEY)[]).map((value) => (
             <option key={value} value={value}>
@@ -190,14 +190,14 @@ function BranchTillSection({
       </CardHeader>
       <CardContent className="space-y-3">
         <div>
-          <label className="mb-1 block text-sm font-medium text-ink">{t('branch_label')}</label>
+          <label className="mb-1.5 block text-[14px] font-medium text-ink">{t('branch_label')}</label>
           <select
             value={branchId}
             onChange={(e) => {
               setBranchId(e.target.value);
               setTillId('');
             }}
-            className="w-full rounded border border-ink/10 bg-white px-3 py-2 text-sm outline-none focus:border-rose"
+            className="w-full rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
           >
             <option value="">{t('not_assigned')}</option>
             {branches.map((b) => (
@@ -208,12 +208,12 @@ function BranchTillSection({
           </select>
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium text-ink">{t('till_label')}</label>
+          <label className="mb-1.5 block text-[14px] font-medium text-ink">{t('till_label')}</label>
           <select
             value={tillId}
             onChange={(e) => setTillId(e.target.value)}
             disabled={!branchId}
-            className="w-full rounded border border-ink/10 bg-white px-3 py-2 text-sm outline-none focus:border-rose disabled:bg-ink/5"
+            className="w-full rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40 disabled:bg-ink/5"
           >
             <option value="">{t('not_assigned')}</option>
             {tills.map((till) => (
@@ -328,7 +328,7 @@ function PasswordResetSection({ employeeId }: { employeeId: string }) {
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
           placeholder={t('new_password_placeholder')}
-          className="w-full rounded border border-ink/10 px-3 py-2 text-sm outline-none focus:border-rose"
+          className="w-full rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
         />
         {error && <p className="text-sm text-red-700">{error}</p>}
         {success && <p className="text-sm text-sage">{t('password_reset_success')}</p>}
@@ -421,7 +421,7 @@ function PinResetSection({ employeeId }: { employeeId: string }) {
           onChange={(e) => setNewPin(e.target.value)}
           placeholder={t('pin_4_6_placeholder')}
           maxLength={6}
-          className="w-full rounded border border-ink/10 px-3 py-2 text-sm font-data outline-none focus:border-rose"
+          className="w-full rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] font-data outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
         />
         {error && <p className="text-sm text-red-700">{error}</p>}
         {success && <p className="text-sm text-sage">{t('pin_set_success')}</p>}

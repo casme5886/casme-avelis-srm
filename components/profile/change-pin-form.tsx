@@ -46,7 +46,7 @@ export function ChangePinForm() {
           onChange={(e) => setPin(e.target.value)}
           placeholder={t('new_pin_placeholder')}
           maxLength={6}
-          className="flex-1 rounded-lg border border-ink/10 bg-surface px-3 py-2.5 text-sm font-data outline-none focus:border-rose"
+          className="flex-1 rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5.5 text-[15px] font-data outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
         />
         <Button onClick={handleSubmit} disabled={isSubmitting}>
           {isSubmitting ? t('saving') : t('save')}

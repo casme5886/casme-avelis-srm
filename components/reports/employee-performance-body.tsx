@@ -32,7 +32,7 @@ export function EmployeePerformanceBody({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-2xl font-medium">{t('employee_performance_title')}</h1>
+        <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">{t('employee_performance_title')}</h1>
         <ExportButtons filename="xodimlar-samaradorligi" data={exportData} />
       </div>
 

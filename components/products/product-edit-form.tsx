@@ -258,11 +258,11 @@ export function ProductEditForm({
               />
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-ink">SKU</label>
+                  <label className="mb-1.5 block text-[14px] font-medium text-ink">SKU</label>
                   <input value={product.sku} disabled className={`${INPUT_CLASS} bg-ink/5 font-data text-warm-gray`} />
                 </div>
                 <div>
-                  <label htmlFor="barcode" className="mb-1 block text-sm font-medium text-ink">
+                  <label htmlFor="barcode" className="mb-1.5 block text-[14px] font-medium text-ink">
                     {t('field_barcode')}
                   </label>
                   <div className="flex gap-1.5">
@@ -376,7 +376,7 @@ export function ProductEditForm({
                   <PriceField label={t('field_sale_price')} name="salePrice" value={salePrice} onChange={handleSaleChange} error={errors.salePrice} />
                 ) : (
                   <div>
-                    <label className="mb-1 block text-sm font-medium text-ink">{t('field_sale_price')}</label>
+                    <label className="mb-1.5 block text-[14px] font-medium text-ink">{t('field_sale_price')}</label>
                     <div className={`${INPUT_CLASS} bg-ink/5 font-data text-warm-gray`}>
                       {formatNumber(Number(product.sale_price))} {t('som')}
                     </div>
@@ -384,7 +384,7 @@ export function ProductEditForm({
                 )}
                 {canSeeCost && (
                   <div>
-                    <label className="mb-1 block text-sm font-medium text-ink">{t('margin_percent')}</label>
+                    <label className="mb-1.5 block text-[14px] font-medium text-ink">{t('margin_percent')}</label>
                     <div className="relative">
                       <input
                         type="number"
@@ -448,7 +448,7 @@ export function ProductEditForm({
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-ink">{t('unit_of_measure')}</label>
+                  <label className="mb-1.5 block text-[14px] font-medium text-ink">{t('unit_of_measure')}</label>
                   <select name="unit" defaultValue={product.unit ?? 'dona'} disabled={!canManage} className={INPUT_CLASS}>
                     {UNIT_KEYS.map((key) => (
                       <option key={key} value={key}>
@@ -501,7 +501,7 @@ export function ProductEditForm({
                 </label>
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium text-ink">{t('description_field')}</label>
+                <label className="mb-1.5 block text-[14px] font-medium text-ink">{t('description_field')}</label>
                 <textarea name="description" rows={3} defaultValue={product.description_i18n?.uz ?? ''} disabled={!canManage} className={INPUT_CLASS} />
               </div>
             </section>

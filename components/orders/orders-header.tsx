@@ -24,7 +24,7 @@ export function OrdersHeader({
   return (
     <>
       <div>
-        <h1 className="font-display text-2xl font-medium text-ink">{title}</h1>
+        <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">{title}</h1>
         <p className="text-sm text-warm-gray">{subtitle}</p>
       </div>
 

@@ -35,7 +35,7 @@ export function SupplierDetailBody({
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <div className="space-y-6 lg:col-span-2">
-        <h1 className="font-display text-2xl font-medium">{supplier.name}</h1>
+        <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">{supplier.name}</h1>
 
         <Card>
           <CardHeader>

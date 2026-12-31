@@ -63,7 +63,7 @@ export function InventoryReportBody({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-medium">{t('warehouse_stock_title')}</h1>
+          <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">{t('warehouse_stock_title')}</h1>
 {canSeeCost && (<p className="text-sm text-warm-gray">
             {t('total_valuation_cost')}:{' '}
             <span className="font-data font-medium">{formatNumber(totalValuation)} {t('som')}</span>
@@ -77,7 +77,7 @@ export function InventoryReportBody({
           <select
             value={categoryFilter ?? ''}
             onChange={(e) => setFilterParam('categoryId', e.target.value)}
-            className="rounded-lg border border-ink/10 bg-surface px-3 py-2 text-sm outline-none focus:border-rose"
+            className="rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
           >
             <option value="">{t('all_categories_filter')}</option>
             {categories.map((c) => (
@@ -91,7 +91,7 @@ export function InventoryReportBody({
           <select
             value={brandFilter ?? ''}
             onChange={(e) => setFilterParam('brandId', e.target.value)}
-            className="rounded-lg border border-ink/10 bg-surface px-3 py-2 text-sm outline-none focus:border-rose"
+            className="rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
           >
             <option value="">{t('all_brands_filter')}</option>
             {brands.map((b) => (

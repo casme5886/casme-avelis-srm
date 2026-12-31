@@ -26,7 +26,7 @@ export function EmployeeDetailBody({
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <div className="space-y-6 lg:col-span-2">
         <div>
-          <h1 className="font-display text-2xl font-medium">{employee.full_name}</h1>
+          <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">{employee.full_name}</h1>
           <p className="text-sm text-warm-gray">{t('employee_info')}</p>
         </div>
 

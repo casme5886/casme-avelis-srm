@@ -16,7 +16,7 @@ export function ReturnDetailBody({ ret }: { ret: any }) {
     <div className="max-w-xl space-y-6">
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="font-display text-2xl font-medium">{t('return_details_title')}</h1>
+          <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">{t('return_details_title')}</h1>
           <Link href={`/orders/${ret.orders?.id}`} className="font-data text-sm text-rose hover:underline">
             {ret.orders?.order_number}
           </Link>

@@ -72,7 +72,7 @@ export function GiftCardsPageBody({
     <div className="space-y-6 animate-fade-in">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-medium text-ink">{t('gift_cards_title')}</h1>
+          <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">{t('gift_cards_title')}</h1>
           <p className="text-sm text-warm-gray">{t('gift_cards_subtitle')}</p>
         </div>
         <Link href="/gift-cards/new">
@@ -101,12 +101,12 @@ export function GiftCardsPageBody({
           name="q"
           defaultValue={searchTerm}
           placeholder={t('search_by_code')}
-          className="max-w-sm flex-1 rounded-lg border border-ink/10 bg-surface px-3 py-2.5 text-sm outline-none focus:border-rose"
+          className="max-w-sm flex-1 rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
         />
         <select
           name="status"
           defaultValue={statusFilter ?? ''}
-          className="rounded-lg border border-ink/10 bg-surface px-3 py-2.5 text-sm outline-none focus:border-rose"
+          className="rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
         >
           <option value="">{t('all_statuses')}</option>
           <option value="active">{t('active')}</option>

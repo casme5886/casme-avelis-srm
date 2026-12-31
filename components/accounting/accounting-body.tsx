@@ -32,7 +32,7 @@ export function AccountingBody({
   return (
     <div className="space-y-6 animate-fade-in">
       <div>
-        <h1 className="font-display text-2xl font-medium text-ink">{t('accounting_title')}</h1>
+        <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">{t('accounting_title')}</h1>
         <p className="text-sm text-warm-gray">{t('accounting_subtitle')}</p>
       </div>
 

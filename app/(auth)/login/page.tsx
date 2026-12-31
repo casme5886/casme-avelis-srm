@@ -97,7 +97,7 @@ export default function LoginPage() {
       <CardContent className="space-y-4 pt-6">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="identifier" className="mb-1 block text-sm font-medium text-ink">
+            <label htmlFor="identifier" className="mb-1.5 block text-[14px] font-medium text-ink">
               {t('login_identifier_label')}
             </label>
             <div className="flex w-full items-center rounded border border-ink/10 bg-white focus-within:border-rose">
@@ -118,7 +118,7 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label htmlFor="password" className="mb-1 block text-sm font-medium text-ink">
+            <label htmlFor="password" className="mb-1.5 block text-[14px] font-medium text-ink">
               {t('password')}
             </label>
             <input

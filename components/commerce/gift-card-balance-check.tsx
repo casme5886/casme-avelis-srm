@@ -38,13 +38,13 @@ export function GiftCardBalanceCheck() {
   return (
     <div className="flex flex-wrap items-end gap-2">
       <div className="flex-1">
-        <label className="mb-1 block text-sm font-medium text-ink">{t('check_code')}</label>
+        <label className="mb-1.5 block text-[14px] font-medium text-ink">{t('check_code')}</label>
         <input
           type="text"
           value={code}
           onChange={(e) => setCode(e.target.value)}
           placeholder="GIFT-2026-0001"
-          className="w-full max-w-xs rounded border border-ink/10 px-3 py-2 text-sm font-data outline-none focus:border-rose"
+          className="w-full max-w-xs rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] font-data outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
         />
       </div>
       <Button size="sm" variant="secondary" onClick={handleCheck} disabled={isPending}>

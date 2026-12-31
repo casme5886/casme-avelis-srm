@@ -31,7 +31,7 @@ export function CustomersHeader({
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-medium text-ink">{t('customers_title')}</h1>
+          <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">{t('customers_title')}</h1>
           <p className="text-sm text-warm-gray">{t('customers_subtitle')}</p>
         </div>
         <div className="flex gap-2">
@@ -91,13 +91,13 @@ export function CustomersHeader({
             name="q"
             defaultValue={searchTerm}
             placeholder={t('search')}
-            className="w-full rounded-lg border border-ink/10 bg-surface py-2.5 pl-9 pr-3 text-sm outline-none focus:border-rose"
+            className="w-full rounded-xl border border-transparent bg-ink/[0.06] py-2.5.5 pl-9 pr-3 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
           />
         </div>
         <select
           name="source"
           defaultValue={sourceFilter ?? ''}
-          className="rounded-lg border border-ink/10 bg-surface px-3 py-2.5 text-sm outline-none focus:border-rose"
+          className="rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
         >
           <option value="">{t('all_sources')}</option>
           <option value="offline">{t('source_offline')}</option>

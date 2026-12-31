@@ -810,7 +810,7 @@ export function PosClient({
               value={openingCash}
               onChange={(e) => setOpeningCash(e.target.value)}
               placeholder={t('pos_opening_cash_placeholder')}
-              className="w-full rounded-lg border border-ink/10 bg-surface px-3 py-2.5 text-sm font-data outline-none transition-colors focus:border-rose"
+              className="w-full rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5.5 text-[15px] font-data outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
             />
             {error && <p className="text-sm text-danger">{error}</p>}
             <Button onClick={handleOpenShift} disabled={isPending} className="w-full">
@@ -1111,7 +1111,7 @@ export function PosClient({
                   value={closingCash}
                   onChange={(e) => setClosingCash(e.target.value)}
                   placeholder={t('actual_cash_placeholder')}
-                  className="w-full min-w-0 flex-1 rounded-lg border border-ink/10 bg-surface px-3 py-2 text-sm font-data outline-none focus:border-rose"
+                  className="w-full min-w-0 flex-1 rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] font-data outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                 />
                 <Button size="sm" variant="danger" onClick={handleCloseShift} disabled={isClosingShift}>
                   {isClosingShift ? t('closing_shift') : t('close_shift_button')}
@@ -1209,7 +1209,7 @@ export function PosClient({
                       onChange={(e) => updateNote(line.productId, e.target.value)}
                       onBlur={() => setNoteEditingId(null)}
                       placeholder={t('note_placeholder')}
-                      className="w-full rounded-lg border border-ink/10 bg-surface px-2 py-1 text-xs outline-none focus:border-rose"
+                      className="w-full rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1 text-[13px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                     />
                   ) : line.note ? (
                     <button
@@ -1293,7 +1293,7 @@ export function PosClient({
                       value={discountValue}
                       onChange={(e) => setDiscount(discountMode, e.target.value)}
                       placeholder={discountMode === 'amount' ? t('pos_pay_amount_ph') : t('enter_discount')}
-                      className="min-w-0 flex-1 appearance-none rounded-lg border border-ink/10 bg-surface px-3 py-2 text-sm font-data outline-none focus:border-rose [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      className="min-w-0 flex-1 appearance-none rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] font-data outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                       style={{ MozAppearance: 'textfield' }}
                     />
                     <div className="flex shrink-0 overflow-hidden rounded-xl border-2 border-ink/10">
@@ -1474,7 +1474,7 @@ export function PosClient({
                             value={splitType}
                             onChange={(e) => setSplitType(e.target.value)}
                             disabled={remaining <= 0}
-                            className="w-full rounded-lg border border-ink/10 bg-surface px-2 py-2 text-sm outline-none focus:border-rose disabled:cursor-not-allowed disabled:opacity-50"
+                            className="w-full rounded-xl border border-transparent bg-ink/[0.06] px-2 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             {paymentMethods.map((pm) => (
                               <option key={pm.code} value={pm.code}>
@@ -1496,7 +1496,7 @@ export function PosClient({
                               }}
                               disabled={remaining <= 0}
                               placeholder={t('split_amount_placeholder')}
-                              className="min-w-0 flex-1 appearance-none rounded-lg border border-ink/10 bg-surface px-2.5 py-2 text-sm font-data outline-none focus:border-rose disabled:cursor-not-allowed disabled:opacity-50 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                              className="min-w-0 flex-1 appearance-none rounded-xl border border-transparent bg-ink/[0.06] px-2.5 py-2.5 text-[15px] font-data outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40 disabled:cursor-not-allowed disabled:opacity-50 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                               style={{ MozAppearance: 'textfield' }}
                             />
                             <Button

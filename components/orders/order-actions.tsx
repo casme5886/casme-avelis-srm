@@ -177,12 +177,12 @@ function RefundForm({
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
           placeholder={`${t('amount_max')} ${maxAmount})`}
-          className="rounded border border-ink/10 px-2 py-1.5 text-sm font-data outline-none focus:border-rose"
+          className="rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1.5 text-[13px] font-data outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
         />
         <select
           value={paymentType}
           onChange={(e) => setPaymentType(e.target.value)}
-          className="rounded border border-ink/10 px-2 py-1.5 text-sm outline-none focus:border-rose"
+          className="rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1.5 text-[13px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
         >
           {paymentMethods.map((pm) => (
             <option key={pm.code} value={pm.code}>
@@ -196,7 +196,7 @@ function RefundForm({
         value={reason}
         onChange={(e) => setReason(e.target.value)}
         placeholder={t('reason_optional')}
-        className="mt-2 w-full rounded border border-ink/10 px-2 py-1.5 text-sm outline-none focus:border-rose"
+        className="mt-2 w-full rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1.5 text-[13px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
       />
       {error && <p className="mt-1 text-xs text-red-700">{error}</p>}
       <Button size="sm" variant="secondary" className="mt-2" onClick={handleSubmit} disabled={isPending}>
@@ -255,7 +255,7 @@ function ReturnForm({ orderItems }: { orderItems: OrderItem[] }) {
       <select
         value={orderItemId}
         onChange={(e) => setOrderItemId(e.target.value)}
-        className="mb-2 w-full rounded border border-ink/10 px-2 py-1.5 text-sm outline-none focus:border-rose"
+        className="mb-2 w-full rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1.5 text-[13px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
       >
         {orderItems.map((item) => (
           <option key={item.id} value={item.id}>
@@ -269,7 +269,7 @@ function ReturnForm({ orderItems }: { orderItems: OrderItem[] }) {
           min={1}
           value={quantity}
           onChange={(e) => setQuantity(e.target.value)}
-          className="rounded border border-ink/10 px-2 py-1.5 text-sm font-data outline-none focus:border-rose"
+          className="rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1.5 text-[13px] font-data outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
         />
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -285,7 +285,7 @@ function ReturnForm({ orderItems }: { orderItems: OrderItem[] }) {
         value={reason}
         onChange={(e) => setReason(e.target.value)}
         placeholder={t('reason')}
-        className="mt-2 w-full rounded border border-ink/10 px-2 py-1.5 text-sm outline-none focus:border-rose"
+        className="mt-2 w-full rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1.5 text-[13px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
       />
       {error && <p className="mt-1 text-xs text-red-700">{error}</p>}
       <Button size="sm" variant="secondary" className="mt-2" onClick={handleSubmit} disabled={isPending}>

@@ -177,7 +177,7 @@ export function OrdersExplorer({ orders, canManage }: { orders: Order[]; canMana
                 setPage(1);
               }}
               placeholder={t('order_search_placeholder')}
-              className="w-full rounded-lg border border-ink/10 bg-surface py-2.5 pl-9 pr-3 text-sm outline-none transition-colors focus:border-rose"
+              className="w-full rounded-xl border border-transparent bg-ink/[0.06] py-2.5.5 pl-9 pr-3 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
             />
           </div>
 
@@ -210,7 +210,7 @@ export function OrdersExplorer({ orders, canManage }: { orders: Order[]; canMana
                     setFromDate(e.target.value);
                     setPage(1);
                   }}
-                  className="w-full rounded-lg border border-ink/10 bg-surface px-3 py-2 text-sm outline-none focus:border-rose"
+                  className="w-full rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                 />
               </div>
               <div>
@@ -222,7 +222,7 @@ export function OrdersExplorer({ orders, canManage }: { orders: Order[]; canMana
                     setToDate(e.target.value);
                     setPage(1);
                   }}
-                  className="w-full rounded-lg border border-ink/10 bg-surface px-3 py-2 text-sm outline-none focus:border-rose"
+                  className="w-full rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                 />
               </div>
               <div>
@@ -233,7 +233,7 @@ export function OrdersExplorer({ orders, canManage }: { orders: Order[]; canMana
                     setStatusFilter(e.target.value);
                     setPage(1);
                   }}
-                  className="w-full rounded-lg border border-ink/10 bg-surface px-3 py-2 text-sm outline-none focus:border-rose"
+                  className="w-full rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                 >
                   <option value="">{t('all')}</option>
                   <option value="new">{t('status_new')}</option>
@@ -251,7 +251,7 @@ export function OrdersExplorer({ orders, canManage }: { orders: Order[]; canMana
                     setPaymentFilter(e.target.value);
                     setPage(1);
                   }}
-                  className="w-full rounded-lg border border-ink/10 bg-surface px-3 py-2 text-sm outline-none focus:border-rose"
+                  className="w-full rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                 >
                   <option value="">{t('all')}</option>
                   <option value="unpaid">{t('unpaid')}</option>

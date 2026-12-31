@@ -101,7 +101,7 @@ export function BranchesPanel({ branches, tills }: { branches: BranchRow[]; till
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t('branch_name_label')}
-              className="rounded-lg border border-ink/10 px-3 py-2 text-sm outline-none focus:border-rose"
+              className="rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
               autoFocus
             />
             <input
@@ -109,7 +109,7 @@ export function BranchesPanel({ branches, tills }: { branches: BranchRow[]; till
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               placeholder={t('address')}
-              className="rounded-lg border border-ink/10 px-3 py-2 text-sm outline-none focus:border-rose"
+              className="rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
             />
             <input
               type="tel"
@@ -117,7 +117,7 @@ export function BranchesPanel({ branches, tills }: { branches: BranchRow[]; till
               value={phone}
               onChange={(e) => setPhone(formatPhoneInput(e.target.value))}
               placeholder={t('phone')}
-              className="rounded-lg border border-ink/10 px-3 py-2 text-sm outline-none focus:border-rose"
+              className="rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
             />
           </div>
           {error && <p className="text-sm text-red-700">{error}</p>}
@@ -193,7 +193,7 @@ export function BranchesPanel({ branches, tills }: { branches: BranchRow[]; till
                         value={newTillNames[b.id] ?? ''}
                         onChange={(e) => setNewTillNames((prev) => ({ ...prev, [b.id]: e.target.value }))}
                         placeholder={t('till_name_placeholder')}
-                        className="flex-1 rounded-lg border border-ink/10 px-3 py-2 text-sm outline-none focus:border-rose"
+                        className="flex-1 rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                       />
                       <Button
                         size="sm"

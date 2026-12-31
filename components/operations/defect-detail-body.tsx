@@ -13,7 +13,7 @@ export function DefectDetailBody({ defect, movements }: { defect: any; movements
 
   return (
     <div className="max-w-xl space-y-6">
-      <h1 className="font-display text-2xl font-medium">{t('defect_details_title')}</h1>
+      <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">{t('defect_details_title')}</h1>
 
       <Card>
         <CardHeader>

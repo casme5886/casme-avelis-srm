@@ -37,7 +37,7 @@ export function ExtraBarcodesInput({
 
   return (
     <div>
-      <label className="mb-1 block text-sm font-medium text-ink">{t('xb_title')}</label>
+      <label className="mb-1.5 block text-[14px] font-medium text-ink">{t('xb_title')}</label>
       {value.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-1.5">
           {value.map((c) => (

@@ -27,7 +27,7 @@ export function CashierReportBody({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-2xl font-medium">{t('cashier_report_title')}</h1>
+        <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">{t('cashier_report_title')}</h1>
         <ExportButtons filename="kassir-hisoboti" data={exportData} />
       </div>
 

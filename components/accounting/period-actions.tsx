@@ -102,7 +102,7 @@ export function PeriodActions({
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder={t('reopen_reason_placeholder')}
-            className="w-full rounded border border-ink/10 px-3 py-2 text-sm outline-none focus:border-rose"
+            className="w-full rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
           />
           <div className="flex gap-2">
             <Button size="sm" variant="secondary" onClick={() => setShowReopenForm(false)}>

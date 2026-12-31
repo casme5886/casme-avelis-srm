@@ -31,7 +31,7 @@ export const UNIT_LABEL_KEY: Record<(typeof UNIT_KEYS)[number], string> = {
 };
 
 export const INPUT_CLASS =
-  'w-full rounded-lg border border-ink/10 bg-surface px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-rose focus:ring-4 focus:ring-rose-soft/40';
+  'w-full rounded-xl border border-transparent bg-ink/[0.06] px-3.5.5 py-2.5.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40 focus:ring-4 focus:ring-rose-soft/40';
 
 /** margin% = (sale - cost) / sale * 100 — "sotuvdan qoladigan foiz". */
 export function marginFromPrices(cost: number, sale: number): number | null {
@@ -94,7 +94,7 @@ export function PriceField({
   const { t } = useTranslation();
   return (
     <div>
-      <label htmlFor={name} className="mb-1 block text-sm font-medium text-ink">
+      <label htmlFor={name} className="mb-1.5 block text-[14px] font-medium text-ink">
         {label} {required && <span className="text-rose">*</span>}
       </label>
       <div className="relative">

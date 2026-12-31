@@ -71,11 +71,11 @@ export function PromotionCreateForm() {
       </div>
 
       <div>
-        <label className="mb-1 block text-sm font-medium text-ink">{t('mechanism_type')}</label>
+        <label className="mb-1.5 block text-[14px] font-medium text-ink">{t('mechanism_type')}</label>
         <select
           value={mechanism}
           onChange={(e) => setMechanism(e.target.value as Mechanism)}
-          className="w-full rounded border border-ink/10 bg-white px-3 py-2 text-sm outline-none focus:border-rose"
+          className="w-full rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
         >
           {(Object.keys(MECHANISM_KEY) as Mechanism[]).map((value) => (
             <option key={value} value={value}>

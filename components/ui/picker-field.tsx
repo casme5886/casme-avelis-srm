@@ -140,7 +140,7 @@ export function PickerField({
 
   return (
     <div>
-      {!row && <span className="mb-1 block text-sm font-medium text-ink">{label}</span>}
+      {!row && <span className="mb-1.5 block text-[14px] font-medium text-ink">{label}</span>}
       {name && <input type="hidden" name={name} value={selected} />}
       {row ? (
         <button

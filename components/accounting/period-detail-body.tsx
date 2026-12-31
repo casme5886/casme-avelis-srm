@@ -31,7 +31,7 @@ export function PeriodDetailBody({
     <div className="max-w-2xl space-y-6">
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="font-display text-2xl font-medium">
+          <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">
             {formatDate(period.period_start)} —{' '}
             {formatDate(period.period_end)}
           </h1>

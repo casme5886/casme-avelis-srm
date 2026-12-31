@@ -37,21 +37,21 @@ export function OpenPeriodForm() {
   return (
     <div className="flex flex-wrap items-end gap-2">
       <div>
-        <label className="mb-1 block text-xs text-warm-gray">{t('date_start')}</label>
+        <label className="mb-1.5 block text-[13px] font-medium text-warm-gray">{t('date_start')}</label>
         <input
           type="date"
           value={periodStart}
           onChange={(e) => setPeriodStart(e.target.value)}
-          className="rounded border border-ink/10 px-3 py-2 text-sm font-data outline-none focus:border-rose"
+          className="rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] font-data outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
         />
       </div>
       <div>
-        <label className="mb-1 block text-xs text-warm-gray">{t('date_end')}</label>
+        <label className="mb-1.5 block text-[13px] font-medium text-warm-gray">{t('date_end')}</label>
         <input
           type="date"
           value={periodEnd}
           onChange={(e) => setPeriodEnd(e.target.value)}
-          className="rounded border border-ink/10 px-3 py-2 text-sm font-data outline-none focus:border-rose"
+          className="rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] font-data outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
         />
       </div>
       <Button size="sm" onClick={handleSubmit} disabled={isPending}>

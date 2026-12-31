@@ -44,7 +44,7 @@ export function InventoryPageBody({
   return (
     <div className="space-y-6 animate-fade-in">
       <div>
-        <h1 className="font-display text-2xl font-medium text-ink">{t('inventory_title')}</h1>
+        <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">{t('inventory_title')}</h1>
         <p className="text-sm text-warm-gray">{t('inventory_subtitle')}</p>
       </div>
 
@@ -56,11 +56,11 @@ export function InventoryPageBody({
           <CardContent className="space-y-3">
             <div className="flex flex-wrap items-end gap-2">
               <div>
-                <label className="mb-1 block text-xs text-warm-gray">{t('select_warehouse')}</label>
+                <label className="mb-1.5 block text-[13px] font-medium text-warm-gray">{t('select_warehouse')}</label>
                 <select
                   value={warehouseId}
                   onChange={(e) => setWarehouseId(e.target.value)}
-                  className="rounded border border-ink/10 bg-white px-3 py-2 text-sm outline-none focus:border-rose"
+                  className="rounded-xl border border-transparent bg-ink/[0.06] px-3.5 py-2.5 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                 >
                   {warehouses.map((w) => (
                     <option key={w.id} value={w.id}>

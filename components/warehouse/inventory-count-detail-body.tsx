@@ -84,7 +84,7 @@ export function InventoryCountDetailBody({
     <div className="max-w-3xl space-y-6">
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="font-display text-2xl font-medium">{t('count_detail_title')}</h1>
+          <h1 className="font-display text-[26px] font-bold tracking-tight text-ink">{t('count_detail_title')}</h1>
           <p className="text-sm text-warm-gray">
             {count.warehouses?.name} · {t('started_by')}: {count.started_profile?.full_name ?? '—'}
           </p>
@@ -110,7 +110,7 @@ export function InventoryCountDetailBody({
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder={t('search')}
-              className="w-full rounded-lg border border-ink/10 bg-surface py-2 pl-8 pr-3 text-sm outline-none focus:border-rose"
+              className="w-full rounded-xl border border-transparent bg-ink/[0.06] py-2.5 pl-8 pr-3 text-[15px] outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
             />
           </div>
         </div>
@@ -172,7 +172,7 @@ export function InventoryCountDetailBody({
                             value={drafts[item.id] ?? ''}
                             onChange={(e) => setDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))}
                             placeholder={t('enter_count_placeholder')}
-                            className="w-24 rounded border border-ink/10 px-2 py-1 text-sm font-data outline-none focus:border-rose"
+                            className="w-24 rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1 text-[13px] font-data outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                           />
                           <Button size="sm" variant="secondary" onClick={() => handleRecord(item.product_id, item.id)}>
                             {t('record_button')}
@@ -231,7 +231,7 @@ export function InventoryCountDetailBody({
                       value={drafts[item.id] ?? ''}
                       onChange={(e) => setDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))}
                       placeholder={t('enter_count_placeholder')}
-                      className="w-24 rounded border border-ink/10 px-2 py-1.5 text-sm font-data outline-none focus:border-rose"
+                      className="w-24 rounded-lg border border-transparent bg-ink/[0.06] px-2 py-1.5 text-[13px] font-data outline-none transition-[box-shadow,background-color] focus:bg-surface focus:ring-2 focus:ring-rose/40"
                     />
                     <Button size="sm" variant="secondary" onClick={() => handleRecord(item.product_id, item.id)}>
                       {t('record_button')}

@@ -57,7 +57,7 @@ export function MobileNavDrawer({ role }: { role: UserRole }) {
             className="relative flex h-full w-72 flex-col bg-porcelain px-4 py-6 shadow-xl animate-slide-up"
           >
             <div className="mb-6 flex items-center justify-between px-2">
-              <span className="font-display text-lg font-medium text-ink">Merko</span>
+              <span className="font-display text-[18px] font-bold text-ink">Merko</span>
               <button
                 ref={closeButtonRef}
                 onClick={close}
