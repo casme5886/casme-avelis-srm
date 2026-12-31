@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, ChevronDown, Copy, KeyRound, Lock, Plus, Send, Trash2, Webhook } from 'lucide-react';
+import { Activity, AlertTriangle, BookOpen, Check, ChevronDown, Copy, Eye, KeyRound, Lock, PenLine, Plus, Send, ShieldCheck, Trash2, Webhook } from 'lucide-react';
+import { Modal } from '@/components/ui/modal';
 import { SettingsSectionPage, SectionCard } from '@/components/settings/settings-section-page';
 import { Toggle } from '@/components/superadmin/tenant-form-bits';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
@@ -52,6 +53,23 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
+function CopyWide({ text, label }: { text: string; label: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        void navigator.clipboard?.writeText(text);
+        setDone(true);
+        setTimeout(() => setDone(false), 1500);
+      }}
+      className="flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-rose text-[15px] font-semibold text-white active:scale-[0.98]"
+    >
+      {done ? <Check size={18} /> : <Copy size={18} />} {label}
+    </button>
+  );
+}
+
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
@@ -63,6 +81,15 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       {children}
     </button>
   );
+}
+
+function ago(iso: string, t: (k: TranslationKey) => string) {
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (m < 1) return t('api_ago_now');
+  if (m < 60) return t('api_ago_min').replace('{n}', String(m));
+  const h = Math.round(m / 60);
+  if (h < 24) return t('api_ago_h').replace('{n}', String(h));
+  return t('api_ago_d').replace('{n}', String(Math.round(h / 24)));
 }
 
 const fmt = (iso: string) => new Date(iso).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -100,25 +127,38 @@ function NewKeyForm({ warehouses, onCreated }: { warehouses: Data['warehouses'];
     });
   }
 
-  return (
-    <div className="mt-3 space-y-4 rounded-2xl border border-ink/[0.08] p-4">
-      <input className={field} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('api_name_ph')} maxLength={60} />
+  const Opt = ({ on, onClick, icon, title, desc, tone }: { on: boolean; onClick: () => void; icon: React.ReactNode; title: string; desc: string; tone: string }) => (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={on}
+      className={`flex w-full items-start gap-3 rounded-2xl border-2 p-3.5 text-left transition-colors ${on ? 'border-rose bg-rose/[0.05]' : 'border-ink/[0.08] bg-surface'}`}
+    >
+      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone}`}>{icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[16px] font-semibold text-ink">{title}</span>
+        <span className="mt-0.5 block text-[13px] leading-snug text-warm-gray">{desc}</span>
+      </span>
+      <span className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${on ? 'border-rose bg-rose text-white' : 'border-ink/20'}`}>
+        {on && <Check size={12} strokeWidth={3} />}
+      </span>
+    </button>
+  );
 
+  return (
+    <div className="space-y-5">
       <div>
-        <p className="mb-2 text-[14px] font-medium text-ink">{t('api_access')}</p>
-        <div className="flex flex-wrap gap-2">
-          <Chip on={!write} onClick={() => setWrite(false)}>
-            {t('api_scope_r')}
-          </Chip>
-          <Chip on={write} onClick={() => setWrite(true)}>
-            {t('api_scope_rw')}
-          </Chip>
-        </div>
-        <p className="mt-1.5 text-[13px] text-warm-gray">{t('api_write_scope_hint')}</p>
+        <p className="mb-2 text-[14px] font-semibold text-ink">{t('api_step_name')}</p>
+        <input className={field} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('api_name_ph')} maxLength={60} autoFocus />
       </div>
 
       <div>
-        <p className="mb-2 text-[14px] font-medium text-ink">{t('api_sections')}</p>
+        <p className="mb-2 text-[14px] font-semibold text-ink">{t('api_step_access')}</p>
+        <div className="space-y-2">
+          <Opt on={!write} onClick={() => setWrite(false)} icon={<Eye size={20} />} tone="bg-sage/15 text-sage" title={t('api_scope_r')} desc={t('api_r_desc')} />
+          <Opt on={write} onClick={() => setWrite(true)} icon={<PenLine size={20} />} tone="bg-amber/15 text-amber" title={t('api_scope_rw')} desc={t('api_rw_desc')} />
+        </div>
+        <p className="mb-2 mt-4 text-[13px] font-medium text-warm-gray">{t('api_sections')}</p>
         <div className="flex flex-wrap gap-2">
           {RESOURCES.map((r) => (
             <Chip key={r} on={res.includes(r)} onClick={() => setRes(toggle(res, r))}>
@@ -128,46 +168,52 @@ function NewKeyForm({ warehouses, onCreated }: { warehouses: Data['warehouses'];
         </div>
       </div>
 
-      {warehouses.length > 1 && (
-        <div>
-          <p className="mb-2 text-[14px] font-medium text-ink">{t('api_warehouses')}</p>
-          <div className="flex flex-wrap gap-2">
-            <Chip on={wh.length === 0} onClick={() => setWh([])}>
-              {t('api_all')}
-            </Chip>
-            {warehouses.map((w) => (
-              <Chip key={w.id} on={wh.includes(w.id)} onClick={() => setWh(toggle(wh, w.id))}>
-                {w.name}
-              </Chip>
-            ))}
+      <details className="group rounded-2xl bg-ink/[0.03] p-3.5">
+        <summary className="flex cursor-pointer list-none items-center justify-between text-[14px] font-semibold text-ink">
+          {t('api_step_more')}
+          <ChevronDown size={18} className="text-warm-gray transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="mt-3 space-y-4">
+          {warehouses.length > 1 && (
+            <div>
+              <p className="mb-2 text-[13px] font-medium text-warm-gray">{t('api_warehouses')}</p>
+              <div className="flex flex-wrap gap-2">
+                <Chip on={wh.length === 0} onClick={() => setWh([])}>
+                  {t('api_all')}
+                </Chip>
+                {warehouses.map((w) => (
+                  <Chip key={w.id} on={wh.includes(w.id)} onClick={() => setWh(toggle(wh, w.id))}>
+                    {w.name}
+                  </Chip>
+                ))}
+              </div>
+            </div>
+          )}
+          <div>
+            <p className="mb-2 text-[13px] font-medium text-warm-gray">{t('api_expiry')}</p>
+            <div className="flex flex-wrap gap-2">
+              {EXPIRY.map((d) => (
+                <Chip key={String(d)} on={exp === d} onClick={() => setExp(d)}>
+                  {d ? t('api_days').replace('{n}', String(d)) : t('api_no_expiry')}
+                </Chip>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="mb-2 text-[13px] font-medium text-warm-gray">{t('api_ips')}</p>
+            <input className={field} value={ips} onChange={(e) => setIps(e.target.value)} placeholder={t('api_ips_ph')} inputMode="url" />
+            <p className="mt-1.5 text-[12px] text-warm-gray">{t('api_ips_hint')}</p>
           </div>
         </div>
-      )}
-
-      <div>
-        <p className="mb-2 text-[14px] font-medium text-ink">{t('api_expiry')}</p>
-        <div className="flex flex-wrap gap-2">
-          {EXPIRY.map((d) => (
-            <Chip key={String(d)} on={exp === d} onClick={() => setExp(d)}>
-              {d ? t('api_days').replace('{n}', String(d)) : t('api_no_expiry')}
-            </Chip>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <p className="mb-2 text-[14px] font-medium text-ink">{t('api_ips')}</p>
-        <input className={field} value={ips} onChange={(e) => setIps(e.target.value)} placeholder={t('api_ips_ph')} inputMode="url" />
-        <p className="mt-1.5 text-[13px] text-warm-gray">{t('api_ips_hint')}</p>
-      </div>
+      </details>
 
       <button
         type="button"
         disabled={pending || !name.trim() || !res.length}
         onClick={submit}
-        className="h-12 w-full rounded-2xl bg-rose text-[17px] font-semibold text-white disabled:opacity-40"
+        className="flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-rose text-[17px] font-semibold text-white disabled:opacity-40"
       >
-        {t('api_create_btn')}
+        <KeyRound size={18} /> {t('api_create_btn')}
       </button>
     </div>
   );
@@ -181,6 +227,7 @@ function KeyItem({ k, warehouses }: { k: ApiKeyRow; warehouses: Data['warehouses
   const [logs, setLogs] = useState<ApiLogRow[] | null>(null);
   const [pending, start] = useTransition();
   const expired = k.expires_at && new Date(k.expires_at).getTime() < Date.now();
+  const write = k.scopes.includes('write');
 
   useEffect(() => {
     if (open && !logs) void getApiKeyLogsAction(k.id).then(setLogs);
@@ -201,22 +248,42 @@ function KeyItem({ k, warehouses }: { k: ApiKeyRow; warehouses: Data['warehouses
     : t('api_all');
 
   return (
-    <li className="py-3">
+    <li className="rounded-2xl border border-ink/[0.07] bg-surface p-3.5">
       <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center gap-3 text-left">
+        <span
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-[17px] font-bold ${
+            expired ? 'bg-ink/[0.06] text-warm-gray' : write ? 'bg-amber/15 text-amber' : 'bg-sage/15 text-sage'
+          }`}
+        >
+          {(k.name.trim()[0] || 'K').toUpperCase()}
+        </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[16px] font-medium text-ink">
-            {k.name}
-            {expired && <span className="ml-2 rounded-md bg-red-50 px-1.5 py-0.5 text-[11px] font-semibold text-red-600">{t('api_expired')}</span>}
-          </p>
-          <p className="truncate text-[13px] text-warm-gray">
-            <span className="font-mono">{k.prefix}…</span> · {k.scopes.includes('write') ? t('api_scope_rw') : t('api_scope_r')}
-          </p>
-          <p className="text-[13px] text-warm-gray">
+          <div className="flex items-center gap-2">
+            <p className="truncate text-[16px] font-semibold text-ink">{k.name}</p>
+            {expired ? (
+              <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-600">{t('api_expired')}</span>
+            ) : (
+              <span className="flex shrink-0 items-center gap-1 rounded-full bg-sage/10 px-2 py-0.5 text-[11px] font-semibold text-sage">
+                <span className="h-1.5 w-1.5 rounded-full bg-sage" />
+                {t('api_active')}
+              </span>
+            )}
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px]">
+            <span className={`flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium ${write ? 'bg-amber/10 text-amber' : 'bg-sage/10 text-sage'}`}>
+              {write ? <PenLine size={11} /> : <Eye size={11} />}
+              {write ? t('api_scope_rw') : t('api_scope_r')}
+            </span>
+            <span className="rounded-md bg-ink/[0.05] px-1.5 py-0.5 font-mono text-ink/70">{k.prefix}…</span>
+          </div>
+          <p className="mt-1 flex items-center gap-1.5 text-[12px] text-warm-gray">
+            <Activity size={12} />
             {t('api_req24').replace('{n}', String(k.req24))}
-            {k.err24 > 0 && <span className="text-red-600"> · {t('api_err24').replace('{n}', String(k.err24))}</span>}
+            {k.err24 > 0 && <span className="text-red-600">· {t('api_err24').replace('{n}', String(k.err24))}</span>}
+            <span>· {k.last_used_at ? ago(k.last_used_at, t) : t('api_never_used')}</span>
           </p>
         </div>
-        <ChevronDown size={18} className={`text-warm-gray transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown size={18} className={`shrink-0 text-warm-gray transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
@@ -451,24 +518,50 @@ export function ApiView({ data }: { data: Data }) {
   const [secret, setSecret] = useState<{ kind: 'key' | 'webhook'; value: string } | null>(null);
   const [newKey, setNewKey] = useState(false);
   const [newHook, setNewHook] = useState(false);
+  const [tab, setTab] = useState<'keys' | 'webhooks' | 'docs'>('keys');
   const [origin, setOrigin] = useState('');
   useEffect(() => setOrigin(window.location.origin), []);
 
-  const example = `curl ${origin || 'https://...'}/api/v1/products?limit=10 \\\n  -H "Authorization: Bearer mk_live_..."`;
+  const base = `${origin || 'https://app.merko.uz'}/api/v1`;
+  const example = `curl ${base}/products?limit=10 \\\n  -H "Authorization: Bearer mk_live_..."`;
+  const activeKeys = data.keys.filter((k) => !(k.expires_at && new Date(k.expires_at).getTime() < Date.now()));
+  const req24 = data.keys.reduce((a, k) => a + (k.req24 || 0), 0);
+  const err24 = data.keys.reduce((a, k) => a + (k.err24 || 0), 0);
+
+  const tabs: { id: typeof tab; label: string; icon: React.ReactNode; count?: number }[] = [
+    { id: 'keys', label: t('api_tab_keys'), icon: <KeyRound size={16} />, count: data.keys.length },
+    { id: 'webhooks', label: t('api_tab_webhooks'), icon: <Webhook size={16} />, count: data.webhooks.length },
+    { id: 'docs', label: t('api_tab_docs'), icon: <BookOpen size={16} /> },
+  ];
 
   return (
     <SettingsSectionPage titleKey="set_api">
-      <SectionCard>
+      {/* Kirish: nima bu va umumiy holat */}
+      <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-rose to-[#6d5dfc] p-5 text-white shadow-[0_8px_24px_-12px_rgb(79_70_229/0.6)]">
         <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-rose/[0.1] text-rose">
-            <KeyRound size={22} />
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15">
+            <ShieldCheck size={22} />
           </span>
-          <div>
-            <p className="text-[17px] font-semibold text-ink">{t('api_intro_title')}</p>
-            <p className="mt-1 text-[15px] leading-snug text-warm-gray">{t('api_intro_text')}</p>
+          <div className="min-w-0">
+            <p className="text-[18px] font-bold">{t('api_intro_title')}</p>
+            <p className="mt-1 text-[14px] leading-snug text-white/80">{t('api_intro_text')}</p>
           </div>
         </div>
-      </SectionCard>
+        {data.enabled && (
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            {[
+              { v: activeKeys.length, l: t('api_stat_keys') },
+              { v: req24, l: t('api_stat_req') },
+              { v: err24, l: t('api_stat_err'), warn: err24 > 0 },
+            ].map((x) => (
+              <div key={x.l} className="rounded-2xl bg-white/[0.12] px-3 py-2.5">
+                <p className={`font-data text-[22px] font-bold leading-none ${x.warn ? 'text-amber-200' : ''}`}>{x.v.toLocaleString('ru-RU')}</p>
+                <p className="mt-1 text-[11px] leading-tight text-white/75">{x.l}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {!data.enabled ? (
         <SectionCard>
@@ -480,123 +573,167 @@ export function ApiView({ data }: { data: Data }) {
       ) : (
         <>
           {secret && (
-            <SectionCard>
-              <p className="text-[15px] font-semibold text-ink">{secret.kind === 'key' ? t('api_new_key_title') : t('api_wh_secret_title')}</p>
-              <p className="mt-1 text-[14px] text-warm-gray">{secret.kind === 'key' ? t('api_new_key_hint') : t('api_wh_secret_hint')}</p>
-              <div className="mt-3 flex items-center gap-2">
-                <code className="min-w-0 flex-1 break-all rounded-2xl bg-ink/[0.05] px-4 py-3 font-mono text-[13px] text-ink">{secret.value}</code>
-                <CopyButton text={secret.value} />
+            <section className="rounded-3xl border-2 border-amber/40 bg-amber/[0.06] p-5">
+              <div className="flex items-start gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber/15 text-amber">
+                  <AlertTriangle size={20} />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[16px] font-semibold text-ink">{secret.kind === 'key' ? t('api_new_key_title') : t('api_wh_secret_title')}</p>
+                  <p className="mt-0.5 text-[14px] leading-snug text-warm-gray">{secret.kind === 'key' ? t('api_new_key_hint') : t('api_wh_secret_hint')}</p>
+                </div>
               </div>
-              <button type="button" onClick={() => setSecret(null)} className="mt-3 text-[15px] font-medium text-rose">
-                {t('api_saved_it')}
+              <code className="mt-3 block break-all rounded-2xl bg-surface px-4 py-3 font-mono text-[13px] text-ink shadow-inner">{secret.value}</code>
+              <div className="mt-3 flex gap-2">
+                <CopyWide text={secret.value} label={t('api_copy_key')} />
+                <button type="button" onClick={() => setSecret(null)} className="h-12 flex-1 rounded-2xl bg-ink/[0.06] text-[15px] font-semibold text-ink">
+                  {t('api_saved_it')}
+                </button>
+              </div>
+            </section>
+          )}
+
+          {/* Bo'limlar */}
+          <div className="flex gap-1 rounded-2xl bg-ink/[0.05] p-1">
+            {tabs.map((x) => (
+              <button
+                key={x.id}
+                type="button"
+                onClick={() => setTab(x.id)}
+                className={`flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-[14px] font-semibold transition-colors ${
+                  tab === x.id ? 'bg-surface text-ink shadow-sm' : 'text-warm-gray'
+                }`}
+              >
+                {x.icon}
+                <span className="truncate">{x.label}</span>
+                {x.count != null && x.count > 0 && (
+                  <span className={`rounded-full px-1.5 text-[11px] ${tab === x.id ? 'bg-rose/10 text-rose' : 'bg-ink/[0.06]'}`}>{x.count}</span>
+                )}
               </button>
+            ))}
+          </div>
+
+          {tab === 'keys' && (
+            <SectionCard>
+              <button
+                type="button"
+                onClick={() => setNewKey(true)}
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-rose/30 text-[15px] font-semibold text-rose active:bg-rose/[0.04]"
+              >
+                <Plus size={18} /> {t('api_create')}
+              </button>
+              {data.keys.length === 0 ? (
+                <div className="py-8 text-center">
+                  <KeyRound size={32} className="mx-auto text-ink/20" />
+                  <p className="mt-2 text-[15px] text-warm-gray">{t('api_no_keys')}</p>
+                </div>
+              ) : (
+                <ul className="mt-3 space-y-2">
+                  {data.keys.map((k) => (
+                    <KeyItem key={k.id} k={k} warehouses={data.warehouses} />
+                  ))}
+                </ul>
+              )}
             </SectionCard>
           )}
 
-          <SectionCard>
-            <div className="flex items-center justify-between">
-              <p className="text-[17px] font-semibold text-ink">{t('api_keys')}</p>
-              <button
-                type="button"
-                onClick={() => setNewKey(!newKey)}
-                className="flex h-9 items-center gap-1.5 rounded-xl bg-rose/[0.1] px-3 text-[14px] font-medium text-rose"
-              >
-                <Plus size={16} /> {t('api_create')}
-              </button>
-            </div>
-            {newKey && (
-              <NewKeyForm
-                warehouses={data.warehouses}
-                onCreated={(k) => {
-                  setSecret({ kind: 'key', value: k });
-                  setNewKey(false);
-                }}
-              />
-            )}
-            {data.keys.length === 0 ? (
-              !newKey && <p className="mt-2 text-[15px] text-warm-gray">{t('api_no_keys')}</p>
-            ) : (
-              <ul className="mt-1 divide-y divide-ink/[0.06]">
-                {data.keys.map((k) => (
-                  <KeyItem key={k.id} k={k} warehouses={data.warehouses} />
-                ))}
-              </ul>
-            )}
-          </SectionCard>
-
-          <SectionCard>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Webhook size={18} className="text-rose" />
-                <p className="text-[17px] font-semibold text-ink">{t('api_webhooks')}</p>
-              </div>
+          {tab === 'webhooks' && (
+            <SectionCard>
+              <p className="text-[14px] leading-snug text-warm-gray">{t('api_wh_intro')}</p>
               <button
                 type="button"
                 onClick={() => setNewHook(!newHook)}
-                className="flex h-9 items-center gap-1.5 rounded-xl bg-rose/[0.1] px-3 text-[14px] font-medium text-rose"
+                className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-rose/30 text-[15px] font-semibold text-rose"
               >
-                <Plus size={16} /> {t('api_wh_add')}
+                <Plus size={18} /> {t('api_wh_add')}
               </button>
-            </div>
-            <p className="mt-1 text-[14px] text-warm-gray">{t('api_wh_intro')}</p>
-            {newHook && (
-              <NewWebhookForm
-                onCreated={(s) => {
-                  setSecret({ kind: 'webhook', value: s });
-                  setNewHook(false);
-                }}
-              />
-            )}
-            {data.webhooks.length > 0 && (
-              <ul className="mt-1 divide-y divide-ink/[0.06]">
-                {data.webhooks.map((h) => (
-                  <WebhookItem key={h.id} h={h} />
-                ))}
-              </ul>
-            )}
-          </SectionCard>
+              {newHook && (
+                <NewWebhookForm
+                  onCreated={(sec) => {
+                    setSecret({ kind: 'webhook', value: sec });
+                    setNewHook(false);
+                  }}
+                />
+              )}
+              {data.webhooks.length === 0 ? (
+                !newHook && (
+                  <div className="py-8 text-center">
+                    <Webhook size={32} className="mx-auto text-ink/20" />
+                    <p className="mt-2 text-[15px] text-warm-gray">{t('api_log_empty')}</p>
+                  </div>
+                )
+              ) : (
+                <ul className="mt-2 divide-y divide-ink/[0.06]">
+                  {data.webhooks.map((h) => (
+                    <WebhookItem key={h.id} h={h} />
+                  ))}
+                </ul>
+              )}
+            </SectionCard>
+          )}
         </>
       )}
 
-      <SectionCard>
-        <p className="text-[17px] font-semibold text-ink">{t('api_docs')}</p>
-        <p className="mt-1 text-[14px] text-warm-gray">{t('api_docs_hint')}</p>
-        <div className="mt-3 flex items-start gap-2">
-          <pre className="min-w-0 flex-1 overflow-x-auto rounded-2xl bg-ink/[0.05] px-4 py-3 font-mono text-[12px] leading-relaxed text-ink">{example}</pre>
-          <CopyButton text={example} />
-        </div>
-        <ul className="mt-4 space-y-3">
-          {ENDPOINTS.map((e) => (
-            <li key={e.m + e.path}>
-              <p className="font-mono text-[13px] text-ink">
-                <span
-                  className={`mr-2 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${e.m === 'GET' ? 'bg-sage/15 text-sage' : 'bg-rose/[0.12] text-rose'}`}
-                >
-                  {e.m}
-                </span>
-                {e.path}
-              </p>
-              <p className="mt-0.5 text-[14px] text-warm-gray">{t(e.key)}</p>
-              {e.params && <p className="mt-0.5 font-mono text-[12px] text-warm-gray">{e.params}</p>}
-            </li>
-          ))}
-        </ul>
+      {(tab === 'docs' || !data.enabled) && (
+        <SectionCard>
+          <p className="text-[17px] font-semibold text-ink">{t('api_docs')}</p>
+          <p className="mt-1 text-[14px] text-warm-gray">{t('api_docs_hint')}</p>
 
-        <p className="mt-5 text-[15px] font-semibold text-ink">{t('api_doc_order_title')}</p>
-        <p className="mt-1 text-[14px] leading-snug text-warm-gray">{t('api_doc_order_text')}</p>
-        <div className="mt-2 flex items-start gap-2">
-          <pre className="min-w-0 flex-1 overflow-x-auto rounded-2xl bg-ink/[0.05] px-4 py-3 font-mono text-[12px] leading-relaxed text-ink">{ORDER_EXAMPLE}</pre>
-          <CopyButton text={ORDER_EXAMPLE} />
-        </div>
+          <p className="mb-1.5 mt-4 text-[13px] font-medium text-warm-gray">{t('api_base_url')}</p>
+          <div className="flex items-center gap-2">
+            <code className="min-w-0 flex-1 truncate rounded-2xl bg-ink/[0.05] px-4 py-3 font-mono text-[13px] text-ink">{base}</code>
+            <CopyButton text={base} />
+          </div>
 
-        <p className="mt-5 text-[15px] font-semibold text-ink">{t('api_doc_wh_title')}</p>
-        <p className="mt-1 text-[14px] leading-snug text-warm-gray">{t('api_doc_wh_text')}</p>
-        <pre className="mt-2 overflow-x-auto rounded-2xl bg-ink/[0.05] px-4 py-3 font-mono text-[12px] leading-relaxed text-ink">
-          {`X-Merko-Event: order.created\nX-Merko-Timestamp: 1767000000\nX-Merko-Signature: sha256=HMAC(secret, timestamp + "." + body)\n\n{ "id": "...", "event": "order.created", "data": { ... } }`}
-        </pre>
+          <div className="mt-3 flex items-start gap-2">
+            <pre className="min-w-0 flex-1 overflow-x-auto rounded-2xl bg-[#14151f] px-4 py-3 font-mono text-[12px] leading-relaxed text-[#e6e6f0]">{example}</pre>
+            <CopyButton text={example} />
+          </div>
 
-        <p className="mt-4 text-[13px] leading-snug text-warm-gray">{t('api_docs_footer')}</p>
-      </SectionCard>
+          <ul className="mt-4 divide-y divide-ink/[0.06] overflow-hidden rounded-2xl border border-ink/[0.07]">
+            {ENDPOINTS.map((e) => (
+              <li key={e.m + e.path} className="px-3.5 py-3">
+                <p className="flex items-center gap-2 font-mono text-[13px] text-ink">
+                  <span
+                    className={`w-12 shrink-0 rounded-md py-0.5 text-center text-[11px] font-bold ${e.m === 'GET' ? 'bg-sage/15 text-sage' : 'bg-rose/[0.12] text-rose'}`}
+                  >
+                    {e.m}
+                  </span>
+                  <span className="truncate">{e.path}</span>
+                </p>
+                <p className="mt-1 text-[14px] text-ink/80">{t(e.key)}</p>
+                {e.params && <p className="mt-0.5 font-mono text-[11px] text-warm-gray">{e.params}</p>}
+              </li>
+            ))}
+          </ul>
+
+          <p className="mt-5 text-[15px] font-semibold text-ink">{t('api_doc_order_title')}</p>
+          <p className="mt-1 text-[14px] leading-snug text-warm-gray">{t('api_doc_order_text')}</p>
+          <div className="mt-2 flex items-start gap-2">
+            <pre className="min-w-0 flex-1 overflow-x-auto rounded-2xl bg-[#14151f] px-4 py-3 font-mono text-[12px] leading-relaxed text-[#e6e6f0]">{ORDER_EXAMPLE}</pre>
+            <CopyButton text={ORDER_EXAMPLE} />
+          </div>
+
+          <p className="mt-5 text-[15px] font-semibold text-ink">{t('api_doc_wh_title')}</p>
+          <p className="mt-1 text-[14px] leading-snug text-warm-gray">{t('api_doc_wh_text')}</p>
+          <pre className="mt-2 overflow-x-auto rounded-2xl bg-[#14151f] px-4 py-3 font-mono text-[12px] leading-relaxed text-[#e6e6f0]">
+            {`X-Merko-Event: order.created\nX-Merko-Timestamp: 1767000000\nX-Merko-Signature: sha256=HMAC(secret, timestamp + "." + body)\n\n{ "id": "...", "event": "order.created", "data": { ... } }`}
+          </pre>
+
+          <p className="mt-4 text-[13px] leading-snug text-warm-gray">{t('api_docs_footer')}</p>
+        </SectionCard>
+      )}
+
+      <Modal isOpen={newKey} onClose={() => setNewKey(false)} title={t('api_create')} size="md">
+        <NewKeyForm
+          warehouses={data.warehouses}
+          onCreated={(k) => {
+            setSecret({ kind: 'key', value: k });
+            setNewKey(false);
+            setTab('keys');
+          }}
+        />
+      </Modal>
     </SettingsSectionPage>
   );
 }
