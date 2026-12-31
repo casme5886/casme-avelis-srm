@@ -21,7 +21,8 @@ import {
   ThumbsUp,
 } from 'lucide-react';
 import { STORE_PLATFORMS } from '@/lib/store-page/platforms';
-import { storeBySlug, storeCatalog } from '@/lib/store-page/public';
+import { storeBySlug, storeCatalog, storeFacets } from '@/lib/store-page/public';
+import { StoreProducts } from '@/components/store/store-products';
 import { openNow } from '@/lib/store-page/schedule';
 import { AddressRow } from '@/components/maps/open-in-maps';
 import { BrandIcon } from '@/components/store/brand-icon';
@@ -56,7 +57,7 @@ export default async function StorePublicPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ q?: string; n?: string; k?: string }>;
+  searchParams: Promise<{ q?: string; n?: string; k?: string; c?: string }>;
 }) {
   const { slug } = await params;
   const sp = await searchParams;
@@ -69,13 +70,32 @@ export default async function StorePublicPage({
 
   const q = (sp.q ?? '').slice(0, 60);
   const shown = Math.min(Math.max(Number(sp.n) || PER_PAGE, PER_PAGE), 400);
-  const catalog = d.online ? await storeCatalog(d.tenantId, q, 0, shown) : null;
+  const cat = (sp.c ?? '').slice(0, 120) || null;
+  const [catalog, facets, shopCfg] = d.online
+    ? await Promise.all([
+        storeCatalog(d.tenantId, q, 0, shown, { category: cat }),
+        storeFacets(d.tenantId).catch(() => null),
+        import('@/lib/shop-orders/server').then((m) => m.shopConfig(d.tenantId)).catch(() => null),
+      ])
+    : [null, null, null];
+  const qs = (extra: Record<string, string | null>) => {
+    const o: Record<string, string> = {};
+    if (q) o.q = q;
+    if (cat) o.c = cat;
+    if (key) o.k = key;
+    for (const [k2, v] of Object.entries(extra)) {
+      if (v == null) delete o[k2];
+      else o[k2] = v;
+    }
+    const str = new URLSearchParams(o).toString();
+    return `/s/${slug}${str ? `?${str}` : ''}`;
+  };
   const tel = d.phone && d.phone.replace(/\D/g, '').length >= 9 ? `tel:+${d.phone.replace(/\D/g, '')}` : null;
   const status = d.schedule ? openNow(d.schedule) : null;
   const links = d.links.filter((l) => !(l.platform === 'phone' && tel));
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-[#ECEBFF] via-[#F6F5FF] to-white px-4 pb-12 pt-10 text-slate-900">
+    <main className="min-h-screen bg-gradient-to-b from-[#ECEBFF] via-[#F6F5FF] to-white px-4 pb-28 pt-10 text-slate-900">
       <div className="mx-auto max-w-2xl">
         <div className="mb-4 flex justify-end">
           <Link href="/s" className="flex items-center gap-1.5 rounded-full bg-white/80 px-4 py-2 text-[14px] font-semibold text-[#4745DB] shadow-sm">
@@ -157,46 +177,44 @@ export default async function StorePublicPage({
             <h2 className="mb-3 text-[22px] font-bold">Mahsulotlar</h2>
             <form className="relative mb-4">
               {key && <input type="hidden" name="k" value={key} />}
+              {cat && <input type="hidden" name="c" value={cat} />}
               <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
               <input type="search"
                 name="q"
                 defaultValue={q}
                 placeholder="Mahsulot qidirish"
-                className="h-12 w-full rounded-2xl bg-white pl-11 pr-4 text-[16px] shadow-sm outline-none"
+                className="h-12 w-full rounded-2xl bg-white pl-11 pr-4 text-[16px] shadow-sm outline-none focus:ring-2 focus:ring-[#4745DB]/30"
               />
             </form>
-            {catalog.products.length === 0 ? (
-              <p className="rounded-2xl bg-white p-6 text-center text-slate-400 shadow-sm">Mahsulot topilmadi</p>
-            ) : (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {catalog.products.map((p) => (
-                  <div key={p.id} className="overflow-hidden rounded-[20px] bg-white shadow-sm">
-                    <div className="aspect-square w-full bg-slate-100">
-                      {p.image ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={p.image} alt={p.name} loading="lazy" className="h-full w-full object-cover" />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-slate-300">
-                          <ImageOff size={26} />
-                        </div>
-                      )}
-                    </div>
-                    <div className="p-3">
-                      <p className="line-clamp-2 min-h-[2.5rem] text-[14px] font-medium leading-snug">{p.name}</p>
-                      {p.price > 0 ? (
-                        <p className="mt-1 text-[16px] font-bold text-[#4745DB]">{fmt(p.price)} so&apos;m</p>
-                      ) : (
-                        <p className="mt-1 text-[14px] font-semibold text-[#6B6B70]">Narxi do&apos;konda</p>
-                      )}
-                      {(p.offline || !(p.price > 0)) && <p className="mt-0.5 text-[12px] text-[#6B6B70]">🏪 Faqat do&apos;konda sotiladi</p>}
-                    </div>
-                  </div>
+            {facets && facets.categories.length > 1 && (
+              <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+                <Link
+                  href={qs({ c: null, n: null })}
+                  scroll={false}
+                  className={`shrink-0 rounded-full px-4 py-2 text-[14px] font-semibold ${!cat ? 'bg-[#4745DB] text-white' : 'bg-white text-slate-700 shadow-sm'}`}
+                >
+                  Hammasi
+                </Link>
+                {facets.categories.map((c) => (
+                  <Link
+                    key={c.name}
+                    href={qs({ c: c.name, n: null })}
+                    scroll={false}
+                    className={`shrink-0 rounded-full px-4 py-2 text-[14px] font-semibold ${cat === c.name ? 'bg-[#4745DB] text-white' : 'bg-white text-slate-700 shadow-sm'}`}
+                  >
+                    {c.name} <span className="opacity-60">{c.n}</span>
+                  </Link>
                 ))}
               </div>
             )}
+            {catalog.products.length === 0 ? (
+              <p className="rounded-2xl bg-white p-6 text-center text-slate-400 shadow-sm">Mahsulot topilmadi</p>
+            ) : (
+              <StoreProducts slug={slug} products={catalog.products} canOrder={!!shopCfg} />
+            )}
             {catalog.hasMore && (
               <Link
-                href={`/s/${slug}?${new URLSearchParams({ ...(q ? { q } : {}), n: String(shown + PER_PAGE), ...(key ? { k: key } : {}) }).toString()}`}
+                href={qs({ n: String(shown + PER_PAGE) })}
                 scroll={false}
                 className="mt-4 flex h-12 w-full items-center justify-center rounded-2xl bg-white text-[16px] font-semibold text-[#4745DB] shadow-sm"
               >

@@ -2353,4 +2353,19 @@ revoke all on function public.agent_slow_queries() from public, anon, authentica
 grant execute on function public.agent_slow_queries() to service_role;
 `,
   },
+  {
+    // Do'kon sahifasidagi (chekdagi QR) savat → Telegram botga o'tkazish uchun qisqa muddatli havola
+    id: '2027-01-01-01-store-cart-handoffs',
+    sql: String.raw`
+create table if not exists public.store_cart_handoffs (
+  token text primary key,
+  slug text not null,
+  items jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now()
+);
+alter table public.store_cart_handoffs enable row level security;
+revoke all on public.store_cart_handoffs from anon, authenticated;
+create index if not exists idx_store_cart_handoffs_created on public.store_cart_handoffs (created_at);
+`,
+  },
 ];

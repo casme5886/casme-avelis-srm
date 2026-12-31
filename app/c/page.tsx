@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Script from 'next/script';
 import { Gift, Wallet, Receipt, ChevronRight, Store, X, Stamp } from 'lucide-react';
 import { tgCustomerPortalAction, tgCustomerReceiptAction } from '@/lib/actions/telegram-webapp';
+import { loadStoreCartAction } from '@/lib/actions/store-cart';
 import { RegisterForm } from '@/components/tg/register-form';
 import { MerkoLogo } from '@/components/brand/merko-logo';
 import { StoresTab } from '@/components/tg/stores-tab';
@@ -43,8 +44,22 @@ export default function CustomerPortal() {
   const [sheet, setSheet] = useState<'bonus' | 'debt' | null>(null);
   const [receipt, setReceipt] = useState<ReceiptData | 'loading' | null>(null);
   const [tab, setTab] = useState<'me' | 'stores'>('me');
+  const [openSlug, setOpenSlug] = useState<string | null>(null);
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('tab') === 'stores') setTab('stores');
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get('tab') === 'stores') setTab('stores');
+    // Do'kon sahifasidan (chekdagi QR) kelgan savat: qurilmaga yozib, o'sha do'konni ochamiz
+    const token = sp.get('cart');
+    if (token) {
+      void loadStoreCartAction(token).then((c) => {
+        if (!c) return;
+        try {
+          localStorage.setItem(`merko-cart:${c.slug}`, JSON.stringify(c.lines));
+        } catch {}
+        setTab('stores');
+        setOpenSlug(c.slug);
+      });
+    }
   }, []);
 
   const initData = () => ((window as any).Telegram?.WebApp?.initData as string) ?? '';
@@ -142,7 +157,7 @@ export default function CustomerPortal() {
           ))}
         </div>
 
-        {tab === 'stores' && loaded && <StoresTab initData={initData} />}
+        {tab === 'stores' && loaded && <StoresTab key={openSlug ?? 'list'} initData={initData} initialOpen={openSlug} />}
 
         {tab === 'me' && (
         <>

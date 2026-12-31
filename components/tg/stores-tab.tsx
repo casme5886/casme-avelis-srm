@@ -32,15 +32,15 @@ function Logo({ src, size = 56 }: { src: string | null; size?: number }) {
 }
 
 /** "Merko do'konlari": ro'yxat → do'kon sahifasi (ma'lumot + mavjud mahsulotlar). */
-export function StoresTab({ initData }: { initData: () => string }) {
+export function StoresTab({ initData, initialOpen }: { initData: () => string; initialOpen?: string | null }) {
   const [stores, setStores] = useState<PublicStore[] | null>(null);
   const [q, setQ] = useState('');
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(initialOpen ?? null);
   const [mapMode, setMapMode] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [cat, setCat] = useState<string | null>(null);
   const [catSheet, setCatSheet] = useState(false);
-  const [autoCart, setAutoCart] = useState(false);
+  const [autoCart, setAutoCart] = useState(!!initialOpen);
   const [cartsOpen, setCartsOpen] = useState(false);
   const [carts, setCarts] = useState<{ slug: string; count: number; sum: number; images: string[] }[]>([]);
 

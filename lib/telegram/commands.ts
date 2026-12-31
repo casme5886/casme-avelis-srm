@@ -440,6 +440,23 @@ export async function handleTelegramUpdate(input: {
   // Mijoz ro'yxatdan o'tish bosqichlari (raqam / ism / jins / sana)
   if (await handleCustomerText(input.chatId, text, input.username, input.messageId)) return;
 
+  // Do'kon sahifasidagi savat: /start cart_<token> → Mini App'da rasmiylashtirish
+  if (text.startsWith('/start cart_')) {
+    const token = text.slice('/start cart_'.length).trim().replace(/[^A-Za-z0-9]/g, '').slice(0, 24);
+    const { describeStoreCart } = await import('@/lib/store-page/cart-handoff');
+    const info = token ? await describeStoreCart(token) : null;
+    if (!info) {
+      await sendTelegramMessage(input.chatId, "Savat havolasi eskirgan. Do'kon sahifasini qayta ochib, savatni yana yuboring.");
+      return;
+    }
+    await sendTelegramMessage(
+      input.chatId,
+      `🛒 <b>${info.store.replace(/[<>&]/g, '')}</b>\nSavatingiz tayyor: ${info.count} ta mahsulot · ${info.sum.toLocaleString('ru-RU')} so'm\n\nRasmiylashtirish uchun pastdagi tugmani bosing.`,
+      { replyMarkup: { inline_keyboard: [[{ text: '🛒 Rasmiylashtirish', style: 'primary', web_app: { url: `${appUrl()}/c?tab=stores&cart=${token}` } }]] } }
+    );
+    return;
+  }
+
   // Saytdan ro'yxatdan o'tish: /start su_<token>
   if (text.startsWith('/start su_')) {
     const { startSignupFlow } = await import('./signup');
