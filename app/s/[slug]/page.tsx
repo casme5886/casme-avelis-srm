@@ -23,6 +23,7 @@ import {
 import { STORE_PLATFORMS } from '@/lib/store-page/platforms';
 import { storeBySlug, storeCatalog, storeFacets } from '@/lib/store-page/public';
 import { StoreProducts } from '@/components/store/store-products';
+import { StoreFilters } from '@/components/store/store-filters';
 import { openNow } from '@/lib/store-page/schedule';
 import { AddressRow } from '@/components/maps/open-in-maps';
 import { BrandIcon } from '@/components/store/brand-icon';
@@ -57,7 +58,7 @@ export default async function StorePublicPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ q?: string; n?: string; k?: string; c?: string }>;
+  searchParams: Promise<{ q?: string; n?: string; k?: string; c?: string; b?: string }>;
 }) {
   const { slug } = await params;
   const sp = await searchParams;
@@ -71,9 +72,10 @@ export default async function StorePublicPage({
   const q = (sp.q ?? '').slice(0, 60);
   const shown = Math.min(Math.max(Number(sp.n) || PER_PAGE, PER_PAGE), 400);
   const cat = (sp.c ?? '').slice(0, 120) || null;
+  const brand = (sp.b ?? '').slice(0, 120) || null;
   const [catalog, facets, shopCfg] = d.online
     ? await Promise.all([
-        storeCatalog(d.tenantId, q, 0, shown, { category: cat }),
+        storeCatalog(d.tenantId, q, 0, shown, { category: cat, brand }),
         storeFacets(d.tenantId).catch(() => null),
         import('@/lib/shop-orders/server').then((m) => m.shopConfig(d.tenantId)).catch(() => null),
       ])
@@ -82,6 +84,7 @@ export default async function StorePublicPage({
     const o: Record<string, string> = {};
     if (q) o.q = q;
     if (cat) o.c = cat;
+    if (brand) o.b = brand;
     if (key) o.k = key;
     for (const [k2, v] of Object.entries(extra)) {
       if (v == null) delete o[k2];
@@ -175,38 +178,9 @@ export default async function StorePublicPage({
         {catalog && (
           <section className="mt-10">
             <h2 className="mb-3 text-[22px] font-bold">Mahsulotlar</h2>
-            <form className="relative mb-4">
-              {key && <input type="hidden" name="k" value={key} />}
-              {cat && <input type="hidden" name="c" value={cat} />}
-              <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input type="search"
-                name="q"
-                defaultValue={q}
-                placeholder="Mahsulot qidirish"
-                className="h-12 w-full rounded-2xl bg-white pl-11 pr-4 text-[16px] shadow-sm outline-none focus:ring-2 focus:ring-[#4745DB]/30"
-              />
-            </form>
-            {facets && facets.categories.length > 1 && (
-              <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-                <Link
-                  href={qs({ c: null, n: null })}
-                  scroll={false}
-                  className={`shrink-0 rounded-full px-4 py-2 text-[14px] font-semibold ${!cat ? 'bg-[#4745DB] text-white' : 'bg-white text-slate-700 shadow-sm'}`}
-                >
-                  Hammasi
-                </Link>
-                {facets.categories.map((c) => (
-                  <Link
-                    key={c.name}
-                    href={qs({ c: c.name, n: null })}
-                    scroll={false}
-                    className={`shrink-0 rounded-full px-4 py-2 text-[14px] font-semibold ${cat === c.name ? 'bg-[#4745DB] text-white' : 'bg-white text-slate-700 shadow-sm'}`}
-                  >
-                    {c.name} <span className="opacity-60">{c.n}</span>
-                  </Link>
-                ))}
-              </div>
-            )}
+            <div className="mb-4">
+              <StoreFilters slug={slug} q={q} value={{ category: cat, brand }} facets={facets} qrKey={key} />
+            </div>
             {catalog.products.length === 0 ? (
               <p className="rounded-2xl bg-white p-6 text-center text-slate-400 shadow-sm">Mahsulot topilmadi</p>
             ) : (
