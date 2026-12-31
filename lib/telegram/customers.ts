@@ -493,6 +493,12 @@ async function finishRegistration(chatId: number, p: TgProfile, birth: string | 
   await setMenuButton(chatId, t.menu, `${appUrl()}/c`);
   // Ro'yxatdan o'tish xabarlari o'chiriladi; chatda faqat QR (tabrik bilan) qoladi.
   await sendMyQr(chatId, { ...p, birth_date: birth, step: 'done', qr_token: token }, null, `<b>${t.done}</b>${linked ? t.already(linked) : ''}`);
+  // Do'kon sahifasidan savat bilan kelgan bo'lsa — rasmiylashtirish tugmasi
+  const pending = (await getProfile(chatId) as any)?.pending_cart as string | null | undefined;
+  if (pending) {
+    const { sendStoreCartButton } = await import('@/lib/store-page/cart-handoff');
+    await sendStoreCartButton(chatId, pending).catch(() => {});
+  }
 }
 
 /** Xabar ostidagi (inline) tugmalar: jins tanlash va sanani o'tkazib yuborish. */

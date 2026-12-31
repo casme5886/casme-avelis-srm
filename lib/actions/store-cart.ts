@@ -13,9 +13,9 @@ export async function startStoreCheckoutAction(slug: string, lines: HandoffLine[
   if (!(await shopConfig(st.tenantId))) return { error: "Bu do'kon hozircha onlayn buyurtma qabul qilmaydi" };
   const bot = await getBotUsername();
   if (!bot) return { error: 'Telegram bot sozlanmagan' };
-  const token = await saveStoreCart(slug, Array.isArray(lines) ? lines : []);
-  if (!token) return { error: "Savat bo'sh" };
-  return { url: `https://t.me/${bot}?start=cart_${token}` };
+  const r = await saveStoreCart(slug, Array.isArray(lines) ? lines : []);
+  if ('error' in r) return r;
+  return { url: `https://t.me/${bot}?start=cart_${r.token}` };
 }
 
 /** Mini App: havoladagi savatni olish (mijoz qurilmasiga yoziladi). */

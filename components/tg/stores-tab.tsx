@@ -34,6 +34,9 @@ function Logo({ src, size = 56 }: { src: string | null; size?: number }) {
 /** "Merko do'konlari": ro'yxat → do'kon sahifasi (ma'lumot + mavjud mahsulotlar). */
 export function StoresTab({ initData, initialOpen }: { initData: () => string; initialOpen?: string | null }) {
   const [stores, setStores] = useState<PublicStore[] | null>(null);
+  // Mijozning do'konlari (bazasida bor yoki sahifasidan kelgan). Bo'sh bo'lsa — barcha do'konlar.
+  const [mine, setMine] = useState<string[]>([]);
+  const [showAll, setShowAll] = useState(false);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | null>(initialOpen ?? null);
   const [mapMode, setMapMode] = useState(false);
@@ -45,7 +48,10 @@ export function StoresTab({ initData, initialOpen }: { initData: () => string; i
   const [carts, setCarts] = useState<{ slug: string; count: number; sum: number; images: string[] }[]>([]);
 
   useEffect(() => {
-    tgStoresAction(initData()).then((r) => setStores(r.stores));
+    tgStoresAction(initData()).then((r) => {
+      setStores(r.stores);
+      setMine(r.mine ?? []);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -88,7 +94,8 @@ export function StoresTab({ initData, initialOpen }: { initData: () => string; i
   const cartTotal = carts.reduce((a, c) => a + c.count, 0);
   const cartSumAll = carts.reduce((a, c) => a + c.sum, 0);
 
-  const list = (stores ?? []).filter((s) => !cat || s.category === cat).filter(
+  const scoped = mine.length > 0 && !showAll && !q.trim();
+  const list = (stores ?? []).filter((s) => !scoped || mine.includes(s.slug)).filter((s) => !cat || s.category === cat).filter(
     (s) => !q.trim() || matchesQuery(q, s.name, s.address)
   );
   const points = list
@@ -205,6 +212,25 @@ export function StoresTab({ initData, initialOpen }: { initData: () => string; i
           {mapMode ? "Ro'yxat" : 'Xaritada'}
         </button>
       </div>
+
+      {mine.length > 0 && !q.trim() && (
+        <div className="grid grid-cols-2 gap-1 rounded-2xl bg-ink/[0.06] p-1">
+          <button
+            type="button"
+            onClick={() => setShowAll(false)}
+            className={`h-10 rounded-xl text-[14px] font-semibold ${!showAll ? 'bg-surface text-rose shadow-sm' : 'text-ink/60'}`}
+          >
+            Mening do&apos;konlarim · {mine.length}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowAll(true)}
+            className={`h-10 rounded-xl text-[14px] font-semibold ${showAll ? 'bg-surface text-rose shadow-sm' : 'text-ink/60'}`}
+          >
+            Barcha do&apos;konlar
+          </button>
+        </div>
+      )}
 
       {cat && (
         <div className="flex">

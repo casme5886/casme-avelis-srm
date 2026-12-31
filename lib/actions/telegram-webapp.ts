@@ -41,8 +41,13 @@ export async function tgCustomerPortalAction(initData: string) {
       qr: null as Awaited<ReturnType<typeof getMyQrDataUrl>>,
       reg: null as Awaited<ReturnType<typeof getRegistrationState>> | null,
     };
-  const [stores, qr, reg] = await Promise.all([getCustomerSummary(tgUser.id), getMyQrDataUrl(tgUser.id), getRegistrationState(tgUser.id)]);
-  return { stores, name: qr?.name || tgUser.first_name || '', qr, reg };
+  const [stores, qr, reg, pend] = await Promise.all([
+    getCustomerSummary(tgUser.id),
+    getMyQrDataUrl(tgUser.id),
+    getRegistrationState(tgUser.id),
+    createAdminClient().from('tg_profiles').select('pending_cart').eq('chat_id', tgUser.id).maybeSingle(),
+  ]);
+  return { stores, name: qr?.name || tgUser.first_name || '', qr, reg, pendingCart: ((pend.data as any)?.pending_cart as string | null) ?? null };
 }
 
 /** Mini App: ro'yxatdan o'tishni yakunlash (ism, jins, tug'ilgan sana). */
@@ -68,9 +73,29 @@ export async function tgCustomerReceiptAction(initData: string, orderId: string)
 export type { PublicStore, PublicProduct } from '@/lib/store-page/public';
 
 export async function tgStoresAction(initData: string) {
-  if (!verifyInitData(initData)) return { stores: [] as import('@/lib/store-page/public').PublicStore[], error: "Telegram ma'lumoti tasdiqlanmadi" };
+  const tgUser = verifyInitData(initData);
+  if (!tgUser) return { stores: [] as import('@/lib/store-page/public').PublicStore[], mine: [] as string[], error: "Telegram ma'lumoti tasdiqlanmadi" };
   const { onlineStores } = await import('@/lib/store-page/public');
-  return { stores: await onlineStores() };
+  const db = createAdminClient();
+  // Mijoz qaysi do'konlarning bazasida bor + qaysi do'kon sahifasidan kelgan → avval shular ko'rsatiladi
+  const [stores, { data: links }, { data: prof }] = await Promise.all([
+    onlineStores(),
+    db.from('customer_telegram').select('tenant_id').eq('chat_id', tgUser.id),
+    db.from('tg_profiles').select('origin_store').eq('chat_id', tgUser.id).maybeSingle(),
+  ]);
+  const tids = Array.from(new Set(((links ?? []) as { tenant_id: string }[]).map((l) => l.tenant_id)));
+  const { data: ts } = tids.length ? await db.from('tenants').select('slug').in('id', tids) : { data: [] as any[] };
+  const mine = new Set(((ts ?? []) as { slug: string }[]).map((t) => t.slug));
+  const origin = (prof as any)?.origin_store as string | null;
+  if (origin) mine.add(origin);
+  return { stores, mine: stores.filter((s) => mine.has(s.slug)).map((s) => s.slug) };
+}
+
+/** Savat Mini App'ga yuklangach — kutilayotgan savat belgisi tozalanadi. */
+export async function tgClearPendingCartAction(initData: string) {
+  const tgUser = verifyInitData(initData);
+  if (!tgUser) return;
+  await createAdminClient().from('tg_profiles').update({ pending_cart: null }).eq('chat_id', tgUser.id);
 }
 
 export async function tgStoreCatalogAction(initData: string, slug: string, q: string, offset: number, filter: { category?: string | null; brand?: string | null } = {}) {

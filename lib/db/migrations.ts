@@ -2423,4 +2423,13 @@ revoke all on function public.public_store_catalog(uuid, text, int, int, text, t
 grant execute on function public.public_store_catalog(uuid, text, int, int, text, text) to service_role;
 `,
   },
+  {
+    // Savat havolalari jadvaliga server ruxsati + mijoz qaysi do'kon sahifasidan kelgani va kutilayotgan savat
+    id: '2027-01-01-03-cart-handoff-grants',
+    sql: String.raw`
+grant select, insert, update, delete on public.store_cart_handoffs to service_role;
+alter table public.tg_profiles add column if not exists pending_cart text;
+alter table public.tg_profiles add column if not exists origin_store text;
+`,
+  },
 ];

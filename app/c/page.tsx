@@ -5,6 +5,7 @@ import Script from 'next/script';
 import { Gift, Wallet, Receipt, ChevronRight, Store, X, Stamp } from 'lucide-react';
 import { tgCustomerPortalAction, tgCustomerReceiptAction } from '@/lib/actions/telegram-webapp';
 import { loadStoreCartAction } from '@/lib/actions/store-cart';
+import { tgClearPendingCartAction } from '@/lib/actions/telegram-webapp';
 import { RegisterForm } from '@/components/tg/register-form';
 import { MerkoLogo } from '@/components/brand/merko-logo';
 import { StoresTab } from '@/components/tg/stores-tab';
@@ -52,6 +53,7 @@ export default function CustomerPortal() {
     const token = sp.get('cart');
     if (token) {
       void loadStoreCartAction(token).then((c) => {
+        void tgClearPendingCartAction(((window as any).Telegram?.WebApp?.initData as string) ?? '');
         if (!c) return;
         try {
           localStorage.setItem(`merko-cart:${c.slug}`, JSON.stringify(c.lines));
@@ -100,6 +102,23 @@ export default function CustomerPortal() {
 
   const stores = useMemo(() => data?.stores ?? [], [data]);
   const needsReg = !!data?.reg && data.reg.step !== 'done' && !('error' in data && data.error);
+
+  // Ro'yxatdan o'tgach: do'kon sahifasidan kelgan (kutilayotgan) savat Mini App'ga yuklanadi
+  useEffect(() => {
+    const token = data && 'pendingCart' in data ? (data as any).pendingCart : null;
+    if (!token || needsReg || openSlug) return;
+    if (new URLSearchParams(window.location.search).get('cart')) return;
+    void loadStoreCartAction(token).then((c) => {
+      void tgClearPendingCartAction(initData());
+      if (!c) return;
+      try {
+        localStorage.setItem(`merko-cart:${c.slug}`, JSON.stringify(c.lines));
+      } catch {}
+      setTab('stores');
+      setOpenSlug(c.slug);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, needsReg]);
   const totalBonus = stores.reduce((s, c) => s + c.bonus, 0);
   const totalDebt = stores.reduce((s, c) => s + c.debt, 0);
   const orders = useMemo(
