@@ -100,12 +100,6 @@ export default async function StorePublicPage({
   return (
     <main className="min-h-screen bg-gradient-to-b from-[#ECEBFF] via-[#F6F5FF] to-white px-4 pb-28 pt-10 text-slate-900">
       <div className="mx-auto max-w-2xl">
-        <div className="mb-4 flex justify-end">
-          <Link href="/s" className="flex items-center gap-1.5 rounded-full bg-white/80 px-4 py-2 text-[14px] font-semibold text-[#4745DB] shadow-sm">
-            <Store size={16} /> Boshqa do&apos;konlar
-          </Link>
-        </div>
-
         <div className="flex flex-col items-center text-center">
           <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-white shadow-[0_8px_30px_rgba(71,69,219,0.18)] ring-4 ring-white">
             {d.logo ? (
