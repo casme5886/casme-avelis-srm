@@ -84,6 +84,7 @@ export default async function EditProductPage({
         warehouses={(warehouses as any[]).map((w) => ({ id: w.id, name: w.name }))}
         canReceive={canReceive}
         originalEnabled={originalEnabled}
+        variants={variants.filter((v) => v.isActive).map((v) => ({ id: v.id, label: Object.values(v.attributes).join(' / ') || v.sku, sku: v.sku, stock: v.stock }))}
       />
     </div>
   );

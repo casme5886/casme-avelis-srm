@@ -25,6 +25,7 @@ export function QuickReceiveSheet({
   currentCost,
   showCost,
   warehouses,
+  variants,
 }: {
   open: boolean;
   onClose: () => void;
@@ -34,7 +35,11 @@ export function QuickReceiveSheet({
   currentCost: number;
   showCost: boolean;
   warehouses?: { id: string; name: string }[];
+  /** Variantli mahsulot: har bir variantga alohida son */
+  variants?: { id: string; label: string; sku: string; stock: number }[];
 }) {
+  const multi = !!variants?.length;
+  const [vq, setVq] = useState<Record<string, string>>({});
   const { t } = useTranslation();
   const { showToast } = useToast();
   const router = useRouter();
@@ -48,6 +53,7 @@ export function QuickReceiveSheet({
   useEffect(() => {
     if (!open) return;
     setQty('');
+    setVq({});
     setCost('');
     setErr(null);
     const def = warehouses?.find((w) => w.name === 'Markaziy ombor') ?? warehouses?.[0];
@@ -55,8 +61,35 @@ export function QuickReceiveSheet({
     setTimeout(() => qtyRef.current?.focus(), 80);
   }, [open, warehouses]);
 
+  async function submitMulti() {
+    const lines = (variants ?? [])
+      .map((v) => ({ v, n: Number((vq[v.id] ?? '').replace(',', '.')) }))
+      .filter((x) => Number.isFinite(x.n) && x.n > 0);
+    if (!lines.length) return setErr(t('quantity_invalid'));
+    const c = cost.trim() ? Number(cost.replace(/\s/g, '').replace(',', '.')) : null;
+    if (c != null && (!Number.isFinite(c) || c < 0)) return setErr(t('price_invalid'));
+    setBusy(true);
+    setErr(null);
+    let done = 0;
+    try {
+      for (const { v, n } of lines) {
+        await quickReceiveAction({ productId: v.id, warehouseId: wh || undefined, quantity: n, costPrice: c });
+        done += n;
+      }
+      showToast(t('qr_done').replace('{n}', formatNumber(done)), 'success');
+      onClose();
+      router.refresh();
+    } catch (e2) {
+      setErr((e2 instanceof Error ? e2.message : t('error_occurred')) + (done ? ` (${formatNumber(done)} ✓)` : ''));
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (multi) return submitMulti();
     const n = Number(qty.replace(',', '.'));
     if (!Number.isFinite(n) || n <= 0) return setErr(t('quantity_invalid'));
     const c = cost.trim() ? Number(cost.replace(/\s/g, '').replace(',', '.')) : null;
@@ -84,18 +117,51 @@ export function QuickReceiveSheet({
             {t('qr_current')}: <span className="font-data text-ink">{formatNumber(currentStock)}</span>
           </p>
         </div>
+        {multi ? (
+          <div>
+            <span className="mb-1.5 block text-[14px] font-medium text-ink">{t('qr_qty')}</span>
+            <ul className="divide-y divide-ink/[0.06] overflow-hidden rounded-2xl border border-ink/10">
+              {variants!.map((v, i) => (
+                <li key={v.id} className="flex items-center gap-3 px-3 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-semibold text-ink">{v.label}</p>
+                    <p className="truncate text-[12px] text-warm-gray">
+                      {v.sku} · {t('qr_current')}: <span className="font-data">{formatNumber(v.stock)}</span>
+                    </p>
+                  </div>
+                  <input
+                    ref={i === 0 ? qtyRef : undefined}
+                    value={vq[v.id] ?? ''}
+                    onChange={(e) => setVq((m) => ({ ...m, [v.id]: e.target.value }))}
+                    inputMode="decimal"
+                    type="text"
+                    placeholder="0"
+                    aria-label={v.label}
+                    className="h-11 w-24 shrink-0 rounded-xl border border-ink/10 bg-surface px-3 text-right text-[17px] font-data outline-none focus:border-rose"
+                  />
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1.5 text-right text-[13px] text-warm-gray">
+              Jami: <span className="font-data font-semibold text-ink">
+                {formatNumber(Object.values(vq).reduce((a, x) => a + (Number(String(x).replace(',', '.')) || 0), 0))}
+              </span>
+            </p>
+          </div>
+        ) : (
         <label className="block">
-          <span className="mb-1.5 block text-[14px] font-medium text-ink">{t('qr_qty')}</span>
-          <input
-            ref={qtyRef}
-            value={qty}
-            onChange={(e) => setQty(e.target.value)}
-            inputMode="decimal"
-            type="text"
-            placeholder="0"
-            className={INPUT}
-          />
-        </label>
+            <span className="mb-1.5 block text-[14px] font-medium text-ink">{t('qr_qty')}</span>
+            <input
+              ref={qtyRef}
+              value={qty}
+              onChange={(e) => setQty(e.target.value)}
+              inputMode="decimal"
+              type="text"
+              placeholder="0"
+              className={INPUT}
+            />
+          </label>
+        )}
         {showCost && (
           <label className="block">
             <span className="mb-1.5 block text-[14px] font-medium text-ink">{t('qr_cost')}</span>

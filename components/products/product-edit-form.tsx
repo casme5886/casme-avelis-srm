@@ -75,6 +75,7 @@ export function ProductEditForm({
   minQuantity,
   warehouses,
   canReceive,
+  variants = [],
   originalEnabled = false,
 }: {
   product: Product;
@@ -87,6 +88,8 @@ export function ProductEditForm({
   minQuantity: number | null;
   warehouses: { id: string; name: string }[];
   canReceive: boolean;
+  /** Variantli mahsulot: kirim har bir variantga alohida */
+  variants?: { id: string; label: string; sku: string; stock: number }[];
   originalEnabled?: boolean;
 }) {
   const router = useRouter();
@@ -225,7 +228,8 @@ export function ProductEditForm({
     }
   }
 
-  const totalStock = stock.reduce((a, s) => a + s.total, 0);
+  const hasVariants = variants.length > 0;
+  const totalStock = hasVariants ? variants.reduce((a, v) => a + v.stock, 0) : stock.reduce((a, s) => a + s.total, 0);
   const sectionTitle = 'text-xs font-semibold uppercase tracking-wider text-warm-gray';
 
   return (
@@ -328,7 +332,9 @@ export function ProductEditForm({
                 <div className="min-w-0 flex-1">
                   <p className="font-data text-[26px] font-semibold leading-none text-ink">{formatNumber(totalStock)}</p>
                   <p className="mt-1.5 text-[13px] text-warm-gray">
-                    {stock.length > 1
+                    {hasVariants
+                      ? variants.map((v) => `${v.label}: ${formatNumber(v.stock)}`).join(' · ')
+                      : stock.length > 1
                       ? stock.map((s) => `${s.store}: ${formatNumber(s.total)}`).join(' · ')
                       : stock.length === 0
                         ? t('pe_no_stock')
@@ -342,7 +348,7 @@ export function ProductEditForm({
                       {t('qr_title')}
                     </Button>
                   )}
-                  {canWriteOff && totalStock > 0 && (
+                  {canWriteOff && totalStock > 0 && !hasVariants && (
                     <Button
                       type="button"
                       variant="ghost"
@@ -562,6 +568,7 @@ export function ProductEditForm({
           currentCost={Number(product.cost_price)}
           showCost={canSeeCost}
           warehouses={warehouses}
+          variants={hasVariants ? variants : undefined}
         />
       )}
     </div>
