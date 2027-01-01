@@ -53,8 +53,8 @@ export default function CustomerPortal() {
     const token = sp.get('cart');
     if (token) {
       void loadStoreCartAction(token).then((c) => {
-        void tgClearPendingCartAction(((window as any).Telegram?.WebApp?.initData as string) ?? '');
         if (!c) return;
+        void tgClearPendingCartAction(((window as any).Telegram?.WebApp?.initData as string) ?? '');
         try {
           localStorage.setItem(`merko-cart:${c.slug}`, JSON.stringify(c.lines));
         } catch {}
@@ -109,8 +109,8 @@ export default function CustomerPortal() {
     if (!token || needsReg || openSlug) return;
     if (new URLSearchParams(window.location.search).get('cart')) return;
     void loadStoreCartAction(token).then((c) => {
-      void tgClearPendingCartAction(initData());
       if (!c) return;
+      void tgClearPendingCartAction(initData());
       try {
         localStorage.setItem(`merko-cart:${c.slug}`, JSON.stringify(c.lines));
       } catch {}
