@@ -92,10 +92,14 @@ export async function tgStoresAction(initData: string) {
 }
 
 /** Savat Mini App'ga yuklangach — kutilayotgan savat belgisi tozalanadi. */
-export async function tgClearPendingCartAction(initData: string) {
+export async function tgClearPendingCartAction(initData: string, token: string) {
   const tgUser = verifyInitData(initData);
   if (!tgUser) return;
-  await createAdminClient().from('tg_profiles').update({ pending_cart: null }).eq('chat_id', tgUser.id);
+  await createAdminClient()
+    .from('tg_profiles')
+    .update({ pending_cart: null })
+    .eq('chat_id', tgUser.id)
+    .eq('pending_cart', token);
 }
 
 export async function tgStoreCatalogAction(initData: string, slug: string, q: string, offset: number, filter: { category?: string | null; brand?: string | null } = {}) {
