@@ -1,4 +1,4 @@
-import { getEmployeeByIdAction, listBranchesAction, getEmployeePayrollHistoryAction } from '@/lib/actions/employees';
+import { getEmployeeByIdAction, listBranchesAction, getEmployeePayrollHistoryAction, getEmployeeMonthSalesMapAction } from '@/lib/actions/employees';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { EmployeeDetailBody } from '@/components/employees/employee-detail-body';
 import { redirect } from 'next/navigation';
@@ -10,11 +10,12 @@ export default async function EmployeeDetailPage({
 }) {
   const { id } = await params;
 
-  const [employee, branches, currentUser, payrollHistory] = await Promise.all([
+  const [employee, branches, currentUser, payrollHistory, monthSales] = await Promise.all([
     getEmployeeByIdAction(id),
     listBranchesAction(),
     getCurrentUser(),
     getEmployeePayrollHistoryAction(id).catch(() => []),
+    getEmployeeMonthSalesMapAction().catch(() => ({}) as Record<string, number>),
   ]);
 
   if (!currentUser) redirect('/login');
@@ -25,6 +26,7 @@ export default async function EmployeeDetailPage({
       branches={branches}
       currentUserId={currentUser.id}
       payrollHistory={payrollHistory}
+      monthSalesValue={(monthSales as Record<string, number>)[id] ?? 0}
     />
   );
 }
