@@ -87,8 +87,10 @@ export function EmployeesPageBody({
     setBusy(true);
     try {
       const now = new Date();
-      const periodStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
-      const periodEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().slice(0, 10);
+      // Sana mahalliy vaqtda yig'iladi (toISOString UTC'ga o'tkazib, oyning 1-kunini oldingi oyning oxiriga surib yuborardi)
+      const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const periodStart = `${ym}-01`;
+      const periodEnd = `${ym}-${String(new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()).padStart(2, '0')}`;
       const result = await calculateMonthlyPayrollAction({ periodStart, periodEnd });
       showToast(`${result.inserted} ${t('payroll_calculated_success')}`, 'success');
       router.refresh();

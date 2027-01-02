@@ -718,8 +718,10 @@ export async function getEmployeeMonthSalesMapAction() {
   await requireRole(['admin']);
   const supabase = await createClient();
 
-  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10);
-  const today = new Date().toISOString().slice(0, 10);
+  // Toshkent vaqti (UTC+5) bo'yicha joriy oy
+  const tz = new Date(Date.now() + 5 * 3600_000);
+  const monthStart = `${tz.toISOString().slice(0, 7)}-01`;
+  const today = tz.toISOString().slice(0, 10);
 
   const { data, error } = await supabase.rpc('get_employee_performance_report', {
     p_from_date: monthStart,
@@ -774,8 +776,9 @@ export async function calculateMonthlyPayrollAction(input: z.input<typeof calcul
     .from('orders')
     .select('cashier_id, total_amount')
     .eq('status', 'completed')
-    .gte('created_at', d.periodStart)
-    .lt('created_at', `${d.periodEnd}T23:59:59.999`);
+    // Toshkent vaqti bo'yicha: oyning 1-kuni 00:00 dan oxirgi kuni 23:59 gacha
+    .gte('created_at', `${d.periodStart}T00:00:00+05:00`)
+    .lte('created_at', `${d.periodEnd}T23:59:59.999+05:00`);
   if (ordersError) throw new Error(ordersError.message);
 
   const salesByEmployee: Record<string, { total: number; count: number }> = {};
