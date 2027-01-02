@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useTranslation } from '@/lib/i18n/language-context';
-import { loginInputToAuthEmail } from '@/lib/utils/phone-auth';
+import { loginInputToAuthEmail, legacyAuthEmail } from '@/lib/utils/phone-auth';
 
 // Telefon kodlari. Keyinchalik boshqa davlatlar shu ro'yxatga qo'shiladi
 // (masalan { code: 'KZ', dial: '7', digits: 10, mask: [3, 3, 2, 2] }).
@@ -70,10 +70,14 @@ export default function LoginPage() {
       isEmail ? identifier : country.dial + identifier.replace(/\D/g, ''),
     );
 
-    const { data, error: authError } = await supabase.auth.signInWithPassword({
+    let { data, error: authError } = await supabase.auth.signInWithPassword({
       email: authEmail,
       password,
     });
+    if (authError && !isEmail) {
+      const legacy = legacyAuthEmail(authEmail.replace(/\D/g, ''));
+      if (legacy) ({ data, error: authError } = await supabase.auth.signInWithPassword({ email: legacy, password }));
+    }
 
     if (authError) {
       const message = authError.message === 'Invalid login credentials' ? t('login_error') : authError.message;

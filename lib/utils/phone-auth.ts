@@ -22,7 +22,16 @@ export function isValidLoginPhone(phone: string): boolean {
  * faqat parol orqali autentifikatsiya identifikatori sifatida ishlatiladi.
  */
 export function phoneToAuthEmail(phone: string): string {
-  return `tel${normalizePhone(phone)}@ichki.merko.local`;
+  let d = normalizePhone(phone);
+  // O'zbekiston raqami 9 xonali yozilgan bo'lsa — har doim 998 bilan (kirish formasi ham shunday yuboradi).
+  if (d.length === 9) d = '998' + d;
+  return `tel${d}@ichki.merko.local`;
+}
+
+/** Eski hisoblar uchun: 998'siz yaratilgan sintetik email varianti (bo'lmasa null). */
+export function legacyAuthEmail(phone: string): string | null {
+  const d = normalizePhone(phone);
+  return d.length === 12 && d.startsWith('998') ? `tel${d.slice(3)}@ichki.merko.local` : null;
 }
 
 /**

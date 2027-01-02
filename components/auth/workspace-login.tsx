@@ -8,7 +8,7 @@ import { useTranslation } from '@/lib/i18n/language-context';
 import { type Language } from '@/lib/i18n/translations';
 import { checkWorkspaceMemberAction, findWorkspaceAction } from '@/lib/actions/workspace';
 import { createClient } from '@/lib/supabase/client';
-import { loginInputToAuthEmail } from '@/lib/utils/phone-auth';
+import { loginInputToAuthEmail, legacyAuthEmail } from '@/lib/utils/phone-auth';
 
 // Bayroqlar SVG — Windows'da emoji-bayroqlar harf bo'lib ko'rinadi.
 function Flag({ code }: { code: Language }) {
@@ -153,10 +153,15 @@ export function WorkspaceLogin({ baseDomain, supportPhone, supportTelegram }: { 
     if (digits.length !== 9 || !password) return setError(t('login_error'));
     start(async () => {
       const supabase = createClient();
-      const { data, error: authError } = await supabase.auth.signInWithPassword({
+      let { data, error: authError } = await supabase.auth.signInWithPassword({
         email: loginInputToAuthEmail('998' + digits),
         password,
       });
+      // Eski hisoblar: raqam 998'siz saqlangan bo'lsa
+      if (authError || !data.user) {
+        const legacy = legacyAuthEmail('998' + digits);
+        if (legacy) ({ data, error: authError } = await supabase.auth.signInWithPassword({ email: legacy, password }));
+      }
       if (authError || !data.user) {
         setError(t('login_error'));
         return;

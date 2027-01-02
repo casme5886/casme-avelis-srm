@@ -10,6 +10,24 @@ import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { requireRole, requireGlobalAdmin, assertOwnBranch, requireOwner } from '@/lib/auth/require-role';
 import { sanitizeSearchTerm } from '@/lib/utils';
 import { isValidLoginPhone, phoneToAuthEmail } from '@/lib/utils/phone-auth';
+
+/** Xodimning kirish login'ini (Supabase Auth email) profildagi telefonga moslaydi. */
+async function syncLoginToPhone(employeeId: string, phone: string | null | undefined, extra: { password?: string } = {}) {
+  const adminClient = createAdminClient();
+  const attrs: { email?: string; email_confirm?: boolean; password?: string } = { ...extra };
+  if (phone && isValidLoginPhone(phone)) {
+    attrs.email = phoneToAuthEmail(phone);
+    attrs.email_confirm = true;
+  }
+  if (!attrs.email && !attrs.password) return;
+  const { error } = await adminClient.auth.admin.updateUserById(employeeId, attrs);
+  if (error) {
+    if (/already|registered|exists/i.test(error.message)) {
+      throw new Error("Bu telefon raqami boshqa hisobga biriktirilgan — boshqa raqam kiriting yoki o'sha hisobni o'chiring");
+    }
+    throw new Error(error.message);
+  }
+}
 import { revalidatePath } from 'next/cache';
 import {
   updateEmployeeRoleAction as _updateEmployeeRoleAction,
@@ -272,6 +290,8 @@ export async function updateEmployeeAction(input: z.input<typeof updateEmployeeS
 
   if (error) throw new Error(error.message);
 
+  if (rest.phone !== undefined && rest.phone) await syncLoginToPhone(employeeId, rest.phone);
+
   await supabase.from('audit_logs').insert({
     table_name: 'profiles',
     record_id: employeeId,
@@ -361,7 +381,7 @@ export async function resetEmployeePasswordAction(input: z.input<typeof resetPas
   const adminClient = createAdminClient();
   const { data: target } = await adminClient
     .from('profiles')
-    .select('branch_id, tenant_id, is_superadmin')
+    .select('branch_id, tenant_id, is_superadmin, phone')
     .eq('id', parsed.data.employeeId)
     .maybeSingle();
   if (!target || !admin.tenantId || (target as any).tenant_id !== admin.tenantId || (target as any).is_superadmin) {
@@ -371,11 +391,9 @@ export async function resetEmployeePasswordAction(input: z.input<typeof resetPas
   // xodimining parolini tiklay oladi.
   if (admin.branchId !== null) assertOwnBranch(admin, (target as any).branch_id ?? null);
 
-  const { error } = await adminClient.auth.admin.updateUserById(parsed.data.employeeId, {
-    password: parsed.data.newPassword,
-  });
-
-  if (error) throw new Error(error.message);
+  // Parol bilan birga kirish login'i ham profildagi telefonga moslanadi — aks holda
+  // raqam keyin o'zgartirilgan xodim yangi parol bilan ham kira olmaydi.
+  await syncLoginToPhone(parsed.data.employeeId, (target as any).phone, { password: parsed.data.newPassword });
 
   await adminClient.from('audit_logs').insert({
     table_name: 'profiles',
