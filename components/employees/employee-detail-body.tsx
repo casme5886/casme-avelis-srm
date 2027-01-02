@@ -13,12 +13,14 @@ export function EmployeeDetailBody({
   currentUserId,
   payrollHistory,
   monthSalesValue,
+  useTills = true,
 }: {
   employee: any;
   branches: any[];
   currentUserId: string;
   payrollHistory: any[];
   monthSalesValue?: number;
+  useTills?: boolean;
 }) {
   const { t } = useTranslation();
 
@@ -141,6 +143,7 @@ export function EmployeeDetailBody({
           />
         </div>
         <EmployeeManagementPanel
+          useTills={useTills}
           employeeId={employee.id}
           currentRole={employee.role}
           isActive={employee.is_active}

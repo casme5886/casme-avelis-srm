@@ -38,7 +38,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 /** Yangi xodim (Billz uslubi): to'liq ekranli forma, bo'limlarga ajratilgan. */
-export function EmployeeCreateForm({ branches }: { branches: Option[] }) {
+export function EmployeeCreateForm({ branches, useTills = true }: { branches: Option[]; useTills?: boolean }) {
   const router = useRouter();
   const { t } = useTranslation();
   // AI yordamchi tugmasi formani to'ldirib ochishi mumkin: ?first=&last=&role=
@@ -82,7 +82,7 @@ export function EmployeeCreateForm({ branches }: { branches: Option[] }) {
     if (fullName.length < 2) return setError(t('v_name_min2'));
     if (!phone.valid) return setError(t('v_phone_bad'));
     if (password.length < 8) return setError(t('v_pass_min8'));
-    if (role === 'kassir' && (!branchId || !tillId)) return setError(t('branch_till_required'));
+    if (role === 'kassir' && (!branchId || (useTills && !tillId))) return setError(useTills ? t('branch_till_required') : 'Filialni tanlang');
 
     setSaving(true);
     try {
@@ -92,7 +92,7 @@ export function EmployeeCreateForm({ branches }: { branches: Option[] }) {
         password,
         role: role as any,
         branchId: needsBranchTill ? branchId || undefined : undefined,
-        tillId: needsBranchTill ? tillId || undefined : undefined,
+        tillId: needsBranchTill && useTills ? tillId || undefined : undefined,
         commissionPercent: commission ? Number(commission) : undefined,
         monthlySalary: salary ? Number(salary) : undefined,
         ...(role === 'admin' ? { canManageShift: perms.canManageShift, canWriteOff: perms.canWriteOff } : perms),
@@ -198,7 +198,7 @@ export function EmployeeCreateForm({ branches }: { branches: Option[] }) {
               ))}
             </select>
           </label>
-          <label className="block">
+          {useTills && (<label className="block">
             <span className="mb-1.5 block px-1 text-[14px] text-warm-gray">{t('till_label')}</span>
             <select value={tillId} onChange={(e) => setTillId(e.target.value)} disabled={!branchId} className={`${input} appearance-none disabled:opacity-50`}>
               <option value="">{t('not_selected')}</option>
@@ -208,8 +208,8 @@ export function EmployeeCreateForm({ branches }: { branches: Option[] }) {
                 </option>
               ))}
             </select>
-          </label>
-          <p className="px-1 text-[13px] text-warm-gray">{t(role === 'kassir' ? 'ne_till_required' : 'ne_till_optional')}</p>
+          </label>)}
+          <p className="px-1 text-[13px] text-warm-gray">{useTills ? t(role === 'kassir' ? 'ne_till_required' : 'ne_till_optional') : "Kassalar o'chirilgan — xodim Sotuv bo'limida o'z nomidan savdo qiladi, kassa tanlash shart emas."}</p>
         </Section>
       )}
 

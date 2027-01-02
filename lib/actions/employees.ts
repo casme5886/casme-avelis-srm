@@ -645,6 +645,7 @@ export async function listTillsByBranchAction(branchId: string) {
     .from('tills')
     .select('id, name')
     .eq('branch_id', branchId)
+    .is('owner_profile_id', null)
     .order('name');
 
   if (error) throw new Error(error.message);
@@ -661,6 +662,7 @@ export async function listAllTillsAction() {
   const { data, error } = await supabase
     .from('tills')
     .select('id, name, branch_id, is_active')
+    .is('owner_profile_id', null)
     .order('name');
 
   if (error) throw new Error(error.message);
@@ -939,4 +941,24 @@ export async function deleteTillAction(tillId: string): Promise<{ error?: string
   revalidatePath('/settings/tills');
   revalidatePath('/pos');
   return {};
+}
+
+// =====================================================================
+// KASSALAR REJIMI: o'chirilsa — har bir xodim o'z shaxsiy kassasida sotadi
+// =====================================================================
+export async function setUseTillsAction(on: boolean): Promise<{ error?: string }> {
+  await requireGlobalAdmin();
+  const supabase = await createClient();
+  const { error } = await supabase.from('company_settings').update({ use_tills: !!on }).eq('id', true);
+  if (error) return { error: error.message };
+  revalidatePath('/settings/tills');
+  revalidatePath('/pos');
+  revalidatePath('/employees/new');
+  return {};
+}
+
+export async function getUseTillsAction(): Promise<boolean> {
+  const supabase = await createClient();
+  const { data } = await supabase.from('company_settings').select('use_tills').maybeSingle();
+  return (data as { use_tills?: boolean } | null)?.use_tills !== false;
 }

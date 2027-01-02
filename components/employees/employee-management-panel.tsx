@@ -37,6 +37,7 @@ type Props = {
   employeePhone: string | null;
   branches: Option[];
   isSelf: boolean;
+  useTills?: boolean;
 };
 
 export function EmployeeManagementPanel({
@@ -48,6 +49,7 @@ export function EmployeeManagementPanel({
   employeePhone,
   branches,
   isSelf,
+  useTills = true,
 }: Props) {
   return (
     <div className="space-y-6">
@@ -57,6 +59,7 @@ export function EmployeeManagementPanel({
         currentBranchId={currentBranchId}
         currentTillId={currentTillId}
         branches={branches}
+        useTills={useTills}
       />
       <ActivationSection employeeId={employeeId} isActive={isActive} isSelf={isSelf} />
       <PasswordResetSection employeeId={employeeId} />
@@ -129,11 +132,13 @@ function BranchTillSection({
   currentBranchId,
   currentTillId,
   branches,
+  useTills = true,
 }: {
   employeeId: string;
   currentBranchId: string | null;
   currentTillId: string | null;
   branches: Option[];
+  useTills?: boolean;
 }) {
   const router = useRouter();
   const { t } = useTranslation();
@@ -173,7 +178,7 @@ function BranchTillSection({
       await assignBranchTillAction({
         employeeId,
         branchId: branchId || null,
-        tillId: tillId || null,
+        tillId: useTills ? tillId || null : null,
       });
       router.refresh();
     } catch (e) {
@@ -186,7 +191,7 @@ function BranchTillSection({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('branch_and_till')}</CardTitle>
+        <CardTitle>{useTills ? t('branch_and_till') : t('branch_label')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <div>
@@ -207,7 +212,7 @@ function BranchTillSection({
             ))}
           </select>
         </div>
-        <div>
+        {useTills && (<div>
           <label className="mb-1.5 block text-[14px] font-medium text-ink">{t('till_label')}</label>
           <select
             value={tillId}
@@ -222,8 +227,8 @@ function BranchTillSection({
               </option>
             ))}
           </select>
-        </div>
-        <p className="text-xs text-warm-gray">{t('till_branch_note')}</p>
+        </div>)}
+        <p className="text-xs text-warm-gray">{useTills ? "Kassa faqat tanlangan filialga tegishli bo'lishi mumkin." : "Kassalar o'chirilgan — xodim shu filialda o'z nomidan savdo qiladi."}</p>
         {error && <p className="text-sm text-red-700">{error}</p>}
         <Button size="sm" onClick={handleSubmit} disabled={isPending}>
           {t('save')}

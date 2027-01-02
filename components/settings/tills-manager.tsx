@@ -2,10 +2,10 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Monitor, Pencil, Trash2, Plus } from 'lucide-react';
+import { Monitor, Pencil, Trash2, Plus, UserRound } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n/language-context';
 import { useToast } from '@/lib/hooks/use-toast';
-import { createTillAction, updateTillAction, deleteTillAction } from '@/lib/actions/employees';
+import { createTillAction, updateTillAction, deleteTillAction, setUseTillsAction } from '@/lib/actions/employees';
 import { SettingsGroup } from '@/components/settings/ios-list';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { SettingsSectionPage } from '@/components/settings/settings-section-page';
@@ -35,7 +35,7 @@ function Switch({ checked, onChange, disabled }: { checked: boolean; onChange: (
   );
 }
 
-export function TillsManager({ branches, tills }: { branches: Branch[]; tills: Till[] }) {
+export function TillsManager({ branches, tills, useTills }: { branches: Branch[]; tills: Till[]; useTills: boolean }) {
   const { t } = useTranslation();
   const { showToast } = useToast();
   const router = useRouter();
@@ -64,6 +64,30 @@ export function TillsManager({ branches, tills }: { branches: Branch[]; tills: T
 
   return (
     <SettingsSectionPage titleKey="set_tills">
+      <SettingsGroup>
+        <div className="flex items-center gap-3 px-5 py-4">
+          <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${useTills ? 'bg-rose/10 text-rose' : 'bg-ink/[0.06] text-warm-gray'}`}>
+            <Monitor size={20} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[16px] font-semibold text-ink">Kassalar bilan ishlash</p>
+            <p className="text-[13px] leading-snug text-warm-gray">
+              {useTills ? "Yoqilgan — kassir xodim biror kassaga biriktiriladi" : "O'chirilgan — har bir xodim o'z nomidan sotadi"}
+            </p>
+          </div>
+          <Switch checked={useTills} disabled={pending} onChange={(v) => run(() => setUseTillsAction(v), v ? 'Kassalar yoqildi' : "Kassalar o'chirildi")} />
+        </div>
+      </SettingsGroup>
+      {!useTills && (
+        <div className="mx-1 flex gap-3 rounded-2xl bg-rose/[0.07] p-4">
+          <UserRound size={20} className="mt-0.5 shrink-0 text-rose" />
+          <p className="text-[14px] leading-snug text-ink">
+            Kassa tanlash shart emas: xodim yaratishda kassa so&apos;ralmaydi, har bir xodim Sotuv bo&apos;limida o&apos;z profilidan savdo qiladi.
+            Smena va hisobotlar xodim nomi bilan yuritiladi.
+          </p>
+        </div>
+      )}
+      <div className={useTills ? 'space-y-2' : 'pointer-events-none space-y-2 opacity-45'} aria-disabled={!useTills}>
       <p className="px-4 text-[14px] text-warm-gray">{t('tills_hint')}</p>
       {branches.map((b) => {
         const list = sorted(tills.filter((x) => x.branch_id === b.id));
@@ -163,6 +187,7 @@ export function TillsManager({ branches, tills }: { branches: Branch[]; tills: T
           </div>
         );
       })}
+      </div>
     </SettingsSectionPage>
   );
 }

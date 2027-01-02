@@ -1,3 +1,4 @@
+import { tillsEnabled, ensurePersonalTill } from '@/lib/pos/personal-till';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
 import { createClient } from '@/lib/supabase/server';
 import { getOpenShiftForTillAction } from '@/lib/actions/pos';
@@ -26,8 +27,19 @@ export async function GET(req: Request) {
       .eq('is_active', true)
       .eq('branches.is_active', true)
       .order('name');
-    if (user.tillId) q = q.eq('id', user.tillId);
-    else if (user.branchId) q = q.eq('branch_id', user.branchId);
+    if (!(await tillsEnabled())) {
+      // Kassalar o'chirilgan — xodim faqat o'z shaxsiy kassasi(lari)da
+      let bq = supabase.from('branches').select('id').eq('is_active', true);
+      if (user.branchId) bq = bq.eq('id', user.branchId);
+      const { data: brs } = await bq;
+      const ids: string[] = [];
+      for (const b of (brs ?? []) as { id: string }[]) { const id = await ensurePersonalTill(user, b.id); if (id) ids.push(id); }
+      q = q.in('id', ids.length ? ids : ['00000000-0000-0000-0000-000000000000']);
+    } else {
+      q = q.is('owner_profile_id', null);
+      if (user.tillId) q = q.eq('id', user.tillId);
+      else if (user.branchId) q = q.eq('branch_id', user.branchId);
+    }
     const { data: tillsRaw } = await q;
     const tills = ((tillsRaw ?? []) as any[])
       .map((t) => ({ id: t.id as string, name: t.name as string, branchId: t.branch_id as string, branch: (t.branches?.name as string) ?? null }))

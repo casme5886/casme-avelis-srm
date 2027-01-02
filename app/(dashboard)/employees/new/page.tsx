@@ -1,7 +1,7 @@
-import { listBranchesAction } from '@/lib/actions/employees';
+import { listBranchesAction, getUseTillsAction } from '@/lib/actions/employees';
 import { EmployeeCreateForm } from '@/components/employees/employee-create-form';
 
 export default async function NewEmployeePage() {
-  const branches = await listBranchesAction();
-  return <EmployeeCreateForm branches={branches} />;
+  const [branches, useTills] = await Promise.all([listBranchesAction(), getUseTillsAction().catch(() => true)]);
+  return <EmployeeCreateForm branches={branches} useTills={useTills} />;
 }

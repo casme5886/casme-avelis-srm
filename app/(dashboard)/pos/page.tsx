@@ -9,6 +9,7 @@ import { NoTillCard } from '@/components/pos/no-till-card';
 import { TillPicker, POS_TILL_COOKIE } from '@/components/pos/till-picker';
 import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
+import { tillsEnabled, ensurePersonalTill } from '@/lib/pos/personal-till';
 
 export default async function PosPage() {
   const user = await getCurrentUser();
@@ -18,13 +19,31 @@ export default async function PosPage() {
   // Kassir — o'ziga biriktirilgan kassada. Admin/menejer kassaga biriktirilmagan
   // bo'lsa, istalgan (o'z filialidagi) kassani tanlab sotuv qila oladi.
   let tillId: string | null = user.tillId;
-  if (!tillId) {
+  if (!(await tillsEnabled())) {
+    // Kassalar o'chirilgan: har bir xodim o'z shaxsiy kassasida (o'z nomidan) sotadi.
+    tillId = null;
+    const supabase = await createClient();
+    let bq = supabase.from('branches').select('id, name').eq('is_active', true).order('created_at');
+    if (user.branchId) bq = bq.eq('id', user.branchId);
+    const { data: brs } = await bq;
+    const list: { id: string; name: string; branch: string | null }[] = [];
+    for (const b of (brs ?? []) as { id: string; name: string }[]) {
+      const id = await ensurePersonalTill(user, b.id);
+      if (id) list.push({ id, name: b.name, branch: null });
+    }
+    if (!list.length) return <NoTillCard />;
+    const saved = (await cookies()).get(POS_TILL_COOKIE)?.value;
+    const picked = list.find((t) => t.id === saved) ?? (list.length === 1 ? list[0] : null);
+    if (!picked) return <TillPicker tills={list} />;
+    tillId = picked.id;
+  } else if (!tillId) {
     if (user.role !== 'admin' && user.role !== 'menejer') return <NoTillCard />;
     const supabase = await createClient();
     let q = supabase
       .from('tills')
       .select('id, name, branch_id, branches!inner(name, is_active)')
       .eq('is_active', true)
+      .is('owner_profile_id', null)
       .eq('branches.is_active', true)
       .order('name');
     if (user.branchId) q = q.eq('branch_id', user.branchId);

@@ -2432,4 +2432,12 @@ alter table public.tg_profiles add column if not exists pending_cart text;
 alter table public.tg_profiles add column if not exists origin_store text;
 `,
   },
+  {
+    id: '2027-01-02-01-personal-tills',
+    sql: String.raw`
+      alter table company_settings add column if not exists use_tills boolean not null default true;
+      alter table tills add column if not exists owner_profile_id uuid references profiles(id) on delete set null;
+      create unique index if not exists tills_owner_branch_uq on tills(owner_profile_id, branch_id) where owner_profile_id is not null;
+    `,
+  },
 ];
