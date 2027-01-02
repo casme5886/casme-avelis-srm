@@ -17,17 +17,17 @@ export default async function CustomerDetailPage({
 }) {
   const { id } = await params;
 
-  const [customer, tiers, debtHistory, bonusHistory, user, paymentMethods, orders] = await Promise.all([
+  const user = await getCurrentUser();
+  if (!user) redirect('/login');
+
+  const [customer, tiers, debtHistory, bonusHistory, paymentMethods, orders] = await Promise.all([
     getCustomerByIdAction(id),
     listLoyaltyTiersAction(),
     getCustomerDebtHistoryAction(id),
     getCustomerBonusHistoryAction(id).catch(() => []),
-    getCurrentUser(),
     listEnabledPaymentMethodsAction(),
     getCustomerOrdersAction(id).catch(() => []),
   ]);
-
-  if (!user) redirect('/login');
 
   return (
     <CustomerDetailBody

@@ -1,6 +1,7 @@
 import { listCustomersAction, getCustomerPurchaseStatsAction } from '@/lib/actions/customers';
 import { getCustomerDebtReportAction } from '@/lib/actions/reports';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
+import { redirect } from 'next/navigation';
 import { Card } from '@/components/ui/card';
 import { Pagination } from '@/components/ui/pagination';
 import { CustomersHeader } from '@/components/customers/customers-header';
@@ -13,8 +14,10 @@ export default async function CustomersPage({
 }) {
   const { q, source, page, sortBy, sortDir } = await searchParams;
   const currentPage = Number(page) || 1;
+  const user = await getCurrentUser();
+  if (!user) redirect('/login');
 
-  const [{ data: customers, pagination }, user, debtReport] = await Promise.all([
+  const [{ data: customers, pagination }, debtReport] = await Promise.all([
     listCustomersAction({
       searchTerm: q,
       source: (source || undefined) as any,
@@ -23,7 +26,6 @@ export default async function CustomersPage({
       sortBy: sortBy as any,
       sortDir: sortDir as any,
     }),
-    getCurrentUser(),
     getCustomerDebtReportAction({ pageSize: 200 }).catch(() => ({ data: [], totalDebt: 0 })),
   ]);
 
